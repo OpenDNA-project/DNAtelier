@@ -1630,7 +1630,7 @@ def legend_html():
         "Tracks",
         mark("☰", "#757575", "Tracks (header button): show, hide, reorder, group and restyle many tracks at once"),
         mark("▾", "#757575", "click a group's header line to collapse / expand it"),
-        mark("✕", "#757575", "click a track name to hide it (the Tracks panel shows it again)"),
+        mark("✕", "#757575", "to hide a track: its eye in the Tracks panel, or right-click > Hide"),
         mark("☰", "#757575", "right-click a track: expanded / condensed / dense, colour, group, scale"),
         mark("↕", "#757575", "drag the thin line under a track to resize it"),
     ) + section(

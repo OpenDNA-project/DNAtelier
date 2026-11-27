@@ -114,7 +114,8 @@ update the note.
 
 ## A Qt failure that is the version, not the code
 
-The assembly panel's Actions menu works on PySide6 6.12 (what `.venv` has) and failed on 6.8.3 with
+The assembly panel's popup menus (choosing a fragment's source, right-click on a fragment) work on PySide6 6.12 (what `.venv` has);
+the same kind of menu failed on 6.8.3 with
 `RuntimeError: Internal C++ object (QMenu) already deleted` — a garbage-collection difference in Qt,
 not a bug in the app. `requirements.txt` only asks for `>=6.8`, so a fresh install can land on a
 version that fails. Check the PySide6 version before chasing that error in the code.

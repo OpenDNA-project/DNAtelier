@@ -303,8 +303,9 @@ pub struct Document {
     /// Undo depth at the last save; `None` once that state can no longer be reached.
     saved_depth: Option<usize>,
     /// Stretches `[start, end)` of bases typed, pasted or replaced since the last save (or
-    /// since load): the app paints them yellow. Sorted, no overlaps. Kept in step with every
-    /// edit, undo and redo (`remap_edited`); a save empties it. Deletions leave nothing here.
+    /// since load): the app draws them in blue. Sorted, no overlaps. Kept in step with every
+    /// edit, undo and redo (`remap_edited`); a save empties it. A deletion leaves an empty stretch
+    /// (`start == end`), which `deleted_points` turns into the ^ marker.
     edited: Vec<(usize, usize)>,
     /// Counts the times `edited` was emptied (saves); see `EditedMemo`.
     edited_epoch: u64,
@@ -538,7 +539,7 @@ impl Document {
     }
 
     /// The edited stretches `[start, end)` (typed, pasted, replaced or inserted bases since the
-    /// last save or load), for the yellow highlight. Sorted, never overlapping.
+    /// last save or load), for the blue letters. Sorted, never overlapping.
     pub fn edited_ranges(&self) -> Vec<(usize, usize)> {
         self.edited.iter().copied().filter(|r| r.0 < r.1).collect()
     }
@@ -2504,7 +2505,7 @@ ORIGIN
     #[test]
     fn edited_ranges_follow_edits_undo_redo_the_origin_and_save() {
         // --- edited ranges follow every edit undo and redo ---
-        // The yellow "edited bases" list, checked against a simple model: a Vec of one flag per
+        // The "edited bases" list, checked against a simple model: a Vec of one flag per
         // base that is edited with the very same operations (a plain, obviously-right version).
         // Random edits of every kind, with undo / redo, must keep the two in agreement.
         {

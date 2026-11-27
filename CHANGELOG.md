@@ -5,6 +5,13 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Bugfixes**
+- The keyboard shortcuts list no longer mentions opening and closing the parts of a gene in the Features table, which does not exist.
+- The help of the Alignment view no longer says that the wheel zooms or that a click on a track name hides it: the wheel scrolls the tracks, Ctrl+wheel zooms, and a track is hidden with its eye in the Tracks panel.
+
+**UI/UX**
+- The "?" quick guide of every view is longer and follows the new guide, with a link to the view's section of it.
+
 ## 0.9.2 (2026-11-26)
 
 **Features**

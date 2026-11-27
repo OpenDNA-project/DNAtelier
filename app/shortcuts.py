@@ -42,8 +42,9 @@ PANELS = {
         ("Right-click a feature", "Edit / delete / show its translation"),
     ],
     "Alignment view": [
-        ("Wheel", "Zoom at the pointer"),
-        ("Drag", "Pan"),
+        ("Wheel", "Scroll the tracks"),
+        ("Ctrl+wheel", "Zoom at the pointer"),
+        ("Drag, Shift+wheel", "Pan"),
         ("Shift+drag", "Select bases"),
         ("Double-click", "Zoom in"),
         ("Click the overview bar", "Jump there"),
@@ -51,15 +52,13 @@ PANELS = {
         ("Shift+click a primer", "With a primer on the other strand selected: select the product"),
         ("Right-click a feature", "Edit / delete / show its translation"),
         ("Click a Query hits bar", "Select the hit (its details in the header)"),
-        ("Click a track name", "Hide / show the track"),
-        ("Right-click a track", "Expanded / condensed / hidden, scale"),
+        ("Right-click a track", "Hide, display (expanded / condensed / dense), scale, colour, group"),
         ("Drag the line under a track", "Resize it"),
         ("Locus box + Enter", "Go to 12,000-15,000, a position or a name"),
     ],
     "Features table": [
         ("Click a row", "Select the feature"),
         ("Delete", "Delete the selected feature(s)"),
-        ("Click ▸ / ▾", "Show / hide the parts of a gene"),
         ("Right-click", "Delete, hide/show (all selected rows), add to the Features Database…"),
     ],
     "History panel": [
