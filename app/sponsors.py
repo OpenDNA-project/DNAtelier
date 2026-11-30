@@ -193,7 +193,7 @@ class SponsorsDialog(QDialog):
         actions.addStretch()
 
         # Update check: the answer shows here, on the page, rather than in a box over it.
-        self.update_button = QPushButton("Check for Updates", clicked=self.check_updates)
+        self.update_button = QPushButton("Check for Updates", clicked=lambda: self.check_updates())
         self.update_status = QLabel(wordWrap=True, openExternalLinks=False, textFormat=Qt.RichText)
         self.update_status.linkActivated.connect(self._link)
         self.update_found = None

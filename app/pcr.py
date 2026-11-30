@@ -76,7 +76,7 @@ class PcrPage(ToolDialog):
         self.info = QLabel(wordWrap=True)
         self.open_button = QPushButton("Open Product", clicked=self.accept, enabled=False,
                                        toolTip="The product as a new sequence")
-        self.save_button = QPushButton("Save Pair to Primer Database…", clicked=self.save, enabled=False)
+        self.save_button = QPushButton("Save Pair to Primer Database…", clicked=lambda: self.save(), enabled=False)
         buttons = QHBoxLayout()
         buttons.addWidget(self.open_button)
         buttons.addWidget(self.save_button)

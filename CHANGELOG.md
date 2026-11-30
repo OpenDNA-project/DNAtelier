@@ -6,6 +6,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Bugfixes**
+- Saving a primer pair designed in the PCR tab no longer fails with an error, and "Check for Updates" in the About window works again.
 - A multi-record GenBank reference genome whose last record has no closing "//" now has that record searched for off-target sites too.
 - The keyboard shortcuts list no longer mentions opening and closing the parts of a gene in the Features table, which does not exist.
 - The help of the Alignment view no longer says that the wheel zooms or that a click on a track name hides it: the wheel scrolls the tracks, Ctrl+wheel zooms, and a track is hidden with its eye in the Tracks panel.
