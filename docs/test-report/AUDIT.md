@@ -9,8 +9,8 @@ Built by `scripts/test_report.py` on 2026-11-30 from `tests.json` and the last r
 | Suite | Tests | Passed | Failed / not run | Strong | Adequate | Weak | Not reviewed | With review notes |
 |---|---|---|---|---|---|---|---|---|
 | Python | 168 | 168 | 0 | 105 | 60 | 3 | 0 | 132 |
-| Rust | 83 | 83 | 0 | 49 | 33 | 1 | 0 | 57 |
-| **All** | 251 | 251 | 0 | 154 | 93 | 4 | 0 | 189 |
+| Rust | 84 | 84 | 0 | 50 | 33 | 1 | 0 | 58 |
+| **All** | 252 | 252 | 0 | 155 | 93 | 4 | 0 | 190 |
 
 ## Weak or unreviewed tests
 
@@ -19,7 +19,7 @@ Built by `scripts/test_report.py` on 2026-11-30 from `tests.json` and the last r
 - `tests/test_synthesis_vendors.py::test_the_idt_login_and_screening_requests_have_the_shape_the_open_client_uses` (weak): The shape being checked is the one the open-source SBOL-utilities client is reported to use, not one read from IDT's documentation (behind a login) or seen on the live service: the first real call by someone with an IDT API account is the real test.
 - `core/src/primers.rs::tests::tm_and_tm_range_of_plain_and_degenerate_primers` (weak): (was tm_is_sane) 10 °C window only; exact values are checked in Python by tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython. The code comment in the test still points to tests/test_primers.py, which no longer exists.; (was tm_is_sane) Comment says 'more salt or more primer = higher Tm' but primer concentration is never varied; the self-complementary (symmetric) branch is untested.; (was tm_is_sane) Superseded by tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython (exact Biopython values, the same input checks, salt/Mg/dNTP/primer direction); it only remains as a fast Rust smoke test.; (was tm_range_of_a_plain_primer_is_its_tm_and_bad_letters_give_none) Duplicates the end of tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython (tm(degenerate) is None, tm_range(plain) == (tm, tm), tm_range('ACGTX') is None); the only extra is tm_range('A'), and tm_is_sane already checks tm('ACGTN') is None.; (was tm_range_is_exactly_the_lowest_and_highest_tm_of_the_expanded_oligos) For the two self-complementary primers only bracketing is checked, so an arbitrarily wide range would pass there.; (was tm_range_is_exactly_the_lowest_and_highest_tm_of_the_expanded_oligos) Overlaps tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython, which checks bracketing for 'AGCGGRTAACAATYTCACACNGGA' only; this Rust test is the stronger one (exact bounds, 4 primers).
 
-## Gaps and proposed tests (3 of 251 tests)
+## Gaps and proposed tests (3 of 252 tests)
 
 Tests that do not fully prove what they claim: what a bug could slip past, and a test that would catch it.
 
@@ -67,7 +67,7 @@ Tests that do not fully prove what they claim: what a bug could slip past, and a
 | `test_search_command_finds_dna_on_both_strands_and_names` | An agent could say a sequence is absent when it is on the other strand, or give a position that is off by one. | hand-computed | strong | sound |  |
 | `test_every_command_has_a_recipe_example_and_a_test_that_compares_it_with_the_window` | A command could be added with no recipe for agents, an example that never runs, or no test that holds it to the window's function. | property/invariant | adequate | sound | Checks that a test exists by name, not that it compares the command with the window: that is for the review of each test. |
 | `test_align_command_finds_pieces_and_structural_changes_like_local_align` | An agent could report a read as matching where it does not, or miss that a query has a deletion or is inverted. | hand-computed | strong | sound | The second piece may start a base or two early (bases next to a junction can match by chance): the test allows 28 to 30. |
-| `test_msa_command_aligns_the_files_and_never_overwrites` | An agent could report a wrong identity between two variants, or overwrite an alignment file. | hand-computed | strong | sound | Only one deletion is tested: large rearrangements are beyond the built-in aligner (the recipe says so). |
+| `test_msa_command_aligns_the_files_and_never_overwrites` | An agent could report a wrong identity between two variants, or overwrite an alignment file. | hand-computed | strong | sound | Only one deletion is tested here; rearrangements are covered by the module tests (test_multiple_alignment_consensus_identity_and_parsing, msa.rs). |
 | `test_codon_batch_recodes_in_place_keeping_the_protein` | An agent could write a recoded plasmid whose protein changed, whose reverse-strand gene was written the wrong way round, or whose bases differ from what the Recode window gives. | hand-computed | strong | sound | The usage table is an approximate E. coli table in the examples: the test checks the logic against the table given, not that the table is accurate. |
 | `test_export_command_writes_the_formats_and_never_overwrites` | An agent could hand the user a file in the wrong format, or overwrite one. | independent implementation | adequate | sound | The expected text comes from the same exports functions: it proves the command adds nothing and loses nothing, not that the formats are right (see the export tests). |
 | `test_order_command_writes_the_supplier_file_or_nothing` | An agent could order a primer with a typo, or write half an order. | hand-computed | strong | sound |  |
@@ -299,7 +299,7 @@ Tests that do not fully prove what they claim: what a bug could slip past, and a
 | Test | Why it matters | Checked against | Strength | Proves its claim | Review notes |
 |---|---|---|---|---|---|
 | `test_repeats_are_found_where_planted_and_not_in_random_dna` | Without it, the repeat finder could miss planted direct, inverted or tandem repeats, flood random DNA with chance hits, or hang on long low-complexity input. | hand-computed | adequate | sound | Positions are checked within 2 bases and lengths within a range, so small off-by-one errors pass.<br>pair_dots is checked only for being non-empty.<br>In the two-sequence check `near` uses zip without a length check. |
-| `test_multiple_alignment_consensus_identity_and_parsing` | Without it, the built-in multiple aligner could lose bases, misplace a gap, or give wrong consensus, identity and column/position mapping in the alignment view. | hand-computed | adequate | sound | identity(1) for sub120 (row 2) is not checked.<br>Parsing accepts rows of different widths (5 and 6) without comment; the test does not say whether that should be refused. |
+| `test_multiple_alignment_consensus_identity_and_parsing` | Without it, the built-in multiple aligner could lose bases, misplace a gap, miss a moved, inverted or unmatched stretch, or give wrong consensus, identity and column/position mapping in the alignment view. | hand-computed | adequate | sound | identity(1) for sub120 (row 2) is not checked.<br>Parsing accepts rows of different widths (5 and 6) without comment; the test does not say whether that should be refused.<br>Block ranges are checked through the Rust test (core/src/msa.rs::tests::every_kind_of_block_and_every_base_kept_once); here only kinds and a text prefix, since a chance match can shift a junction by 1-2 bases. |
 | `test_repeats_left_out_are_said_and_a_unit_repeated_twice_and_a_half_is_found` | A repeat that is dropped by every branch of the search, or a stretch skipped as a palindrome, could vanish without a word. | hand-computed | adequate | sound | Only one case of each; the cut of a repeat at 1,000 bp past the origin is not covered here. |
 
 ### `tests/test_roundtrip.py` (6 tests)
@@ -488,6 +488,12 @@ Tests that do not fully prove what they claim: what a bug could slip past, and a
 | `delete_rules` | Deleting bases could leave features shifted, wrongly trimmed, or not removed when fully deleted, especially multi-part complement features. | hand-computed | adequate | sound | No case for a deletion after the range (unchanged) or overlapping only the end. |
 | `spans_and_strand` | Feature locations could be flattened into wrong ranges or the wrong strand, which every drawing and export relies on. | hand-computed | adequate | sound | Between (zero-width site) handling is not tested. |
 | `clip_window_keeps_parts_in_reading_order` | Copying or rotating across the origin could scramble the order of a feature's parts, lose its strand, or keep parts outside the copied window. | hand-computed | strong | sound | Fuzzy-marker dropping on cut ends (locations.rs line 159) is not tested. |
+
+### `core/src/msa.rs` (1 test)
+
+| Test | Why it matters | Checked against | Strength | Proves its claim | Review notes |
+|---|---|---|---|---|---|
+| `every_kind_of_block_and_every_base_kept_once` | The Multiple alignment tab and `oDNA-cli msa` could drop or duplicate bases of a row, or call a moved, inverted, copied or foreign stretch something else, and the identities would look plausible. | hand-computed | strong | not checked | Ranges are checked to within 2 bases: where two pieces meet, a chance match of the next base can extend one of them (align.rs behaviour).<br>Also covers the align.rs change that keeps two neighbouring pieces sharing a few bases (the inverted and duplicate rows lose a piece without it). |
 
 ### `core/src/primers.rs` (7 tests)
 

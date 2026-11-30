@@ -97,7 +97,7 @@ HELP = {
         "Compare with a second sequence gives a pairwise alignment and a dot plot of the stretches they share (the same sequence twice finds its repeats).",
         "Folder aligns the query against every sequence file in a folder.",
         "The Multiple alignment tab lines up several sequences (records of this file, files you pick, or the open sequence plus the selection): conservation colours, a consensus row, identity to the reference. Click a column to go there.",
-        "The built-in aligner misses insertions or deletions longer than its band; for MAFFT or Clustal Omega use the Terminal.",
+        "The built-in aligner lays every sequence on the first one and finds moved, inverted and copied stretches at any distance (a strip under the row marks them); for MAFFT or Clustal Omega use the Terminal.",
     ],
     "Detect ORFs": [
         "Finds ATG-to-stop open reading frames on both strands, across the origin of a circle. After each stop only the longest is listed.",

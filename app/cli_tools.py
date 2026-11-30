@@ -236,14 +236,17 @@ def cmd_msa(args):
     names = msa.unique_names([d.name for d in docs])
     out = new_path(args.out) if args.out else None
     try:
-        aln = msa.align(names, [d.sequence(0, None) for d in docs])
+        aln = msa.align(names, [d.sequence(0, None) for d in docs], circular=[d.circular for d in docs])
     except ValueError as e:
         raise UserError(str(e))
     if out:
         out.write_text(msa.to_fasta(aln.names, aln.rows), encoding="utf-8")
-    return answer({"msa": {"aligner": {"value": f"built-in progressive aligner (up to {msa.MAX_BUILTIN} bp each)"}, "identity_against": {"value": names[0]}}},
-                  width=aln.width, consensus=aln.consensus(),
-                  sequences=[{"name": nm, "file": str(f), "length": d.length, "identity_to_first": round(aln.identity(i), 2), "aligned": row}
+    block = lambda b: {"kind": b.kind, "start": b.start + 1, "end": b.end, "strand": b.strand, "identity": round(100 * b.identity, 1),
+                       **({"reference_start": b.rstart + 1, "reference_end": b.rend} if b.rstart >= 0 else {})}
+    return answer({"msa": {"aligner": {"value": f"built-in, anchored on the first sequence (up to {msa.MAX_BUILTIN} bp each)"}, "identity_against": {"value": names[0]}}},
+                  caps=aln.notes, width=aln.width, consensus=aln.consensus(),
+                  sequences=[{"name": nm, "file": str(f), "length": d.length, "circular": d.circular, "identity_to_first": round(aln.identity(i), 2),
+                              "blocks": [block(b) for b in aln.blocks[i]], "aligned": row}
                              for i, (nm, f, d, row) in enumerate(zip(aln.names, labels, docs, aln.rows))], **({"file": str(out)} if out else {}))
 
 

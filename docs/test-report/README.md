@@ -13,11 +13,11 @@ them well. **[AUDIT.md](AUDIT.md) lists every test on one page with why it matte
 - **Input / Expected output**: the concrete cases, in the order the test runs them. Many tests are *topical*: one test function holds several sections, each a row.
 - **Review notes**: what the reviewer found could be stronger. **Fixed by the audit**: what was changed.
 
-## Totals (251 tests: 168 Python, 83 Rust)
+## Totals (252 tests: 168 Python, 84 Rust)
 
-Last run: ✅ 251 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
+Last run: ✅ 252 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
 
-Review: 🟡 adequate: 93 · 🟢 strong: 154 · 🔴 weak: 4
+Review: 🟡 adequate: 93 · 🟢 strong: 155 · 🔴 weak: 4
 
 ## Test files
 
@@ -66,6 +66,7 @@ Review: 🟡 adequate: 93 · 🟢 strong: 154 · 🔴 weak: 4
 | [`core/src/embl.rs`](core_src_embl.md) | 1 | 1 | 0 | 0 | 0 | 🟡 adequate 1 |
 | [`core/src/fasta.rs`](core_src_fasta.md) | 5 | 5 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 3 |
 | [`core/src/locations.rs`](core_src_locations.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 1 |
+| [`core/src/msa.rs`](core_src_msa.md) | 1 | 1 | 0 | 0 | 0 | 🟢 strong 1 |
 | [`core/src/primers.rs`](core_src_primers.md) | 7 | 7 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 5 · 🔴 weak 1 |
 | [`core/src/salis.rs`](core_src_salis.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |
 | [`core/src/search.rs`](core_src_search.md) | 9 | 9 | 0 | 0 | 0 | 🟡 adequate 3 · 🟢 strong 6 |

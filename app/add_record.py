@@ -21,8 +21,9 @@ from reference import is_fasta_file
 from uikit import plural, right_aligned
 
 
-def files_records(paths):
-    """[(name, bases)] of every record of the files; a name two files share is told apart by the file ("name (stem)")."""
+def files_records(paths, topology=False):
+    """[(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart
+    by the file ("name (stem)")."""
     out, taken = [], set()
     for path in paths:
         for rec in source_records(path):
@@ -30,7 +31,8 @@ def files_records(paths):
             while name in taken:
                 name = f"{rec.name} ({Path(path).stem})"
             taken.add(name)
-            out.append((name, rec.load().sequence()))
+            doc = rec.load()
+            out.append((name, doc.sequence(), doc.circular) if topology else (name, doc.sequence()))
     return out
 
 
@@ -38,13 +40,15 @@ def open_name(editor):
     return editor.fasta_record or editor.doc.name or "open sequence"
 
 
-def document_records(editor):
-    """[(name, bases)] of every record of the open document's file, the open one as it is on screen (edits not saved
-    yet); just the open sequence while it has no file."""
-    name = open_name(editor)
+def document_records(editor, topology=False):
+    """[(name, bases)] of every record of the open document's file ([(name, bases, circular)] with `topology`), the open one as it
+    is on screen (edits not saved yet); just the open sequence while it has no file."""
+    name, ed = open_name(editor), editor.doc
     if not editor.path or not Path(editor.path).exists():
-        return [(name, editor.doc.sequence())]
-    return [(n, editor.doc.sequence() if n == name else s) for n, s in files_records([editor.path])]
+        recs = [(name, ed.sequence(), ed.circular)]
+    else:
+        recs = [(n, ed.sequence(), ed.circular) if n == name else (n, s, c) for n, s, c in files_records([editor.path], True)]
+    return recs if topology else [r[:2] for r in recs]
 
 
 def source_records(path):

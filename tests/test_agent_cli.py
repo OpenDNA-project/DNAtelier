@@ -488,6 +488,7 @@ def test_msa_command_aligns_the_files_and_never_overwrites(tmp_path, capsys):
     assert ra.replace("-", "") == a and rb.replace("-", "") == b and rb.count("-") == 10 and res["width"] == 200
     assert [s["file"] for s in res["sequences"]] == [str(tmp_path / "a.gb"), str(tmp_path / "b.gb")]
     assert [s["identity_to_first"] for s in res["sequences"]] == [100.0, 95.0]    # 190 identical columns of the 200 where either has a base
+    assert res["sequences"][0]["blocks"] == [] and [(b["kind"], b["start"], b["end"], b["reference_start"], b["reference_end"]) for b in res["sequences"][1]["blocks"]] == [("in place", 1, 190, 1, 200)]
     assert msa.parse_aligned_fasta(out.read_text())[1] == [ra, rb]
     code, text, err = run(capsys, "msa", tmp_path / "a.gb", tmp_path / "b.gb", "--out", out)
     assert code == 1 and "already exists" in err

@@ -13,6 +13,7 @@ pub mod document;
 pub mod embl;
 pub mod fasta;
 pub mod locations;
+pub mod msa;
 pub mod primers;
 pub mod salis;
 pub mod search;
@@ -1077,6 +1078,36 @@ fn salis_hairpin_gc(py: Python<'_>, seq: &str) -> (f64, Option<(usize, usize)>) 
     py.allow_threads(|| salis::hairpin_rule_best(seq.as_bytes()))
 }
 
+/// One block of a row of `msa`: (kind, start, end, reference start, reference end, strand, identity); positions
+/// 0-based in the sequence as given (end < start: through the origin), reference positions -1 for "unmatched".
+type BlockTuple = (String, usize, usize, i64, i64, i8, f32);
+
+/// `msa(seqs, circular, reference=0)`: (rows, positions, block_of, blocks, notes), the alignment of `seqs` anchored on
+/// `seqs[reference]`: per row its aligned text, per column (packed i32 bytes) the 0-based position of its base (-1: gap) and its block
+/// (-1: none), the row's blocks and its notes. See msa.rs.
+#[pyfunction]
+#[pyo3(name = "msa")]
+#[pyo3(signature = (seqs, circular, reference=0))]
+#[allow(clippy::type_complexity)]
+fn multiple_alignment(py: Python<'_>, seqs: Vec<String>, circular: Vec<bool>, reference: usize)
+    -> PyResult<(Vec<String>, Vec<Bound<'_, pyo3::types::PyBytes>>, Vec<Bound<'_, pyo3::types::PyBytes>>, Vec<Vec<BlockTuple>>, Vec<Vec<String>>)> {
+    if seqs.len() != circular.len() || reference >= seqs.len() {
+        return Err(pyo3::exceptions::PyValueError::new_err("one circular flag per sequence, and a reference among them"));
+    }
+    let a = py.allow_threads(|| {
+        let input: Vec<(&[u8], bool)> = seqs.iter().map(|s| s.as_bytes()).zip(circular.iter().copied()).collect();
+        msa::msa(&input, reference)
+    });
+    let blocks = a.blocks.into_iter()
+        .map(|r| r.into_iter().map(|b| (b.kind.to_string(), b.qstart, b.qend, b.rstart.map_or(-1, |x| x as i64), b.rend.map_or(-1, |x| x as i64),
+                                         if b.forward { 1 } else { -1 }, b.identity)).collect())
+        .collect();
+    let rows = a.rows.into_iter().map(|r| String::from_utf8_lossy(&r).into_owned()).collect();
+    // Packed native i32 (Python: array("i").frombytes): a list of ints would cost about 30 bytes per column.
+    let pack = |v: Vec<Vec<i32>>| v.iter().map(|r| pyo3::types::PyBytes::new(py, &r.iter().flat_map(|x| x.to_ne_bytes()).collect::<Vec<u8>>())).collect();
+    Ok((rows, pack(a.positions), pack(a.block_of), blocks, a.notes))
+}
+
 /// The module itself: `import opendna_core`. The function name must match the module name.
 #[pymodule]
 fn opendna_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
@@ -1087,6 +1118,7 @@ fn opendna_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(tm_range, m)?)?;
     m.add_function(wrap_pyfunction!(site_tm, m)?)?;
     m.add_function(wrap_pyfunction!(quick_align, m)?)?;
+    m.add_function(wrap_pyfunction!(multiple_alignment, m)?)?;
     m.add_function(wrap_pyfunction!(find_primers, m)?)?;
     m.add_function(wrap_pyfunction!(find_parts, m)?)?;
     m.add_function(wrap_pyfunction!(find_guide_sites, m)?)?;

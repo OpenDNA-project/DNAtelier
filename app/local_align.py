@@ -379,7 +379,9 @@ class LocalAlignDialog(ToolDialog):
         self.canvas.set_alignment(alignment)
         self.pair.show_pair(a, b)
         self.tabs.setCurrentWidget(self.canvas)
-        button_style.set_status(self.status, f"A {len(a):,} bp, B {len(b):,} bp: {alignment.identity(1):.1f} % identity over {alignment.width:,} columns")
+        blocks = "; ".join(msa.describe(b) for b in alignment.blocks[1] if b.kind != "in place")
+        button_style.set_status(self.status, f"A {len(a):,} bp, B {len(b):,} bp: {alignment.identity(1):.1f} % identity over {alignment.width:,} columns"
+                                + "".join(f". {t}" for t in [blocks, *alignment.notes] if t))
 
     def run(self):
         if self.paired.isChecked():

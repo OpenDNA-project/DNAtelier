@@ -501,13 +501,16 @@ fn pieces_of_cluster(text: &[u8], query: &[u8], lo: i64, hi: i64, min_score: i32
 }
 
 /// True when `a` and `b` are the same piece found twice: they overlap on the template (a circular
-/// template: also one lap before or after) AND on the query. Overlapping on the template only is
-/// kept: it is a duplicated piece of the query (both copies align to the same place). Overlapping
-/// on the query only is kept too: one stretch of the query matching two places of the template
-/// (a repeat).
+/// template: also one lap before or after) AND on the query, each by more than half the shorter piece.
+/// Overlapping on the template only is kept: it is a duplicated piece of the query (both copies align
+/// to the same place). Overlapping on the query only is kept too: one stretch of the query matching two
+/// places of the template (a repeat). So are two neighbouring pieces that share a few bases where they
+/// meet (a chance match extends one of them into the other).
 fn redundant(a: &Hit, b: &Hit, n: usize) -> bool {
-    let on_query = a.qstart < b.qend && b.qstart < a.qend;
-    on_query && [0, n as i64, -(n as i64)].iter().any(|&s| (a.start as i64) < b.end as i64 + s && (b.start as i64 + s) < a.end as i64)
+    let most = |a0: i64, a1: i64, b0: i64, b1: i64| 2 * (a1.min(b1) - a0.max(b0)) > (a1 - a0).min(b1 - b0);
+    let i = |x: usize| x as i64;
+    most(i(a.qstart), i(a.qend), i(b.qstart), i(b.qend))
+        && [0, i(n), -i(n)].iter().any(|&s| most(i(a.start), i(a.end), i(b.start) + s, i(b.end) + s))
 }
 
 /// The best `max_hits` local alignments of `query` on `template` (either strand), best first.

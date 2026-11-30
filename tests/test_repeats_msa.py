@@ -132,6 +132,33 @@ def test_multiple_alignment_consensus_identity_and_parsing():
     # --- aligned FASTA ---
     names, rows = msa.parse_aligned_fasta(">a\nAC-\nGT\n>b desc\nACTG\nT-\n")
     assert names == ["a", "b desc"] and rows == ["AC-GT", "ACTGT-"]
+    # --- rearrangements at any distance: each row laid out on the reference, its blocks named, every base clickable ---
+    x, mid, y, foreign = dna(400), dna(100), dna(400), dna(60)
+    ref = x + mid + y
+    names = ["ref", "moved", "inverted", "circle", "insert", "unrelated"]
+    a = msa.align(names, [ref, x + y + mid, x + rc(mid) + y, ref[300:] + ref[:300], x + foreign + mid + y, dna(300)],
+                  circular=[False, False, False, True, False, False])
+    kinds_of = lambda r: [b.kind for b in sorted(a.blocks[r], key=lambda b: b.start)]
+    assert kinds_of(1) == ["in place", "in place", "moved"] and kinds_of(2) == ["in place", "inverted", "in place"]
+    assert kinds_of(3) == ["in place"] and kinds_of(4) == ["in place", "unmatched", "in place"] and kinds_of(5) == []
+    # every base sits under the base it matches: identity stays ~100 % (only the bases where two pieces meet by chance stand apart)
+    assert a.identity(3) == 100.0 and a.identity(1) > 99 and a.identity(2) > 99
+    col = a.column_of(1, 850)                     # a base of the moved block sits under the reference base it matches
+    assert a.position(1, col) == 850 and a.block(1, col).kind == "moved" and a.rows[0][col] == a.rows[1][col] == (x + y + mid)[850]
+    assert a.block(0, col) is None and msa.describe(a.block(1, col)).startswith("moved 80") and " = reference 40" in msa.describe(a.block(1, col))
+    col = a.column_of(2, 450)                     # the inverted block reads backwards, as the reference's own strand
+    assert a.position(2, col) == 450 and a.position(2, col + 1) == 449 and a.rows[2][col] == a.rows[0][col]
+    assert any(n.startswith("circle: circular: read from its base 601") for n in a.notes)
+    assert any(n.startswith("unrelated: matches nothing") for n in a.notes) and set(a.rows[5]) == {"-"}
+    # the synteny plot's geometry: the anchor cut where blocks start or end (ends a base or two apart are one cut), each block
+    # cut into pieces inside one segment and one lap of each origin; an inverted piece's start lines up with the segment's end
+    cuts = a.cuts()
+    assert len(cuts) == 4 and cuts[0] == 0 and cuts[-1] == 900 and abs(cuts[1] - 400) <= 2 and abs(cuts[2] - 500) <= 2
+    B, cut = msa.Block, [0, 400, 500, 900]
+    assert msa.pieces(B("in place", 600, 600, 0, 900, 1, 1.0), 900, 900, cut) == [(600, 900, 0, 300, 0), (0, 100, 300, 400, 0),
+                                                                                    (100, 200, 400, 500, 1), (200, 600, 500, 900, 2)]
+    assert msa.pieces(B("inverted", 400, 500, 350, 550, -1, 1.0), 900, 900, cut) == [(475, 500, 350, 400, 0), (425, 475, 400, 500, 1),
+                                                                                       (400, 425, 500, 550, 2)]
     # --- refusals ---
     with pytest.raises(ValueError):
         msa.align(["a"], ["ACGT"])

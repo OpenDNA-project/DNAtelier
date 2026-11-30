@@ -5,6 +5,17 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Features**
+- Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
+
+**Bugfixes**
+- The multiple alignment no longer gives a low, wrong identity without warning when a stretch is shifted far or two circular files start at different bases.
+- Quick Align no longer leaves out a piece of the query that shares a few bases with the piece next to it.
+
+**UI/UX**
+- The Multiple alignment tab has a synteny plot above the alignment: each sequence's blocks in the colour of the stretch of the first sequence they match, and hovering a block draws lines that follow its stretch row by row from the first sequence down to it (they lean to a moved block and cross at an inverted one); a click on a block shows it in the alignment, and a legend under the alignment names the underline colours.
+
+
 ## 0.9.3 (2026-11-30)
 
 **Bugfixes**
