@@ -18,7 +18,6 @@ Core (Rust):
 - **Won't fix** (decided 2026-11-21): `core/src/bio.rs` does not report an ORF that runs off a linear end (only complete ORFs, stop included).
 
 App (Python):
-- `app/reference.py` `split_genbank`: a last record without `//` is never searched.
 - `app/msa.py`: no warning when the alignment touches the band edge, none for circular inputs with different origins.
 - `app/primer_design.py`: candidates are cut to 25 per side before the uniqueness check.
 - `app/assembly.py`: Type IIS sites near a linear end are dropped as "no site".

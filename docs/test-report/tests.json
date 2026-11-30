@@ -5225,6 +5225,10 @@
      "expected": "count 2, records [recA, recB], recA circular; whole hits only recB; searched 2; complete; sequences() names [recA, recB]"
     },
     {
+     "input": "the same file with the last \"//\" removed",
+     "expected": "whole hits only recB; searched 2"
+    },
+    {
      "input": "SpCas9 guide with copies (AGG, CGG PAM) on c2 and c3 of a 3-record FASTA",
      "expected": "genome count 2, genome_name '3 sequences'; verdict 'bad'"
     },

@@ -133,6 +133,9 @@ def test_off_target_search_covers_every_record(genome, tmp_path, monkeypatch):
     r = ref.search(PRIMER, PRIMER, 0, 12)
     assert [h[0] for h in r.whole] == ["recB"] and r.searched == 2 and r.complete
     assert [n for n, _, _ in ref.sequences()] == ["recA", "recB"]
+    both.write_text(both.read_text().rstrip().removesuffix("//") + "\n")   # the last record has lost its "//"
+    r = Reference(both).search(PRIMER, PRIMER, 0, 12)
+    assert [h[0] for h in r.whole] == ["recB"] and r.searched == 2, "a last record without // is still searched"
 
     # --- the guide finder counts the sites of every record
     guide = "GACTCGTACGTAGCATCGAT"

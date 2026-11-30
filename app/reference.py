@@ -12,6 +12,7 @@ one-record files, again one at a time. Circular or linear: a GenBank / .dna reco
 is read with the first bases after it, so a site across the origin is found.
 """
 
+import itertools
 import tempfile
 import time
 from pathlib import Path
@@ -53,9 +54,12 @@ def split_genbank(path, folder):
     """Yield (name, Path of a temporary one-record file) for each record of a multi-record GenBank file, one at a time."""
     chunk, n = [], 0
     with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
+        for line in itertools.chain(fh, ["//\n"]):   # the extra "//" closes a last record that has none
             chunk.append(line)
             if line.startswith("//"):
+                if not any(text.strip() for text in chunk[:-1]):   # blank lines after the last record
+                    chunk = []
+                    continue
                 n += 1
                 part = Path(folder) / f"record{n}.gb"
                 part.write_text("".join(chunk), encoding="utf-8")
