@@ -86,6 +86,22 @@ opens a demo file and checks that it stays alive (`-NoSmoke` skips that). It als
 more pictures to redo only those (`editor`, `map`, `gibson`, `primers`, `cas9`, `align`, `tracks`). The `tracks` picture maps
 simulated reads, so it needs bwa and samtools the way *Tools > Map Reads* does. Redo the pictures when you change the interface.
 
+### The Python API
+
+The compiled core can be used on its own (positions are 0-based, end-exclusive; `.dna` files are read-only):
+
+```python
+from opendna_core import Document
+doc = Document("demo/pFG051_Chlor.dna")   # or .gb; the format is detected from the content
+doc.features_in(100, 500); doc.primers()
+doc.insert(120, "GATTACA"); doc.delete(10, 20); doc.undo(); doc.redo()
+i = doc.set_feature(None, "misc_feature", "complement(10..30)", [("label", "site")])  # None = new
+doc.delete_feature(i); doc.reverse_complement()
+doc.binding_sites("gaattcAGCGGATAACAATTTCACACAGGA", 1)  # [(start, end, strand, mismatches)]
+from opendna_core import tm; tm("AGCGGATAACAATTTCACACAGGA", na_mm=50, mg_mm=1.5)
+doc.save_genbank("pFG051_edited.gb")
+```
+
 ### Run the tests
 
 You need Rust, the Visual Studio C++ Build Tools and a virtual environment (see above).

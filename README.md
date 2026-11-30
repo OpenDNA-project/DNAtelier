@@ -132,7 +132,6 @@ check, and it tells you before it does. [PRIVACY.md](PRIVACY.md) lists exactly w
 |---|---|
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | Hands-on walk-through: edit, annotate, design primers, assemble |
 | [docs/guide/openDNA-guide.md](docs/guide/openDNA-guide.md) | The user guide: every window and tool, chapter by chapter, with pictures |
-| [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every feature, the Python API, the primer database, read mapping |
 | [PRIVACY.md](PRIVACY.md) | What is sent over the network, what is stored where, how to delete it |
 | [SECURITY.md](SECURITY.md) | Reporting a vulnerability; the unsigned exe and how to verify it |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Bugs, feature requests, running from source, building, the tests |
