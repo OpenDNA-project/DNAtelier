@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+import button_style
 from user_error import UserError
 
 TOOLS = {}  # tool name -> [Param], in declaration order
@@ -248,7 +249,7 @@ class SettingsDialog(QDialog):
                 self.pages[page] = [t for t in TOOLS if PAGE_OF.get(t, t) == page]
                 self.tabs.add_page(heading, page, self._page(page), LABELS.get(page, page))
         self.tabs.show_page(PAGE_OF.get(tool, tool)) or self.tabs.show_page(next(iter(self.tabs.items)))
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -268,7 +269,7 @@ class SettingsDialog(QDialog):
             see = SEE_ALSO[page]
             row = QHBoxLayout()
             row.addWidget(QLabel(f"This one uses the settings of {LABELS.get(see, see)}."))
-            row.addWidget(QPushButton(f"Open {LABELS.get(see, see)}", clicked=lambda _=False, n=see: self.tabs.show_page(n)))
+            row.addWidget(QPushButton(button_style.title_case(f"Open {LABELS.get(see, see)}"), clicked=lambda _=False, n=see: self.tabs.show_page(n)))
             row.addStretch()
             column.addLayout(row)
         if page in CUSTOM:
@@ -406,7 +407,7 @@ class _PathBox(QWidget):
         row.addWidget(QPushButton("Browse…", clicked=lambda: self._browse(file_filter)))
 
     def _browse(self, file_filter):
-        path, _ = QFileDialog.getOpenFileName(self, "Choose a file", self.line.text(), file_filter)
+        path, _ = QFileDialog.getOpenFileName(self, "Choose a File", self.line.text(), file_filter)
         if path:
             self.line.setText(path)
 

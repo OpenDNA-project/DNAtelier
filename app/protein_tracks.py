@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
     QCheckBox, QGridLayout, QLabel, QScrollArea, QSizePolicy, QTextEdit, QToolTip, QVBoxLayout, QWidget,
 )
 
+import button_style
 import structure
 import theme
 from primer_db import window_state
@@ -400,10 +401,8 @@ class TrackLegend(QScrollArea):
         """The tracks of the 3D model can be switched on only when there is one (and Confidence only for a prediction)."""
         for name, b in self.buttons.items():
             if TRACKS[name][2]:
-                usable = has_model and (plddt or name != "Confidence")
-                b.setEnabled(usable)
-                why = "Get a 3D structure first (3D structure…)." if not has_model else "An experimental structure has no pLDDT."
-                b.setToolTip(TRACKS[name][1] if usable else f"{TRACKS[name][1]}. {why}")
+                why = "Get a 3D structure first (3D Structure…)." if not has_model else "An experimental structure has no pLDDT."
+                button_style.set_ready(b, has_model and (plddt or name != "Confidence"), f"{TRACKS[name][1]}. {why}")
         self._grey()
 
     def _grey(self):

@@ -2,15 +2,15 @@
 
 [← unit-test report](README.md)
 
-Built by `scripts/test_report.py` on 2026-11-27 from `tests.json` and the last run. Every test of the project is listed below, Python (`tests/`) and Rust (`core/src`), with what would break unnoticed without it, what its expected answer is checked against, its strength and the reviewer's notes. The Python suite holds no UI tests: windows, dialogs and drawing are checked by hand before a release.
+Built by `scripts/test_report.py` on 2026-11-30 from `tests.json` and the last run. Every test of the project is listed below, Python (`tests/`) and Rust (`core/src`), with what would break unnoticed without it, what its expected answer is checked against, its strength and the reviewer's notes. The Python suite holds no UI tests: windows, dialogs and drawing are checked by hand before a release.
 
 ## Totals
 
 | Suite | Tests | Passed | Failed / not run | Strong | Adequate | Weak | Not reviewed | With review notes |
 |---|---|---|---|---|---|---|---|---|
-| Python | 167 | 167 | 0 | 105 | 59 | 3 | 0 | 131 |
+| Python | 168 | 168 | 0 | 105 | 60 | 3 | 0 | 132 |
 | Rust | 83 | 83 | 0 | 49 | 33 | 1 | 0 | 57 |
-| **All** | 250 | 250 | 0 | 154 | 92 | 4 | 0 | 188 |
+| **All** | 251 | 251 | 0 | 154 | 93 | 4 | 0 | 189 |
 
 ## Weak or unreviewed tests
 
@@ -19,7 +19,7 @@ Built by `scripts/test_report.py` on 2026-11-27 from `tests.json` and the last r
 - `tests/test_synthesis_vendors.py::test_the_idt_login_and_screening_requests_have_the_shape_the_open_client_uses` (weak): The shape being checked is the one the open-source SBOL-utilities client is reported to use, not one read from IDT's documentation (behind a login) or seen on the live service: the first real call by someone with an IDT API account is the real test.
 - `core/src/primers.rs::tests::tm_and_tm_range_of_plain_and_degenerate_primers` (weak): (was tm_is_sane) 10 °C window only; exact values are checked in Python by tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython. The code comment in the test still points to tests/test_primers.py, which no longer exists.; (was tm_is_sane) Comment says 'more salt or more primer = higher Tm' but primer concentration is never varied; the self-complementary (symmetric) branch is untested.; (was tm_is_sane) Superseded by tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython (exact Biopython values, the same input checks, salt/Mg/dNTP/primer direction); it only remains as a fast Rust smoke test.; (was tm_range_of_a_plain_primer_is_its_tm_and_bad_letters_give_none) Duplicates the end of tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython (tm(degenerate) is None, tm_range(plain) == (tm, tm), tm_range('ACGTX') is None); the only extra is tm_range('A'), and tm_is_sane already checks tm('ACGTN') is None.; (was tm_range_is_exactly_the_lowest_and_highest_tm_of_the_expanded_oligos) For the two self-complementary primers only bracketing is checked, so an arbitrarily wide range would pass there.; (was tm_range_is_exactly_the_lowest_and_highest_tm_of_the_expanded_oligos) Overlaps tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython, which checks bracketing for 'AGCGGRTAACAATYTCACACNGGA' only; this Rust test is the stronger one (exact bounds, 4 primers).
 
-## Gaps and proposed tests (3 of 250 tests)
+## Gaps and proposed tests (3 of 251 tests)
 
 Tests that do not fully prove what they claim: what a bug could slip past, and a test that would catch it.
 
@@ -272,13 +272,14 @@ Tests that do not fully prove what they claim: what a bug could slip past, and a
 | `test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle` | Without it, designing primers for a target at or across a plasmid's origin could return nothing, or primers whose bases are not actually on the template or whose product does not contain the target. | property/invariant | adequate | sound | Only checks that pairs exist and are self-consistent; nothing here checks that the chosen primers are good ones (Tm, specificity), so a designer returning poor pairs would pass. |
 | `test_the_files_written_for_ordering` | Without it, the plate file sent to a synthesis company could put oligos in the wrong wells, overflow past well 96, drop the scale or purification, or corrupt names and sequences - a real-money error. | hand-computed | strong | sound |  |
 
-### `tests/test_project.py` (3 tests)
+### `tests/test_project.py` (4 tests)
 
 | Test | Why it matters | Checked against | Strength | Proves its claim | Review notes |
 |---|---|---|---|---|---|
 | `test_release_metadata_and_exe_recipe_are_consistent` | Without it, a release could ship with mismatched version numbers (breaking the updater) or a Windows exe missing data files the app needs (parts library, tool settings, 3D viewer), which only shows up for users of the frozen build; or a missing or malformed changelog would reach the start page and the release description. | property/invariant | adequate | sound | Not a test of DNA editing; it is a release-hygiene check. Relevant for packaging but could be marked as such.<br>The bundling check is text matching on the spec ('"name"' appears anywhere), so a name mentioned but not actually bundled would pass.<br>Only catches data files reached through the exact with_name("...") pattern.<br>The changelog check is about shape only: it cannot know that a line is true or that a user-visible change was written down. |
 | `test_old_data_folder_is_copied_once` | Without it, users upgrading from the program's old name could lose their primers and settings, or a later start could overwrite their new data with the old copy. | hand-computed | adequate | sound | Lives in test_project.py (release metadata) though it is about primer_db's data migration.<br>The copy-error path (half copy returns False) is not tested. |
 | `test_welcome_slots_hold_four_and_expire` | Without it, the naming vote on the welcome page could ship with a broken link, a missing picture or a fifth slot silently dropped, or stay up after its end date; or the page could open at every start (or never) instead of once a day. | hand-computed | adequate | sound | Does not check the card drawing or the click on the picture (no widget tests); the page was only rendered once offscreen by hand.<br>Does not detect a placeholder form link (FORM_ID) left in sponsors.json. |
+| `test_buttons_have_readable_roles_and_title_case_labels` | Without it, a blue or red button could get letters too faint to read, a status line could drift from the app's one style, and new buttons, menu items or window titles could drift back to mixed-case labels. | hand-computed | adequate | not checked | A label built in an f-string, held in a name, or set with setText() is not seen.<br>Does not check where the buttons sit or set_ready's tooltips (no widget tests); the layouts were checked on the guide screenshots. |
 
 ### `tests/test_protein.py` (1 test)
 

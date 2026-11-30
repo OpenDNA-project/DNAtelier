@@ -142,3 +142,59 @@ def test_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):
     assert not sponsors.due()
     sponsors.settings().setValue("sponsors/every_start", True)
     assert sponsors.due()
+
+
+def test_buttons_have_readable_roles_and_title_case_labels():
+    """Every colour role of a button (button_style.py) has its four colours in both themes, its letters at 4.5 to 1 or better on
+    each fill; a status line has the one mark and colour of its level; and every label written in app/ (buttons, menus, window
+    and message titles) is in Title Case, as button_style.title_case writes it."""
+    from PySide6.QtGui import QColor
+    import button_style
+    import theme
+    from editor import contrast
+    assert button_style.title_case("save pair to primer database…") == "Save Pair to Primer Database…"
+    assert button_style.title_case("use for off-target checks") == "Use for Off-target Checks"
+    assert button_style.title_case("Install pLannotate…") == "Install pLannotate…"   # a word with an inner capital is kept
+    assert button_style.title_case("+ file") == "+ File" and button_style.title_case("Of the") == "Of the"
+    assert button_style.title_case("move up") == "Move Up" and button_style.title_case("save as…") == "Save as…" and button_style.title_case("check with IDT") == "Check with IDT"
+    assert button_style.title_case("export as GenBank (.gb)…") == "Export as GenBank (.gb)…"   # an extension is kept
+    assert button_style.title_case("update /translation now") == "Update /translation Now"   # so is a qualifier
+    assert button_style.title_case("open hub.txt for table2asn") == "Open hub.txt for table2asn"   # and a file or tool name
+    assert button_style.status_html("3 < 4") == "3 &lt; 4"   # no level: the text as it is, escaped
+    assert button_style.status_html("Every junction fits", "ok") == f"<span style='color:{theme.hex('status_ok')}'>✓ Every junction fits</span>"
+    assert button_style.status_html("No product", "bad").startswith(f"<span style='color:{theme.hex('status_bad')}'>✗ ")
+    for role in theme.BUTTON_ROLES:
+        for dark in (0, 1):
+            text = QColor(theme.ROLES[f"{role}_text"][dark])
+            for step in ("", "_hover", "_pressed"):
+                assert contrast(text, QColor(theme.ROLES[role + step][dark])) >= 4.5, (role + step, dark)
+    wrong = [(path.name, text) for path in sorted((ROOT / "app").glob("*.py")) for text in _labels(path.read_text(encoding="utf-8"))
+             if text.replace("&", "") != button_style.title_case(text.replace("&", ""))]
+    assert not wrong, wrong
+
+
+LABEL_CALLS = {"QPushButton", "addButton", "addAction", "QAction", "addMenu", "setWindowTitle"}   # their first text is a label
+TITLED = {"QMessageBox", "QInputDialog", "QFileDialog"}   # QMessageBox.warning(parent, "Title", ...): the second argument
+
+
+def _labels(source):
+    """Every label written in `source`: the text of buttons, menus and window titles, main.py's action(menu, "Label", ...), and the
+    title of message and file dialogs; both branches of `a if c else b`. An f-string or a name is not seen."""
+    import ast
+
+    def texts(node):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return [node.value]
+        if isinstance(node, ast.IfExp):
+            return texts(node.body) + texts(node.orelse)
+        return []
+
+    found = []
+    for call in (n for n in ast.walk(ast.parse(source)) if isinstance(n, ast.Call)):
+        f, args = call.func, call.args
+        name = f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else ""
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id in TITLED or name == "action":
+            found += texts(args[1]) if len(args) > 1 else []
+        elif name in LABEL_CALLS and args:
+            found += texts(args[0]) or (texts(args[1]) if len(args) > 1 else [])   # addAction(icon, "Label")
+    return found

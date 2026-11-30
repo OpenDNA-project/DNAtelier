@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QGroupBox, QLabel, QScrollArea, QVBoxLayout, QWidget
 
+import button_style
 from uikit import plural
 
 ALL = "all"   # the types (or fields) of a project saved before the choice existed: everything, nothing asked
@@ -78,7 +79,7 @@ class TrackImportDialog(QDialog):
                 self.fields[key] = QCheckBox(f"{FIELDS[key]} ({count:,} of {total:,} lines)", checked=True)
                 inner.addWidget(self.fields[key])
             layout.addWidget(group)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, Qt.Horizontal)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, Qt.Horizontal))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)

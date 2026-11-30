@@ -10,6 +10,8 @@ from PySide6.QtWidgets import (
     QApplication, QHeaderView, QMessageBox, QProgressDialog, QPushButton, QStyle, QStyleOptionViewItem, QTableView, QTreeView,
 )
 
+import button_style
+
 # Words whose plural is not the word + "s".
 _IRREGULAR = {"copy": "copies", "match": "matches", "mismatch": "mismatches", "ORF": "ORFs", "is": "are", "was": "were",
               "this": "these", "it": "they", "has": "have", "entry": "entries", "library": "libraries", "sequence": "sequences",
@@ -73,9 +75,9 @@ class _Fitter(QObject):
     the user dragged by hand. A dragged width is remembered for the next session (per table, known by its column names);
     double-clicking a column's edge gives the column back to the fitting."""
 
-    def __init__(self, view, stretch, cap, min_stretch):
+    def __init__(self, view, stretch, cap, min_stretch, fill=False):
         super().__init__(view)
-        self.view, self.stretch, self.cap, self.min_stretch = view, stretch, cap, min_stretch
+        self.view, self.stretch, self.cap, self.min_stretch, self.fill = view, stretch, cap, min_stretch, fill
         self.by_hand = set()
         self.busy = False
         self.header.setStretchLastSection(False)   # (a tree's header stretches its last column by default: not a drag by the user)
@@ -220,17 +222,19 @@ class _Fitter(QObject):
             if stretch is not None and stretch not in self.by_hand:
                 room = v.viewport().width() - used
                 # the descriptive column takes the room left, up to what it holds (any rest stays empty at the right: no column
-                # is spread wider than its content), and never less than min_stretch (then the table scrolls sideways)
-                h.resizeSection(stretch, max(self.min_stretch, min(room, self.content_width(stretch))))
+                # is spread wider than its content) or all of it with `fill`, and never less than min_stretch (then the table
+                # scrolls sideways, so a narrow pane is not made wider)
+                h.resizeSection(stretch, max(self.min_stretch, room if self.fill else min(room, self.content_width(stretch))))
         finally:
             self.busy = False
 
 
-def fit_columns(view, stretch=None, cap=320, min_stretch=120, row_numbers=False):
+def fit_columns(view, stretch=None, cap=320, min_stretch=120, row_numbers=False, fill=False):
     """Columns as wide as what they hold (header included, at most `cap` px, longer text is elided by the view), the one
     descriptive column `stretch` (a name, a note, a source) taking the room left up to its own content, and no column spread
     wider than its content: what is left stays empty at the right, instead of a "Strand" column 800 px wide in a tab of its own.
-    A width the user drags is kept. Rows are as tall as the font needs; Qt's row numbers are hidden unless `row_numbers`."""
+    A width the user drags is kept. Rows are as tall as the font needs; Qt's row numbers are hidden unless `row_numbers`.
+    `fill`: the `stretch` column (the last one) takes all the room left, so no empty band stays at the right of a results table."""
     if isinstance(view, QTableView):
         rows = view.verticalHeader()
         rows.setDefaultSectionSize(view.fontMetrics().height() + 8)
@@ -240,7 +244,7 @@ def fit_columns(view, stretch=None, cap=320, min_stretch=120, row_numbers=False)
     view.setTextElideMode(Qt.ElideRight)
     fitter = getattr(view, "_fitter", None)
     if fitter is None:
-        fitter = view._fitter = _Fitter(view, stretch, cap, min_stretch)
+        fitter = view._fitter = _Fitter(view, stretch, cap, min_stretch, fill)
         # a model set later (setModel) is watched too
         set_model = view.setModel
 
@@ -250,7 +254,7 @@ def fit_columns(view, stretch=None, cap=320, min_stretch=120, row_numbers=False)
             _view._fitter.timer.start()
         view.setModel = setModel
     else:
-        fitter.stretch, fitter.cap, fitter.min_stretch = stretch, cap, min_stretch
+        fitter.stretch, fitter.cap, fitter.min_stretch, fitter.fill = stretch, cap, min_stretch, fill
     fitter.timer.start()
     return fitter
 
@@ -483,6 +487,9 @@ def ask(parent, title, text, choices, default=None, detail=""):
     if detail:
         box.setInformativeText(detail)
     buttons = {box.addButton(label, QMessageBox.AcceptRole): key for key, label in choices}
+    for b, k in buttons.items():
+        if k == default or len(choices) == 1:   # the action asked for, blue
+            button_style.primary(b)
     cancel = box.addButton(QMessageBox.Cancel)
     box.setEscapeButton(cancel)
     box.setDefaultButton(next((b for b, k in buttons.items() if k == default), cancel))

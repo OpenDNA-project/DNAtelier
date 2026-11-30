@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QPushButton, QRadioButton, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+import button_style
 import track_hub
 from uikit import ask, plural, run_busy
 from user_error import UserError
@@ -18,14 +19,14 @@ from user_error import UserError
 class HubDialog(QDialog):
     def __init__(self, parent, editor):
         super().__init__(parent)
-        self.setWindowTitle("Import a track hub")
+        self.setWindowTitle("Import a Track Hub")
         self.editor, self.hub, self.tracks = editor, None, []
         self.transfers, self.genome_transfer = [], None   # the copies of the files, once begun
         self.copied, self.genome_got = [], None   # what main.import_hub loads: [(track, path or None, error)], and copy_genome's answer
         self.source = QLineEdit(placeholderText="https://…/hub.txt, or a folder holding hub.txt", clearButtonEnabled=True)
         self.source.returnPressed.connect(self.read)
         folder_btn = QPushButton("Folder…", clicked=self._pick_folder)
-        read_btn = QPushButton("Read", clicked=self.read)
+        read_btn = button_style.primary(QPushButton("Read", clicked=self.read))
         row = QHBoxLayout()
         row.addWidget(self.source, 1)
         row.addWidget(folder_btn)
@@ -60,6 +61,7 @@ class HubDialog(QDialog):
         self.retry = self.buttons.addButton("Retry Failed", QDialogButtonBox.ActionRole)
         self.retry.clicked.connect(self._retry)
         self.retry.hide()
+        button_style.dialog(self.buttons)
         self.rows = QTreeWidget(headerHidden=False, rootIsDecorated=False)
         self.rows.setHeaderLabels(["File", "State", "", ""])
         self.rows.hide()
@@ -130,7 +132,7 @@ class HubDialog(QDialog):
         try:
             size = run_busy(self, "Looking up the genome…", lambda: track_hub.genome_size(source))
         except OSError as e:
-            QMessageBox.warning(self, "Import a track hub", f"The sequence of {genome} cannot be reached at\n{source}\n\n{e}")
+            QMessageBox.warning(self, "Import a Track Hub", f"The sequence of {genome} cannot be reached at\n{source}\n\n{e}")
             return False
         how_big = f"about {size / 1e6:,.0f} MB" if size else "of a size the server does not say"
         return ask(self, "Import a track hub", f"Import the genome {genome} with {plural(count, 'track')}?", [("go", "Import")],
@@ -180,13 +182,13 @@ class HubDialog(QDialog):
         super().accept()
 
     def _pick_folder(self):
-        folder = QFileDialog.getExistingDirectory(self, "Folder of a track hub (holding hub.txt)")
+        folder = QFileDialog.getExistingDirectory(self, "Folder of a Track Hub (Holding hub.txt)")
         if folder:
             self.source.setText(folder)
             self.read()
 
     def _pick_target(self):
-        folder = QFileDialog.getExistingDirectory(self, "Copy the hub's files to", self.folder.text())
+        folder = QFileDialog.getExistingDirectory(self, "Copy the Hub's Files to", self.folder.text())
         if folder:
             self.folder.setText(folder)
 

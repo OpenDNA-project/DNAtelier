@@ -5,13 +5,25 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.3 (2026-11-30)
+
 **Bugfixes**
+- The blue buttons that run a tool (Design, Align, Perform Assembly) are readable again on Windows 11, where their white letters were drawn on a white button.
 - Saving a primer pair designed in the PCR tab no longer fails with an error, and "Check for Updates" in the About window works again.
 - A multi-record GenBank reference genome whose last record has no closing "//" now has that record searched for off-target sites too.
 - The keyboard shortcuts list no longer mentions opening and closing the parts of a gene in the Features table, which does not exist.
 - The help of the Alignment view no longer says that the wheel zooms or that a click on a track name hides it: the wheel scrolls the tracks, Ctrl+wheel zooms, and a track is hidden with its eye in the Tracks panel.
 
 **UI/UX**
+- Buttons sit in the same place in every tool: the settings and the button that runs the tool along the top, the final action (Open Product, Add Selected...) at the right end of the bar under the results; both are blue, and buttons that delete or remove are red.
+- Every button, menu item and window title is in Title Case.
+- The tools that open from a view's picker (Spacer Finder, Local Align, Restriction Digest, Detect Common Features, Detect ORFs, Plasmid Checkup) are no longer in the Tools menu (Ctrl+Shift+B and Ctrl+Shift+A still open Local Align and Detect Common Features), Align Clipboard opens the Local Align view, and their own Settings... and Genome Options... buttons are gone (the cog of the view opens the same page).
+- A button that cannot be used yet says what is missing when you hover it, and the status line of every tool reads the same way (✓ green, ? amber, ✗ red).
+- Result tables (Spacer Finder, Detect ORFs, Detect Common Features) fill the width of their view.
+- The Synthesis login fields are no longer as wide as the window.
+- The empty bands under the Assembly buttons and above the Recode buttons are gone.
+- The tip at the bottom of the window is larger, and shortened with "…" instead of cut off.
+- The editable sequence of a tool is headed by its file name ("pBAD30 (editable)"), the hint moving to the heading's tooltip.
 - The "?" quick guide of every view is longer and follows the new guide, with a link to the view's section of it.
 
 ## 0.9.2 (2026-11-26)

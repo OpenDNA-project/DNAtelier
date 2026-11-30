@@ -13,9 +13,10 @@ there; dragging selects the columns' bases in the open sequence. Selecting in th
 from PySide6.QtCore import QRect, Qt, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QAbstractScrollArea, QComboBox, QFileDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget,
+    QAbstractScrollArea, QComboBox, QFileDialog, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget,
 )
 
+import button_style
 import msa
 from add_record import document_records, files_records, open_name
 from editor import mono_font
@@ -173,14 +174,9 @@ class MsaView(QWidget):
         self.canvas = MsaCanvas()
         self.canvas.clicked.connect(self._column_clicked)
         self.canvas.dragged.connect(self._columns_dragged)
-        top = QHBoxLayout()
-        top.addWidget(QLabel("Sequences"))
-        top.addWidget(self.source)
-        top.addWidget(QPushButton("Align", clicked=self.align_now,
-                                  toolTip="Built-in progressive aligner. For MAFFT or Clustal Omega: Tools > Terminal in a pane's picker, then Multiple alignment"))
-        top.addWidget(QLabel("Identity to"))
-        top.addWidget(self.reference)
-        top.addStretch()
+        align = QPushButton("Align", clicked=self.align_now,
+                            toolTip="Built-in progressive aligner. For MAFFT or Clustal Omega: Tools > Terminal in a pane's picker, then Multiple alignment")
+        top = button_style.run_row(QLabel("Sequences"), self.source, QLabel("Identity to"), self.reference, run=align)
         box = QVBoxLayout(self)
         box.addLayout(top)
         box.addWidget(self.canvas, 1)
@@ -200,7 +196,7 @@ class MsaView(QWidget):
                 out.append((f"selection {ed.start + 1}-{ed.end}", ed.selected_sequence()))
             return out
         if kind == SOURCES[1]:
-            paths, _ = QFileDialog.getOpenFileNames(self, "Sequence files to align", "", "Sequences (*.gb *.gbk *.gbff *.ape *.embl *.fa *.fasta *.fna *.dna);;All files (*)")
+            paths, _ = QFileDialog.getOpenFileNames(self, "Sequence Files to Align", "", "Sequences (*.gb *.gbk *.gbff *.ape *.embl *.fa *.fasta *.fna *.dna);;All files (*)")
             return None if not paths else files_records(paths)
         return document_records(ed)   # the open record as on screen, edits not saved yet included
 
@@ -222,7 +218,7 @@ class MsaView(QWidget):
         try:
             seqs = self.gather()
         except (OSError, ValueError) as e:
-            QMessageBox.warning(self, "Multiple alignment", str(e))
+            QMessageBox.warning(self, "Multiple Alignment", str(e))
             return
         if seqs is None:
             return
@@ -236,7 +232,7 @@ class MsaView(QWidget):
         try:
             alignment = run_busy(self, "Aligning…", lambda: msa.align(names, bases))
         except ValueError as e:
-            QMessageBox.warning(self, "Multiple alignment", str(e))
+            QMessageBox.warning(self, "Multiple Alignment", str(e))
             return
         self.sources = seqs
         self.set_alignment(alignment)
@@ -261,7 +257,7 @@ class MsaView(QWidget):
                   "Click a column to go to it in every sequence.")
 
     def _say(self, text):
-        self.status.setText(text)
+        button_style.set_status(self.status, text)
 
     # ---- column <-> position ---------------------------------------------------------------------------------------------------------
     def open_row(self):

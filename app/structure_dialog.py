@@ -14,9 +14,9 @@ from PySide6.QtWidgets import (
     QProgressBar, QPushButton, QVBoxLayout,
 )
 
+import button_style
 import structure
 from primer_db import window_state
-import theme
 import wip
 from data_table import DataTable
 
@@ -50,9 +50,11 @@ class StructureDialog(QDialog):
                                  placeholderText="e.g. colabfold_batch {fasta} outdir …  (must write {pdb})")
         self.notice = QLabel(wordWrap=True)
         self.status = QLabel(wordWrap=True)
-        self.get = QPushButton("Get structure", clicked=self.start, default=True)
-        self.open = QPushButton("Open 3D view in the browser", clicked=self.open_view, enabled=False)
-        self.save = QPushButton("Save PDB…", clicked=self.save_pdb, enabled=False)
+        self.get = QPushButton("Get Structure", clicked=self.start, default=True)
+        self.open = QPushButton("Open 3D View in the Browser", clicked=self.open_view)
+        self.save = QPushButton("Save PDB…", clicked=self.save_pdb)
+        for b in (self.open, self.save):
+            button_style.set_ready(b, False, "Get a structure first")
         # While a structure is being got: a busy bar (a prediction can take a minute, a local command up to an hour) and a
         # Cancel button that stops a local command and forgets the answer of a request.
         self.busy = QProgressBar(minimum=0, maximum=0, textVisible=False, visible=False)
@@ -68,7 +70,7 @@ class StructureDialog(QDialog):
         self.table.horizontalHeader().setSectionResizeMode(HIT_COLUMNS.index("Title"), QHeaderView.Stretch)
         self.table.itemSelectionChanged.connect(lambda: self.pick.setEnabled(bool(self.table.selectedItems()) and self.job is None))
         self.table.itemDoubleClicked.connect(lambda _: self.show_hit())
-        self.pick = QPushButton("Show this entry", clicked=self.show_hit, enabled=False, visible=False)
+        self.pick = QPushButton("Show This Entry", clicked=self.show_hit, enabled=False, visible=False)
         self.cancel_button = QPushButton("Cancel", clicked=self.cancel, visible=False)
         form = QFormLayout()
         title = QHBoxLayout()   # the protein, and the "WIP" tag while the protein interface is unfinished (wip.FEATURES)
@@ -79,20 +81,17 @@ class StructureDialog(QDialog):
         form.addRow("Source", self.source)
         form.addRow("Accession", self.accession)
         form.addRow("Local command", self.command)
-        row = QHBoxLayout()
-        for w in (self.get, self.open, self.save):
-            row.addWidget(w)
         working = QHBoxLayout()
         working.addWidget(self.busy, 1)
         working.addWidget(self.cancel_button)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
         layout.addWidget(self.notice)
-        layout.addLayout(row)
+        layout.addLayout(button_style.run_row(run=self.get))   # the run under the form it reads, at the right end
         layout.addLayout(working)
-        layout.addWidget(self.status)
         layout.addWidget(self.table, 1)
         layout.addWidget(self.pick, 0, Qt.AlignRight)
+        layout.addLayout(button_style.action_bar(self.status, self.save, final=self.open))
         self.source.currentTextChanged.connect(self._source_changed)
         _relay.done.connect(self._done)
         self._source_changed(self.source.currentText())
@@ -103,7 +102,7 @@ class StructureDialog(QDialog):
         self.notice.setText(f"<i>{structure.NOTICE[source]}{escape(linked)}</i>")
         self.accession.setEnabled(source in ("Auto", "AlphaFold DB", "Linked entries"))
         self.command.setEnabled(source == "Local command")
-        self.get.setText({"PDB": "Search PDB", "Linked entries": "List entries"}.get(source, "Get structure"))
+        self.get.setText({"PDB": "Search PDB", "Linked entries": "List Entries"}.get(source, "Get Structure"))
 
     # ---- getting it -------------------------------------------------------------------------------------------------------------
     def start(self):
@@ -190,12 +189,12 @@ class StructureDialog(QDialog):
             self._list_hits(found)
             return
         if found is None:
-            self.status.setText(f"<span style='color:{theme.hex('status_bad')}'>{escape(error).replace(chr(10), '<br>')}</span>")
+            self.status.setText(button_style.status_html(error, "bad").replace("\n", "<br>"))
             return
         self.result = found
         self.found.emit(self.protein, found)
-        self.open.setEnabled(True)
-        self.save.setEnabled(True)
+        for b in (self.open, self.save):
+            button_style.set_ready(b, True)
         confidence = ("Colours show the confidence of each part (pLDDT): the blue parts are reliable, the orange ones are not." if found.plddt
                       else "")
         self.status.setText(f"<b>{found.detail}</b>{' (from the cache)' if found.cached else ''}<br>{confidence}")
@@ -217,7 +216,7 @@ class StructureDialog(QDialog):
         self.table.select_data_row(0)   # the closest entry, wherever the user's sort has put it
         self.resize(max(self.width(), 900), max(self.height(), 560))
         self.status.setText(f"{len(hits)} entries, the closest first. <b>Identity</b> is over the aligned part, <b>Covers</b> how much of "
-                            "the protein the chain spans: pick the entry to show (double-click, or <i>Show this entry</i>).")
+                            "the protein the chain spans: pick the entry to show (double-click, or <i>Show This Entry</i>).")
 
     # ---- using it ---------------------------------------------------------------------------------------------------------------
     def view_file(self):
@@ -231,18 +230,18 @@ class StructureDialog(QDialog):
             try:
                 page = self.view_file()
             except OSError as e:   # a full disk, a cache folder that cannot be written: said, not a traceback
-                QMessageBox.warning(self, "3D structure", f"The 3D page could not be written:\n{e}")
+                QMessageBox.warning(self, "3D Structure", f"The 3D page could not be written:\n{e}")
                 return
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(page)))
 
     def save_pdb(self):
         if self.result is None:
             return
-        path, _ = QFileDialog.getSaveFileName(self, "Save structure", f"{self.name}.pdb", "PDB files (*.pdb)")
+        path, _ = QFileDialog.getSaveFileName(self, "Save Structure", f"{self.name}.pdb", "PDB files (*.pdb)")
         if path:
             try:
                 Path(path).write_text(self.result.pdb)
             except OSError as e:
-                QMessageBox.warning(self, "Save structure", f"{path}\n\n{e}")
+                QMessageBox.warning(self, "Save Structure", f"{path}\n\n{e}")
                 return
-            self.status.setText(f"Saved {escape(path)}")
+            button_style.set_status(self.status, f"Saved {path}")

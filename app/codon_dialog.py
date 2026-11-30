@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QPushButton, QTableWidget, QVBoxLayout, QWidget,
 )
 
+import button_style
 import codon_usage
 import genetic_code
 import tool_settings
@@ -58,9 +59,9 @@ class CodonPage(QWidget):
         self.show_all = QCheckBox("All tables", toolTip="List every NCBI translation table, not just the ones most used")
         self.show_all.toggled.connect(lambda _on: self._fill_codes(self.code.currentData()))
         self.name = QLineEdit(placeholderText="Name of the code")
-        self.save_button = QPushButton("Save", toolTip="Keep the changes to this code", clicked=self.save)
+        self.save_button = button_style.primary(QPushButton("Save", toolTip="Keep the changes to this code", clicked=self.save))
         self.duplicate_code = QPushButton("Duplicate", toolTip="A copy you can edit", clicked=self.duplicate)
-        self.delete_code = QPushButton("Delete", toolTip="Delete this code of yours", clicked=self.delete)
+        self.delete_code = button_style.danger(QPushButton("Delete", toolTip="Delete this code of yours", clicked=self.delete))
 
         self.usage = QComboBox(toolTip="The codon usage table: how often the organism uses each codon")
         self.usage.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
@@ -75,6 +76,7 @@ class CodonPage(QWidget):
                                 ("Delete", "Delete this table of yours", self.delete_table),
                                 ("Use", "Score coding sequences against it (Plasmid Checkup)", self.use)):
             self.usage_buttons[text] = QPushButton(text, toolTip=tip, clicked=slot)
+        button_style.danger(self.usage_buttons["Delete"])
 
         self.grid = QTableWidget(ROWS, PER_ROW)
         self.grid.setHorizontalHeaderLabels(list(codon_usage.BASES))
@@ -172,7 +174,7 @@ class CodonPage(QWidget):
             for w in (aa, start):
                 w.blockSignals(False)
                 w.setEnabled(True)      # every table can be edited; a built-in one into a copy of itself (see _code_edited)
-        self.delete_code.setEnabled(t.id >= genetic_code.FIRST_USER)
+        button_style.set_ready(self.delete_code, t.id >= genetic_code.FIRST_USER, "Only a code of your own can be deleted")
         self._update_save()
         self._titles()
         self._note()
@@ -191,8 +193,8 @@ class CodonPage(QWidget):
 
     def _update_save(self):
         own = self.current_code is not None and self.current_code.id >= genetic_code.FIRST_USER
-        self.save_button.setEnabled(own or self.dirty)
-        self.save_button.setToolTip("Keep the changes to this code" if own else "Save these changes as a genetic code of your own")
+        button_style.set_ready(self.save_button, own or self.dirty, "Change the code first: there is nothing to save",
+                               tip="Keep the changes to this code" if own else "Save these changes as a genetic code of your own")
 
     def _strings(self):
         aas = "".join(aa.currentText() for aa, _s, _f in self.boxes)
@@ -208,7 +210,7 @@ class CodonPage(QWidget):
             id = genetic_code.save_code(self.name.text(), *self._strings(), id=t.id if own else None,
                                         note="" if own else f"Edited copy of {t.id} – {t.name}.")
         except ValueError as e:
-            QMessageBox.warning(self, "Genetic code", str(e))
+            QMessageBox.warning(self, "Genetic Code", str(e))
             return
         self._fill_codes(id)
 
@@ -216,12 +218,12 @@ class CodonPage(QWidget):
         t = self.current_code
         if t is None:
             return
-        name, ok = QInputDialog.getText(self, "Duplicate genetic code", "Name of the code:", text=f"{t.name} (copy)")
+        name, ok = QInputDialog.getText(self, "Duplicate Genetic Code", "Name of the code:", text=f"{t.name} (copy)")
         if ok and name.strip():
             try:
                 id = genetic_code.save_code(name, t.aas, t.starts, note=f"Copy of {t.name}.")
             except ValueError as e:
-                QMessageBox.warning(self, "Genetic code", str(e))
+                QMessageBox.warning(self, "Genetic Code", str(e))
                 return
             self._fill_codes(id)
 
@@ -263,7 +265,7 @@ class CodonPage(QWidget):
             self.source.setText("")
         self.source.setEnabled(t is not None)
         for text in ("Duplicate", "Export…", "Delete", "Use"):
-            self.usage_buttons[text].setEnabled(t is not None)
+            button_style.set_ready(self.usage_buttons[text], t is not None, "There is no codon usage table yet: make or import one first")
         self.edited = False
         self._titles()
         self._sum()
@@ -325,7 +327,7 @@ class CodonPage(QWidget):
         try:
             codon_usage.save_user(t)
         except ValueError as e:   # the file could not be written: said, not lost in silence
-            QMessageBox.warning(self, "Codon table", str(e))
+            QMessageBox.warning(self, "Codon Table", str(e))
 
     def _ask_name(self, title, start=""):
         name, ok = QInputDialog.getText(self, title, "Name of the table:", text=start)
@@ -335,7 +337,7 @@ class CodonPage(QWidget):
         try:
             codon_usage.save_user(table)
         except ValueError as e:
-            QMessageBox.warning(self, "Codon table", str(e))
+            QMessageBox.warning(self, "Codon Table", str(e))
             return False
         self.tables = codon_usage.all_tables()
         self._fill_usage(table.name)
@@ -355,12 +357,12 @@ class CodonPage(QWidget):
 
     def import_csv(self):
         """Read a CSV: its frequencies become a table of yours, and the genetic code it carries (if any) a code of yours."""
-        path, _ = QFileDialog.getOpenFileName(self, "Import a codon table", "", "Codon tables (*.csv *.tsv *.txt);;All files (*)")
+        path, _ = QFileDialog.getOpenFileName(self, "Import a Codon Table", "", "Codon tables (*.csv *.tsv *.txt);;All files (*)")
         if path:
             try:
                 table = codon_usage.read_csv(path)
             except (OSError, ValueError) as e:
-                QMessageBox.warning(self, "Codon table", str(e))
+                QMessageBox.warning(self, "Codon Table", str(e))
                 return
             if self._add(table):   # a table that could not be saved: its code is not imported on its own
                 self._adopt_code(table)
@@ -381,12 +383,12 @@ class CodonPage(QWidget):
                 return
             except ValueError as e:
                 last = e
-        QMessageBox.warning(self, "Genetic code", str(last))
+        QMessageBox.warning(self, "Genetic Code", str(last))
 
     def export_csv(self):
         """Write the table and the code shown to one CSV, so the pair travels together."""
         if self.current is not None:
-            path, _ = QFileDialog.getSaveFileName(self, "Export the codon table", f"{self.current.name}.csv", "CSV (*.csv)")
+            path, _ = QFileDialog.getSaveFileName(self, "Export the Codon Table", f"{self.current.name}.csv", "CSV (*.csv)")
             if path:
                 self._save()
                 codon_usage.write_csv(self.current, path, self.current_code)
@@ -414,7 +416,7 @@ class CodonDialog(QDialog):
 
     def __init__(self, parent=None, tab=0):
         super().__init__(parent)
-        self.setWindowTitle("Codon tables")
+        self.setWindowTitle("Codon Tables")
         self.resize(1060, 700)   # the chart's own minimum is ~1030 wide: opening at it would leave nothing to spare
         self.page = CodonPage()
         close = QDialogButtonBox(QDialogButtonBox.Close)
@@ -444,7 +446,7 @@ class UsageBox(QWidget):
         row.addWidget(self.choice, 1)
         column.addLayout(row)
         buttons = QHBoxLayout()
-        buttons.addWidget(QPushButton("Codon tables…", toolTip="The genetic codes and the codon usage tables, on one chart",
+        buttons.addWidget(QPushButton("Codon Tables…", toolTip="The genetic codes and the codon usage tables, on one chart",
                                       clicked=self.edit))
         buttons.addStretch()
         column.addLayout(buttons)

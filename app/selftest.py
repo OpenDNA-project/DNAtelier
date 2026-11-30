@@ -8,9 +8,11 @@ import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from opendna_core import Document
+
+import button_style
 from primer_panel import MARKS
 from uikit import fit_columns, right_aligned, run_busy
 
@@ -441,7 +443,7 @@ def _():
 
 
 class SelfTestPanel(QWidget):
-    """A table of every check: Run all fills in ✓/✗, time and the failure message."""
+    """A table of every check: Run All fills in ✓/✗, time and the failure message."""
 
     def __init__(self):
         super().__init__()
@@ -453,14 +455,12 @@ class SelfTestPanel(QWidget):
             self.table.setItem(row, 0, QTableWidgetItem(area))
             self.table.setItem(row, 1, QTableWidgetItem(what))
         self.status = QLabel("Not run")
-        run = QPushButton("Run all")
+        run = QPushButton("Run All")
         run.clicked.connect(self.run_all)
-        bar = QHBoxLayout()
-        bar.addWidget(run)
-        bar.addWidget(self.status, 1)
         layout = QVBoxLayout(self)
+        layout.addLayout(button_style.run_row(run=run))
         layout.addWidget(self.table)
-        layout.addLayout(bar)
+        layout.addWidget(self.status)
 
     def run_all(self):
         # Every check in a thread, behind a busy dialog if they take a while (the window stays alive); then the table is filled.

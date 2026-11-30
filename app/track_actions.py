@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+import button_style
 import track_features
 import track_recap
 from editor import split_at_origin
@@ -130,7 +131,7 @@ class RegionDialog(QDialog):
         form = QFormLayout(self)
         form.addRow("Name:", self.name)
         form.addRow("Colour:", self.color_button)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
@@ -162,40 +163,40 @@ def jump_to(view, start, end):
 
 def import_regions(view):
     ed = view.editor
-    path, _ = QFileDialog.getOpenFileName(view, "Import highlighted regions", "", "BED (*.bed *.txt);;All files (*)")
+    path, _ = QFileDialog.getOpenFileName(view, "Import Highlighted Regions", "", "BED (*.bed *.txt);;All files (*)")
     if not path:
         return
     try:
         regions, unread = read_regions_bed(Path(path).read_text(encoding="utf-8", errors="replace"), ed.length)
     except OSError as e:
-        QMessageBox.critical(view, "Import regions", f"{path}\n\n{e}")
+        QMessageBox.critical(view, "Import Regions", f"{path}\n\n{e}")
         return
     ed.track_layout.add_regions(regions)
     if unread:   # (named, never dropped silently)
-        QMessageBox.warning(view, "Import regions", f"{plural(len(regions), 'region')} imported; {plural(len(unread), 'line')} not read:\n\n"
+        QMessageBox.warning(view, "Import Regions", f"{plural(len(regions), 'region')} imported; {plural(len(unread), 'line')} not read:\n\n"
                             + "\n".join(unread[:20]) + ("\n…" if len(unread) > 20 else ""))
 
 
 def export_regions(view, regions):
-    path, _ = QFileDialog.getSaveFileName(view, "Export highlighted regions", "regions.bed", "BED (*.bed)")
+    path, _ = QFileDialog.getSaveFileName(view, "Export Highlighted Regions", "regions.bed", "BED (*.bed)")
     if path:
         try:
             Path(path).write_text(regions_bed(regions, view.editor.doc.name), encoding="utf-8")
         except OSError as e:
-            QMessageBox.critical(view, "Export regions", f"{path}\n\n{e}")
+            QMessageBox.critical(view, "Export Regions", f"{path}\n\n{e}")
 
 
 def export_region_image(view, start, end):
     """The view's tracks over start..end, as they are shown (order, looks, highlights), as an SVG or PNG file."""
     from genome_view import write_region
-    path, chosen = QFileDialog.getSaveFileName(view, "Export this region as image", f"region_{start + 1}-{end}.svg",
+    path, chosen = QFileDialog.getSaveFileName(view, "Export This Region as Image", f"region_{start + 1}-{end}.svg",
                                                "SVG, vector (*.svg);;PNG (*.png)")
     if not path:
         return
     try:
         write_region(view.editor, start, end, path)
     except OSError as e:
-        QMessageBox.critical(view, "Export region", f"{path}\n\n{e}")
+        QMessageBox.critical(view, "Export Region", f"{path}\n\n{e}")
         return
     view.info.setText(f"Written: {path}")
 
@@ -213,7 +214,7 @@ class RecapDialog(QDialog):
     def __init__(self, parent, editor, regions):
         super().__init__(parent)
         self.editor, self.regions = editor, regions
-        self.setWindowTitle("Recap of the tracks")
+        self.setWindowTitle("Recap of the Tracks")
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.resize(1100, 600)
         self.summary = QLabel()
@@ -224,7 +225,7 @@ class RecapDialog(QDialog):
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.horizontalHeader().setSectionResizeMode(len(track_recap.COLUMNS) - 1, QHeaderView.Stretch)
-        copy, export, close = QPushButton("Copy"), QPushButton("Export CSV…"), QPushButton("Close")
+        copy, export, close = QPushButton("Copy"), button_style.primary(QPushButton("Export CSV…")), QPushButton("Close")
         copy.clicked.connect(lambda: QGuiApplication.clipboard().setText(track_recap.tsv(self.rows)))
         export.clicked.connect(self.export)
         close.clicked.connect(self.close)
@@ -271,12 +272,12 @@ class RecapDialog(QDialog):
         self.table.resizeColumnsToContents()
 
     def export(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Export the recap", "recap.csv", "CSV (*.csv)")
+        path, _ = QFileDialog.getSaveFileName(self, "Export the Recap", "recap.csv", "CSV (*.csv)")
         if path:
             try:
                 Path(path).write_text(track_recap.tsv(self.rows, ","), encoding="utf-8")
             except OSError as e:
-                QMessageBox.critical(self, "Export the recap", f"{path}\n\n{e}")
+                QMessageBox.critical(self, "Export the Recap", f"{path}\n\n{e}")
 
 
 # ---- tracks into features ----------------------------------------------------------------------------------------------------
@@ -299,7 +300,7 @@ class CopyDialog(QDialog):
 
     def __init__(self, parent, labels, has_selection, has_regions):
         super().__init__(parent)
-        self.setWindowTitle("Copy to features")
+        self.setWindowTitle("Copy to Features")
         self.scope = QComboBox()
         self.scope.addItems(SCOPES)
         model = self.scope.model()
@@ -317,7 +318,7 @@ class CopyDialog(QDialog):
         form.addRow("Items:", self.scope)
         form.addRow("Feature type:", self.kind)
         form.addRow("Their name goes in:", self.name_key)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
@@ -347,13 +348,13 @@ def copy_to_features(view, entries):
         feats, n = track_features.to_features(track_features.items_in(entry, spans), label, kind, name_key, have, ed.length)
         added += feats
         skipped += n
-    if added and QMessageBox.question(view, "Copy to features", f"Add {plural(len(added), 'feature')} ({kind}) to this sequence?"
+    if added and QMessageBox.question(view, "Copy to Features", f"Add {plural(len(added), 'feature')} ({kind}) to this sequence?"
                                       + (f" {plural(skipped, 'item')} already there skipped." if skipped else ""),
                                       QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Yes) == QMessageBox.Yes:
         ed.add_features(added)
         view.info.setText(f"{plural(len(added), 'feature')} added" + (f", {skipped} already there skipped" if skipped else ""))
     elif not added:
-        QMessageBox.information(view, "Copy to features", "No item to add there" + (f" ({plural(skipped, 'item')} already features)." if skipped else "."))
+        QMessageBox.information(view, "Copy to Features", "No item to add there" + (f" ({plural(skipped, 'item')} already features)." if skipped else "."))
 
 
 # ---- moving item to item, BED ------------------------------------------------------------------------------------------------
@@ -377,19 +378,19 @@ def export_items_bed(view, entry):
     if choice.clickedButton() not in (in_view, every):
         return
     spans = [(0, 1 << 62)] if choice.clickedButton() is every else scope_spans(view, IN_VIEW)
-    path, _ = QFileDialog.getSaveFileName(view, "Export items as BED", Path(entry.name).stem + ".bed", "BED (*.bed)")
+    path, _ = QFileDialog.getSaveFileName(view, "Export Items as BED", Path(entry.name).stem + ".bed", "BED (*.bed)")
     if path:
         try:
             Path(path).write_text(track_features.items_bed(track_features.items_in(entry, spans), entry.seqid), encoding="utf-8")
         except OSError as e:
-            QMessageBox.critical(view, "Export items as BED", f"{path}\n\n{e}")
+            QMessageBox.critical(view, "Export Items as BED", f"{path}\n\n{e}")
 
 
 # ---- a signal's high stretches -----------------------------------------------------------------------------------------------
 class ThresholdDialog(QDialog):
     def __init__(self, parent, label, low, high, has_selection):
         super().__init__(parent)
-        self.setWindowTitle("Regions above threshold")
+        self.setWindowTitle("Regions Above Threshold")
         self.threshold = QDoubleSpinBox(decimals=4)
         self.threshold.setRange(-1e12, 1e12)   # (before the value: a value outside the default range would be clamped)
         self.threshold.setValue(low + (high - low) / 2)
@@ -407,7 +408,7 @@ class ThresholdDialog(QDialog):
         form.addRow("Keep stretches of at least:", self.min_length)
         form.addRow("Where:", self.scope)
         form.addRow("Make them:", self.into)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
@@ -419,10 +420,10 @@ def threshold_regions(view, entry):
     try:
         _, _, low, high = run_busy(view, "Reading the values…", lambda: entry.signal.stats(entry.seqid, 0, ed.length))
     except OSError as e:
-        QMessageBox.critical(view, "Regions above threshold", str(e))
+        QMessageBox.critical(view, "Regions Above Threshold", str(e))
         return
     if low != low:
-        QMessageBox.information(view, "Regions above threshold", f"{label} has no value on this sequence.")
+        QMessageBox.information(view, "Regions Above Threshold", f"{label} has no value on this sequence.")
         return
     dialog = ThresholdDialog(view, label, low, high, bool(selection_spans(ed)))
     if dialog.exec() != QDialog.Accepted:
@@ -432,7 +433,7 @@ def threshold_regions(view, entry):
     found = run_busy(view, "Finding the regions…", lambda: [r for s, e in spans for r in
                                                            track_features.signal_regions(entry.signal, entry.seqid, s, e, threshold, least, gap)])
     if not found:
-        QMessageBox.information(view, "Regions above threshold", f"{label} is never at least {threshold:g} over {least} bp there.")
+        QMessageBox.information(view, "Regions Above Threshold", f"{label} is never at least {threshold:g} over {least} bp there.")
         return
     name = f"{label} ≥ {threshold:g}"
     if dialog.into.currentIndex() == 0:
@@ -466,7 +467,8 @@ class RegionsTab(QWidget):
                                ("Import…", lambda: import_regions(self.view), "Highlight the regions of a BED file"),
                                ("Export…", lambda: export_regions(self.view, self._chosen() or self.editor.track_layout.regions),
                                 "The selected regions (all when none is selected) as a BED file")):
-            bar.addWidget(small_button(text, tip, act))
+            b = small_button(text, tip, act)
+            bar.addWidget(button_style.danger(b) if text == "Delete" else b)
         bar.addStretch()
         self.tree.setContextMenuPolicy(Qt.CustomContextMenu)
         self.tree.customContextMenuRequested.connect(self._menu)

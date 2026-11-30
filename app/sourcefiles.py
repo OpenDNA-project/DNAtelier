@@ -62,7 +62,7 @@ def read_document(parent, path):
                 raise OSError("no sequence in this FASTA file")
             name = names[0]
             if len(names) > 1:
-                name, ok = QInputDialog.getItem(parent, "Which sequence?", f"{path.name} holds {len(names)} sequences:",
+                name, ok = QInputDialog.getItem(parent, "Which Sequence?", f"{path.name} holds {len(names)} sequences:",
                                                 names, 0, False)
                 if not ok:
                     return None

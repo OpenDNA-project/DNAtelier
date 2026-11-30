@@ -1,6 +1,7 @@
 """Add / edit a feature: name, type, location, color, other qualifiers."""
 import re
 
+import button_style
 import validate
 
 from PySide6.QtWidgets import (
@@ -55,7 +56,7 @@ class FeatureDialog(QDialog):
         self.had_label = f is not None and any(k == "label" for k, _ in f.qualifiers)
         self.original_name = self.name.text()
 
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form = QFormLayout(self)
@@ -125,16 +126,16 @@ class FeatureDialog(QDialog):
     def accept(self):
         problem = validate.text_problem(self.name.text().strip(), "name", max(MAX_NAME, len(self.original_name or "")))
         if problem:
-            QMessageBox.warning(self, "Invalid feature", problem)
+            QMessageBox.warning(self, "Invalid Feature", problem)
             self.name.setFocus()
             return
         location = self.location.text().strip()
         if not location:
-            QMessageBox.warning(self, "Invalid feature", f"Give the location. {LOCATION_HELP}")
+            QMessageBox.warning(self, "Invalid Feature", f"Give the location. {LOCATION_HELP}")
             self.location.setFocus()
             return
         if not re.search(r"\d", location) or not re.fullmatch(r"[\w\s().,<>^:-]+", location):   # no numbers: not a location at all
-            QMessageBox.warning(self, "Invalid feature", f"Cannot read the location '{location}'. {LOCATION_HELP}")
+            QMessageBox.warning(self, "Invalid Feature", f"Cannot read the location '{location}'. {LOCATION_HELP}")
             self.location.setFocus()
             return
         try:
@@ -143,7 +144,7 @@ class FeatureDialog(QDialog):
             text = str(e)
             if "Syntax error" in text or text.startswith("bad location"):   # the parser's own words mean nothing to a user
                 text = f"Cannot read the location '{location}'. {LOCATION_HELP}"
-            QMessageBox.warning(self, "Invalid feature", text)
+            QMessageBox.warning(self, "Invalid Feature", text)
             return  # keep the dialog open so the user can fix it
         super().accept()
 

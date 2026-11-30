@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
+import button_style
 from assembly import TAIL_COLOR, anneal_len, oligo_checks
 from editor import reverse_complement as rc
 from primer_panel import melting_temp
@@ -142,7 +143,7 @@ def design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GRO
 
 def with_primers(doc, r):
     """`doc` (the plasmid after the changes) with the two primers of `design_selected`'s result `r` placed where they bind: the file the
-    panel's "Save as new file" and the command line write. A plasmid whose bases are not `r.product` is replaced by it (never expected)."""
+    panel's "Save as New File" and the command line write. A plasmid whose bases are not `r.product` is replaced by it (never expected)."""
     from assembly import transfer_primers
     if doc.sequence().upper() != r.product:
         from opendna_core import Document
@@ -199,10 +200,8 @@ class KldPage(QWidget):
             top.addWidget(QLabel(label))
             top.addWidget(w)
         top.addStretch()
-        top.addWidget(QPushButton("Copy primers", clicked=self.copy_primers))
-        self.save = QPushButton("Save as new file…", clicked=self.save_file,
+        self.save = QPushButton("Save as New File…", clicked=self.save_file,
                                 toolTip="Write the sequence after the ticked changes, with its annotations and the two primers, to a new GenBank file")
-        top.addWidget(self.save)
         self.changes = QListWidget()
         self.changes.itemChanged.connect(self._ticked)
         self.changes.itemClicked.connect(self._show_change)
@@ -212,7 +211,7 @@ class KldPage(QWidget):
         middle.addWidget(self.info)
         middle.setSizes([260, 340])
         self.left_title = QLabel("<b>Current sequence</b> (editable)")
-        self.right_title = QLabel("<b>After KLD</b> (read only), with the primers")
+        self.right_title = QLabel("<b>After KLD</b> (read only)", toolTip="With the primers")
         cols, boxes = [], []
         for title in (self.left_title, QLabel("<b>Changes KLD can make</b>"), self.right_title):
             w, box = QWidget(), QVBoxLayout()
@@ -230,6 +229,7 @@ class KldPage(QWidget):
         lay = QVBoxLayout(self)
         lay.addLayout(top)
         lay.addWidget(split, 1)
+        lay.addLayout(button_style.action_bar(None, QPushButton("Copy Primers", clicked=self.copy_primers), final=self.save))
         self.timer = QTimer(self, singleShot=True, interval=150, timeout=self.refresh)   # edits come fast: one refresh after a pause
         for w in (self.tm, self.group, self.warn):
             w.valueChanged.connect(self.refresh)
@@ -272,10 +272,10 @@ class KldPage(QWidget):
     def _say(self, text, error=True):
         """Nothing to show on the right: say why (in the changes' place too)."""
         self.right_editor = self.product_doc = None
-        self.save.setEnabled(False)
+        button_style.set_ready(self.save, False, text)   # (the reason there is nothing to save: what is said on the right)
         note = QLabel(text, wordWrap=True, alignment=Qt.AlignCenter)
         self._show_right(note)
-        self.info.setHtml(f"<p style='color:{'#c62828' if error else 'gray'}'>{escape(text)}</p>")
+        self.info.setHtml(f"<p>{button_style.status_html(text, 'bad' if error else None)}</p>")
 
     # -- the changes and the design
     def refresh(self, *_):
@@ -341,13 +341,13 @@ class KldPage(QWidget):
                 if self.changes.item(i).checkState() == Qt.Checked]
 
     def save_file(self):
-        """Save as new file…: the product (annotations and primers included) as a GenBank file, next to the open one."""
+        """Save as New File…: the product (annotations and primers included) as a GenBank file, next to the open one."""
         if self.product_doc is None:
             return
         from PySide6.QtWidgets import QFileDialog, QMessageBox
         ed = self.editor
         folder = ed.path.parent if not ed.untitled else Path.cwd()
-        path, _ = QFileDialog.getSaveFileName(self, "Save the sequence after KLD", str(folder / f"{ed.doc.name}_KLD.gb"),
+        path, _ = QFileDialog.getSaveFileName(self, "Save the Sequence After KLD", str(folder / f"{ed.doc.name}_KLD.gb"),
                                               "GenBank (*.gb *.gbk)")
         if path:
             try:
@@ -367,7 +367,7 @@ class KldPage(QWidget):
         a, b, text = r.change
         keep = self.right.verticalScrollBar().value() if isinstance(self.right, self._view_class) else 0
         self.product_doc = doc = self._product(r)
-        self.save.setEnabled(True)
+        button_style.set_ready(self.save, True)
         self.right_editor = ed = self._editor_class(doc, "After KLD")
         view = self._view_class(ed)
         self._show_right(view)
@@ -386,5 +386,5 @@ class KldPage(QWidget):
                         f"{seq[:tail]}</span>{seq[tail:]}</td><td>{len(seq)} nt</td><td>{f'{t:.1f} °C' if t else ''}</td></tr>")
         html.append("</table>")
         for level, note in r.notes:
-            html.append(f"<p style='color:{'#ef6c00' if level == 'warn' else 'gray'}'>{'⚠ ' if level == 'warn' else ''}{escape(note)}</p>")
+            html.append(f"<p>{button_style.status_html(note, 'warn' if level == 'warn' else None)}</p>")
         self.info.setHtml("".join(html))

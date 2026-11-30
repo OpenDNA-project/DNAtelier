@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 
 from opendna_core import Document
 
+import button_style
 import db_status
 import parts_library
 import primer_db
@@ -105,7 +106,7 @@ class FeaturesDatabase:
         if not parts:
             return
         names = ", ".join(p.name for p in parts[:5]) + ("…" if len(parts) > 5 else "")
-        if QMessageBox.question(parent, "Delete features", f"Delete {plural(len(parts), 'Local feature')} from the Features Database?"
+        if QMessageBox.question(parent, "Delete Features", f"Delete {plural(len(parts), 'Local feature')} from the Features Database?"
                                 f"\n\n{names}", QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:   # No by default
             parts_library.remove_parts([(p.name, p.sequence) for p in parts])
 
@@ -124,7 +125,7 @@ def sources_menu(parent):
             a.setToolTip("\n".join(x for x in (c.reference, c.doi and f"doi:{c.doi}", c.note) if x) or c.title)
             a.toggled.connect(lambda on, cid=c.id: parts_library.set_on(cid, on))
         if menu.isEmpty():
-            menu.addAction("No source").setEnabled(False)
+            menu.addAction("No Source").setEnabled(False)
     menu.aboutToShow.connect(fill)
     menu.setToolTipsVisible(True)
     return menu
@@ -171,7 +172,7 @@ class PrimersDatabase:
         delete.setEnabled(bool(known))
 
     def delete(self, parent, names):
-        if names and QMessageBox.question(parent, "Delete primers", f"Delete {plural(len(names), 'primer')} from the database?\n\n"
+        if names and QMessageBox.question(parent, "Delete Primers", f"Delete {plural(len(names), 'primer')} from the database?\n\n"
                                           + ", ".join(names[:5]) + ("…" if len(names) > 5 else ""),
                                           QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:   # No by default
             primer_db.remove_primers(None, names)
@@ -296,7 +297,7 @@ class DatabaseTab(QWidget):
                 if text == "Edit…":
                     self.edit_button = button
                 elif text == "Delete":
-                    self.delete_button = button
+                    self.delete_button = button_style.danger(button)
         separator = QFrame(frameShape=QFrame.VLine, frameShadow=QFrame.Sunken)
         head.addWidget(separator)
         head.addWidget(QPushButton("Help", clicked=lambda: help_dialog(self, key).exec(),

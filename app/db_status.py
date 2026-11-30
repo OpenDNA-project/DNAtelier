@@ -13,13 +13,12 @@ from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFormLayout, QLabel, QWidget
 
+import button_style
 from uikit import plural
-import theme
 
 DNA = set("ACGTN")
 IUPAC = set("ACGTRYSWKMBDHVN")
-LEVEL_COLORS = theme.Live({"ok": "status_ok", "warn": "status_warn", "error": "status_bad"})
-LEVEL_MARKS = {"ok": "✓", "warn": "⚠", "error": "✗"}
+STATUS_LEVELS = {"ok": "ok", "warn": "warn", "error": "bad"}   # the levels of button_style.set_status
 
 
 @dataclass
@@ -188,8 +187,8 @@ def open_folder(st):
 def status_widgets(st):
     """(heading, form) showing a Status: the overall verdict, then one line per fact, a problem in its colour. A form, not a
     table: nothing to select or edit, no grid, the labels as wide as the longest one, a long value wrapped."""
-    head = QLabel(f"<b>{st.title}</b>: <span style='color:{LEVEL_COLORS[st.level]}'>{LEVEL_MARKS[st.level]} "
-                  f"{ {'ok': 'OK', 'warn': 'usable, with warnings', 'error': 'problem'}[st.level] }</span>")
+    verdict = {"ok": "OK", "warn": "usable, with warnings", "error": "problem"}[st.level]
+    head = QLabel(f"<b>{st.title}</b>: " + button_style.status_html(verdict, STATUS_LEVELS[st.level]))
     body = QWidget()
     form = QFormLayout(body)
     form.setContentsMargins(0, 0, 0, 0)
@@ -198,10 +197,9 @@ def status_widgets(st):
     for label, value, level in st.rows:
         name = QLabel(label)
         name.setEnabled(False)   # greyed: the label, the value is what is read
-        text = QLabel(value if level == "ok" else f"{LEVEL_MARKS[level]} {value}", wordWrap=True, textFormat=Qt.PlainText)
+        text = QLabel(button_style.status_html(value, None if level == "ok" else STATUS_LEVELS[level]), wordWrap=True,
+                      textFormat=Qt.RichText)
         text.setTextInteractionFlags(Qt.TextSelectableByMouse)   # a path can be copied
-        if level != "ok":
-            text.setStyleSheet(f"color: {LEVEL_COLORS[level]}")
         form.addRow(name, text)
     body.rows = form   # for the tests
     return head, body

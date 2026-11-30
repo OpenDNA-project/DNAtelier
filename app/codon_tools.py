@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QSpinBox, QTextBrowser, QVBoxLayout,
 )
 
+import button_style
 import codon_usage
 import genetic_code
 import theme
@@ -354,11 +355,9 @@ class RecodeDialog(_CdsDialog):
         form.addRow("No run of more than", self.run)
         form.addRow("", self.rbs)
         self.layout_.addLayout(form)
-        self.preview = QPushButton("Preview recoding", clicked=self.run_recode)
-        self.layout_.addWidget(self.preview)
+        self.preview = button_style.primary(QPushButton("Preview Recoding", clicked=self.run_recode))
         self.report = QLabel(wordWrap=True, textFormat=Qt.RichText)
-        self.report.setMinimumHeight(70)
-        self.report.setAlignment(Qt.AlignTop)
+        self.report.setAlignment(Qt.AlignTop)   # (no minimum height: the dialog would open with a blank band above its buttons)
         self.layout_.addWidget(self.report)
         for w in (self.usage, self.method):
             w.currentIndexChanged.connect(self._stale)
@@ -372,17 +371,23 @@ class RecodeDialog(_CdsDialog):
 
     def _buttons(self, has_apply):
         box = QDialogButtonBox(QDialogButtonBox.Close)
-        if has_apply:
-            self.apply_button = box.addButton("Apply to sequence", QDialogButtonBox.AcceptRole)
-            self.apply_button.setEnabled(False)
         box.accepted.connect(self.apply)
         box.rejected.connect(self.reject)
-        self.layout_.addWidget(box)
+        if has_apply:
+            self.apply_button = box.addButton("Apply to Sequence", QDialogButtonBox.AcceptRole)
+            self._can_apply(False)
+            # the bottom bar: Preview just left of the box's Apply, so the run and the final action sit side by side
+            self.layout_.addLayout(button_style.action_bar(None, self.preview, button_style.dialog(box)))
+        else:   # Close alone: nothing to colour
+            self.layout_.addWidget(box)
+
+    def _can_apply(self, ok):
+        button_style.set_ready(self.apply_button, ok, "Press Preview Recoding first")
 
     def _stale(self, *_):
         """Any option changed: the preview no longer says what Apply would do."""
         self.result = None
-        self.apply_button.setEnabled(False)
+        self._can_apply(False)
 
     def rules(self):
         avoid = [self.enzymes.item(i).data(Qt.UserRole) for i in range(self.enzymes.count())
@@ -394,23 +399,23 @@ class RecodeDialog(_CdsDialog):
     def run_recode(self):
         s = self.src
         if self.gc_on.isChecked() and self.gc_low.value() > self.gc_high.value():
-            self.report.setText("The lowest GC is above the highest.")
+            button_style.set_status(self.report, "The lowest GC is above the highest.", "bad")
             return
         self.attempt += 1   # each press of the button draws a new sample (frequency matched)
         table = self.tables[self.usage.currentText()]
         try:
             self.result = recode_source(s, table, seed=self.attempt, **self.rules())
         except (ValueError, RuntimeError) as e:
-            self.report.setText(str(e))
+            button_style.set_status(self.report, str(e), "bad")
             return
         r = self.result
         text = (f"<b>{plural(r.changed, 'codon')}</b> of {r.codons:,} changed · GC {r.gc_before:.1f} % → {r.gc_after:.1f} % · "
                 f"the protein is identical.")
         if r.unmet:
             shown = "; ".join(r.unmet[:6]) + (f"; and {len(r.unmet) - 6} more" if len(r.unmet) > 6 else "")
-            text += f"<br><b>Could not be met:</b> {escape(shown)}."
+            text += "<br>" + button_style.status_html(f"Could not be met: {shown}.", "warn")
         self.report.setText(text)
-        self.apply_button.setEnabled(True)
+        self._can_apply(True)
 
     def apply(self):
         """Write the recoded bases into the sequence: one edit, so one Undo restores them."""

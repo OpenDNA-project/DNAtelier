@@ -37,7 +37,7 @@ class CodeSwitch(QPushButton):
             self.menu.addAction(action)
             self.actions_by_label[label] = action
         self.menu.addSeparator()
-        self.menu.addAction("Manage codon tables…", self.manage.emit)
+        self.menu.addAction("Manage Codon Tables…", self.manage.emit)
         self.update_label()
 
     def choose(self, label):

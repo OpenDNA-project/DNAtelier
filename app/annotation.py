@@ -13,13 +13,14 @@ openDNA, pLannotate, or both when they found the same thing in the same place) a
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import QProcess, Qt
+from PySide6.QtCore import QProcess, QSignalBlocker, Qt
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QAbstractItemView, QDialog, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
 from opendna_core import Document, find_parts
 
+import button_style
 import genes
 import genetic_code
 import multigb
@@ -245,7 +246,7 @@ class InstallDialog(QDialog):
     def __init__(self, parent, plannotate=True, terminal=False):
         super().__init__(parent)
         self.ok = False
-        self.setWindowTitle("Install the optional tools" if terminal else "Install pLannotate")
+        self.setWindowTitle("Install the Optional Tools" if terminal else "Install pLannotate")
         self.resize(720, 360)
         self.log = QPlainTextEdit(readOnly=True)
         self.button = QPushButton("Stop", clicked=self._stop)
@@ -293,19 +294,17 @@ class DetectDialog(ToolDialog):
         self.editor, self.hits = editor, []
         self.others = {}   # multi-record file: record name -> its Editor (the other chromosomes are searched too)
         self.columns = self.COLUMNS + (["Record"] if editor.multi_genbank else [])
-        self.setWindowTitle("Detect Common Features")   # its name in the Tools menu
-        self.resize(1300, 560)
         self.table = DataTable(self.columns, filtered=["Type", "Source", "Found by", "In the file"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        fit_columns(self.table, stretch=0)
+        fit_columns(self.table, stretch=len(self.columns) - 1, fill=True)
         self.table.currentCellChanged.connect(lambda row, *_: self._select(self.table.data_row(row)))
         self.info = QLabel(wordWrap=True)   # (wrapped: the right half must be able to shrink to half the window)
-        self.credit = QLabel(openExternalLinks=True)   # who made pLannotate, with the paper's DOI, while its features are listed
+        self.credit = QLabel(openExternalLinks=True, wordWrap=True)   # who made pLannotate, with the paper's DOI, while its features are listed (wrapped: never widens the pane)
         self.credit.setStyleSheet('color: gray')
         self.credit.hide()
-        add = QPushButton("Add ticked features", clicked=self.add)
-        settings = QPushButton("Settings…", clicked=lambda: tool_settings.SettingsDialog(self, TOOL).exec())
+        self.add_button = add = QPushButton("Add Ticked Features", clicked=self.add)
+        self.table.itemChanged.connect(self._can_add)   # (a tick)
         import db_tabs
         library = QPushButton("Sources")   # a push button with a menu: its arrow has room of its own (a tool button drew it over the text)
         library.setToolTip("Which sources of the Features Database are looked for (Databases → Features Database lists them)")
@@ -313,12 +312,7 @@ class DetectDialog(ToolDialog):
         self.install = QPushButton("Install pLannotate…", clicked=self.install_plannotate)   # shown only while it is not installed
         self.install.setToolTip("Also search with pLannotate (Barrick lab), a separate tool installed once in WSL; its features are listed here too")
         self.install.hide()
-        row = QHBoxLayout()
-        row.addWidget(self.info, 1)
-        row.addWidget(self.install)
-        row.addWidget(library)
-        row.addWidget(settings)
-        row.addWidget(add)
+        row = button_style.action_bar(self.info, self.install, library, final=add)
         # Half and half: the sequence on the left (a click on a feature selects where it would be annotated, and this view goes
         # there), the features found on the right.
         from sequence_view import SequenceView
@@ -369,7 +363,8 @@ class DetectDialog(ToolDialog):
                 for h in found:
                     h.record = name
                 self.hits += found
-        with self.table.refilling(len(self.hits)):
+        # (signals blocked: each tick written would ask _can_add about a half-filled table; unblocked even if the refill fails)
+        with QSignalBlocker(self.table), self.table.refilling(len(self.hits)):
             for i, h in enumerate(self.hits):
                 length = (self.others[h.record] if h.record else self.editor).length
                 loc = f"{h.start + 1:,}–{(h.end - 1) % length + 1:,} {'→' if h.strand > 0 else '←'}"
@@ -388,13 +383,15 @@ class DetectDialog(ToolDialog):
                             item.setToolTip("Already annotated")
                         elif h.origin == BOTH:
                             item.setToolTip(f"Found by both. pLannotate calls it {h.also.name} ({h.also.source.split(': ')[-1]}, {h.also.identity * 100:.0f} % identity).")
+        self._can_add()
         new = sum(not h.known and h.reversed is None for h in self.hits)
         other_way = sum(h.reversed is not None for h in self.hits)
         by = {o: sum(h.origin == o for h in self.hits) for o in (OWN, THEIRS, BOTH)}
         who = f" ({by[OWN]} by openDNA, {by[THEIRS]} by pLannotate, {by[BOTH]} by both)" if plannotate.name == "ran" else ""
         problem = {"missing": " pLannotate is not installed.", "error": f" pLannotate: {plannotate.text}"}.get(plannotate.name, "")
         turns = f" {other_way} annotated the other way (Add turns the ticked ones round)." if other_way else ""
-        self.info.setText(f"{plural(len(self.hits), 'feature')} found{who}, {new} not annotated yet (ticked).{turns}{problem}")
+        button_style.set_status(self.info, f"{plural(len(self.hits), 'feature')} found{who}, {new} not annotated yet (ticked).{turns}{problem}",
+                                "bad" if plannotate.name == "error" else None)
         self.credit.setVisible(plannotate.name == "ran")
         self.credit.setText(f"pLannotate features: {plannotate_tool.CITATION} <a href='https://doi.org/{plannotate_tool.DOI}'>doi:{plannotate_tool.DOI}</a>")
 
@@ -415,6 +412,10 @@ class DetectDialog(ToolDialog):
             ed.select(h.start, h.end if ed.circular else min(h.end, ed.length))   # (a part through the origin of a circle: one selection that passes it)
             ed.reveal.emit(h.start)
 
+    def _can_add(self):
+        ticked = any(self.table.item(r, 0).checkState() == Qt.Checked for r in range(self.table.rowCount()))
+        button_style.set_ready(self.add_button, ticked, "Tick a feature first")
+
     def ticked(self):
         rows = range(self.table.rowCount())
         return [self.hits[self.table.data_row(r)] for r in rows if self.table.item(r, 0).checkState() == Qt.Checked]
@@ -428,7 +429,7 @@ class DetectDialog(ToolDialog):
                 away.setdefault(h.record, []).append(h)
         count = sum(map(len, away.values()))
         if away and QMessageBox.question(   # No by default: what is written there cannot be undone
-                self, "Other sequences of the file",
+                self, "Other Sequences of the File",
                 f"{plural(count, 'ticked feature')} {'is' if count == 1 else 'are'} on other sequences of {self.editor.path.name} "
                 f"({', '.join(away)}). They are written straight into the file (no undo). Continue?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:

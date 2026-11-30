@@ -9,6 +9,7 @@ import threading
 from PySide6.QtCore import QTimer
 from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QMessageBox
 
+import button_style
 import file_assoc
 import plannotate_tool
 import runner
@@ -75,7 +76,8 @@ def run(parent):
     form.addRow(vienna)
     form.addRow("", QLabel("Now: installed." if have_vienna else "Now: not installed (the calculator cannot run without it)."))
 
-    form.addRow(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, accepted=dialog.accept, rejected=dialog.reject))
+    form.addRow(button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel, accepted=dialog.accept,
+                                                     rejected=dialog.reject)))
     accepted = dialog.exec() == QDialog.Accepted
     n, register, setup = cores.value(), assoc is not None and assoc.isChecked() != offered, install.isEnabled() and install.isChecked()
     get_vienna = vienna.isChecked()

@@ -100,7 +100,7 @@ def is_type_iis(enzyme):
 PRESETS = (
     ("Unique 6+", EnzymeFilter(), "Enzymes that cut once and recognise 6 or more bases (the default)"),
     ("Type IIS", EnzymeFilter(1, None, 1, None, None, True), "Every site of the enzymes that cut outside their site (BsaI, BbsI...)"),
-    ("All sites", EnzymeFilter(1, None, 1), "Every site of every enzyme"),
+    ("All Sites", EnzymeFilter(1, None, 1), "Every site of every enzyme"),
 )
 
 

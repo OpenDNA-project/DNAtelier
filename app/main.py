@@ -33,13 +33,11 @@ from primer_panel import PrimerDialog, PrimerPanel, annealed, export_for_orderin
 from assembly_panel import AssemblyPanel, RecombineeringPanel
 from citations import CitationsDialog
 from sourcefiles import add_recent, pinned_files, recent_files
-from local_align import LocalAlignDialog
 from codon_tools import CompareDialog, RecodeDialog
-from tools import DigestDialog, OrfDialog
 import updater
+import button_style
 import exports
 import icons
-from checkup import TOOL as CHECKUP
 import image_export
 import ncbi
 from ncbi_dialog import GenomeDialog, NcbiDialog
@@ -48,7 +46,7 @@ from search_bar import SearchBar
 from range_boxes import RangeBoxes
 import single_instance
 from file_tabs import FileHost, FileStrip, all_pages, find_open, last_host, mode, open_in_tabs, set_open_in_tabs, window_settings
-from genome_view import GenomeView
+from genome_view import GenomeView, InfoLabel
 import feedback
 import file_assoc
 import setup_again
@@ -66,8 +64,7 @@ import track_panel
 from track_check import match_contig   # (tests/test_multi_record.py reads it from here)
 from sequence_view import SequenceView
 from terminal import Terminal
-from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, pane, split
-from annotation import DetectDialog
+from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, pane
 from cas9 import Cas9Dialog
 import tool_settings
 import codon_dialog
@@ -168,10 +165,12 @@ class MainWindow(QMainWindow):
         self.status = QLabel()
         # permanent: the selection readout stays while a message (saved, searched...) is shown, instead of being hidden by it
         self.statusBar().addPermanentWidget(self.status)
-        # A tip in small grey text at the left of the status bar (hidden while a message is shown), a new one every TIP_MS.
+        # A tip in grey at the left of the status bar (hidden while a message is shown), a new one every TIP_MS. It takes the room
+        # the selection readout leaves and is cut short with "…" there (the whole tip in its tooltip), never pushing the readout off.
         self.tip_n = 0
-        self.tip_label = QLabel(styleSheet="color: gray; font-size: 7pt")
-        self.statusBar().addWidget(self.tip_label)
+        self.tip_label = InfoLabel()
+        self.tip_label.setStyleSheet("color: gray")
+        self.statusBar().addWidget(self.tip_label, 1)
         self.next_tip()
         self.tip_timer = QTimer(self, interval=TIP_MS, timeout=self.next_tip)
         self.tip_timer.start()
@@ -272,7 +271,7 @@ class MainWindow(QMainWindow):
         self.recent_menu.aboutToShow.connect(self._fill_recent_menu)
         self._fill_recent_menu()
         action(file, "&Save", QKeySequence.Save, self.save)
-        save_as = action(file, "Save &As…", None, self.save_as)
+        save_as = action(file, "Save &as…", None, self.save_as)
         action(file, "Save as &Project (.oDNA)…", None, self.save_project_as)
         # QKeySequence.SaveAs has no key on Windows: Ctrl+Shift+S everywhere (once, where the platform's own is the same)
         save_as.setShortcuts(list(dict.fromkeys([*QKeySequence.keyBindings(QKeySequence.SaveAs), QKeySequence("Ctrl+Shift+S")])))
@@ -307,7 +306,7 @@ class MainWindow(QMainWindow):
         exp = self.menuBar().addMenu("E&xport")
         self.export_whole = exp.addMenu("&Whole File")
         self.export_whole.addAction(QAction("&GenBank (.gb)…", self, triggered=self.export_genbank))
-        self.export_whole.addAction(QAction("Open DNA &Project (.oDNA: tracks, alignments, display)…", self,
+        self.export_whole.addAction(QAction("Open DNA &Project (.oDNA: Tracks, Alignments, Display)…", self,
                                             triggered=self.export_project))
         self.export_whole.addAction(QAction("NCBI &Submission (.fsa + .tbl for table2asn)…", self,
                                             triggered=self.export_submission))
@@ -315,7 +314,7 @@ class MainWindow(QMainWindow):
         self.export_dna.addAction(QAction("&FASTA…", self, triggered=lambda: self.export_fasta(False)))
         self.export_selection = QAction("FASTA of the &Selection…", self, triggered=lambda: self.export_fasta(True))
         self.export_dna.addAction(self.export_selection)
-        self.export_dna.addAction(QAction("&Plain Text (bases only)…", self, triggered=self.export_plain))
+        self.export_dna.addAction(QAction("&Plain Text (Bases Only)…", self, triggered=self.export_plain))
         self.export_features = exp.addMenu("&Features")
         self.export_features.addAction(QAction("&GFF3…", self, triggered=lambda: self.export_text(
             "Export features", "gff3", "GFF3 (*.gff3 *.gff)", exports.gff3_text)))
@@ -332,7 +331,7 @@ class MainWindow(QMainWindow):
         self.export_alignments = exp.addMenu("&Alignments (SAM)")   # one entry per loaded BAM, made when shown
         self.export_primers = exp.addMenu("P&rimers")
         self.export_primers.addAction(QAction("Primer &Database (TSV, CSV, FASTA)…", self, triggered=self.export_primer_db))
-        self.export_primers.addAction(QAction("For &Ordering (IDT plate, CSV)…", self, triggered=self.export_primers_for_ordering))
+        self.export_primers.addAction(QAction("For &Ordering (IDT Plate, CSV)…", self, triggered=self.export_primers_for_ordering))
         exp.addSeparator()
         self.export_image = QAction("&Image of the Current Tab (SVG, PNG, TIFF)…", self, triggered=self.export_tab_image)
         exp.addAction(self.export_image)
@@ -370,7 +369,7 @@ class MainWindow(QMainWindow):
         feature.addSeparator()
         # The /translation qualifier of CDSs: refreshed when a GenBank file is saved (never by autosave), or on demand.
         # The switch is not a document action: it is a persistent preference and can be changed with no file open.
-        self.keep_translation_action = QAction("&Keep /translation up to Date", self, checkable=True,
+        self.keep_translation_action = QAction("&Keep /translation Up to Date", self, checkable=True,
                                                checked=genetic_code.keep_translation(), triggered=genetic_code.set_keep_translation)
         self.keep_translation_action.setToolTip("When a GenBank file is saved, recompute the /translation of every CDS that has one "
                                                 "from its own bases, /codon_start and /transl_table.")
@@ -391,20 +390,17 @@ class MainWindow(QMainWindow):
             databases.addAction(QAction(label, self, shortcut="Ctrl+Shift+D" if key == db_tabs.PRIMERS else QKeySequence(),
                                         triggered=lambda _=False, key=key: db_tabs.open_tab(self, key)))
 
-        # Tools, by job: design, analyse, codons; Settings last
+        # Tools, by job: design, analyse, codons; Settings last. The tools of a pane's picker (Spacer Finder, Local Align, Digest,
+        # Detect Features, Detect ORFs, Plasmid Checkup) open from there only; two keep their keys, opening them in a pane.
         tools = self.menuBar().addMenu("T&ools")
-        action(tools, "S&pacer Finder (Cas9 / Cas12a)…", None, lambda: Cas9Dialog(self, self.editor).exec())
         assembly = tools.addMenu("&Assembly")   # needs no open file; hovering lists the methods
         for m in AssemblyPanel.METHODS:
             assembly.addAction(QAction(m, self, triggered=lambda _=False, m=m: self.show_assembly(m)))
         tools.addAction(QAction("&Recombineering", self, triggered=self.show_recombineering))
         tools.addSeparator()
-        action(tools, "&Local Align…", "Ctrl+Shift+B", lambda: LocalAlignDialog(self, self.editor).exec())
-        action(tools, "Align &Clipboard…", None, lambda: LocalAlignDialog.align_clipboard(self, self.editor))
-        action(tools, "Restriction &Digest…", None, lambda: DigestDialog(self, self.editor).exec())
-        action(tools, "Detect Common &Features…", "Ctrl+Shift+A", lambda: DetectDialog(self, self.editor).exec())
-        action(tools, "Detect &ORFs…", None, lambda: OrfDialog(self, self.editor).exec())
-        action(tools, "Plasmid C&heckup (expression of each CDS)…", None, self.open_checkup)
+        action(tools, "Align &Clipboard", None, self.align_clipboard)
+        action(None, "Local Align", "Ctrl+Shift+B", lambda: self.open_pane("Local Align"))
+        action(None, "Detect Common Features", "Ctrl+Shift+A", lambda: self.open_pane("Detect Features"))
         tools.addSeparator()
         action(tools, "Recode CDS for a Codon &Usage Table…", None, lambda: RecodeDialog(self, self.editor).exec())
         action(tools, "Compare CDS Under Another &Genetic Code…", None, lambda: CompareDialog(self, self.editor).exec())
@@ -426,7 +422,7 @@ class MainWindow(QMainWindow):
         filter_action.setShortcut("Ctrl+Shift+F")
         view.addAction(filter_action)
         view.addSeparator()
-        self.cds_only_action = action(view, "Hide Gene Arrow when its CDS is A&lone", None,
+        self.cds_only_action = action(view, "Hide Gene Arrow When Its CDS Is A&lone", None,
                                       lambda on: self.editor.set_display(cds_only=on), True, True)
         self.cds_only_action.setToolTip("A gene at exactly the bases of a CDS (the usual NCBI gene + CDS pair) is hidden: the CDS is shown alone, in every view")
         view.addSeparator()
@@ -579,8 +575,8 @@ class MainWindow(QMainWindow):
         name = QLineEdit("New sequence", maxLength=100)
         bases = QPlainTextEdit(placeholderText="Paste bases here (optional; numbers, spaces and FASTA headers are removed)")
         circular = QCheckBox("Circular (plasmid)", checked=True)
-        problem = QLabel(styleSheet=f"color: {theme.hex('status_bad')}", wordWrap=True)   # what is wrong with the bases, shown without closing the dialog
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        problem = QLabel(wordWrap=True)   # what is wrong with the bases, shown without closing the dialog
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
 
         def build():
             text = clean_pasted(bases.toPlainText()) if bases.toPlainText().strip() else ""
@@ -591,7 +587,7 @@ class MainWindow(QMainWindow):
             try:
                 build()
             except (OSError, ValueError) as e:
-                problem.setText(str(e))
+                button_style.set_status(problem, str(e), "bad")
                 bases.setFocus()
                 return
             dialog.accept()
@@ -651,7 +647,7 @@ class MainWindow(QMainWindow):
             if QMessageBox.question(self, title, f"{ed.path.name} {why}. Save it as a GenBank file first? The new chromosome is "
                                     "then added to that file.", QMessageBox.Save | QMessageBox.Cancel) != QMessageBox.Save:
                 return False
-            target, _ = QFileDialog.getSaveFileName(self, "Save As GenBank", str(ed.path.with_suffix(".gb")), "GenBank (*.gb *.gbk)")
+            target, _ = QFileDialog.getSaveFileName(self, "Save as GenBank", str(ed.path.with_suffix(".gb")), "GenBank (*.gb *.gbk)")
             if not target or (Path(target).suffix.lower() == ".dna" or exports.is_project(target)) or not self._write(Path(target)):
                 return False
         fasta = bool(ed.fasta_record) and not ed.multi_genbank
@@ -768,7 +764,7 @@ class MainWindow(QMainWindow):
                 f.setBold(True)
                 a.setFont(f)
         if not paths:
-            menu.addAction("No recent files").setEnabled(False)
+            menu.addAction("No Recent Files").setEnabled(False)
         menu.setToolTipsVisible(True)
 
     def choose_file(self):
@@ -868,7 +864,7 @@ class MainWindow(QMainWindow):
             if frozen:
                 self.setUpdatesEnabled(True)
         if doc.notes:
-            QMessageBox.warning(self, "Part of the file was not read", f"{path}\n\n" + "\n".join(doc.notes))
+            QMessageBox.warning(self, "Part of the File Was Not Read", f"{path}\n\n" + "\n".join(doc.notes))
         if carry:
             # (each with the types and fields chosen when it was imported)
             skipped = [Path(e.path).name for e in carry
@@ -940,6 +936,7 @@ class MainWindow(QMainWindow):
         box.setInformativeText("Discarding deletes the recovery copy; the file itself is not changed either way.")
         recover = box.addButton("&Recover Changes", QMessageBox.AcceptRole)
         box.addButton("&Discard Changes", QMessageBox.DestructiveRole)
+        button_style.dialog(box)
         box.setDefaultButton(recover)
         box.exec()
         return box.clickedButton() is recover
@@ -1042,6 +1039,7 @@ class MainWindow(QMainWindow):
                                + (f": the unsaved edits of {name} are lost too." if edited else "."))
         remove = box.addButton("&Remove", QMessageBox.DestructiveRole)
         box.addButton(QMessageBox.Cancel)
+        button_style.dialog(box)
         box.setDefaultButton(QMessageBox.Cancel)
         box.exec()
         return box.clickedButton() is remove
@@ -1194,7 +1192,7 @@ class MainWindow(QMainWindow):
         try:
             doc = dialog.product()
         except (OSError, ValueError) as e:
-            QMessageBox.warning(self, "PCR product", str(e))
+            QMessageBox.warning(self, "PCR Product", str(e))
             return None
         return self._open_new(doc, self.editor.path.with_name(f"{doc.name}.gb"))
 
@@ -1374,7 +1372,7 @@ class MainWindow(QMainWindow):
     def _save_file_as(self):
         """Save As on a file of several records: the whole file is copied, with the edits of every record in it."""
         ed = self.editor
-        path, _ = QFileDialog.getSaveFileName(self, "Save As", str(ed.path), "GenBank (*.gb *.gbk)")
+        path, _ = QFileDialog.getSaveFileName(self, "Save as", str(ed.path), "GenBank (*.gb *.gbk)")
         if not path:
             return False
         new = Path(path)
@@ -1408,7 +1406,7 @@ class MainWindow(QMainWindow):
         project = exports.is_project(ed.path)
         suggested = str(ed.path.with_suffix(exports.PROJECT_EXT if project else ".gb"))
         filters = ["GenBank (*.gb *.gbk)", "Open DNA Project, GenBank + tracks and display (*.oDNA)"]
-        path, _ = QFileDialog.getSaveFileName(self, "Save As", suggested, ";;".join(filters[::-1] if project else filters))
+        path, _ = QFileDialog.getSaveFileName(self, "Save as", suggested, ";;".join(filters[::-1] if project else filters))
         return self._write(Path(path)) if path else False
 
     def save_project_as(self):
@@ -1473,16 +1471,27 @@ class MainWindow(QMainWindow):
         self.tip_label.setText("Tip: " + tip_of_the_day(self.tip_n))
         self.tip_n += 1
 
-    def open_checkup(self):
-        """Tools > Plasmid Checkup: a tab of panes, the checkup beside the document's own map and sequence (which then
-        draw what it found). The tab already holding one is shown instead of a second."""
+    def open_pane(self, name):
+        """A tool of the panes' picker opened by its key or a menu: the tab already holding it is shown, else a new tab of it,
+        beside the views it is read beside (workspace.COMPANIONS: the checkup's map and sequence, which then draw what it found).
+        Returns the tool."""
         ws = self.workspace
         for i in range(ws.count()):
-            if ws.is_layout(i) and any(p.view_name == CHECKUP for p in ws.panes(ws.widget(i))):
+            found = [p for p in ws.panes(ws.widget(i)) if p.view_name == name] if ws.is_layout(i) else []
+            if found:
                 ws.setCurrentIndex(i)
-                return
-        ws.add_tab(None, split("h", [560, 900], pane(CHECKUP), split("v", [420, 480], pane("Map"), pane("Sequence"))),
-                   select=True)
+                return found[0].build()
+        tool = ws.ordered_panes(ws.add_tab(None, pane(name), select=True))[0]
+        tool._add_companions(name)
+        return tool.build()
+
+    def align_clipboard(self):
+        """Tools > Align Clipboard: the Local Align pane, the clipboard as its query, aligned."""
+        tool = self.open_pane("Local Align")
+        tool.paired.setChecked(False)   # a pane reused as it was left (comparing two boxes, a folder): back to this sequence
+        tool.scope_this.setChecked(True)
+        if tool.paste_clipboard():
+            tool.run()
 
     def _paint_panel_icons(self):
         filters, history = self.panel_actions
@@ -1643,12 +1652,12 @@ class MainWindow(QMainWindow):
             return False
         n = ed.length
         base, ok = QInputDialog.getInt(
-            self, "Make linear", f"Break the circle just before base (1–{n:,}):\n"
+            self, "Make Linear", f"Break the circle just before base (1–{n:,}):\n"
             "this base becomes base 1 (1 = keep the numbering).", ed.start + 1 if ed.start < n else 1, 1, n)
         cut = ed.features_cut_at(base - 1) if ok else []
         if ok and cut:
             names = ", ".join(f.label for f in cut[:8]) + ("…" if len(cut) > 8 else "")
-            ok = QMessageBox.question(self, "Make linear", f"Breaking before base {base:,} cuts through: {names}.\n\n"
+            ok = QMessageBox.question(self, "Make Linear", f"Breaking before base {base:,} cuts through: {names}.\n\n"
                                       "They stay as two-part features. Break there anyway?") == QMessageBox.Yes
         if not ok:
             self.circular_action.setChecked(True)  # still circular
@@ -1742,7 +1751,7 @@ class MainWindow(QMainWindow):
     def load_tracks(self, filters=TRACK_FILTER):
         """Import → tracks / reads: one or several files at once (Shift/Ctrl-click in the dialog). Several files form a group named
         after their folder."""
-        paths, _ = QFileDialog.getOpenFileNames(self, "Load tracks", "", filters)
+        paths, _ = QFileDialog.getOpenFileNames(self, "Load Tracks", "", filters)
         if len(paths) < 2:
             return [entry for entry in map(self.load_track, paths) if entry is not None]
         group = Path(paths[0]).parent.name or "Tracks"
@@ -1795,7 +1804,7 @@ class MainWindow(QMainWindow):
         page._load_hub_tracks(hub, copied, said)
         if len(lengths) > 1:
             QMessageBox.information(
-                page, "Import a track hub",
+                page, "Import a Track Hub",
                 f"{genome} has {len(lengths)} sequences. A project keeps the one that is open ({lengths[0][0]}); the others stay in\n{fasta}")
         page.save_project_as()
 
@@ -1862,7 +1871,7 @@ class MainWindow(QMainWindow):
         if seqid is None and quiet:
             return None
         if seqid is None:
-            seqid, ok = QInputDialog.getItem(self, "Track sequence",
+            seqid, ok = QInputDialog.getItem(self, "Track Sequence",
                                              f"Which sequence of {file_name} is {ed.doc.name}?", seqs, 0, False)
             if not ok:
                 return None
@@ -1909,8 +1918,8 @@ class MainWindow(QMainWindow):
                     "sequence is linear: it is probably a circular sequence annotated as linear.")
             if quiet:
                 warn("Features across the origin", text + " Those features were left out.")
-            elif ask(self, "Features across the origin", text, [("circular", "Make Circular and Re-import"), ("as_is", "Import As Is")],
-                     "circular", "Import As Is leaves them out.") == "circular" and self.set_circular(True):
+            elif ask(self, "Features across the origin", text, [("circular", "Make Circular and Re-import"), ("as_is", "Import as Is")],
+                     "circular", "Import as Is leaves them out.") == "circular" and self.set_circular(True):
                 return types, fields, True
         return types, fields, False
 
@@ -2028,7 +2037,7 @@ class MainWindow(QMainWindow):
             return True
         away = [n for n, d in self.record_docs.items() if d.modified]   # other records of the file, edited earlier
         answer = QMessageBox.question(
-            self, "Unsaved changes", f"Save changes to {self.editor.path.name}?"
+            self, "Unsaved Changes", f"Save changes to {self.editor.path.name}?"
             + (f"\n\nAlso edited: {', '.join(away)}." if away else ""),
             QMessageBox.Save | QMessageBox.Discard | QMessageBox.Cancel)
         if answer == QMessageBox.Save:

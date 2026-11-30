@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+import button_style
 import icons
 import track_actions
 import track_layout
@@ -197,12 +198,12 @@ def _fixed_range(view, keys):
     """Both ends of a fixed range in one dialog."""
     st = view.editor.track_layout.style(keys[0])
     dialog = QDialog(view)
-    dialog.setWindowTitle("Fixed range")
+    dialog.setWindowTitle("Fixed Range")
     low, high = (QDoubleSpinBox(minimum=-1e12, maximum=1e12, decimals=3, value=v) for v in (st.low, max(st.high, st.low + 1)))
     form = QFormLayout(dialog)
     form.addRow("Lowest value (bottom of the row):", low)
     form.addRow("Highest value (top of the row):", high)
-    buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+    buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
     buttons.accepted.connect(dialog.accept)
     buttons.rejected.connect(dialog.reject)
     form.addRow(buttons)
@@ -216,7 +217,7 @@ def _fixed_range(view, keys):
 
 def _height(view, keys):
     st = view.editor.track_layout.style(keys[0])
-    px, ok = QInputDialog.getInt(view, "Track height", "Height (px):", st.height or 30, 6, 4000)
+    px, ok = QInputDialog.getInt(view, "Track Height", "Height (px):", st.height or 30, 6, 4000)
     if ok:
         view.editor.track_layout.restyle(keys, height=px)
 
@@ -235,27 +236,27 @@ def _gradient(view, keys):
 
 
 def _new_group(view, keys):
-    name, ok = QInputDialog.getText(view, "New group", "Name of the group:")
+    name, ok = QInputDialog.getText(view, "New Group", "Name of the group:")
     if ok and name.strip():
         view.editor.track_layout.move(keys, name.strip())
 
 
 def _rename(view, key):
     layout = view.editor.track_layout
-    text, ok = QInputDialog.getText(view, "Rename track", "Name shown (the file keeps its name):", text=layout.label(key))
+    text, ok = QInputDialog.getText(view, "Rename Track", "Name shown (the file keeps its name):", text=layout.label(key))
     if ok:
         layout.restyle([key], label=None if text.strip() in ("", key) else text.strip())
 
 
 def _rename_group(view, group):
-    text, ok = QInputDialog.getText(view, "Rename group", "Name of the group:", text=group.name)
+    text, ok = QInputDialog.getText(view, "Rename Group", "Name of the group:", text=group.name)
     old, new = group.name, text.strip()
     if not ok or not new or new == old:
         return
     if view.editor.track_layout.rename_group(old, new):
         view.tracks_panel.renamed(old, new)
     else:
-        QMessageBox.warning(view, "Rename group", f"There is already a group named {new!r}.")
+        QMessageBox.warning(view, "Rename Group", f"There is already a group named {new!r}.")
 
 
 class GroupByName(QDialog):
@@ -264,7 +265,7 @@ class GroupByName(QDialog):
 
     def __init__(self, parent, labels):
         super().__init__(parent)
-        self.setWindowTitle("Group by name")
+        self.setWindowTitle("Group by Name")
         self.labels = labels
         self.parts = QSpinBox(minimum=1, maximum=6, value=1)
         self.parts.valueChanged.connect(self._preview)
@@ -275,7 +276,7 @@ class GroupByName(QDialog):
         layout.addLayout(form)
         layout.addWidget(QLabel("Groups it makes (a name alone in its group is not moved):"))
         layout.addWidget(self.preview)
-        buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
@@ -537,7 +538,7 @@ class TracksPanel(QWidget):
         if keys or group is not None:
             fill_menu(menu, self.view, keys, group)
         else:
-            menu.addAction("Select tracks first (Ctrl- and Shift-click pick several)").setEnabled(False)
+            menu.addAction("Select Tracks First (Ctrl- and Shift-click Pick Several)").setEnabled(False)
         show_menu(menu, global_pos)
 
     # ---- changes made in the tree --------------------------------------------------------------------------------------------

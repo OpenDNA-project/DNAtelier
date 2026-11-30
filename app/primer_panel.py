@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from opendna_core import dimer, hairpin, site_tm as duplex_tm, tm, tm_range
 
+import button_style
 import tool_settings
 from editor import MAX_SITES, dna_field, reverse_complement
 from file_tabs import page_of
@@ -29,7 +30,6 @@ from sequence_view import TEMP_COLOR
 from uikit import fit_columns, plural, run_cancellable
 from primer_db import (ORDER_FORMATS, PLATE_SIZE, PURIFICATIONS, SCALES, export_order, conditions, tm_rule, MAX_NAME, MAX_NOTE, MAX_PRIMER, add_primer, add_primers, name_taken, BINDING, binding, db,  # noqa: F401 (re-exported)
                        primer_problem, update_primer)
-import theme
 
 MAX_LISTED = 8     # positions listed in a report before "... and N more"
 
@@ -195,7 +195,7 @@ def band(value, low, high, margin):
 
 # Check results: "ok" ✓ green, "warn" ? yellow, "bad" ✗ red, "info" no verdict.
 # (✓ / ✗ rather than ✔ / ✖: Windows draws those as coloured emoji, ignoring the colour.)
-MARKS = theme.Live({"ok": ("✓", "status_ok"), "warn": ("?", "status_warn"), "bad": ("✗", "status_bad"), "info": ("·", "status_info")})
+MARKS = button_style.LEVELS   # the one table of level marks and colours
 
 
 def genome_query(editor, sequence):
@@ -521,7 +521,7 @@ class PrimerDialog(QDialog):
         self._signals.failed.connect(self._genome_failed)
         self.sequence.textChanged.connect(self._changed)
         self._changed()
-        buttons = QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel)
+        buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Save | QDialogButtonBox.Cancel))
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form = QFormLayout(self)
@@ -605,20 +605,20 @@ class PrimerDialog(QDialog):
         name, seq, note = self.name.text().strip(), self.seq(), self.note.text().strip()
         problem = primer_problem(name, seq, note)
         if problem:
-            QMessageBox.warning(self, "Invalid primer", problem)
+            QMessageBox.warning(self, "Invalid Primer", problem)
             (self.name if not name or any(c.isspace() and c != " " for c in name) else self.sequence).setFocus()
             return
         if self.in_file:
             if (name, seq) != self.in_file:
                 if name_taken(self.editor, name, seq, self.in_file):
-                    QMessageBox.warning(self, "Name in use", f"Another primer is already named '{name}'.")
+                    QMessageBox.warning(self, "Name in Use", f"Another primer is already named '{name}'.")
                     return
                 self.editor.change_file_primer(self.in_file, (name, seq))
             super().accept()
             return
         ok = update_primer(self.editor, self.old["name"], name, seq, note) if self.old else add_primer(self.editor, name, seq, note) in ("added", "exists")
         if not ok:
-            QMessageBox.warning(self, "Name in use", f"Another primer, in the Primer Database or this file, is already named '{name}'.")
+            QMessageBox.warning(self, "Name in Use", f"Another primer, in the Primer Database or this file, is already named '{name}'.")
             return
         super().accept()
 
@@ -630,7 +630,7 @@ def open_options(parent):
 
 def import_file(parent, editor):
     """Import a primer list into the database (the New / Import of the Primer Database tab). Returns the report, or None."""
-    path, _ = QFileDialog.getOpenFileName(parent, "Import primers", "", "Primer lists (*.tsv *.csv *.txt *.fa *.fasta);;All files (*)")
+    path, _ = QFileDialog.getOpenFileName(parent, "Import Primers", "", "Primer lists (*.tsv *.csv *.txt *.fa *.fasta);;All files (*)")
     if not path:
         return None
     try:
@@ -639,18 +639,18 @@ def import_file(parent, editor):
         (QMessageBox.warning if rejected else QMessageBox.information)(parent, "Import primers", report)
         return report
     except (OSError, UnicodeDecodeError, ValueError) as e:
-        QMessageBox.critical(parent, "Cannot read file", f"{path}\n\n{e}")
+        QMessageBox.critical(parent, "Cannot Read File", f"{path}\n\n{e}")
         return None
 
 
 def export_file(parent):
-    path, _ = QFileDialog.getSaveFileName(parent, "Export primer database", "primers.tsv",
+    path, _ = QFileDialog.getSaveFileName(parent, "Export Primer Database", "primers.tsv",
                                           "Tab-separated (*.tsv);;CSV (*.csv);;FASTA (*.fasta)")
     if path:
         try:
             db().export(path)
         except OSError as e:
-            QMessageBox.critical(parent, "Export failed", f"{path}\n\n{e}")
+            QMessageBox.critical(parent, "Export Failed", f"{path}\n\n{e}")
 
 
 class OrderDialog(QDialog):
@@ -658,7 +658,7 @@ class OrderDialog(QDialog):
 
     def __init__(self, parent, count):
         super().__init__(parent)
-        self.setWindowTitle("Export primers for ordering")
+        self.setWindowTitle("Export Primers for Ordering")
         self.format = QComboBox()
         self.format.addItems(ORDER_FORMATS)
         self.scale = QComboBox()
@@ -675,6 +675,7 @@ class OrderDialog(QDialog):
                            wordWrap=True))
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText("Export…")
+        button_style.dialog(buttons)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form.addRow(buttons)
@@ -689,21 +690,21 @@ def export_for_ordering(parent, names=None):
     """Export for Ordering…: the primers called `names` (the ones selected in the Primer Database), all of them when none."""
     rows = [r for r in db().rows if not names or r["name"] in set(names)]
     if not rows:
-        QMessageBox.information(parent, "Export for ordering", "The primer database is empty: there is nothing to export.")
+        QMessageBox.information(parent, "Export for Ordering", "The primer database is empty: there is nothing to export.")
         return []
     dialog = OrderDialog(parent, len(rows))
     if dialog.exec() != QDialog.Accepted:
         return []
-    path, _ = QFileDialog.getSaveFileName(parent, "Export primers for ordering", "primer_order.csv", "CSV (*.csv)")
+    path, _ = QFileDialog.getSaveFileName(parent, "Export Primers for Ordering", "primer_order.csv", "CSV (*.csv)")
     if not path:
         return []
     try:
         written = export_order(rows, path, dialog.format.currentText(), dialog.scale.currentText(), dialog.purification.currentText())
     except (OSError, ValueError) as e:
-        QMessageBox.critical(parent, "Export failed", f"{path}\n\n{e}")
+        QMessageBox.critical(parent, "Export Failed", f"{path}\n\n{e}")
         return []
     if len(written) > 1:
-        QMessageBox.information(parent, "Export for ordering", "Written, one file per plate:\n" + "\n".join(str(w) for w in written))
+        QMessageBox.information(parent, "Export for Ordering", "Written, one file per plate:\n" + "\n".join(str(w) for w in written))
     return written
 
 
@@ -960,7 +961,8 @@ class PrimerPanel(QWidget):
 
     def _can_edit(self):
         if self.edit_button is not None:
-            self.edit_button.setEnabled(self.tree.currentItem() is not None and bool(self.tree.selectedItems()))
+            button_style.set_ready(self.edit_button, self.tree.currentItem() is not None and bool(self.tree.selectedItems()),
+                                   "Click a primer in the list first")
 
     def _paint_eye(self):
         import icons

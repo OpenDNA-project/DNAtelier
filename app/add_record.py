@@ -14,10 +14,10 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHe
 
 from opendna_core import Document, Fasta
 
+import button_style
 import exports
 import multigb
 from reference import is_fasta_file
-import theme
 from uikit import plural, right_aligned
 
 
@@ -109,9 +109,10 @@ class AddRecordsDialog(QDialog):
             length.setFlags(Qt.ItemIsEnabled)
             right_aligned(length)
             self.table.setItem(row, 1, length)
-        self.problem = QLabel(styleSheet=f"color: {theme.hex('status_bad')}", wordWrap=True)
+        self.problem = QLabel(wordWrap=True)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText(f"&Add to {target.name}")
+        button_style.dialog(buttons)
         buttons.accepted.connect(self._accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
@@ -146,6 +147,6 @@ class AddRecordsDialog(QDialog):
 
     def _accept(self):
         problem = self.check()
-        self.problem.setText(problem)
+        button_style.set_status(self.problem, problem, "bad")
         if not problem:
             self.accept()

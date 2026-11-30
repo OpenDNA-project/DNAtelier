@@ -9,8 +9,8 @@ what each fragment and each primer contributes marked on it and the checks of th
 
 Flow: choose a method and the number of fragments; click a gray box and say where its DNA comes from;
 select a stretch (or two primers) in the sequence view and press Use; the junctions are checked at
-once; "Design primers" designs primers that carry what the method needs; when every junction
-checks out, "Perform assembly" makes the exact product. The references are in Help > Citations.
+once; "Design Primers" designs primers that carry what the method needs; when every junction
+checks out, "Perform Assembly" makes the exact product. The references are in Help > Citations.
 """
 import math
 from html import escape
@@ -40,6 +40,7 @@ from primer_panel import MARKS, checks_html, melting_temp, worst
 from sequence_view import SequenceView
 from sourcefiles import OPEN_FILTER, add_recent, read_document, recent_files
 from uikit import fit_columns, plural, right_aligned, run_busy
+import button_style
 import theme
 import wip
 
@@ -666,7 +667,7 @@ class AssemblyPanel(QWidget):
         self.ov_tm = QDoubleSpinBox(minimum=GIBSON_LIMITS["overlap_tm"][0], maximum=GIBSON_LIMITS["overlap_tm"][1], value=GIBSON_DEFAULTS["overlap_tm"], suffix=" °C")
         self.anneal_tm = QDoubleSpinBox(minimum=R.LIMITS["annealing_tm"][0], maximum=R.LIMITS["annealing_tm"][1], value=R.DEFAULT_TM, suffix=" °C")
         self.homology = [QSpinBox(minimum=R.LIMITS["homology"][0], maximum=R.LIMITS["homology"][1], value=R.HOMOLOGY, suffix=" bp", minimumWidth=110) for _ in range(2)]   # recombineering: left, right
-        self.report_button = QPushButton("Full report…", clicked=self.show_report, toolTip="Every junction, check and oligo in detail")
+        self.report_button = QPushButton("Full Report…", clicked=self.show_report, toolTip="Every junction, check and oligo in detail")
         self.options = []   # (label, widget, methods it belongs to) shown only for those methods
         grid = QGridLayout()
         grid.setHorizontalSpacing(8)
@@ -685,7 +686,6 @@ class AssemblyPanel(QWidget):
             self.options.append((lab, w, only))
         grid.addWidget(self.circular, 1, 7)
         grid.setColumnStretch(8, 1)
-        grid.addWidget(self.report_button, 1, 9)
         self.strip = AssemblyMap()
         self.strip.picked.connect(self._pick)
         self.strip.source_asked.connect(self._ask_source)
@@ -705,31 +705,19 @@ class AssemblyPanel(QWidget):
         self.product_tile.setFixedHeight(self.strip.typical_height() + room)
         self.product_tile.inset = room
         self.product_tile.clicked.connect(self._show_product)
-        # The actions are a column on the right of the map: the verdict first, the buttons under it, and the one that
-        # matters, "Perform assembly", last and highlighted.
+        # "Perform Assembly" (the run) at the right end of the settings row; the verdict and the other actions in a bar under the map.
         self.buttons = {}
         for key, text, tip, fn in (
-                ("homology", "Design primers", "Design new primers that carry what the method needs at each junction "
+                ("homology", "Design Primers", "Design new primers that carry what the method needs at each junction "
                  "(an overlap tail for Gibson, a site + spacer + overhang for Golden Gate)", self.add_homology),
-                ("save", "Save fragments…", "Write each fragment as it is after PCR to its own GenBank file", self.save_fragments),
-                ("primers", "Save primers to database", "Keep the primers of this design in the primer database", self.save_primers),
-                ("perform", "Perform assembly", "Make the exact sequence the assembly would give (needs every junction to check out)",
+                ("save", "Save Fragments…", "Write each fragment as it is after PCR to its own GenBank file", self.save_fragments),
+                ("primers", "Save Primers to Database", "Keep the primers of this design in the primer database", self.save_primers),
+                ("perform", "Perform Assembly", "Make the exact sequence the assembly would give (needs every junction to check out)",
                  self.perform)):
             self.buttons[key] = QPushButton(text, clicked=fn, toolTip=tip)
-        theme.mark_primary(self.buttons["perform"])
+        grid.addWidget(button_style.primary(self.buttons["perform"]), 1, 9)
         self.status = QLabel(wordWrap=True)
-        self.notes = QLabel(wordWrap=True, textFormat=Qt.RichText)
-        actions = QWidget()
-        actions.setFixedWidth(250)
-        column = QVBoxLayout(actions)
-        column.setContentsMargins(4, 0, 0, 0)
-        column.addWidget(self.status)
-        column.addWidget(self.notes)
-        column.addStretch()
-        for key in ("homology", "save", "primers"):
-            column.addWidget(self.buttons[key])
-        column.addSpacing(10)
-        column.addWidget(self.buttons["perform"])
+        self.notes = QLabel(wordWrap=True, textFormat=Qt.RichText, visible=False)   # hidden while empty: no band under the bar
         upper = QWidget()
         box = QVBoxLayout(upper)
         box.setContentsMargins(6, 4, 6, 0)
@@ -738,8 +726,10 @@ class AssemblyPanel(QWidget):
         row.setSpacing(4)
         row.addWidget(self.map_area, 1, Qt.AlignTop)
         row.addWidget(self.product_tile, 0, Qt.AlignTop)
-        row.addWidget(actions)
-        box.addLayout(row, 1)
+        box.addLayout(row)
+        box.addLayout(button_style.action_bar(self.status, self.report_button, *(self.buttons[k] for k in ("homology", "save", "primers"))))
+        box.addWidget(self.notes)
+        box.addStretch(1)
         # the sequence view: one per source, the selected fragment's on top; its controls are a column on its right
         self.seqstack = QStackedWidget()
         self.nothing = QLabel("Choose a source for the selected fragment.", alignment=Qt.AlignCenter)
@@ -749,8 +739,7 @@ class AssemblyPanel(QWidget):
         self.by_region = QRadioButton("Selected stretch", checked=True)
         self.by_primers = QRadioButton("PCR with two primers")
         self.forward, self.reverse = QComboBox(minimumContentsLength=14), QComboBox(minimumContentsLength=14)
-        self.use = QPushButton("Use as fragment", clicked=self.use_selection)
-        theme.mark_primary(self.use)
+        self.use = QPushButton("Use as Fragment", clicked=self.use_selection)
         self.chosen = QLabel(wordWrap=True, styleSheet="color: gray")
         # Restriction / ligation: the site at each end of this fragment (the same one twice is allowed), and the fragments the source gives
         # when cut with them. A click on one uses it; a PCR product (the primers' tails carry the sites) is cut at the same two sites.
@@ -771,9 +760,9 @@ class AssemblyPanel(QWidget):
         for w in (*self.site_widgets, self.by_region, self.by_primers, QLabel("Forward primer"), self.forward, QLabel("Reverse primer"), self.reverse):
             side.addWidget(w)
         side.addSpacing(8)
-        side.addWidget(self.use)
         side.addWidget(self.chosen)
         side.addStretch()
+        side.addLayout(button_style.action_bar(final=self.use))   # the final action of this column: its bottom right
         lower = QWidget()
         lbox = QVBoxLayout(lower)
         lbox.setContentsMargins(6, 0, 6, 4)
@@ -789,7 +778,8 @@ class AssemblyPanel(QWidget):
         split.setChildrenCollapsible(False)
         split.addWidget(upper)
         split.addWidget(lower)
-        split.setSizes([360, 600])
+        split.setStretchFactor(1, 1)   # the room goes to the sequence view, not to empty space under the action bar
+        split.setSizes([upper.sizeHint().height(), 600])
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         self.pages = QStackedWidget()   # the fragments (every method but KLD), or the KLD page
@@ -841,7 +831,7 @@ class AssemblyPanel(QWidget):
         for lab, w, only in self.options:
             lab.setVisible(only is None or m in only)
             w.setVisible(only is None or m in only)
-        self.buttons["perform"].setText("Perform Edition" if rec else "Perform assembly")
+        self.buttons["perform"].setText("Perform Edition" if rec else "Perform Assembly")
         for lab, w, _ in self.options[:2]:   # recombineering has one method and two boxes, always: nothing to choose
             lab.setVisible(not rec)
             w.setVisible(not rec)
@@ -858,7 +848,7 @@ class AssemblyPanel(QWidget):
     def _count_changed(self, n):
         chosen = [i + 1 for i, src in enumerate(self.sources[n:], n) if src is not None]
         if chosen and QMessageBox.question(   # No by default: the sources chosen would be lost
-                self, "Fewer fragments", f"{'Fragment' if len(chosen) == 1 else 'Fragments'} {', '.join(map(str, chosen))} "
+                self, "Fewer Fragments", f"{'Fragment' if len(chosen) == 1 else 'Fragments'} {', '.join(map(str, chosen))} "
                 f"{'has' if len(chosen) == 1 else 'have'} a source chosen. Drop {'it' if len(chosen) == 1 else 'them'}?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             self.count.blockSignals(True)
@@ -879,12 +869,12 @@ class AssemblyPanel(QWidget):
     # -- choosing a source
     def _source_entries(self, menu, i):
         """Where fragment i's DNA can come from: open files, recent files, or a file to browse to."""
-        opened = menu.addMenu("Currently open files")
+        opened = menu.addMenu("Currently Open Files")
         docs = self.win.open_documents()
         for label, doc in docs:
             opened.addAction(label, lambda label=label, doc=doc: self._set_source(i, snapshot(doc), label, None))
         opened.setEnabled(bool(docs))
-        recent = menu.addMenu("Recently opened files")
+        recent = menu.addMenu("Recently Opened Files")
         paths = recent_files()
         for path in paths:
             recent.addAction(Path(path).name, lambda path=path: self._open_path(i, path)).setToolTip(path)
@@ -908,17 +898,17 @@ class AssemblyPanel(QWidget):
         f = self.slots[i]
         if f is not None:
             menu.addSeparator()
-            menu.addAction("Move left", lambda: self._move_to(i, i - 1)).setEnabled(i > 0)
-            menu.addAction("Move right", lambda: self._move_to(i, i + 1)).setEnabled(i < len(self.slots) - 1)
-            menu.addAction("Reverse complement", lambda: self._flip_at(i))
+            menu.addAction("Move Left", lambda: self._move_to(i, i - 1)).setEnabled(i > 0)
+            menu.addAction("Move Right", lambda: self._move_to(i, i + 1)).setEnabled(i < len(self.slots) - 1)
+            menu.addAction("Reverse Complement", lambda: self._flip_at(i))
             if self.method.currentIndex() in (1, 3):
-                vector = menu.addAction("Destination vector (cut at its two sites)" if self.method.currentIndex() == 1
-                                        else "Vector (cut at its one or two sites)")
+                vector = menu.addAction("Destination Vector (Cut at Its Two Sites)" if self.method.currentIndex() == 1
+                                        else "Vector (Cut at Its One or Two Sites)")
                 vector.setCheckable(True)
                 vector.setChecked(f.vector)
                 vector.triggered.connect(lambda _checked=False: self._toggle_vector_at(i))
             menu.addSeparator()
-            menu.addAction("Clear this fragment", lambda: self._clear_at(i))
+            menu.addAction("Clear This Fragment", lambda: self._clear_at(i))
         return menu
 
     def _browse(self, i):
@@ -1027,8 +1017,9 @@ class AssemblyPanel(QWidget):
         self.product_shown, self.product_tile.selected = True, True
         self.product_tile.update()
         self.which.setText(f"<b>Product</b> · {doc.length:,} bp {'circular' if doc.circular else 'linear'} · {len(self.slots)} fragments")
-        for w in (self.use, self.by_region, self.by_primers, self.forward, self.reverse):
+        for w in (self.by_region, self.by_primers, self.forward, self.reverse):
             w.setEnabled(False)   # they are about choosing a fragment; _show_source turns them back on
+        self.buttons_update()   # (Use as Fragment too, with the reason)
         self.primer_info.setVisible(False)
         self.chosen.setText("Each fragment is a coloured bar named after it; the homologies (Gibson), overhangs (Golden Gate) or toeholds "
                             "(Sidewinder) that join them are slate. The primers that made the fragments are drawn as primers: hover or "
@@ -1042,7 +1033,6 @@ class AssemblyPanel(QWidget):
         src = self.sources[i] if 0 <= i < len(self.sources) else None
         f = self.slots[i] if 0 <= i < len(self.slots) else None
         self.which.setText(f"<b>{self.strip.titles[i] if self.strip.titles else f'Fragment {i + 1}'}</b>" + (f" · {src.label} · {src.doc.length:,} bp" if src else " · choose a source"))
-        self.use.setEnabled(src is not None)
         if f is not None and f.enzymes:
             for box, name in zip((self.site_a, self.site_b), f.enzymes):
                 box.setCurrentText(name)
@@ -1327,29 +1317,34 @@ class AssemblyPanel(QWidget):
             missing = sum(j.kind == "none" for j in d.joints)
             product = d.product()
             if d.ok:
-                text, color = (f"✓ Every junction checks out: {len(product):,} bp {'circular' if d.circular else 'linear'} product"
+                text, color = (f"Every junction checks out: {len(product):,} bp {'circular' if d.circular else 'linear'} product"
                                + (f", {len(d.rows)} oligos" if d.rows else "") + f". {self.buttons['perform'].text()} is ready."), "ok"
             else:
                 bad = [c for c, level, _ in d.checks if level == "bad"]
-                text, color = (f"✗ {plural(missing, 'junction')} {'does' if missing == 1 else 'do'} not fit" if missing else "✗ A check failed") + \
-                    (": press \"Design primers\" to give the ends what the method needs, or change the fragments."
+                text, color = (f"{plural(missing, 'junction')} {'does' if missing == 1 else 'do'} not fit" if missing else "A check failed") + \
+                    (": press \"Design Primers\" to give the ends what the method needs, or change the fragments."
                      if missing and (self.method.currentIndex() in (0, 1) or self.recombining()) else
                      ": change the fragments or the enzymes." if missing and self.method.currentIndex() == 3 else f" ({', '.join(bad[:3])})."), "bad"
             # What is not about one junction or one fragment (the circle, leftover sites...); the rest is on the cards and boxes.
-            notes = "<br>".join(f"<span style='color:{LEVEL_COLORS[lv]}'>{MARKS[lv][0]} <b>{escape(n)}</b>: {escape(t)}</span>"
-                                for n, lv, t in d.global_checks if lv in ("warn", "bad"))
-        self.status.setText(text)
-        self.status.setStyleSheet(f"color: {LEVEL_COLORS[color]}; font-weight: 600;" if color else "")
+            notes = "<br>".join(button_style.status_html(f"{n}: {t}", lv) for n, lv, t in d.global_checks if lv in ("warn", "bad"))
+        button_style.set_status(self.status, text, color)
         self.notes.setText(notes)
+        self.notes.setVisible(bool(notes))
 
     def buttons_update(self):
         filled = [f for f in self.slots if f]
         m = self.method.currentIndex()
-        self.buttons["homology"].setEnabled((m in (0, 1) or self.recombining()) and len(filled) == len(self.slots))
-        self.buttons["perform"].setEnabled(bool(self.design and self.design.ok))
-        self.buttons["save"].setEnabled(bool(filled))
-        self.buttons["primers"].setEnabled(bool(self.design and self.design.rows))
-        self.report_button.setEnabled(bool(self.design))
+        button_style.set_ready(self.buttons["homology"], (m in (0, 1) or self.recombining()) and len(filled) == len(self.slots),
+                               "Every fragment needs a source first" if len(filled) != len(self.slots) else
+                               "This method designs nothing: the fragments carry their own ends")
+        button_style.set_ready(self.buttons["perform"], self.design and self.design.ok, "Every junction must fit first")
+        button_style.set_ready(self.buttons["save"], filled, "Choose a source for at least one fragment first")
+        button_style.set_ready(self.buttons["primers"], self.design and self.design.rows, "Design primers first: this design has none")
+        button_style.set_ready(self.report_button, self.design, "Choose a source for the fragments first")
+        src = self.sources[self.current] if 0 <= self.current < len(self.sources) else None
+        button_style.set_ready(self.use, src is not None and not self.product_shown,
+                               "Click a fragment to use a stretch of it: the product is shown" if self.product_shown else
+                               "Choose a source for this fragment first")
 
     # -- actions
     def add_homology(self):
@@ -1361,7 +1356,7 @@ class AssemblyPanel(QWidget):
         n = auto_primers(self.slots, p["method"], p["circular"], p["enzyme"], self.min_ov.value(), self.max_ov.value(), p["min_tm"], p["tm"])
         self.analyse()
         self.chosen.setText(f"New primers designed for {plural(n, 'fragment')} (any primers chosen before were replaced). They are drawn in teal on "
-                            "each fragment's sequence as temporary primers: hover one for its details; Save primers to database keeps them.")
+                            "each fragment's sequence as temporary primers: hover one for its details; Save Primers to Database keeps them.")
         self._show_source(self.current)
 
     def _region(self):
@@ -1421,7 +1416,7 @@ class AssemblyPanel(QWidget):
             dialog.show()
 
     def save_fragments(self):
-        folder = QFileDialog.getExistingDirectory(self, "Save the fragments in")
+        folder = QFileDialog.getExistingDirectory(self, "Save the Fragments in")
         if not folder:
             return
         d, saved = self.design, 0
@@ -1429,7 +1424,7 @@ class AssemblyPanel(QWidget):
                 for i, f in enumerate(self.slots) if f is not None and not (f.vector and not d)]
         there = [path.name for _, _, path in todo if path.exists()]
         if there and QMessageBox.question(   # asked once, for all of them; No by default (the files would be lost)
-                self, "Save fragments", f"{plural(len(there), 'file')} already {'exists' if len(there) == 1 else 'exist'} in {folder}:"
+                self, "Save Fragments", f"{plural(len(there), 'file')} already {'exists' if len(there) == 1 else 'exist'} in {folder}:"
                 f"\n\n{', '.join(there[:8])}{' …' if len(there) > 8 else ''}\n\nReplace {'it' if len(there) == 1 else 'them'}?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return 0
@@ -1438,11 +1433,11 @@ class AssemblyPanel(QWidget):
             try:
                 run_busy(self, f"Saving {path.name}…", lambda: doc.save_genbank(path))
             except OSError as e:   # a read-only folder, a full disk: said, and the files written so far are counted
-                QMessageBox.critical(self, "Save fragments", f"{path}\n\n{e}")
+                QMessageBox.critical(self, "Save Fragments", f"{path}\n\n{e}")
                 break
             saved += 1
-        self.status.setText(f"{plural(saved, 'fragment')} written to {folder} (PCR products with their tails; a vector as its backbone).")
-        self.status.setStyleSheet("")
+        button_style.set_status(self.status, f"{plural(saved, 'fragment')} written to {folder} (PCR products with their tails; "
+                                              "a vector as its backbone).")
         return saved
 
     def save_primers(self):
@@ -1452,11 +1447,10 @@ class AssemblyPanel(QWidget):
         counts = {"added": 0, "exists": 0, "conflict": 0, "invalid": 0}
         for name, seq, _, kind in d.rows:
             counts[db().add(name, seq, kind)] += 1
-        self.status.setText(f"Database: {counts['added']} added, {counts['exists']} already there, "
-                            f"{counts['conflict']} skipped (name taken by another sequence)"
-                            + (f", {counts['invalid']} refused (not a valid primer: a name or bases the database cannot take)"
-                               if counts["invalid"] else ""))
-        self.status.setStyleSheet("")
+        button_style.set_status(self.status, f"Database: {counts['added']} added, {counts['exists']} already there, "
+                                f"{counts['conflict']} skipped (name taken by another sequence)"
+                                + (f", {counts['invalid']} refused (not a valid primer: a name or bases the database cannot take)"
+                                   if counts["invalid"] else ""))
         self._refresh_primers()   # the ones now in the database are regular primers
 
 

@@ -20,10 +20,11 @@ from collections import defaultdict, namedtuple
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPen
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QSpinBox, QSplitter, QTreeWidget, QTreeWidgetItem,
+    QAbstractItemView, QLabel, QPushButton, QSizePolicy, QSpinBox, QSplitter, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget,
 )
 
+import button_style
 import theme
 from editor import reverse_complement
 from genome_view import nice_step
@@ -403,12 +404,9 @@ class PairRepeats(QWidget):
         self.shortest = spin(*LIMITS["min_len"], DEFAULT_MIN_LEN, "Shortest shared stretch listed (20 bases and more can recombine in the cell)")
         self.mismatch = spin(*LIMITS["mismatches"], DEFAULT_MISMATCHES, "Differences allowed inside a shared stretch")
         self.window = spin(6, 32, 12, "Window of the dot plot: a dot is a window that matches in the other sequence")
-        top = QHBoxLayout()
-        for text, w in (("Shared ≥", self.shortest), ("Mismatches", self.mismatch), ("Plot window", self.window)):
-            top.addWidget(QLabel(text))
-            top.addWidget(w)
-        top.addWidget(QPushButton("Find", clicked=self.reload))
-        top.addStretch()
+        settings = [x for text, w in (("Shared ≥", self.shortest), ("Mismatches", self.mismatch), ("Plot window", self.window))
+                    for x in (QLabel(text), w)]
+        top = button_style.run_row(*settings, run=QPushButton("Find", clicked=self.reload))
         self.tree = QTreeWidget()
         self.tree.setHeaderLabels(["Kind", "Length", "In A", "In B", "Differences"])
         self.tree.setRootIsDecorated(False)
@@ -416,7 +414,8 @@ class PairRepeats(QWidget):
         self.tree.setEditTriggers(QAbstractItemView.NoEditTriggers)
         fit_columns(self.tree, stretch=2)
         self.plot = DotPlot()
-        self.plot.picked.connect(lambda x, y: self.status.setText(f"A {x + 1:,} (across) against B {y + 1:,} (down)."))
+        self.plot.picked.connect(
+            lambda x, y: button_style.set_status(self.status, f"A {x + 1:,} (across) against B {y + 1:,} (down)."))
         split = QSplitter(Qt.Horizontal)
         split.addWidget(self.tree)
         split.addWidget(self.plot)
@@ -445,8 +444,11 @@ class PairRepeats(QWidget):
                                                        str(mm) if mm else "exact"]))
         self.plot.set_data(min(len(a), MAX_LENGTH), min(len(b), MAX_LENGTH), direct, inverted, window)
         notes = [x for x in (self.result.capped, note) if x]
-        self.status.setText(plural(len(self.result.repeats), "shared stretch", "shared stretches") + f" between {len(a):,} bp (A) and {len(b):,} bp (B)"
-                            + (". Not complete: " + "; ".join(notes) if notes else "") + ".")
+        button_style.set_status(
+            self.status,
+            plural(len(self.result.repeats), "shared stretch", "shared stretches") + f" between {len(a):,} bp (A) and {len(b):,} bp (B)"
+            + (". Not complete: " + "; ".join(notes) if notes else "") + ".",
+            "warn" if notes else None)
 
 
 KIND_TEXT = {"direct": "Direct", "inverted": "Inverted"}

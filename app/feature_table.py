@@ -274,11 +274,11 @@ def feature_actions(menu, parent, editor, index):
     if f is None:
         return
     menu.addSection(f.label or f.kind)
-    menu.addAction("Delete feature", lambda: delete_feature(parent, editor, index))
+    menu.addAction("Delete Feature", lambda: delete_feature(parent, editor, index))
     hidden = feature_key(f) in editor.hidden_features
-    menu.addAction("Show feature" if hidden else "Hide feature", lambda: editor.set_features_hidden([feature_key(f)], not hidden)).setToolTip(
+    menu.addAction("Show Feature" if hidden else "Hide Feature", lambda: editor.set_features_hidden([feature_key(f)], not hidden)).setToolTip(
         "Stop drawing this feature in the views (it stays in the file); Show in the feature table or the display filter brings it back")
-    menu.addAction("Edit feature", lambda: editor.edit_feature_requested.emit(index))
+    menu.addAction("Edit Feature", lambda: editor.edit_feature_requested.emit(index))
     if f.kind == "CDS":
         menu.addSeparator()
         menu.addAction("Copy Translation", lambda: copy_translation(editor, f))

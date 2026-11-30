@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
     QHBoxLayout, QHeaderView, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
+import button_style
+
 STATS = {}  # step name -> deque of the last durations, ms
 
 
@@ -52,14 +54,14 @@ class PerfWindow(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent, Qt.Window)
-        self.setWindowTitle("Performance timings")
+        self.setWindowTitle("Performance Timings")
         self.resize(560, 420)
         self.table = QTableWidget(0, len(self.COLUMNS))
         self.table.setHorizontalHeaderLabels(self.COLUMNS)
         self.table.verticalHeader().hide()
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
-        reset = QPushButton("Reset", clicked=self.reset)
+        reset = button_style.danger(QPushButton("Reset", clicked=self.reset))
         buttons = QHBoxLayout()
         buttons.addStretch()
         buttons.addWidget(reset)

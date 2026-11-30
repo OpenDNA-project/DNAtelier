@@ -111,6 +111,7 @@ class FolderSearchPanel(QWidget):
     COLUMNS = ["File", "Record", "Position", "Strand", "Identity", "Length"]
 
     def __init__(self, win, get_query, say, on_start=lambda: None, on_busy=lambda busy: None):
+        # say(text, level=None): the status line, a level as in button_style.set_status ("warn", "bad")
         super().__init__()
         self.win, self.get_query, self.say, self.on_start, self.on_busy, self.hits, self.notes = win, get_query, say, on_start, on_busy, [], []
         self.thread, self.state = None, None
@@ -134,7 +135,7 @@ class FolderSearchPanel(QWidget):
         self.timer = QTimer(self, interval=50, timeout=self._poll)
 
     def browse(self):
-        path = QFileDialog.getExistingDirectory(self, "Folder of sequence files", self.folder.text())
+        path = QFileDialog.getExistingDirectory(self, "Folder of Sequence Files", self.folder.text())
         if path:
             self.folder.setText(path)
 
@@ -143,10 +144,10 @@ class FolderSearchPanel(QWidget):
         try:
             query = self.get_query()
         except ValueError as e:
-            self.say(str(e))
+            self.say(str(e), "warn")
             return
         if not Path(folder).is_dir():
-            self.say("Pick an existing folder")
+            self.say("Pick an existing folder", "warn")
             return
         window_state().setValue(FOLDER_KEY, folder)
         self.state = SimpleNamespace(done=0, total=0, cancel=False, result=None, error=None)
@@ -184,7 +185,7 @@ class FolderSearchPanel(QWidget):
         self.cancel_button.setVisible(False)
         self.bar.setVisible(False)
         if s.error:
-            self.say(f"Search failed: {s.error}")
+            self.say(f"Search failed: {s.error}", "bad")
             return
         self.hits, skipped, total, self.notes = s.result
         self.fill()

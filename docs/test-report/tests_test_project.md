@@ -4,7 +4,7 @@
 
 ## `test_release_metadata_and_exe_recipe_are_consistent`
 
-**Result:** ✅ passed in 1.04 s · [line 23](../../tests/test_project.py#L23) · **Area:** Release packaging · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.99 s · [line 23](../../tests/test_project.py#L23) · **Area:** Release packaging · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, a release could ship with mismatched version numbers (breaking the updater) or a Windows exe missing data files the app needs (parts library, tool settings, 3D viewer), which only shows up for users of the frozen build; or a missing or malformed changelog would reach the start page and the release description.
 
@@ -34,7 +34,7 @@ Checks project.py's version equals core/Cargo.toml and core/pyproject.toml and i
 
 ## `test_old_data_folder_is_copied_once`
 
-**Result:** ✅ passed in 0.02 s · [line 109](../../tests/test_project.py#L109) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.01 s · [line 109](../../tests/test_project.py#L109) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, users upgrading from the program's old name could lose their primers and settings, or a later start could overwrite their new data with the old copy.
 
@@ -70,3 +70,29 @@ Checks sponsors.load returns four filled slots with an https link, a button, a '
 
 - Does not check the card drawing or the click on the picture (no widget tests); the page was only rendered once offscreen by hand.
 - Does not detect a placeholder form link (FORM_ID) left in sponsors.json.
+
+## `test_buttons_have_readable_roles_and_title_case_labels`
+
+**Result:** ✅ passed in 0.60 s · [line 147](../../tests/test_project.py#L147) · **Area:** Interface · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+
+**Why it matters:** Without it, a blue or red button could get letters too faint to read, a status line could drift from the app's one style, and new buttons, menu items or window titles could drift back to mixed-case labels.
+
+Checks button_style.title_case on hand-written labels (small words, verbs with up, extensions, qualifiers, file and tool names), status_html for each level, that every colour role of a button has white letters at 4.5 to 1 or better on its fill, hover and pressed colours in both themes, and that every label written as a literal in app/ (buttons, menu items and menus, window titles, message and file dialog titles) is already in Title Case.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | title_case('save pair to primer database…') | 'Save Pair to Primer Database…' |
+| 2 | title_case('use for off-target checks') | 'Use for Off-target Checks' |
+| 3 | title_case('Install pLannotate…') | unchanged (inner capital kept) |
+| 4 | title_case('+ file'); title_case('Of the') | '+ File'; 'Of the' |
+| 5 | title_case('move up'); title_case('save as…'); title_case('check with IDT') | 'Move Up'; 'Save as…'; 'Check with IDT' |
+| 6 | title_case('export as GenBank (.gb)…'); title_case('update /translation now') | 'Export as GenBank (.gb)…'; 'Update /translation Now' |
+| 7 | title_case('open hub.txt for table2asn') | 'Open hub.txt for table2asn' |
+| 8 | status_html('3 < 4'); status_html('Every junction fits', 'ok'); status_html('No product', 'bad') | '3 &lt; 4'; green span with '✓ '; red span starting '✗ ' |
+| 9 | contrast of primary/danger _text on base, _hover, _pressed, light and dark | >= 4.5 each |
+| 10 | every label in app/*.py, parsed with ast: the first text of QPushButton/addButton/addAction/QAction/addMenu/setWindowTitle (both branches of a conditional), main.py's action(menu, label), and the title of QMessageBox/QInputDialog/QFileDialog calls | equal to its title_case |
+
+**Review notes:**
+
+- A label built in an f-string, held in a name, or set with setText() is not seen.
+- Does not check where the buttons sit or set_ready's tooltips (no widget tests); the layouts were checked on the guide screenshots.

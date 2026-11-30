@@ -3,7 +3,7 @@
 What this module does (Help menu items map to the functions in brackets):
   * setup_logging()      a rotating log file <data folder>/logs/opendna.log (3 files x 500 KB), a start-up line with the
                          versions, Qt warnings copied into it, and hooks so an error nobody caught is logged and shown once in
-                         a small dialog (Report on GitHub / Copy details / Close) instead of killing the program.
+                         a small dialog (Report on GitHub / Copy Details / Close) instead of killing the program.
   * open_report("bug")   Help > Report a Problem...   opens GitHub's new-issue form, already filled with versions and log lines.
   * open_feature()       Help > Request a Feature...
   * open_log_folder()    Help > Open Log Folder
@@ -279,14 +279,16 @@ def _qt_message(mode, context, message):
 def _default_dialog(summary, details):
     """Ask the user what to do with an error. Returns "report", "copy" or "close" (None when no window can be shown)."""
     from PySide6.QtWidgets import QApplication, QMessageBox
+    import button_style
     if QApplication.instance() is None:
         return None
     box = QMessageBox(QMessageBox.Warning, "Something went wrong", "Something went wrong. Report it?")
     box.setInformativeText(f"{summary}\n\nThe program keeps running; your work is not lost. The report is prefilled and contains "
                            "no sequences or file names; you see it before sending anything.")
     report = box.addButton("Report on GitHub", QMessageBox.AcceptRole)
-    copy = box.addButton("Copy details", QMessageBox.ActionRole)
+    copy = box.addButton("Copy Details", QMessageBox.ActionRole)
     close = box.addButton("Close", QMessageBox.RejectRole)
+    button_style.dialog(box)
     box.setDefaultButton(close)
     box.exec()
     clicked = box.clickedButton()

@@ -11,6 +11,8 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QFont
 from PySide6.QtWidgets import QLabel, QListWidget, QListWidgetItem, QPushButton, QVBoxLayout, QWidget
 
+import button_style
+
 SHOWN = 300  # rows listed (the oldest beyond are still in the undo history)
 HEADING = ("<b>History</b> (oldest first; greyed = undone).<br>"
            "Drag ▶ Current sequence up or down to go back or forward.")
@@ -127,12 +129,12 @@ class HistoryPanel(QWidget):
         # The "current sequence" row can be dragged up (go back) or down (redo).
         self.list.setDragDropMode(QListWidget.InternalMove)
         self.list.model().rowsMoved.connect(self._moved)
-        self.button = QPushButton("Go back to before this change", clicked=self.go)
+        self.button = QPushButton("Go Back to Before This Change", clicked=self.go)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(MARGIN, MARGIN, MARGIN, MARGIN)
         layout.addWidget(QLabel(HEADING))
         layout.addWidget(self.list, 1)
-        layout.addWidget(self.button)
+        layout.addLayout(button_style.action_bar(None, final=self.button))
         editor.changed.connect(self.refresh)
         self.refresh()
 
@@ -215,8 +217,8 @@ class HistoryPanel(QWidget):
     def _update_button(self, row):
         kind = self.rows[row][0] if 0 <= row < len(self.rows) else "now"
         self.button.setEnabled(kind in ("undo", "redo"))
-        self.button.setText("Redo up to this change" if kind == "redo" else
-                            "Back to the file as opened" if row == 0 else "Go back to before this change")
+        self.button.setText("Redo Up to This Change" if kind == "redo" else
+                            "Back to the File as Opened" if row == 0 else "Go Back to Before This Change")
 
     def go(self):
         row = self.list.currentRow()

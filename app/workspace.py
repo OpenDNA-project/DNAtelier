@@ -491,10 +491,10 @@ class Workspace(QTabWidget):
     def rename_tab(self, i):
         """Give a tab a name of its own; an empty name (or the automatic one) goes back to naming it after its views."""
         if i >= 0:
-            name, ok = QInputDialog.getText(self, "Rename tab", "Name (empty = named after its views):", text=self.tabText(i))
+            name, ok = QInputDialog.getText(self, "Rename Tab", "Name (empty = named after its views):", text=self.tabText(i))
             problem = validate.text_problem(name.strip(), "tab name", MAX_TAB_NAME) if ok else ""
             if problem:
-                QMessageBox.warning(self, "Rename tab", problem)
+                QMessageBox.warning(self, "Rename Tab", problem)
             elif ok:
                 self.set_tab_name(i, name)
 

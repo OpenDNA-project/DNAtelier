@@ -5,14 +5,13 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import QProxyStyle, QStyle, QStyleFactory, QStyleOptionMenuItem
 
-import tool_settings
-
 KEY = "View/theme"   # in settings.ini, chosen in View > Theme (not on a Settings page)
 THEMES = {"system": ("System", Qt.ColorScheme.Unknown), "light": ("Light", Qt.ColorScheme.Light), "dark": ("Dark", Qt.ColorScheme.Dark)}
 
 
 def saved():
     """The theme chosen last time ("system" if none)."""
+    import tool_settings   # here, not at the top: tool_settings builds widgets that read this module
     name = tool_settings.store().value(KEY, "system")
     return name if name in THEMES else "system"
 
@@ -28,6 +27,7 @@ def apply(name, remember=True):
         _linked = True
     apply_highlight()
     if remember:
+        import tool_settings
         tool_settings.store().setValue(KEY, name)
     return name
 
@@ -41,16 +41,6 @@ class PressedStyle(QProxyStyle):
     Here only the colours change; every size and margin stays the base style's."""
 
     def drawPrimitive(self, element, option, painter, widget=None):
-        if element == QStyle.PE_PanelButtonCommand and _is_primary(widget, option) and not option.state & QStyle.State_On:
-            state = option.state
-            painter.save()
-            painter.setRenderHint(QPainter.Antialiasing)
-            painter.setPen(Qt.NoPen)
-            painter.setBrush(color("primary_pressed" if state & QStyle.State_Sunken else "primary_hover" if state & QStyle.State_MouseOver
-                                   else "primary"))
-            painter.drawRoundedRect(QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5), 4, 4)
-            painter.restore()
-            return
         if element in (QStyle.PE_PanelButtonTool, QStyle.PE_PanelButtonCommand) and option.state & QStyle.State_On:
             painter.save()
             painter.setRenderHint(QPainter.Antialiasing)
@@ -62,14 +52,33 @@ class PressedStyle(QProxyStyle):
         super().drawPrimitive(element, option, painter, widget)
 
     def drawControl(self, element, option, painter, widget=None):
+        # only for push buttons: this runs for every cell of every table too, the hottest paint path
+        kind = button_role(widget, option) if element in (QStyle.CE_PushButtonBevel, QStyle.CE_PushButtonLabel) else None
+        if element == QStyle.CE_PushButtonBevel and kind:
+            # The whole button drawn here, on every platform: Windows 11 and macOS draw the bevel without asking for
+            # PE_PanelButtonCommand, so a colour given there never showed (white letters on a white button).
+            state = option.state
+            painter.save()
+            painter.setRenderHint(QPainter.Antialiasing)
+            painter.setPen(Qt.NoPen)
+            painter.setBrush(color(f"{kind}_pressed" if state & QStyle.State_Sunken else f"{kind}_hover" if state & QStyle.State_MouseOver
+                                   else kind))
+            box = QRectF(option.rect).adjusted(0.5, 0.5, -0.5, -0.5)
+            painter.drawRoundedRect(box, 4, 4)
+            if state & QStyle.State_HasFocus:   # keyboard focus: a thin ring inside, in the letters' colour
+                painter.setPen(color(f"{kind}_text"))
+                painter.setBrush(Qt.NoBrush)
+                painter.drawRoundedRect(box.adjusted(2, 2, -2, -2), 3, 3)
+            painter.restore()
+            return
         if element in (QStyle.CE_ToolButtonLabel, QStyle.CE_PushButtonLabel) and option.state & QStyle.State_On:
             option = type(option)(option)   # a copy: the label in white on the blue
             for role in (QPalette.ButtonText, QPalette.WindowText, QPalette.Text):
                 option.palette.setColor(role, color("highlight_text"))
-        elif element == QStyle.CE_PushButtonLabel and _is_primary(widget, option):
+        elif element == QStyle.CE_PushButtonLabel and kind:
             option = type(option)(option)
             for role in (QPalette.ButtonText, QPalette.WindowText, QPalette.Text):
-                option.palette.setColor(role, color("primary_text"))
+                option.palette.setColor(role, color(f"{kind}_text"))
         icon_in_check_column = (element == QStyle.CE_MenuItem and not option.icon.isNull()
                                 and option.menuItemType in (QStyleOptionMenuItem.Normal, QStyleOptionMenuItem.SubMenu))
         if icon_in_check_column:   # the icon is drawn below, in the column of the checkmarks; the style draws neither here
@@ -109,20 +118,16 @@ class PressedStyle(QProxyStyle):
         return size
 
 
-def _is_primary(widget, option):
-    """A push button marked by mark_primary() that can be used (a disabled one keeps the style's own grey look)."""
-    return widget is not None and widget.property("primary") is True and bool(option.state & QStyle.State_Enabled)
+BUTTON_ROLES = ("primary", "danger")   # see button_style.py; each has four colours in ROLES: <role>, _hover, _pressed, _text
 
 
-def mark_primary(button):
-    """Make `button` an important one: drawn in the "primary" colours of ROLES, in bold. Every button that runs a tool (Align,
-    Perform assembly...) goes through here, so they are all the same blue."""
-    button.setProperty("primary", True)
-    button.setObjectName("primary")
-    font = button.font()
-    font.setBold(True)
-    button.setFont(font)
-    return button
+def button_role(widget, option):
+    """The colour role (button_style.py) of a push button that can be used and is not pressed in, else None (a disabled one keeps
+    the style's own grey look: a final action turns blue only once there is something to act on)."""
+    if widget is None or not option.state & QStyle.State_Enabled or option.state & QStyle.State_On:
+        return None
+    role = widget.property("role")
+    return role if role in BUTTON_ROLES else None
 
 
 def install_style(app):
@@ -206,13 +211,18 @@ ROLES = {
     # theme's accent is a lighter blue of the same hue); pressed buttons do not use it: see PressedStyle
     "highlight": ("#3a4a5e", "#3a4a5e"),
     "highlight_text": ("#ffffff", "#ffffff"),
-    # THE colour of an important button (the one that runs the tool: Align, Perform assembly...), set here and nowhere else: a
-    # bright blue with white letters (5:1 or better on both), brighter under the mouse, darker pressed. A button gets it through
-    # mark_primary(); PressedStyle draws it
+    # THE colour of an important button (the one that runs the tool: Align, Perform Assembly...), set here and nowhere else: a
+    # bright blue with white letters (4.5:1 or better on every step), brighter under the mouse, darker pressed. A button gets it through
+    # button_style.primary(); PressedStyle draws it
     "primary": ("#1565c0", "#1f6fd1"),
-    "primary_hover": ("#1e78d6", "#3a86e0"),
+    "primary_hover": ("#1a6fcc", "#2672cf"),
     "primary_pressed": ("#0d47a1", "#1a5fb4"),
     "primary_text": ("#ffffff", "#ffffff"),
+    # a button that deletes or removes (button_style.danger()): red with white letters, the same steps as "primary"
+    "danger": ("#c62828", "#c9302c"),
+    "danger_hover": ("#d32f2f", "#cf3a36"),
+    "danger_pressed": ("#a61f1f", "#a82420"),
+    "danger_text": ("#ffffff", "#ffffff"),
     "accent": ("#3a4a5e", "#8db4e8"),
     # under the mouse, on the quick filters
     "toggle_hover_bg": ("#e3e8ee", "#33383f"),

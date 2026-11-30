@@ -256,12 +256,13 @@ def detect_dialog():
     win = S.window(S.DEMO / "pBAD30_eilR.gb")
     ed = win.editor
     d = DetectDialog(win, ed)
+    d.resize(1300, 560)   # the size it had as a window; it is a pane in the app
     d.show()
     S.settle(3.0)
     buttons = {b.text(): b for b in d.findChildren(QPushButton)}
     annotate(d, "detect_annotated", [
         (1, d.view, "tr"), (2, d.table, "tl"), (3, d.info, "tl"),
-        (4, buttons["Sources"], "t"), (5, buttons["Settings…"], "t"), (6, buttons["Add ticked features"], "t"),
+        (4, buttons["Sources"], "t"), (5, buttons["Add Ticked Features"], "t"),   # its settings are behind the pane's cog
     ], raw="detect", pad=24)
     d.close()
     win.window().close()
@@ -357,11 +358,11 @@ def pcr_tab():
     both = (page.fwd.mapTo(top, page.fwd.rect().topLeft()).x(), page.fwd.mapTo(top, page.fwd.rect().topLeft()).y(),
             page.fwd.width(), page.rev.mapTo(top, page.rev.rect().bottomLeft()).y() - page.fwd.mapTo(top, page.fwd.rect().topLeft()).y())
     settings = (538, page.tm.mapTo(top, page.tm.rect().topLeft()).y() - 3, 525,
-                page.window.mapTo(top, page.window.rect().bottomLeft()).y() - page.tm.mapTo(top, page.tm.rect().topLeft()).y() + 6)
+                page.design_button.mapTo(top, page.design_button.rect().bottomLeft()).y() - page.tm.mapTo(top, page.tm.rect().topLeft()).y() + 6)
     annotate(top, "pcr_annotated", [
         (1, page.left_view, (25, 900)), (2, both, (900, 134)), (3, settings, (1040, 247)),
-        (4, page.table, (1040, 372)), (5, page.details, (1040, 874)),
-        (6, (538, 882, 270, 31), (840, 897)),
+        (4, page.table, (560, 570)), (5, page.details, (1040, 874)),
+        (6, union(top, page.info, page.open_button), (800, 930)),
     ], raw="pcr", pad=30)
     page.editor.doc.modified = False
     win.window().close()
@@ -392,7 +393,6 @@ def union(top, *widgets):
 
 def assembly_gibson():
     """The Assembly tab, Gibson: pBAD30 rebuilt from its backbone and its eilR insert."""
-    from PySide6.QtWidgets import QPushButton
     import assembly as A
     win = S.window(S.DEMO / "pBAD30_eilR.gb")
     win.show_assembly()
@@ -407,9 +407,8 @@ def assembly_gibson():
     panel.add_homology()
     S.settle(1.5)
     top = win.window()
-    buttons = {b.text(): b for b in panel.findChildren(QPushButton) if b.isVisible()}
-    strip = union(top, panel.method, panel.report_button)
-    actions = union(top, panel.status, *[buttons[t] for t in ("Design primers", "Perform assembly") if t in buttons])
+    strip = union(top, panel.method, panel.buttons["perform"])   # the settings row, Perform Assembly at its right end
+    actions = union(top, panel.status, panel.report_button, panel.buttons["primers"])   # the bar under the map
     annotate(top, "assembly_annotated", [
         (1, strip, (-22, strip[1] + 13)), (2, panel.map_area, (-22, inside(panel.map_area, top, panel.map_area.rect())[1] + 79)),
         (3, panel.product_tile, "C"), (4, actions, "C"),
@@ -433,7 +432,8 @@ def kld_page():
     k = p.kld_page
     annotate(top, "kld_annotated", [
         (1, k.left, (-22, 340)), (2, union(top, k.changes), (900, 181)), (3, k.info, (900, 640)), (4, k.right, "C"),
-        (5, union(top, k.tm, k.group, k.warn, k.save), (-22, inside(k.tm, top, k.tm.rect())[1] + 13)),
+        (5, union(top, p.method, k.tm, k.group, k.warn), (-22, inside(k.tm, top, k.tm.rect())[1] + 13)),
+        (6, union(top, k.save), (1355, 897)),
     ], raw="kld", pad=40)
     ed.doc.modified = False
     win.window().close()
@@ -497,15 +497,15 @@ def spacer_finder():
     S.settle(1.0)
     page = win.findChild(Cas9Dialog)
     buttons = {b.text(): b for b in page.findChildren(QPushButton)}
-    buttons["Find guides"].click()
+    buttons["Find Guides"].click()
     S.settle(1.5)
-    buttons["Check specificity"].click()
+    buttons["Check Specificity"].click()
     S.settle(2.5)
     top = win.window()
-    row = union(top, page.nuclease, page.region, page.max_mm, buttons["Find guides"])
+    row = union(top, page.nuclease, page.region, page.max_mm, buttons["Find Guides"])
     annotate(top, "spacer_annotated", [
         (1, row, (-22, row[1] + 13)), (2, page.genome_label, (-22, inside(page.genome_label, top, page.genome_label.rect())[1] + 10)),
-        (3, page.table, (-22, 420)), (4, union(top, buttons["Check specificity"], buttons["Add selected as feature"]), "C"),
+        (3, page.table, (-22, 420)), (4, union(top, buttons["Check Specificity"], buttons["Add Selected as Feature"]), "C"),
         (5, page.status, "C"),
     ], raw="spacer", pad=40)
     win.editor.doc.modified = False

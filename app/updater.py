@@ -41,6 +41,7 @@ from PySide6.QtWidgets import (
     QApplication, QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QProgressBar, QPushButton, QVBoxLayout,
 )
 
+import button_style
 import project
 import tool_settings
 from primer_db import data_dir, window_state
@@ -690,7 +691,7 @@ class UpdateDialog(QDialog):
         policy.setRetainSizeWhenHidden(True)   # its room is kept while hidden: the dialog does not grow when a download starts
         self.bar.setSizePolicy(policy)
         self.bar.hide()
-        self.install_button = QPushButton("Install and Restart", default=True, clicked=self._start)
+        self.install_button = button_style.primary(QPushButton("Install and Restart", default=True, clicked=self._start))
         self.later = QPushButton("Later", clicked=self.reject)
         self.skip = QPushButton("Skip This Version", clicked=self._skip)
         # each button as wide as the longest text it takes ("Later" / "Cancel", "Install and Restart" / "Try Again"): the

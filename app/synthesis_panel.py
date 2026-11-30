@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from opendna_core import Document
 
+import button_style
 import idt
 import online
 import secret_store
@@ -38,10 +39,6 @@ class _Relay(QObject):
 
 
 _relay = _Relay()
-
-
-def colored(text, role):
-    return f"<span style='color:{theme.hex(role)}'>{escape(text)}</span>"
 
 
 def duration(seconds):
@@ -114,14 +111,18 @@ class Section(QGroupBox):
         self.progress.hide()
         self.cancel_button.hide()
         for b in self.buttons:
-            b.setEnabled(True)
+            button_style.set_ready(b, True)   # (not setEnabled: a "why" tooltip of an earlier set_ready must go too)
+        self.ready()
         if error:
-            self.status.setText(colored(error, "status_bad"))
+            button_style.set_status(self.status, error, "bad")
             self.failed()
         elif result == "cancelled":
             self.status.setText("Cancelled.")
         else:
             self.finished(result)
+
+    def ready(self):
+        """Grey the buttons that cannot run yet (after a job, which enables them all)."""
 
     def failed(self):
         pass
@@ -155,12 +156,8 @@ class SalisSection(Section):
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.hide()
-        row = QHBoxLayout()
-        for w in (self.run_button, self.cancel_button, self.install_button):
-            row.addWidget(w)
-        row.addWidget(self.progress, 1)
         layout = QVBoxLayout(self)
-        layout.addLayout(row)
+        layout.addLayout(button_style.run_row(self.progress, self.cancel_button, self.install_button, run=self.run_button))
         layout.addWidget(self.status)
         layout.addWidget(self.verdict)
         layout.addWidget(self.table)
@@ -168,9 +165,9 @@ class SalisSection(Section):
             self.need_vienna()
 
     def need_vienna(self):
-        self.status.setText(colored("ViennaRNA is not installed: the calculator needs it to fold hairpins.", "status_warn"))
+        button_style.set_status(self.status, "ViennaRNA is not installed: the calculator needs it to fold hairpins.", "warn")
         self.install_button.show()
-        self.run_button.setEnabled(False)
+        button_style.set_ready(self.run_button, False, "Install ViennaRNA first")
 
     def busy(self, what, cancellable):
         self.table.hide()
@@ -212,7 +209,7 @@ class SalisSection(Section):
         try:
             seq = self.panel.sequence()
         except UserError as e:
-            self.status.setText(colored(str(e), "status_bad"))
+            button_style.set_status(self.status, str(e), "bad")
             return
         estimate = duration(len(seq) / 1000 * SECONDS_PER_KB)
         token, stop = self.busy(f"Folding and counting {plural(len(seq), 'base')} (about {estimate}; you can keep working meanwhile)…", True)
@@ -230,8 +227,8 @@ class SalisSection(Section):
     def finished(self, result):
         if result["mode"] == "install":
             self.install_button.hide()
-            self.run_button.setEnabled(True)
-            self.status.setText(colored(f"ViennaRNA {result['version']} installed.", "status_ok"))
+            button_style.set_ready(self.run_button, True)
+            button_style.set_status(self.status, f"ViennaRNA {result['version']} installed.", "ok")
             return
         self.places = result["places"]
         quick = result["outcome"]
@@ -272,9 +269,10 @@ class IdtSection(Section):
         form = QFormLayout()
         for key, label, hide in (("username", "IDT username", False), ("password", "IDT password", True),
                                  ("client_id", "API client id", False), ("client_secret", "API client secret", True)):
-            edit = self.fields[key] = QLineEdit(echoMode=QLineEdit.Password if hide else QLineEdit.Normal)
+            edit = self.fields[key] = QLineEdit(echoMode=QLineEdit.Password if hide else QLineEdit.Normal, maximumWidth=400)
+            edit.textChanged.connect(self.ready)
             form.addRow(label, edit)
-        self.product = QComboBox()
+        self.product = QComboBox(maximumWidth=400)
         for name, cutoff in idt.PRODUCTS:
             self.product.addItem(f"{name} (score under {cutoff:g})", cutoff)
         form.addRow("Judge the score for", self.product)
@@ -286,37 +284,48 @@ class IdtSection(Section):
                                  "Linux Secret Service), or stay in memory.")
         self.run_button = self.button("Check with IDT", self.run)
         online.mark(self.run_button, "your sequence (as DNA text) and your IDT username, password, client id and client secret, to idtdna.com")
-        self.forget_button = QPushButton("Forget my login", clicked=self.forget)
-        self.copy_button = QPushButton("Copy IDT's answer as JSON", clicked=lambda: QGuiApplication.clipboard().setText(self.raw))
+        self.forget_button = button_style.danger(QPushButton("Forget My Login", clicked=self.forget))
+        self.copy_button = QPushButton("Copy IDT's Answer as JSON", clicked=lambda: QGuiApplication.clipboard().setText(self.raw))
         self.copy_button.hide()
         self.table = QTableWidget()
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setMaximumHeight(200)
+        self.table.horizontalHeader().setStretchLastSection(True)
         self.table.hide()
         note = QLabel(f"You need your own IDT API account (<a href='{idt.SIGN_UP_URL}'>how to get one</a>). Nothing is sent until you press the button "
                       "and confirm.", openExternalLinks=True, wordWrap=True)
-        row = QHBoxLayout()
-        for w in (self.run_button, self.cancel_button, self.forget_button, self.copy_button):
-            row.addWidget(w)
-        row.addWidget(self.progress, 1)
+        login = QHBoxLayout()
+        login.addWidget(self.remember)
+        login.addStretch()
+        login.addWidget(self.forget_button)
         layout = QVBoxLayout(self)
         layout.addWidget(note)
         layout.addLayout(form)
-        layout.addWidget(self.remember)
-        layout.addLayout(row)
+        layout.addLayout(login)
+        layout.addLayout(button_style.run_row(self.progress, self.cancel_button, run=self.run_button))
         layout.addWidget(self.status)
         layout.addWidget(self.verdict)
         layout.addWidget(self.table)
+        layout.addLayout(button_style.action_bar(None, self.copy_button))
         for key, edit in self.fields.items():
             edit.setText(saved.get(key, ""))
+        self.ready()
+
+    def missing(self):
+        """What is still to fill in, as "Fill in the username, the password" ("" when nothing is)."""
+        missing = [label for k, label in (("username", "the username"), ("password", "the password"), ("client_id", "the client id"),
+                                          ("client_secret", "the client secret")) if not self.fields[k].text().strip()]
+        return "Fill in " + ", ".join(missing) if missing else ""
+
+    def ready(self):
+        if self.progress.isHidden():   # (not while IDT answers: the job enables it again)
+            missing = self.missing()
+            button_style.set_ready(self.run_button, not missing, missing + " first")
 
     def credentials(self):
-        values = {k: e.text().strip() for k, e in self.fields.items()}
-        missing = [label for k, label in (("username", "the username"), ("password", "the password"), ("client_id", "the client id"),
-                                          ("client_secret", "the client secret")) if not values[k]]
-        if missing:
-            raise UserError("Fill in " + ", ".join(missing) + ".")
-        return values
+        if self.missing():
+            raise UserError(self.missing() + ".")
+        return {k: e.text().strip() for k, e in self.fields.items()}
 
     def forget(self):
         secret_store.forget(self.KEY)
@@ -331,7 +340,7 @@ class IdtSection(Section):
             idt.check_length(seq)
             values = self.credentials()
         except UserError as e:
-            self.status.setText(colored(str(e), "status_bad"))
+            button_style.set_status(self.status, str(e), "bad")
             return
         answer = QMessageBox.question(self, "Send to IDT?", f"This sends the {len(seq):,} bases in the box, and your IDT login, to idtdna.com. Send?",
                                       QMessageBox.Yes | QMessageBox.No, QMessageBox.No)
@@ -340,7 +349,7 @@ class IdtSection(Section):
             return
         if self.remember.isChecked():
             if not secret_store.save(self.KEY, values) and secret_store.secure():
-                self.status.setText(colored("Could not store the login securely; it is kept until openDNA closes.", "status_warn"))
+                button_style.set_status(self.status, "Could not store the login securely; it is kept until openDNA closes.", "warn")
         else:
             secret_store.forget(self.KEY)
         token, stop = self.busy("Asking IDT…", False)
@@ -352,7 +361,7 @@ class IdtSection(Section):
         self.raw, rows = result["raw"], result["rows"]
         score, (name, cutoff) = result["score"], idt.PRODUCTS[self.product.currentIndex()]
         if score is None:
-            self.status.setText(colored("IDT's answer has no \"Score\" to judge. Its full answer is in the table and the JSON.", "status_warn"))
+            button_style.set_status(self.status, "IDT's answer has no \"Score\" to judge. Its full answer is in the table and the JSON.", "warn")
         else:
             ok = score < cutoff
             words = f"IDT complexity score {score:g}: {'below' if ok else 'at or above'} {cutoff:g}, the limit quoted for {name}"
@@ -387,8 +396,8 @@ class SynthesisPanel(QWidget):
         self.info = QLabel(textFormat=Qt.RichText)
         self.paste_button = QPushButton("Paste", clicked=lambda: self.set_text(QGuiApplication.clipboard().text()),
                                         toolTip="Replace the sequence with the clipboard's bases (one FASTA record, or bases)")
-        self.selection_button = QPushButton("Use selection", clicked=lambda: self.use(True))
-        self.whole_button = QPushButton("Use whole sequence", clicked=lambda: self.use(False))
+        self.selection_button = QPushButton("Use Selection", clicked=lambda: self.use(True))
+        self.whole_button = QPushButton("Use Whole Sequence", clicked=lambda: self.use(False))
         self.clear_button = QPushButton("Clear", clicked=lambda: self.set_sequence(""))
         buttons = QHBoxLayout()
         for b in (self.paste_button, self.selection_button, self.whole_button, self.clear_button):
@@ -430,7 +439,7 @@ class SynthesisPanel(QWidget):
         try:
             self.info.setText(plural(len(self.sequence()), "base"))
         except UserError as e:
-            self.info.setText(colored(str(e), "status_bad") if self.editor.length else "")
+            button_style.set_status(self.info, str(e) if self.editor.length else "", "bad")
 
     def highlight(self, spans, reveal=False):
         """Highlight `spans` [(start, end)] in the sequence view (the search marks of this scratch sequence); `reveal`: scroll to the first."""
@@ -443,14 +452,14 @@ class SynthesisPanel(QWidget):
         try:
             self.set_sequence(salis.sequence_from_text(text))
         except UserError as e:
-            self.info.setText(colored(str(e), "status_bad"))
+            button_style.set_status(self.info, str(e), "bad")
 
     def use(self, selection):
         editor = getattr(self.window, "editor", None)
         if editor is None:
-            self.info.setText(colored("No sequence is open.", "status_warn"))
+            button_style.set_status(self.info, "No sequence is open.", "warn")
         elif selection and editor.end <= editor.start:
-            self.info.setText(colored("Nothing is selected.", "status_warn"))
+            button_style.set_status(self.info, "Nothing is selected.", "warn")
         else:
             self.set_sequence(editor.selected_sequence() if selection else editor.doc.sequence(0, None))
 

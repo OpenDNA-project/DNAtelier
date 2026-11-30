@@ -1259,7 +1259,7 @@ def transfer_primers(doc, frags):
 
 def simulate(frags, d, preview=False, tails=True):
     """The assembled product as an unsaved Document: each fragment's features moved into place and the primers that made the
-    fragments (transfer_primers), nothing more, so the file Perform assembly opens carries only what the sequences had. `preview`:
+    fragments (transfer_primers), nothing more, so the file Perform Assembly opens carries only what the sequences had. `preview`:
     also what the panel draws to tell the parts apart, one misc_feature per fragment named after it in the fragment's colour and
     one per junction (the homology, overhang or toehold) in slate; `tails`: and, in a preview, one per primer tail in orange (the
     junction inspector shows them, the product view of the panel does not)."""

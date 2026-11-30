@@ -118,7 +118,7 @@ class ReferencePicker(QWidget):
             self.changed.emit()
 
     def browse(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Background genome", "", FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, "Background Genome", "", FILTER)
         if path:
             use(path)
             self.changed.emit()

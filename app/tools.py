@@ -4,15 +4,15 @@ import math
 from PySide6.QtCore import QEvent, QObject, QPointF, QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (
-    QAbstractItemView, QComboBox, QDialog, QHBoxLayout, QLabel,
+    QAbstractItemView, QComboBox, QDialog, QLabel,
     QLineEdit, QListWidget, QMenu, QPushButton, QSizePolicy, QSpinBox, QSplitter, QStyle,
     QTabBar, QToolButton, QTreeWidget, QVBoxLayout, QWidget,
 )
 
 from editor import protein_field, reverse_complement, site_location
 from cut_sites import enzyme_mark_tip
+import button_style
 import inventory
-import theme
 from enzymes import COMMON, MAX_DRAWN_CUTS, EnzymeFilter, describe, find_cuts, is_owned, wanted
 import genetic_code
 from sequence_view import cds_codons, codons
@@ -116,6 +116,7 @@ def empty_hint(view, text):
     view.empty_hint = _EmptyHint(view, label)
     return label
 
+
 # ---- PCR ------------------------------------------------------------------------------
 
 
@@ -155,8 +156,6 @@ class OrfDialog(ToolDialog):
     def __init__(self, parent, editor):
         super().__init__(parent)
         self.editor, self.orfs = editor, []
-        self.setWindowTitle("Detect ORFs")
-        self.resize(520, 480)
         # The ORFs are found again once the number stops changing (not at every step of the arrows, a genome takes a moment).
         self.min_aa = QSpinBox(minimum=10, maximum=5000, value=100, suffix=" aa", keyboardTracking=False)
         self._reload_later = QTimer(self, singleShot=True, interval=300, timeout=self.reload)
@@ -164,17 +163,12 @@ class OrfDialog(ToolDialog):
         self.table = DataTable(["Location", "Strand", "Length (aa)", "Annotation"], filtered=["Strand", "Annotation"])
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        fit_columns(self.table, stretch=3)
+        fit_columns(self.table, stretch=3, fill=True)
         self.table.currentCellChanged.connect(lambda row, *_: self._select(self.table.data_row(row)))
-        self.add_button = add = QPushButton("Add selected as CDS features", clicked=self.add, enabled=False)
+        self.add_button = add = QPushButton("Add Selected as CDS Features", clicked=self.add, enabled=False)
         self.table.itemSelectionChanged.connect(self._can_add)
-        top = QHBoxLayout()
-        top.addWidget(QLabel("Minimum length"))
-        top.addWidget(self.min_aa)
-        self.count = QLabel()   # how many found, how many not annotated yet (greyed: a detail)
-        self.count.setEnabled(False)
-        top.addWidget(self.count)
-        top.addStretch()
+        top = button_style.run_row(QLabel("Minimum length"), self.min_aa)   # (live: no Run button)
+        self.count = QLabel()   # how many found, how many not annotated yet
         # Protein motif search in the translations of the CDSs and of the ORFs listed.
         self.motif = protein_field(QLineEdit(placeholderText="Find in translations (protein motif, e.g. MKKL)",
                                              clearButtonEnabled=True))
@@ -186,9 +180,9 @@ class OrfDialog(ToolDialog):
         layout = QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.table)
-        layout.addWidget(add)
         layout.addWidget(self.motif)
         layout.addWidget(self.hits)
+        layout.addLayout(button_style.action_bar(self.count, final=add))
         no_auto_default(self)   # Enter in the length box does not add CDS features
         self.reload()
 
@@ -198,7 +192,8 @@ class OrfDialog(ToolDialog):
     def _can_add(self):
         """The button can add something only when a selected ORF is not annotated yet."""
         rows = self.table.selected_data_rows()
-        self.add_button.setEnabled(any(0 <= r < len(self.links) and self.links[r] is None for r in rows))
+        button_style.set_ready(self.add_button, any(0 <= r < len(self.links) and self.links[r] is None for r in rows),
+                               "Select an ORF that is not annotated yet")
 
     def annotated(self, s, e, strand):
         """The CDS feature already annotating ORF [s, e) (same strand, same stop), or None."""
@@ -224,8 +219,7 @@ class OrfDialog(ToolDialog):
                     if f:
                         item.setForeground(link)  # a link: selecting the row selects that feature
         new = sum(f is None for f in self.links)
-        self.setWindowTitle("Detect ORFs")   # (the counts beside the length box, not in the title)
-        self.count.setText(f"{plural(len(self.orfs), 'ORF')}, {new} not annotated")
+        button_style.set_status(self.count, f"{plural(len(self.orfs), 'ORF')}, {new} not annotated")
         self._can_add()
         self.search()
 
@@ -555,8 +549,6 @@ class DigestDialog(ToolDialog):
         super().__init__(parent)
         self.editor, self.cuts = editor, {}
         self.lanes, self.numbers, self.frags = [set()], [1], []   # per digest: its ticked enzymes and its number (its tab's default name)
-        self.setWindowTitle("Restriction Digest")
-        self.resize(900, 520)
         self.tabs = LaneBar()
         self.tabs.addTab("Digest 1")
         self.tabs.currentChanged.connect(self.show_list)
@@ -596,7 +588,6 @@ class DigestDialog(ToolDialog):
         self.gel = GelView()
         self.gel.setToolTip("Click the ladder's lane to choose another ladder")
         self.crowded = QLabel(wordWrap=True, visible=False)   # the warning when a digest has too many cuts to draw
-        self.crowded.setStyleSheet(f"color:{theme.hex('status_warn')}")
         bar = QWidget()
         left = QVBoxLayout(bar)
         left.setContentsMargins(0, 0, 4, 0)
@@ -720,9 +711,9 @@ class DigestDialog(ToolDialog):
         crowded = cuts > MAX_DRAWN_CUTS
         self.crowded.setVisible(crowded)
         if crowded:
-            self.crowded.setText(f"{'+'.join(names)} cuts this sequence {cuts:,} times: too many to draw without slowing openDNA down. The cut sites "
-                                 f"are not shown on the sequence, map and genome view, and only the {MAX_DRAWN_CUTS:,} largest of the "
-                                 f"{len(frags):,} fragments are listed (the gel shows them all). Untick enzymes to see their cuts again.")
+            button_style.set_status(self.crowded, f"{'+'.join(names)} cuts this sequence {cuts:,} times: too many to draw without slowing openDNA down. The cut sites "
+                                    f"are not shown on the sequence, map and genome view, and only the {MAX_DRAWN_CUTS:,} largest of the "
+                                    f"{len(frags):,} fragments are listed (the gel shows them all). Untick enzymes to see their cuts again.", "warn")
         shown = (frags if names else [])[:MAX_DRAWN_CUTS]   # nothing ticked: the hint, not one "fragment" that is the whole sequence uncut
         self.table.blockSignals(True)   # (the old rows go: no fragment is selected any more)
         with self.table.refilling(len(shown)):

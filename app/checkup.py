@@ -30,11 +30,12 @@ from types import SimpleNamespace
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QSplitter, QTableWidget, QTreeWidget,
+    QAbstractItemView, QLabel, QPushButton, QSplitter, QTableWidget, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 import annotation
+import button_style
 import codon_usage
 import genetic_code
 import tool_settings
@@ -837,21 +838,19 @@ def _restore(view, key, scroll):
     view.verticalScrollBar().setValue(scroll)
 
 
-def _box(title, widget, *buttons):
+def _box(title, widget, final=None):
+    """A table under its title, and its final action (if any) at the bottom right."""
     w = QWidget()
     lay = QVBoxLayout(w)
     lay.setContentsMargins(0, 1, 0, 0)
     lay.setSpacing(1)
-    head = QHBoxLayout()
     name = QLabel(title)   # a plain title, smaller than the text: the tables are the content
     name.setFont(small_font(name))
-    head.addWidget(name)
-    head.addStretch()
-    for b in buttons:
-        b.setFont(small_font(b))
-        head.addWidget(b)
-    lay.addLayout(head)
+    lay.addWidget(name)
     lay.addWidget(widget)
+    if final is not None:
+        final.setFont(small_font(final))
+        lay.addLayout(button_style.action_bar(final=final))
     return w
 
 
@@ -886,7 +885,7 @@ def clear_overlay(editor):
 
 
 class CheckupDialog(ToolDialog):
-    """A pane like any other (put it beside the document's map and sequence; Tools > Plasmid Checkup opens such a tab).
+    """A pane like any other (picked in a pane's view list, it brings the document's map and sequence beside it).
     While it is shown, the units and the library / predicted elements it found are drawn in the document's views as
     temporary features, under the document's display filter (Editor.set_overlay); they go when it is hidden.
 
@@ -900,8 +899,6 @@ class CheckupDialog(ToolDialog):
     def __init__(self, parent, editor):
         super().__init__(parent)
         self.editor, self.result = editor, None
-        self.setWindowTitle(TOOL)
-        self.resize(760, 640)
         self.units_tree = _compact(QTreeWidget())
         self.units_tree.setUniformRowHeights(True)
         self.units_tree.setIndentation(12)
@@ -915,13 +912,11 @@ class CheckupDialog(ToolDialog):
         self.element_table.currentCellChanged.connect(lambda row, *_: self._select_element(self.element_table.data_row(row)))
         self.info = QLabel(wordWrap=True)
         self.info.setFont(small_font(self.info))
-        self.origin_info = QLabel(wordWrap=True)
+        self.origin_info = QLabel(wordWrap=True, textFormat=Qt.RichText)
         self.origin_info.setFont(small_font(self.origin_info))
-        settings = QPushButton("Settings…", clicked=lambda: tool_settings.SettingsDialog(self, TOOL).exec())
-        settings.setFont(small_font(settings))
-        add_units = QPushButton("Add units to the document", clicked=self.add_units,
-                                toolTip="Add each transcription unit to the document as an mRNA feature")
-        add_elements = QPushButton("Add ticked to the document", clicked=self.add_elements)
+        self.add_units_button = QPushButton("Add Units to the Document", clicked=self.add_units,
+                                            toolTip="Add each transcription unit to the document as an mRNA feature")
+        self.add_elements_button = QPushButton("Add Ticked to the Document", clicked=self.add_elements)
         origins = QWidget()
         lay = QVBoxLayout(origins)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -929,18 +924,15 @@ class CheckupDialog(ToolDialog):
         lay.addWidget(self.origin_table)
         lay.addWidget(self.origin_info)
         tables = QSplitter(Qt.Vertical)
-        tables.addWidget(_box("Transcription units and the CDSs they carry", self.units_tree, add_units))
+        tables.addWidget(_box("Transcription units and the CDSs they carry", self.units_tree, self.add_units_button))
         tables.addWidget(_box("Replication origins", origins))
-        tables.addWidget(_box("Promoters, terminators, RBS, origins", self.element_table, add_elements))
+        tables.addWidget(_box("Promoters, terminators, RBS, origins", self.element_table, self.add_elements_button))
         tables.setSizes([380, 90, 200])
-        top = QHBoxLayout()
-        top.setContentsMargins(0, 0, 0, 0)
-        top.addWidget(self.info, 1)
-        top.addWidget(settings)
+        # (no Settings button: it is always a pane, whose cog opens the same page)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(2)
-        layout.addLayout(top)
+        layout.addWidget(self.info)
         layout.addWidget(tables, 1)
         tool_settings.notifier.changed.connect(self._settings_changed)  # bound method: dropped with the dialog
         # The temporary features go with the panel (closed pane, closed window). A lambda holding the editor only:
@@ -987,7 +979,7 @@ class CheckupDialog(ToolDialog):
                 name = el.label if o.name == el.label else f"{el.label} ({o.name})"
                 for col, v in enumerate([name, self._loc(el.start, el.end, 1), o.host, o.copies, o.note]):
                     self.origin_table.put(i, col, v, tip=v)
-        self.origin_info.setText("\n".join(f"⚠ {x}" for x in r.origin_notes))
+        self.origin_info.setText("<br>".join(button_style.status_html(x, "warn") for x in r.origin_notes))
         self.origin_info.setVisible(bool(r.origin_notes))
         with self.element_table.refilling(len(r.elements)):
             for i, el in enumerate(r.elements):
@@ -1003,6 +995,9 @@ class CheckupDialog(ToolDialog):
         summary = ", ".join(f"{k} {v.lower()}" for v, k in counts.items() if k) or "no CDS annotated"
         self.info.setText(f"{len(r.units)} transcription units · {len(r.cds)} CDS: {summary} (best host). "
                           f"Shown in the document's views while this panel is. {r.note}")
+        button_style.set_ready(self.add_units_button, r.units, "No transcription unit was found")
+        button_style.set_ready(self.add_elements_button, any(el.origin != "annotated" for el in r.elements),
+                               "No library or predicted element was found to add")
         if self.isVisible():
             self._overlay()
 

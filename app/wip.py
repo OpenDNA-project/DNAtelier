@@ -1,7 +1,7 @@
 """Work in progress: the orange "WIP" tag on the features that are not finished yet.
 
 FEATURES BELOW IS THE SWITCH. Every place that shows a tag names its feature by key (wip.Badge("protein"),
-wip.mark_action(action, "mapping"), ...) and shows the tag only while that feature is marked True there:
+wip.mark_action(action, "Mapping"), ...) and shows the tag only while that feature is marked True there:
 - a feature is finished: set it to False (or delete its line once its tags are removed from the code): every tag of it goes;
 - a new unfinished feature: add a line, then tag the places it shows with the helpers here (an unknown key raises, so a typo
   cannot hide a tag without anyone noticing);

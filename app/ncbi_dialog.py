@@ -5,7 +5,6 @@ File > Import > Background Genome from NCBI (`GenomeDialog`): search NCBI Datase
 (sequences + GFF3 annotation), open it (the FASTA with its annotation as a track) or make it the background genome of the primer
 and spacer off-target checks."""
 import threading
-from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -14,6 +13,7 @@ from PySide6.QtWidgets import (
     QPushButton, QVBoxLayout,
 )
 
+import button_style
 import ncbi
 import online
 import validate
@@ -21,7 +21,6 @@ from primer_db import data_dir
 from structure_dialog import StructureDialog
 from data_table import DataTable
 from uikit import fit_columns, no_auto_default, plural
-import theme
 
 COLUMNS = ["Accession", "Title", "Length", "Organism", "Updated"]
 
@@ -37,11 +36,6 @@ _relay = _Relay()
 
 class Cancelled(Exception):
     """The user stopped a download (Cancel, or the window was closed)."""
-
-
-def error_html(text):
-    """An error for the status line (rich text): in red, its own text escaped (a "<" in an NCBI message is not markup)."""
-    return f"<span style='color:{theme.hex('status_bad')}'>{escape(text)}</span>"
 
 
 class NcbiDialog(QDialog):
@@ -70,18 +64,15 @@ class NcbiDialog(QDialog):
         self.query.setMaxLength(500)
         self.status = QLabel("Your search words (or accession) are sent to NCBI (eutils.ncbi.nlm.nih.gov); nothing else leaves this computer.",
                              wordWrap=True)
-        self.open_button = QPushButton("Open", clicked=self.open, enabled=False)
-        self.save_button = QPushButton("Save as file…", clicked=self.save, enabled=False)
+        self.open_button = QPushButton("Open", clicked=self.open)
+        self.save_button = QPushButton("Save as File…", clicked=self.save)
         top = QHBoxLayout()
         top.addWidget(self.database)
         top.addWidget(self.query, 1)
-        top.addWidget(self.find)
+        top.addWidget(button_style.primary(self.find))
         keys = QFormLayout()
         keys.addRow("NCBI API key", self.key)
-        row = QHBoxLayout()
-        row.addWidget(self.status, 1)
-        row.addWidget(self.open_button)
-        row.addWidget(self.save_button)
+        row = button_style.action_bar(self.status, self.save_button, final=self.open_button)
         layout = QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.table, 1)
@@ -90,8 +81,9 @@ class NcbiDialog(QDialog):
         no_auto_default(self)
         _relay.done.connect(self._done)
         # A wrong character in the key is named as soon as it is typed or pasted (and nothing is sent while it is there).
-        self.key.textChanged.connect(lambda text: self.status.setText(validate.api_key_problem(text.strip()) or self.privacy))
+        self.key.textChanged.connect(self._key_typed)
         self.privacy = self.status.text()
+        self._selected()
 
     # ---- searching --------------------------------------------------------------------------------------------------------------
     def _run(self, work, what):
@@ -123,9 +115,13 @@ class NcbiDialog(QDialog):
         self.key.setText(self.key.text().strip())
         problem = validate.api_key_problem(self.key.text())
         if problem:
-            self.status.setText(problem)
+            button_style.set_status(self.status, problem, "bad")
             self.key.setFocus()
         return not problem
+
+    def _key_typed(self, text):
+        problem = validate.api_key_problem(text.strip())   # (it quotes the user's characters: escaped by set_status)
+        button_style.set_status(self.status, problem or self.privacy, "bad" if problem else None)
 
     def search(self):
         if not self._key_ok():
@@ -138,7 +134,7 @@ class NcbiDialog(QDialog):
             return
         self.find.setEnabled(True)
         if error:
-            self.status.setText(error_html(error))
+            button_style.set_status(self.status, error, "bad")
             self._selected()
             return
         kind, value = result
@@ -165,9 +161,9 @@ class NcbiDialog(QDialog):
 
     def _selected(self):
         r = self.current()
-        self.open_button.setEnabled(r is not None)
-        self.save_button.setEnabled(r is not None)
-        self.open_button.setText("3D structure…" if r is not None and r.db == "protein" else "Open")
+        for b in (self.open_button, self.save_button):
+            button_style.set_ready(b, r is not None, "Search, then pick a record in the list first")
+        self.open_button.setText("3D Structure…" if r is not None and r.db == "protein" else "Open")
 
     # ---- using a record ---------------------------------------------------------------------------------------------------------
     def _fetch(self, then):
@@ -176,7 +172,7 @@ class NcbiDialog(QDialog):
         if r is None:
             return
         if r.db == "nuccore" and r.length > ncbi.WARN_BASES and not ncbi.path_of(r).exists():
-            ask = QMessageBox.question(self, "Large record", f"{r.accession} has {r.length:,} bases: fetching it can take minutes. Continue?")
+            ask = QMessageBox.question(self, "Large Record", f"{r.accession} has {r.length:,} bases: fetching it can take minutes. Continue?")
             if ask != QMessageBox.Yes:
                 return
         if not self._key_ok():
@@ -204,7 +200,7 @@ class NcbiDialog(QDialog):
         try:
             doc = Document(str(path))
         except (OSError, ValueError) as e:
-            QMessageBox.warning(self, "Cannot open", f"{record.accession}: {e}")
+            QMessageBox.warning(self, "Cannot Open", f"{record.accession}: {e}")
             return
         target = Path(f"{record.accession}.gb")
         self.opened = self.window.open_untitled(doc, target)
@@ -214,15 +210,15 @@ class NcbiDialog(QDialog):
         self._fetch(self._save_record)
 
     def _save_record(self, record, path):
-        name, _ = QFileDialog.getSaveFileName(self, "Save record", f"{record.accession}{path.suffix}",
+        name, _ = QFileDialog.getSaveFileName(self, "Save Record", f"{record.accession}{path.suffix}",
                                               "GenBank (*.gb)" if path.suffix == ".gb" else "FASTA (*.fasta)")
         if name:
             try:
                 Path(name).write_text(path.read_text(encoding="utf-8"), encoding="utf-8")
             except OSError as e:   # a read-only folder, a full disk: said, not a crash
-                QMessageBox.critical(self, "Save record", f"{name}\n\n{e}")
+                QMessageBox.critical(self, "Save Record", f"{name}\n\n{e}")
                 return
-            self.status.setText(f"Saved {escape(name)}")
+            button_style.set_status(self.status, f"Saved {name}")
 
 
 GENOME_COLUMNS = ["Accession", "Organism", "Assembly", "Level", "Size", "Sequences", "Released"]
@@ -251,8 +247,8 @@ class GenomeDialog(QDialog):
         self.table.cellDoubleClicked.connect(lambda *_: self.open())
         self.status = QLabel("Your search words are sent to NCBI (api.ncbi.nlm.nih.gov); genomes are kept in "
                              f"{data_dir() / 'genomes'}.", wordWrap=True)
-        self.open_button = QPushButton("Download and open", clicked=self.open, enabled=False)
-        self.reference_button = QPushButton("Use for off-target checks", clicked=self.use_as_reference, enabled=False,
+        self.open_button = QPushButton("Download and Open", clicked=self.open)
+        self.reference_button = QPushButton("Use for Off-target Checks", clicked=self.use_as_reference,
                                             toolTip="The genome the Primers and Spacer Finder tools check for other binding sites "
                                                     "(Primers > Options); one-sequence genomes only")
         # While NCBI answers: a moving bar (a download's size is not known beforehand), and for a download a Cancel.
@@ -267,13 +263,8 @@ class GenomeDialog(QDialog):
         top = QHBoxLayout()
         top.addWidget(self.query, 1)
         top.addWidget(self.reference_only)
-        top.addWidget(self.find)
-        row = QHBoxLayout()
-        row.addWidget(self.status, 1)
-        row.addWidget(self.progress)
-        row.addWidget(self.cancel_button)
-        row.addWidget(self.reference_button)
-        row.addWidget(self.open_button)
+        top.addWidget(button_style.primary(self.find))
+        row = button_style.action_bar(self.status, self.progress, self.cancel_button, self.reference_button, final=self.open_button)
         layout = QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.table, 1)
@@ -281,6 +272,7 @@ class GenomeDialog(QDialog):
         no_auto_default(self)
         _relay.done.connect(self._done)
         _relay.progress.connect(self._progress)
+        self._selected()
 
     def _key(self):
         return ncbi.saved_key()   # set in Import from NCBI (the command line reads it the same way)
@@ -338,7 +330,7 @@ class GenomeDialog(QDialog):
         self.cancel_button.hide()
         self.cancel_button.setEnabled(True)
         if error:
-            self.status.setText(error_html(error))
+            button_style.set_status(self.status, error, "bad")
             self._selected()
             return
         kind, value = result
@@ -370,8 +362,8 @@ class GenomeDialog(QDialog):
 
     def _selected(self):
         a = self.current()
-        self.open_button.setEnabled(a is not None)
-        self.reference_button.setEnabled(a is not None)
+        for b in (self.open_button, self.reference_button):
+            button_style.set_ready(b, a is not None, "Search, then pick a genome in the list first")
 
     def _download(self, then, index=False):
         a = self.current()
@@ -379,7 +371,7 @@ class GenomeDialog(QDialog):
             return
         folder = ncbi.genome_folder(a)
         if a.length > ncbi.GENOME_WARN_BASES and not (folder / f"{folder.name}.fna").exists():
-            if QMessageBox.question(self, "Large genome", f"{a.accession} has {a.length / 1e6:,.0f} Mb: the download is large "
+            if QMessageBox.question(self, "Large Genome", f"{a.accession} has {a.length / 1e6:,.0f} Mb: the download is large "
                                     "and can take a long time. Continue?") != QMessageBox.Yes:
                 return
         key = self._key()

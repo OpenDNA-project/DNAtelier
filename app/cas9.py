@@ -3,8 +3,8 @@
 Engine (no GUI): `candidates` lists every guide (protospacer + PAM) of a nuclease in a stretch of sequence, `score_guide`
 rates it with a few transparent rules, `scan` counts the other places a guide matches (in the open sequence and in the
 genome) and `verdict` turns the counts into one mark. `Cas9Dialog` is the tool: a table of guides, a button that checks
-their specificity, and a button that adds one as a feature (the first AUTO_CHECK are checked by themselves, in the background). The background genome is the one of the Primers tool
-(Primers > Options): both tools read the same setting, so they always agree on it.
+their specificity, and a button that adds one as a feature (the first AUTO_CHECK are checked by themselves, in the background). The background genome is the
+one chosen in the window's "Background genome:" box, shared with the Primers tool: both read the same setting, so they always agree on it.
 
 Not a trained model: the score is a plain checklist (GC content, no TTTT, no long runs), not Doench's Rule Set 2.
 """
@@ -21,9 +21,10 @@ from PySide6.QtWidgets import (
 
 import opendna_core as core
 
+import button_style
 from cut_sites import CAS9_KEY, NUCLEASES, cas9_mark_tip, cas9_qualifier, cut_places
 from editor import gc_percent, reverse_complement, site_location
-from primer_panel import MARKS, genome, genome_label_text, open_options
+from primer_panel import MARKS, genome, genome_label_text
 from reference import as_reference
 from tools import ToolDialog
 from data_table import DataTable
@@ -37,6 +38,8 @@ MAX_CANDIDATES = 300           # rows shown: the best by score
 MAX_REGION = 2_000_000         # bp: longer stretches must be narrowed with a selection first
 SEED = 12                      # bases next to the PAM where a mismatch matters most
 DEFAULT_MAX_MM, MAX_MM_LIMITS = 3, (1, 4)   # "Count sites up to N mismatches"
+CHECKING = "Wait for the specificity check that is running"
+WHERE_GENOME = "the Background genome box above the views"
 AUTO_CHECK = 100               # the first guides of the list are checked against the reference without being asked
 CHUNK = 10                     # guides scanned per step of that check: a result lands in the table (and a cancel is seen) at each
 
@@ -247,10 +250,8 @@ def counts_key(counts):
 class Cas9Dialog(ToolDialog):
     def __init__(self, parent, editor):
         super().__init__(parent)
-        self.win, self.editor, self.guides, self.specs, self.version = parent, editor, [], [], 0
+        self.editor, self.guides, self.specs, self.version = editor, [], [], 0
         self.stop = {"event": threading.Event()}   # the automatic check's cancel flag (a dict: the closing hook below sees the current one)
-        self.setWindowTitle("Spacer Finder (Cas9 / Cas12a)")
-        self.resize(900, 520)
         self.nuclease = QComboBox()
         self.nuclease.addItems(list(NUCLEASES))
         self.region = QComboBox()
@@ -258,23 +259,16 @@ class Cas9Dialog(ToolDialog):
         self.max_mm = QSpinBox(minimum=MAX_MM_LIMITS[0], maximum=MAX_MM_LIMITS[1], value=DEFAULT_MAX_MM, suffix=" mismatches")
         self.max_mm.setToolTip("Other sites with up to this many mismatches are counted")
         self.max_mm.valueChanged.connect(lambda v: self.max_mm.setSuffix(" mismatch" if v == 1 else " mismatches"))   # not "1 mismatches"
-        find = QPushButton("Find guides", clicked=self.reload)
-        top = QHBoxLayout()
-        for w in (QLabel("Nuclease"), self.nuclease, QLabel("Look in"), self.region, QLabel("Count sites up to"), self.max_mm, find):
-            top.addWidget(w)
-        top.addStretch()
+        find = QPushButton("Find Guides", clicked=self.reload)
+        top = button_style.run_row(QLabel("Nuclease"), self.nuclease, QLabel("Look in"), self.region, QLabel("Count sites up to"),
+                                   self.max_mm, run=find)
         self.genome_label = QLabel(wordWrap=True)   # (a long genome name wraps instead of widening the window)
         self.genome_label.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        options = QPushButton("Genome options…", clicked=self.genome_options,
-                              toolTip="The background genome is shared with the Primers tool (Primers > Options)")
-        genome_row = QHBoxLayout()
-        genome_row.addWidget(self.genome_label, 1)
-        genome_row.addWidget(options)
         self.table = DataTable(["Position", "Strand", "PAM and guide 5′→3′", "Cuts after base", "GC", "Score", "Here", "Genome", "Verdict"],
                                filtered=["Strand", "Here", "Genome", "Verdict"], cell_menu=False)   # (its own right-click menu adds the filter's)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        fit_columns(self.table, stretch=8)
+        fit_columns(self.table, stretch=8, fill=True)
         self.table.horizontalHeaderItem(5).setToolTip(   # how the score is made: the rules of score_guide
             "A rule-of-thumb checklist, not a measured activity. Starts at 100; minus 40 if GC is under 25 % or over 80 %, "
             "or minus 15 if it is outside 40-70 %; minus 40 for TTTT (stops transcription from a U6 promoter); "
@@ -282,16 +276,13 @@ class Cas9Dialog(ToolDialog):
         self.table.currentCellChanged.connect(lambda row, *_: self._select(self._index(row)))
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._menu)
-        self.check = QPushButton("Check specificity", clicked=self.start_check,
+        self.check = QPushButton("Check Specificity", clicked=self.start_check,
                                  toolTip="Count the other places each guide matches, here and in the background genome")
-        add = QPushButton("Add selected as feature", clicked=lambda: self.add())
-        buttons = QHBoxLayout()
-        buttons.addWidget(self.check)
-        buttons.addWidget(add)
-        buttons.addStretch()
+        self.add_button = add = QPushButton("Add Selected as Feature", clicked=lambda: self.add())
+        self.table.itemSelectionChanged.connect(self._can_add)
         # progress and cancel of the automatic check of the first AUTO_CHECK guides
         self.progress = QProgressBar(textVisible=True, format="%v of %m guides checked")
-        self.cancel = QPushButton("Cancel check", clicked=self.stop_auto, toolTip="Stop the automatic specificity check")
+        self.cancel = QPushButton("Cancel Check", clicked=self.stop_auto, toolTip="Stop the automatic specificity check")
         busy = QHBoxLayout()
         busy.addWidget(self.progress, 1)
         busy.addWidget(self.cancel)
@@ -302,18 +293,16 @@ class Cas9Dialog(ToolDialog):
         keep.setRetainSizeWhenHidden(True)   # its room stays when it hides: the table above does not jump at each check
         self.busy.setSizePolicy(keep)
         self.busy.hide()
-        # Plain text (an error's text is never read as HTML), wrapped, and two lines tall from the start: a long message neither
-        # widens the window nor pushes the table up when it appears.
-        self.status = QLabel(wordWrap=True, textFormat=Qt.PlainText, alignment=Qt.AlignLeft | Qt.AlignTop)
+        # Wrapped, and two lines tall from the start: a long message neither widens the window nor pushes the table up when it appears.
+        self.status = QLabel(wordWrap=True, alignment=Qt.AlignLeft | Qt.AlignTop)   # (set_status escapes the text)
         self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.status.setMinimumHeight(2 * self.status.fontMetrics().lineSpacing() + 2)
         layout = QVBoxLayout(self)
         layout.addLayout(top)
-        layout.addLayout(genome_row)
+        layout.addWidget(self.genome_label)
         layout.addWidget(self.table, 1)
         layout.addWidget(self.busy)
-        layout.addLayout(buttons)
-        layout.addWidget(self.status)
+        layout.addLayout(button_style.action_bar(self.status, self.check, final=add))
         # the cut goes with the tool, and so does a check still running
         self.destroyed.connect(lambda _=None, ed=editor, stop=self.stop: (ed.set_cut_marks("cas9", []), stop["event"].set()))
         # (not `self.done`: that would hide QDialog.done(), which Escape and the window's close button go through)
@@ -328,26 +317,20 @@ class Cas9Dialog(ToolDialog):
         self.update_genome_label()
         self.reload()
 
-    # -- the reference genome: the Primers tool's
+    # -- the reference genome: the window's Background genome box (shared with the Primers tool; the window calls this when it changes)
     def update_genome_label(self):
         g = genome()
         self.genome_label.setText(f"Background genome: {genome_label_text(g)}, shared with the Primers tool" if g is not None
-                                  else "Background genome: none set (Primers > Options), so only this sequence is checked")
+                                  else f"Background genome: none ({WHERE_GENOME}), so only this sequence is checked")
         header = self.table.horizontalHeaderItem(7)
         if g is None:
             header.setText("Genome (no reference)")
-            header.setToolTip("No background genome is set (Primers > Options): the first guides are not checked automatically, "
-                              "and this column stays empty. “Check specificity” still counts the other sites in this sequence.")
+            header.setToolTip(f"No background genome is chosen ({WHERE_GENOME}): the first guides are not checked automatically, "
+                              "and this column stays empty. “Check Specificity” still counts the other sites in this sequence.")
         else:
             header.setText("Genome")
             header.setToolTip(f"Other sites in {genome_label_text(g)} by number of mismatches (0/1/2/…). The first {AUTO_CHECK} "
-                              "guides of the list are counted automatically; “Check specificity” does the rest.")
-
-    def genome_options(self):
-        if open_options(self):
-            self.update_genome_label()
-            if self.win is not None and hasattr(self.win, "primer_options_changed"):
-                self.win.primer_options_changed()
+                              "guides of the list are counted automatically; “Check Specificity” does the rest.")
 
     def refresh(self):
         self.reload()   # after edits, once typing pauses
@@ -361,7 +344,7 @@ class Cas9Dialog(ToolDialog):
         self.version += 1
         self.stop_auto(quiet=True)
         self.busy.hide()
-        self.check.setEnabled(True)
+        self._checking(False)
         self.editor.set_cut_marks("cas9", [])
         nuc = NUCLEASES[self.nuclease.currentText()]
         offset, seq, wrap, error = self._stretch()
@@ -372,7 +355,7 @@ class Cas9Dialog(ToolDialog):
         base = error or f"{plural(len(found), 'guide')} in {len(seq):,} bp" + (f"; the best {MAX_CANDIDATES} are listed" if len(found) > MAX_CANDIDATES else "")
         if note := ambiguity_note(seq):
             base += f". {note}"
-        self.status.setText(base + ".")
+        button_style.set_status(self.status, base + ".", "warn" if error else None)
         if self.guides and not error:
             self._auto_check(base)
 
@@ -403,6 +386,14 @@ class Cas9Dialog(ToolDialog):
         with self.table.refilling(len(self.guides)):
             for r in range(len(self.guides)):
                 self._set_row(r, r)
+        self._can_add()
+
+    def _can_add(self):
+        button_style.set_ready(self.add_button, self.selected_guides(), "Select a guide in the table first")
+
+    def _checking(self, on):
+        """Grey Check Specificity while a specificity check runs."""
+        button_style.set_ready(self.check, not on, CHECKING)
 
     def _index(self, row):
         """The guide (index into self.guides) shown in table row `row`, or None."""
@@ -426,12 +417,12 @@ class Cas9Dialog(ToolDialog):
     # -- specificity of the first guides, by itself, in a background thread (a genome takes a moment)
     def _auto_check(self, base):
         """Count the other sites of the first AUTO_CHECK guides, CHUNK at a time, so the table fills as results come in and a
-        cancel is seen within a chunk. Needs a background genome (Primers > Options); without one, nothing is done (the Genome
+        cancel is seen within a chunk. Needs a background genome (WHERE_GENOME); without one, nothing is done (the Genome
         column's header says so)."""
         ref = genome()
         if ref is None:
-            self.status.setText(base + ". No background genome is set (Primers > Options), so specificity is not checked "
-                                "automatically: press “Check specificity” to count the other sites in this sequence.")
+            button_style.set_status(self.status, base + f". No background genome is chosen ({WHERE_GENOME}), so specificity is not checked "
+                                "automatically: press “Check Specificity” to count the other sites in this sequence.")
             return
         nuc, mm, version = NUCLEASES[self.nuclease.currentText()], self.max_mm.value(), self.version
         indices = list(range(min(AUTO_CHECK, len(self.guides))))
@@ -442,9 +433,9 @@ class Cas9Dialog(ToolDialog):
         self.progress.setRange(0, len(indices))
         self.progress.setValue(0)
         self.busy.show()
-        self.check.setEnabled(False)
+        self._checking(True)
         self.auto_base = base
-        self.status.setText(f"{base}. Checking the first {plural(len(indices), 'guide')} against this sequence and {ref.name}…")
+        button_style.set_status(self.status, f"{base}. Checking the first {plural(len(indices), 'guide')} against this sequence and {ref.name}…")
 
         def emit(signal, *args):
             try:
@@ -470,7 +461,7 @@ class Cas9Dialog(ToolDialog):
         """Cancel the automatic check (the button, or a new list of guides)."""
         self.stop["event"].set()
         if not quiet:
-            self.status.setText("Cancelling the specificity check…")
+            button_style.set_status(self.status, "Cancelling the specificity check…")
 
     def _auto_chunk(self, version, indices, results):
         if version != self.version:
@@ -489,14 +480,14 @@ class Cas9Dialog(ToolDialog):
         if version != self.version:
             return
         self.busy.hide()
-        self.check.setEnabled(True)
+        self._checking(False)
         done = sum(s is not None for s in self.specs)
         total = len(self.guides)
         if how and how != "cancelled":
-            self.status.setText(f"{self.auto_base}. The specificity check failed: {how}")
+            button_style.set_status(self.status, f"{self.auto_base}. The specificity check failed: {how}", "bad")
         else:
-            self.status.setText(f"{self.auto_base}. {done} of {total} checked" + (" (cancelled)" if how else "")
-                                + (f"; press “Check specificity” to count the other {total - done}." if done < total else "."))
+            button_style.set_status(self.status, f"{self.auto_base}. {done} of {total} checked" + (" (cancelled)" if how else "")
+                                + (f"; press “Check Specificity” to count the other {total - done}." if done < total else "."))
 
     # -- specificity of all of them, on request
     def start_check(self):
@@ -506,8 +497,8 @@ class Cas9Dialog(ToolDialog):
         nuc, mm, version = NUCLEASES[self.nuclease.currentText()], self.max_mm.value(), self.version
         guides, doc, ref = list(self.guides), self.editor.doc, genome()
         self.busy.hide()
-        self.check.setEnabled(False)
-        self.status.setText(f"Checking {plural(len(guides), 'guide')} against this sequence" + (f" and {ref.name}…" if ref is not None else "…"))
+        self._checking(True)
+        button_style.set_status(self.status, f"Checking {plural(len(guides), 'guide')} against this sequence" + (f" and {ref.name}…" if ref is not None else "…"))
         # shortcut: copies the sequence on the GUI thread, scans on another; an edit meanwhile only makes the result stale.
         text, circular, name = doc.sequence(0, None), doc.circular, doc.name
 
@@ -524,18 +515,18 @@ class Cas9Dialog(ToolDialog):
         threading.Thread(target=work, daemon=True).start()
 
     def _checked(self, version, result):
-        self.check.setEnabled(True)
+        self._checking(False)
         if version != self.version:
             return   # the sequence or the options changed meanwhile
         if isinstance(result, Exception):
-            self.status.setText(f"The specificity check failed: {str(result) or type(result).__name__}")
+            button_style.set_status(self.status, f"The specificity check failed: {str(result) or type(result).__name__}", "bad")
             return
         order = sorted(range(len(self.guides)), key=lambda i: (["ok", "warn", "bad"].index(verdict(result[i], self.guides[i])[0]),
                                                                 -self.guides[i].score, self.guides[i].start))
         self.guides, self.specs = [self.guides[i] for i in order], [result[i] for i in order]
         self._fill()
         good = sum(verdict(s, g)[0] == "ok" for s, g in zip(self.specs, self.guides))
-        self.status.setText(f"{good} of {plural(len(self.guides), 'guide')} {'has' if good == 1 else 'have'} no other site up to 2 mismatches. "
+        button_style.set_status(self.status, f"{good} of {plural(len(self.guides), 'guide')} {'has' if good == 1 else 'have'} no other site up to 2 mismatches. "
                             "Sites are counted as 0/1/2/… mismatches; best guides first.")
 
     # -- using a guide
@@ -558,11 +549,11 @@ class Cas9Dialog(ToolDialog):
         """Save guides as features: `indices` (into self.guides), else the selected rows."""
         indices = self.selected_guides() if indices is None else indices
         if not indices:
-            self.status.setText("Select a guide in the table first.")
+            button_style.set_status(self.status, "Select a guide in the table first.", "warn")
             return
         self.editor.add_features([self.feature_for(self.guides[i]) for i in indices])
-        self.status.setText(f"Added guide {self.guides[indices[0]].guide} as a feature." if len(indices) == 1
-                            else f"Added {len(indices)} guides as features.")
+        button_style.set_status(self.status, f"Added guide {self.guides[indices[0]].guide} as a feature." if len(indices) == 1
+                                else f"Added {len(indices)} guides as features.", "ok")
 
     def build_menu(self, pos):
         """The right-click menu of the table at viewport position `pos` (None over no row); the row under the pointer joins the
@@ -574,7 +565,7 @@ class Cas9Dialog(ToolDialog):
             self.table.selectRow(item.row())
         chosen = self.selected_guides()
         menu = QMenu(self.table)
-        menu.addAction("Add as feature" if len(chosen) == 1 else f"Add selected as features ({len(chosen)})",
+        menu.addAction("Add as Feature" if len(chosen) == 1 else f"Add Selected as Features ({len(chosen)})",
                        lambda chosen=chosen: self.add(chosen))
         self.table.value_filter.cell_actions(menu, pos)   # show only / hide the value of the cell, as in the other tables
         return menu

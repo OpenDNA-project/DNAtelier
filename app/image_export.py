@@ -22,8 +22,8 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QSpinBox, QWidget,
 )
 
+import button_style
 from primer_db import window_state
-import theme
 
 ACTIVE = False   # True while an export paints: views with cached pixmaps draw directly
 FORMATS = {"PNG": "png", "TIFF": "tiff", "SVG": "svg"}
@@ -169,7 +169,7 @@ class ImageExportDialog(QDialog):
     def __init__(self, parent, root):
         super().__init__(parent)
         self.root = root
-        self.setWindowTitle("Export image of the current tab")
+        self.setWindowTitle("Export Image of the Current Tab")
         self.format = QComboBox()
         self.format.addItems(list(FORMATS))
         self.dpi = QSpinBox(minimum=72, maximum=2400, value=300, singleStep=50, suffix=" DPI")
@@ -180,7 +180,7 @@ class ImageExportDialog(QDialog):
                                checked=light_wanted())
         # Two lines kept for the warning even while there is none: the dialog no longer grows (and its buttons jump) when
         # it appears.
-        self.warning = QLabel(styleSheet=f"color: {theme.hex('status_bad')}", wordWrap=True)
+        self.warning = QLabel(wordWrap=True)
         # a fixed height (three lines, room for the warning wrapped in a wider font): it appears and goes without the dialog
         # changing size (with a minimum only, a font that wraps it on more lines made the dialog grow)
         self.warning.setFixedHeight(3 * self.warning.fontMetrics().lineSpacing() + 4)
@@ -191,6 +191,7 @@ class ImageExportDialog(QDialog):
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         self.ok = buttons.button(QDialogButtonBox.Ok)
         self.ok.setText("Export…")
+        button_style.dialog(buttons)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         form = QFormLayout(self)
@@ -219,9 +220,9 @@ class ImageExportDialog(QDialog):
         self.info.setText(f"{size.width():,} × {size.height():,} {'px' if self.fmt() != 'svg' else 'units'}, "
                           f"prints at {cm} at {dpi} DPI\n{kind}")
         too_big = self.fmt() != "svg" and size.width() * size.height() > MAX_PIXELS
-        self.warning.setText(f"Too large: {size.width() * size.height() / 1e6:,.0f} million pixels (at most "
-                             f"{MAX_PIXELS / 1e6:,.0f}). Lower the resolution or the size." if too_big else "")
-        self.ok.setEnabled(not too_big)
+        button_style.set_status(self.warning, f"Too large: {size.width() * size.height() / 1e6:,.0f} million pixels (at most "
+                                f"{MAX_PIXELS / 1e6:,.0f}). Lower the resolution or the size." if too_big else "", "bad")
+        button_style.set_ready(self.ok, not too_big, "The image is too large: lower the resolution or the size")
 
     def accept(self):
         settings().setValue("light", self.light.isChecked())   # write() reads it (light=None), and the next export starts so

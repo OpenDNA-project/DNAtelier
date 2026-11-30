@@ -14,7 +14,7 @@ from html import escape
 
 from opendna_core import dimer
 
-import theme
+import button_style
 from primer_db import add_primers
 from primer_design import DEFAULT_MAX_LEN, DEFAULT_MIN_LEN, DEFAULT_TM, DEFAULT_WINDOW, LIMITS, design_region, salt
 from primer_panel import (MARKS, MAX_NAME, ReportView, conditions, is_degenerate, limit, primer_checks, primer_problem, warm_genome,
@@ -77,21 +77,17 @@ class PcrPage(ToolDialog):
         self.open_button = QPushButton("Open Product", clicked=self.accept, enabled=False,
                                        toolTip="The product as a new sequence")
         self.save_button = QPushButton("Save Pair to Primer Database…", clicked=lambda: self.save(), enabled=False)
-        buttons = QHBoxLayout()
-        buttons.addWidget(self.open_button)
-        buttons.addWidget(self.save_button)
-        buttons.addStretch()
         middle = QVBoxLayout()
         middle.setContentsMargins(0, 0, 0, 0)
         middle.addWidget(QLabel("<b>Primers</b>"))
         middle.addLayout(form)
         middle.addWidget(QLabel("<b>or design for the selected region</b>"))
         middle.addLayout(design_form)
-        middle.addWidget(theme.mark_primary(QPushButton("Design", clicked=self.design)))
+        self.design_button = QPushButton("Design", clicked=self.design)
+        middle.addLayout(button_style.run_row(run=self.design_button))
         middle.addWidget(self.table, 1)
         middle.addWidget(self.details)
-        middle.addWidget(self.info)
-        middle.addLayout(buttons)
+        middle.addLayout(button_style.action_bar(self.info, self.save_button, final=self.open_button))
         # -- left and right
         self.left_view = SequenceView(editor)
         self.right_box = QVBoxLayout()
@@ -100,7 +96,9 @@ class PcrPage(ToolDialog):
         left = QWidget()
         lbox = QVBoxLayout(left)
         lbox.setContentsMargins(0, 0, 0, 0)
-        lbox.addWidget(QLabel("<b>Template</b> (editable: select a region to design for)"))
+        self.left_title = QLabel(toolTip="Select a region to design for")
+        self._name_template()
+        lbox.addWidget(self.left_title)
         lbox.addWidget(self.left_view, 1)
         mid, right = QWidget(), QWidget()
         mid.setLayout(middle)
@@ -118,13 +116,17 @@ class PcrPage(ToolDialog):
         if parent.__dict__.pop("design_on_open", False) and editor.end > editor.start:   # right-click > Design Primers
             QTimer.singleShot(0, self.design)
 
+    def _name_template(self):
+        """The heading over the template: the open file's name, which changes with Save As."""
+        self.left_title.setText(f"<b>{escape(self.editor.doc.name)}</b> (editable)")
+
     # -- the right: the product of whatever was chosen last
     def _show(self, doc, text, error=False):
         """Show `doc` (None: `text` says why there is none) on the right."""
         from assembly_panel import FragmentEditor, ReadOnlyView
         self.product_doc = doc
-        self.open_button.setEnabled(doc is not None)
-        self.info.setText(text)
+        button_style.set_ready(self.open_button, doc is not None, "No product yet: choose a forward and a reverse primer that make one")
+        button_style.set_status(self.info, text, "bad" if error else None)
         if self.right is not None:
             self.right.hide()   # (reparented while shown, a widget flashes as a window of its own)
             self.right_box.removeWidget(self.right)
@@ -140,14 +142,14 @@ class PcrPage(ToolDialog):
         """The product of the two primers chosen in the lists: the lists are the one source of what is shown."""
         pair = self.pair()
         if not pair:
-            self.save_button.setEnabled(False)
+            self._can_save(False)
             self._show_details(None)
             return self._show(None, "Pick a forward and a reverse primer, or design a pair for the selected region.")
         f, r = pair
         self.version = self.editor.version
         span = product_range(self.editor, f, r)
         designed = self.temp is not None and f is self.temp["fwd"] and r is self.temp["rev"]   # (the pair clicked in the table)
-        self.save_button.setEnabled(designed)
+        self._can_save(designed)
         self._show_details(self.temp["checks"] if designed else None, heterodimer(f.sequence, r.sequence))
         if not span:
             return self._show(None, "No product: the reverse primer is not downstream.", True)
@@ -198,6 +200,7 @@ class PcrPage(ToolDialog):
         shown is drawn: the primers come back a moment after each design (they are searched in the background), and that must
         not make a new PCR of what was chosen."""
         before = self._selected()
+        self._name_template()
         self._populate()
         if self._selected() == (None, None):
             self._pick_default()
@@ -269,7 +272,7 @@ class PcrPage(ToolDialog):
     def design(self):
         ed = self.editor
         if ed.end <= ed.start:
-            QMessageBox.warning(self, "No region", "Select the region to amplify on the template first.")
+            QMessageBox.warning(self, "No Region", "Select the region to amplify on the template first.")
             return
         self._clear_designs()
         self._populate()
@@ -348,7 +351,10 @@ class PcrPage(ToolDialog):
         self.pairs, self.temp = [], None
         self.table.setRowCount(0)
         self._forget(self.editor)
-        self.save_button.setEnabled(False)
+        self._can_save(False)
+
+    def _can_save(self, ok):
+        button_style.set_ready(self.save_button, ok, "Design pairs, then click one in the table")
 
     @staticmethod
     def _forget(editor):
@@ -388,7 +394,7 @@ class PcrPage(ToolDialog):
             return None   # (the designed pair is not the one chosen in the lists)
         row = self.temp["row"]
         if base is None:
-            base, ok = QInputDialog.getText(self, "Save pair", "Name (saved as <name>_F and <name>_R):",
+            base, ok = QInputDialog.getText(self, "Save Pair", "Name (saved as <name>_F and <name>_R):",
                                             text=f"{self.editor.doc.name}_{self.pairs[row]['fwd']['start'] + 1}")
             if not ok or not base.strip():
                 return None
@@ -396,10 +402,10 @@ class PcrPage(ToolDialog):
         names = [f"{base.strip()}_F", f"{base.strip()}_R"]
         problem = primer_problem(names[0], p["fwd"]["seq"]) or primer_problem(names[1], p["rev"]["seq"])
         if problem or len(names[0]) > MAX_NAME:   # a tab in the name, or one too long for the database's name box
-            QMessageBox.warning(self, "Save pair", problem or f"The name is too long (at most {MAX_NAME - 2} characters).")
+            QMessageBox.warning(self, "Save Pair", problem or f"The name is too long (at most {MAX_NAME - 2} characters).")
             return None
         if add_primers(self.editor, [(names[0], p["fwd"]["seq"]), (names[1], p["rev"]["seq"])], "Saved", in_file=True)["conflict"]:
-            QMessageBox.warning(self, "Name in use", "A primer with that name and another sequence exists.")
+            QMessageBox.warning(self, "Name in Use", "A primer with that name and another sequence exists.")
             return None
         self._clear_designs()   # now regular primers, under their new names
         self.shown_checks = None

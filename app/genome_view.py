@@ -1705,7 +1705,7 @@ class LegendWindow(QScrollArea):
     def __init__(self, parent):
         super().__init__(parent)
         self.setWindowFlags(Qt.Tool)  # its own small window, kept above the app
-        self.setWindowTitle("Alignment view legend")
+        self.setWindowTitle("Alignment View Legend")
         self.label = QLabel(legend_html(), margin=10)
         self.label.setTextFormat(Qt.RichText)
         self.setWidget(self.label)

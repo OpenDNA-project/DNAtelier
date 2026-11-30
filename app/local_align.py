@@ -6,14 +6,13 @@ another order, an INVERTED piece). Each matching piece is its own row, ordered b
 query, and a summary line plus a "before this piece" column say how consecutive pieces are joined
 (gap in the query, gap in the template, strand change).
 
-The dialog reads top to bottom: Query (the box, Paste from clipboard, Clear, and the "Compare with a second sequence" check box),
+The dialog reads top to bottom: Query (the box, Paste from Clipboard, Clear, and the "Compare with a second sequence" check box),
 Search in (This sequence or Folder, and the one Align button), the result tabs (each with the buttons that act on its own list) and
 the status line. With the second box (the check box) Align aligns the two with each other (the Alignment tab) and compares them by
 a dot plot and a list of the stretches they share (the Dot plot tab, repeats.py), the same sequence in both boxes finding its own
 repeats. The Folder choice aligns the query against every file of a folder (folder_search.py)."""
 from types import SimpleNamespace
 
-from PySide6.QtCore import Qt
 from PySide6.QtGui import QBrush, QColor, QFont
 from PySide6.QtWidgets import (
     QAbstractItemView, QApplication, QCheckBox, QGroupBox, QHBoxLayout, QLabel, QPlainTextEdit, QPushButton, QRadioButton,
@@ -32,7 +31,7 @@ from repeats import PairRepeats
 from tools import ToolDialog, empty_hint
 from data_table import DataTable
 from uikit import fit_columns, no_auto_default, plural, run_busy
-import theme
+import button_style
 
 MIN_QUERY = 12        # bp: shorter text from the clipboard is not offered as a query
 MAX_QUERY = 200_000   # bp: longer queries are refused (the alignment takes too long and too much memory)
@@ -108,7 +107,7 @@ def time_limit_note(notes):
 def warn_time_limit(parent, note, files=0):
     """The warning box when a search stopped at its time limit: what was left out and where the limit is changed."""
     where = f" (in {plural(files, 'file')}; the first:)" if files else ":"
-    QMessageBox.warning(parent, "Time limit reached: hits may be missing",
+    QMessageBox.warning(parent, "Time Limit Reached: Hits May Be Missing",
                         f"The search stopped at its time limit before aligning every candidate place{where}\n\n{note}\n\n"
                         f"To search everything, set {WHERE_TIME_LIMIT} and align again.")
 
@@ -195,8 +194,6 @@ class LocalAlignDialog(ToolDialog):
         super().__init__(parent)
         from folder_search import FolderSearchPanel   # (it imports this module's strand_text)
         self.win, self.editor, self.hits = parent, editor, []
-        self.setWindowTitle("Local Align")
-        self.resize(900, 620)
         self.query = QPlainTextEdit(placeholderText="Paste the query here (FASTA or plain bases), or use the clipboard button")
         self.query.setMaximumHeight(110)
         self.query.setPlainText(self._clipboard_dna())
@@ -206,7 +203,7 @@ class LocalAlignDialog(ToolDialog):
                                 "dot plot and the stretches they share (the same sequence in both finds its repeats)")
         self.paired.toggled.connect(self._pair_toggled)
         # (wrapped, and unable to widen the window: a long message beside the buttons used to stretch it)
-        self.status = QLabel(wordWrap=True, textFormat=Qt.PlainText)
+        self.status = QLabel(wordWrap=True)   # (set_status escapes the text)
         self.status.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         self.summary = QLabel(wordWrap=True)
         self.table = DataTable(self.COLUMNS, filtered=["Strand"])
@@ -222,11 +219,11 @@ class LocalAlignDialog(ToolDialog):
         self._query_length()
         # The three sections read top to bottom: what to align (Query), against what and go (Search in), the answers (tabs, each with
         # the buttons that act on its own list), and the status line.
-        self.align_button = theme.mark_primary(QPushButton("Align", clicked=self.run, toolTip="Align the query (Enter)"))
+        self.align_button = button_style.primary(QPushButton("Align", clicked=self.run, toolTip="Align the query (Enter)"))
         self.scope_this = QRadioButton("This sequence", checked=True)
         self.scope_folder = QRadioButton("Folder", toolTip="Align the query against every sequence file in a folder")
         self.scope_folder.toggled.connect(self._scope_changed)
-        self.folder = FolderSearchPanel(parent, lambda: self._query(self.query), self.status.setText,
+        self.folder = FolderSearchPanel(parent, lambda: self._query(self.query), lambda text, level=None: button_style.set_status(self.status, text, level),
                                         lambda: self.tabs.setCurrentWidget(self.folder_tab), self._busy)
         self.canvas, self.pair = MsaCanvas(), PairRepeats()
         self.msa = MsaView(editor, auto=False)   # the Multiple alignment tab: aligns a multi-record file when first shown
@@ -238,7 +235,7 @@ class LocalAlignDialog(ToolDialog):
         boxes.addWidget(self.query_b)
         query_box.addLayout(boxes)
         helpers = QHBoxLayout()
-        helpers.addWidget(QPushButton("Paste from clipboard", clicked=self.paste_clipboard,
+        helpers.addWidget(QPushButton("Paste from Clipboard", clicked=self.paste_clipboard,
                                       toolTip="Replace the query with the DNA on the clipboard (FASTA header, spaces and digits are dropped)"))
         helpers.addWidget(QPushButton("Clear", clicked=self.clear_query, toolTip="Empty the query box"))
         helpers.addWidget(self.length)
@@ -257,8 +254,8 @@ class LocalAlignDialog(ToolDialog):
         search_box.addLayout(go)
         search_box.addWidget(self.folder)
 
-        hits = self._tab([self.summary, "Copy results", self.copy_hits, "Clear hits", lambda: self.clear()], self.table)
-        self.folder_tab = self._tab([1, "Copy results", self.folder.copy_results], self.folder.table)
+        hits = self._tab([self.summary, "Copy Results", self.copy_hits, "Clear Hits", lambda: self.clear()], self.table)
+        self.folder_tab = self._tab([1, "Copy Results", self.folder.copy_results], self.folder.table)
         self.tabs = QTabWidget()
         for widget, title in ((hits, "Hits in this sequence"), (self.folder_tab, "Folder results"), (self.canvas, "Alignment"),
                               (self.pair, "Dot plot"), (self.msa, "Multiple alignment")):
@@ -298,7 +295,7 @@ class LocalAlignDialog(ToolDialog):
 
     def _busy(self, on):
         """A folder search starts or ends: Align waits for it (Cancel and the progress bar are the panel's)."""
-        self.align_button.setEnabled(not on)
+        button_style.set_ready(self.align_button, not on, "Wait for the folder search (or Cancel it)")
 
     def _query_length(self):
         try:
@@ -336,7 +333,7 @@ class LocalAlignDialog(ToolDialog):
         rows = [[table.horizontalHeaderItem(c).text() for c in range(table.columnCount())]]
         rows += [[table.item(r, c).text() for c in range(table.columnCount())] for r in range(table.rowCount())]
         QApplication.clipboard().setText("\n".join("\t".join(row) for row in rows))
-        self.status.setText(f"Copied {plural(table.rowCount(), 'hit')}")
+        button_style.set_status(self.status, f"Copied {plural(table.rowCount(), 'hit')}", "ok")
 
     @staticmethod
     def _query(box):
@@ -360,19 +357,11 @@ class LocalAlignDialog(ToolDialog):
         """Put the DNA on the clipboard in the query box; say why when there is none. True if done."""
         bases, message = clipboard_query()
         if not bases:
-            self.status.setText(message)
+            button_style.set_status(self.status, message, "warn")
             return False
         self.query.setPlainText(bases)
-        self.status.setText(f"Query: {len(bases):,} bp from the clipboard")
+        button_style.set_status(self.status, f"Query: {len(bases):,} bp from the clipboard")
         return True
-
-    @classmethod
-    def align_clipboard(cls, parent, editor):
-        """Tools > Align Clipboard: open the dialog with the clipboard as the query and align it."""
-        dlg = cls(parent, editor)
-        if dlg.paste_clipboard():
-            dlg.run()
-        dlg.exec()
 
     def show_alignment(self, alignment):
         """An alignment made elsewhere (the Terminal's MAFFT / Clustal Omega), shown in the Multiple alignment tab."""
@@ -385,12 +374,12 @@ class LocalAlignDialog(ToolDialog):
             a, b = self._query(self.query), self._query(self.query_b)
             alignment = run_busy(self, "Aligning…", lambda: msa.align(["A", "B"], [a, b]))
         except ValueError as e:
-            self.status.setText(str(e))
+            button_style.set_status(self.status, str(e), "warn")
             return
         self.canvas.set_alignment(alignment)
         self.pair.show_pair(a, b)
         self.tabs.setCurrentWidget(self.canvas)
-        self.status.setText(f"A {len(a):,} bp, B {len(b):,} bp: {alignment.identity(1):.1f} % identity over {alignment.width:,} columns")
+        button_style.set_status(self.status, f"A {len(a):,} bp, B {len(b):,} bp: {alignment.identity(1):.1f} % identity over {alignment.width:,} columns")
 
     def run(self):
         if self.paired.isChecked():
@@ -408,7 +397,8 @@ class LocalAlignDialog(ToolDialog):
         self.fill()
         ed.set_query_hits(self.hits)
         limit = " (the limit; weaker ones are left out)" if len(self.hits) >= MAX_HITS else ""
-        self.status.setText(" ".join([f"{plural(len(self.hits), 'hit')}{limit}." if self.hits else "No hit."] + notes))
+        button_style.set_status(self.status, " ".join([f"{plural(len(self.hits), 'hit')}{limit}." if self.hits else "No hit."] + notes),
+                                "warn" if notes else None)
         if time_limit_note(notes):
             warn_time_limit(self, time_limit_note(notes))
         if self.hits:
@@ -442,11 +432,11 @@ class LocalAlignDialog(ToolDialog):
                         item.setFont(bold)
 
     def clear(self, message=""):
-        """Remove the hits (and their track); `message` goes in the status line."""
+        """Remove the hits (and their track); `message` (why the query cannot be aligned) goes in the status line."""
         self.hits = []
         self.fill()
         self.editor.set_query_hits([])
-        self.status.setText(message)
+        button_style.set_status(self.status, message, "warn")
 
     def refresh(self):
         if self.hits and not self.editor.query_hits:  # an edit made the hits stale

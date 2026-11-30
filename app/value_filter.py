@@ -14,6 +14,8 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget, QWidgetAction,
 )
 
+import button_style
+
 MARK = " ▼"   # after a filtered column's header text
 EMPTY = "(empty)"
 
@@ -132,7 +134,7 @@ class ValueFilter(QObject):
             menu.addSeparator()
         menu.addAction(f"Show only {name} = {value}", lambda: self.set_hidden(name, others))
         menu.addAction(f"Hide {name} = {value}", lambda: self.set_hidden(name, self.hidden.get(name, set()) | {value}))
-        menu.addAction("Show all rows", self.clear).setEnabled(any(self.hidden.values()))
+        menu.addAction("Show All Rows", self.clear).setEnabled(any(self.hidden.values()))
         return True
 
     def cell_menu(self, pos):
@@ -181,9 +183,9 @@ class ValuePicker(QWidget):
         self.list.setMaximumHeight(320)
         self.search.textChanged.connect(self._narrow)
         row = QHBoxLayout()
-        for text, slot in (("All", lambda: self._tick(True)), ("None", lambda: self._tick(False)),
-                           ("Clear filter", self._clear), ("OK", self._ok)):
+        for text, slot in (("All", lambda: self._tick(True)), ("None", lambda: self._tick(False)), ("Clear Filter", self._clear)):
             row.addWidget(QPushButton(text, clicked=slot))
+        row.addWidget(button_style.primary(QPushButton("OK", clicked=self._ok)))   # the final action, at the right end
         layout = QVBoxLayout(self)
         layout.setContentsMargins(6, 6, 6, 6)
         layout.addWidget(self.search)

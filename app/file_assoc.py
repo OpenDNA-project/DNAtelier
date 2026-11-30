@@ -49,8 +49,9 @@ import sys
 from pathlib import Path
 
 from PySide6.QtCore import QSettings, Qt
-from PySide6.QtWidgets import QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
+from PySide6.QtWidgets import QDialog, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
+import button_style
 from primer_db import data_dir
 from project import FILE_TYPES, NAME
 
@@ -420,7 +421,7 @@ def _notice(parent, title, text, icon=QMessageBox.Information, settings_button=F
     box = QMessageBox(icon, title, text, QMessageBox.NoButton, parent)
     box.setWindowModality(Qt.WindowModal if parent is not None else Qt.NonModal)
     box.setTextInteractionFlags(Qt.TextSelectableByMouse)
-    box.open_button = box.addButton("Open Windows Settings", QMessageBox.AcceptRole) if settings_button else None
+    box.open_button = button_style.primary(box.addButton("Open Windows Settings", QMessageBox.AcceptRole)) if settings_button else None
     box.close_button = box.addButton("Close" if settings_button else "OK", QMessageBox.RejectRole)
     if box.open_button is not None:
         box.open_button.clicked.connect(lambda: open_default_apps_settings())
@@ -483,9 +484,9 @@ def ask_at_startup(parent=None, settings=None, registry=None, launch=None, windo
         (f"This adds {NAME} to the \"Open with\" list of these file types (current user only, no administrator rights). "
          "Windows will then ask you to confirm in its Settings. You can change your mind in Help > File Associations.")
     box = QMessageBox(QMessageBox.Question, "File associations", text, QMessageBox.NoButton, parent)
-    box.yes_button = box.addButton("Yes", QMessageBox.YesRole)
-    box.later_button = box.addButton("Not now", QMessageBox.RejectRole)
-    box.never_button = box.addButton("Don't ask again", QMessageBox.DestructiveRole)
+    box.yes_button = button_style.primary(box.addButton("Yes", QMessageBox.YesRole))
+    box.later_button = box.addButton("Not Now", QMessageBox.RejectRole)
+    box.never_button = box.addButton("Don't Ask Again", QMessageBox.DestructiveRole)
     box.setDefaultButton(box.yes_button)
     box.setEscapeButton(box.later_button)
 
@@ -515,21 +516,17 @@ class FileAssociationsDialog(QDialog):
     def __init__(self, parent=None, registry=None, settings=None, launch=None, dev=False):
         super().__init__(parent)
         self.registry, self.settings, self.launch, self.dev = registry, settings, launch, dev
-        self.setWindowTitle("File associations")
+        self.setWindowTitle("File Associations")
         self.text = QLabel(wordWrap=True, textInteractionFlags=Qt.TextSelectableByMouse)
         self.text.setMinimumWidth(420)
         self.register_button = QPushButton("Register")
-        self.remove_button = QPushButton("Remove registration")
+        self.remove_button = button_style.danger(QPushButton("Remove Registration"))
         self.settings_button = QPushButton("Open Windows Settings")
         self.close_button = QPushButton("Close")
-        row = QHBoxLayout()
-        for b in (self.register_button, self.remove_button, self.settings_button):
-            row.addWidget(b)
-        row.addStretch(1)
-        row.addWidget(self.close_button)
         layout = QVBoxLayout(self)
         layout.addWidget(self.text)
-        layout.addLayout(row)
+        layout.addLayout(button_style.action_bar(None, self.remove_button, self.settings_button, self.close_button,
+                                                 final=self.register_button))
         self.register_button.clicked.connect(self._register)
         self.remove_button.clicked.connect(self._remove)
         self.settings_button.clicked.connect(lambda: open_default_apps_settings())

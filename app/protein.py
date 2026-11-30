@@ -6,7 +6,7 @@ Select a CDS (click it) or a stretch of DNA (a frame is chosen beside it) and th
 their codons in the sequence. Under each line of letters, tracks (protein_tracks.py) show the residues of the selection in the sequence,
 the secondary structure and confidence of the 3D model, hydrophobicity, size, charge and property; the legend beside the letters
 says what each colour and symbol means and switches the tracks on and off. A selection is bracketed as in the DNA view, its first and
-last positions at the brackets. A structure got with "3D structure…" shows beside the letters (structure_view.py) for as long as that protein
+last positions at the brackets. A structure got with "3D Structure…" shows beside the letters (structure_view.py) for as long as that protein
 is shown: the selection is highlighted on it too, and clicking a residue on it selects its codons. While a CDS is shown, a selection
 inside it (a feature, a stretch) keeps it shown.
 
@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
 )
 
+import button_style
 from editor import HIDDEN_KINDS, mono_font
 from file_tabs import page_of
 import genetic_code
@@ -156,7 +157,7 @@ class ProteinView(QWidget):
         self.features.setToolTip("Features inside this CDS: click one to select it in the sequence")
         self.features.itemClicked.connect(lambda item: self.editor.select_feature(item.data(Qt.UserRole)))
         self.features.hide()   # shown when the CDS has features inside (see _features)
-        self.fold = QPushButton("3D structure…", clicked=self.show_structure, enabled=False,
+        self.fold = QPushButton("3D Structure…", clicked=self.show_structure, enabled=False,
                                 toolTip="Look up or predict the 3D structure of this protein")
         self.tracks = TrackLegend(self._update_tracks)
         letters = QWidget()   # the letters and, on their right, the buttons of the tracks
@@ -166,9 +167,9 @@ class ProteinView(QWidget):
         row.addWidget(self.tracks)
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
-        top.addWidget(self.fold)
         top.addWidget(QLabel("Frame"))
         top.addWidget(self.frame)
+        top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
         self.view3d = StructureView()
         self.view3d.picked.connect(self._picked)
         self.view3d.hide()
@@ -259,7 +260,7 @@ class ProteinView(QWidget):
         self.src = self.shown = None
         self.protein = ""
         self.title.setText(message)
-        self.fold.setEnabled(False)
+        button_style.set_ready(self.fold, False, "Select a CDS (click it) or a stretch of DNA first")
         self.view3d.hide()
         self.text.protein = ""
         self.text.setPlainText("")
@@ -277,7 +278,7 @@ class ProteinView(QWidget):
         chain = until_stop(protein)
         # A stop codon is not an amino acid: count the residues before it, like the properties line below.
         self.title.setText(f"{src['title']} · {len(chain):,} aa" + (" + stop" if len(chain) < len(protein) else ""))
-        self.fold.setEnabled(bool(chain))
+        button_style.set_ready(self.fold, chain, "No amino acids before the first stop codon")
         self._show_3d(chain)
         if not chain:
             self.props.setText("No amino acids before the first stop codon.")

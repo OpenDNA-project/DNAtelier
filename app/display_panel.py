@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
     QSpinBox, QStyle, QToolButton, QVBoxLayout, QWidget,
 )
 
+import button_style
 import genetic_code
 import icons
 from uikit import plural
@@ -305,7 +306,6 @@ class DisplayPanel(QScrollArea):
         self.enzymes = self._switch("Restriction sites", editor.show_enzymes, lambda on: editor.set_display(enzymes=on),
                                     icon="enzymes", trailing=self.expander)
         self.sites_warning = QLabel(wordWrap=True, visible=False)   # the filter lets through too many sites to draw
-        self.sites_warning.setStyleSheet(f"color:{theme.hex('status_warn')}")
         self.box.addWidget(self.sites_warning)
         self._enzyme_criteria()   # folded away until the arrow opens it: the annotation types matter more
         self._rule()
@@ -324,7 +324,7 @@ class DisplayPanel(QScrollArea):
         hidden_layout.setContentsMargins(0, 0, 0, 0)
         self.hidden_label = QLabel()
         hidden_layout.addWidget(self.hidden_label)
-        self.show_hidden = QPushButton("Show all", clicked=lambda: editor.set_features_hidden(editor.hidden_features, False))
+        self.show_hidden = QPushButton("Show All", clicked=lambda: editor.set_features_hidden(editor.hidden_features, False))
         hidden_layout.addWidget(self.show_hidden)
         self.box.addWidget(self.hidden_row)
         self._heading("annotations", "<b>Annotation types</b>")
@@ -442,12 +442,14 @@ class DisplayPanel(QScrollArea):
         withheld = ed.withheld_sites()
         self.sites_warning.setVisible(bool(withheld))
         if withheld:
-            self.sites_warning.setText(f"{withheld:,} sites match these criteria: too many to draw without slowing openDNA down, so none are drawn. "
-                                       f"Narrow the criteria (the arrow beside the switch, e.g. at most a few sites per enzyme) to {MAX_DRAWN_CUTS:,} or fewer.")
+            button_style.set_status(self.sites_warning,
+                                    f"{withheld:,} sites match these criteria: too many to draw without slowing openDNA down, so none are drawn. "
+                                    f"Narrow the criteria (the arrow beside the switch, e.g. at most a few sites per enzyme) to {MAX_DRAWN_CUTS:,} or fewer.",
+                                    "warn")
         self.criteria_form.set_filter(ed.enzyme_filter)   # mirrored, not sent back
         self.criteria_form.setEnabled(ed.show_enzymes)
         # always there (appearing and vanishing, it pushed the list of types below up and down): greyed with nothing hidden
-        self.show_hidden.setEnabled(bool(ed.hidden_features))
+        button_style.set_ready(self.show_hidden, bool(ed.hidden_features), "No feature is hidden by hand")
         self.hidden_label.setText(f"{plural(len(ed.hidden_features), 'feature')} hidden by hand" if ed.hidden_features
                                   else "No feature hidden by hand")
         counts = ed.kind_counts   # (units have their own switch)

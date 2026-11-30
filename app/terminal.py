@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QPushButton, QSpinBox, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
+import button_style
 import msa
 import multigb
 import runner
@@ -192,13 +193,10 @@ class PipelineForm(QWidget):
                                                   if inner.itemAt(i).widget()])
         self.advanced.toggled.emit(False)
         form.addRow(self.advanced)
-        buttons = QHBoxLayout()
-        buttons.addWidget(QPushButton("Run", clicked=lambda: terminal.run_pipeline(self),
-                                      toolTip="Types the pipeline's command into the session. Each run leaves a folder beside "
-                                              "its output (<output>_run) with the inputs, command, log and reports."))
-        buttons.addWidget(QPushButton("Install tools", clicked=lambda: terminal.install(self)))
-        buttons.addStretch()
-        form.addRow(buttons)
+        run = QPushButton("Run", clicked=lambda: terminal.run_pipeline(self),
+                          toolTip="Types the pipeline's command into the session. Each run leaves a folder beside "
+                                  "its output (<output>_run) with the inputs, command, log and reports.")
+        form.addRow(button_style.run_row(QPushButton("Install Tools", clicked=lambda: terminal.install(self)), run=run))
         form.addRow(QLabel(f"Tools: {', '.join(pipeline.get('needs', []))}", wordWrap=True))
         self.form = form
         self.apply_preset(self.preset.currentText())
@@ -270,12 +268,12 @@ class PipelineForm(QWidget):
                 self.out.setText(self.default_output())
 
     def _pick_extra(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, "Sequence files to align", "", runner.SEQ_FILTER)
+        paths, _ = QFileDialog.getOpenFileNames(self, "Sequence Files to Align", "", runner.SEQ_FILTER)
         if paths:
             self.extra.setText("; ".join(paths))
 
     def _pick_out(self):
-        path = (QFileDialog.getExistingDirectory(self, "Output folder") if not Path(self.pipeline["output"]).suffix
+        path = (QFileDialog.getExistingDirectory(self, "Output Folder") if not Path(self.pipeline["output"]).suffix
                 else QFileDialog.getSaveFileName(self, "Output", self.out.text() or self.default_output())[0])
         if path:
             self.out.setText(path)
@@ -328,7 +326,7 @@ class Terminal(QWidget):
         bottom = QHBoxLayout()
         bottom.addWidget(QLabel("$"))
         bottom.addWidget(self.line, 1)
-        bottom.addWidget(QPushButton("+ file", clicked=self._insert_files, toolTip="Insert the path of files, quoted"))
+        bottom.addWidget(QPushButton("+ File", clicked=self._insert_files, toolTip="Insert the path of files, quoted"))
         bottom.addWidget(self.stop_button)
         right = QWidget()
         rv = QVBoxLayout(right)
@@ -495,7 +493,7 @@ class Terminal(QWidget):
         self.out.append(f'<span style="color:gray">{html.escape(text)}</span>')
 
     def _insert_files(self):
-        paths, _ = QFileDialog.getOpenFileNames(self, "Insert file paths", "", "All files (*)")
+        paths, _ = QFileDialog.getOpenFileNames(self, "Insert File Paths", "", "All files (*)")
         try:
             self.line.insert(" ".join(shlex.quote(runner.shell_path(p)) for p in paths))
         except ValueError as e:
@@ -547,7 +545,7 @@ class Terminal(QWidget):
 
     def install(self, form):
         tools = form.pipeline.get("needs", [])
-        if QMessageBox.question(self, "Install tools", f"Install {', '.join(tools)} from bioconda into the conda environment "
+        if QMessageBox.question(self, "Install Tools", f"Install {', '.join(tools)} from bioconda into the conda environment "
                                 f"'{runner.ENV}'{' inside WSL' if runner.use_wsl() else ''}? This can download several hundred MB."
                                 ) == QMessageBox.Yes:
             self.send(runner.install(tools), echo=f"install {' '.join(tools)} into {runner.ENV}")

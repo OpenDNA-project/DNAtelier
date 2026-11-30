@@ -13,11 +13,11 @@ them well. **[AUDIT.md](AUDIT.md) lists every test on one page with why it matte
 - **Input / Expected output**: the concrete cases, in the order the test runs them. Many tests are *topical*: one test function holds several sections, each a row.
 - **Review notes**: what the reviewer found could be stronger. **Fixed by the audit**: what was changed.
 
-## Totals (250 tests: 167 Python, 83 Rust)
+## Totals (251 tests: 168 Python, 83 Rust)
 
-Last run: ✅ 250 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
+Last run: ✅ 251 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
 
-Review: 🟡 adequate: 92 · 🟢 strong: 154 · 🔴 weak: 4
+Review: 🟡 adequate: 93 · 🟢 strong: 154 · 🔴 weak: 4
 
 ## Test files
 
@@ -43,7 +43,7 @@ Review: 🟡 adequate: 92 · 🟢 strong: 154 · 🔴 weak: 4
 | [`tests/test_parts_library.py`](tests_test_parts_library.md) | 2 | 2 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 1 |
 | [`tests/test_primer_binding.py`](tests_test_primer_binding.md) | 5 | 5 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 4 |
 | [`tests/test_primer_design.py`](tests_test_primer_design.md) | 4 | 4 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 3 |
-| [`tests/test_project.py`](tests_test_project.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |
+| [`tests/test_project.py`](tests_test_project.md) | 4 | 4 | 0 | 0 | 0 | 🟡 adequate 4 |
 | [`tests/test_protein.py`](tests_test_protein.md) | 1 | 1 | 0 | 0 | 0 | 🟢 strong 1 |
 | [`tests/test_reference.py`](tests_test_reference.md) | 2 | 2 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 1 |
 | [`tests/test_repeats_msa.py`](tests_test_repeats_msa.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |

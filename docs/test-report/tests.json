@@ -5122,6 +5122,60 @@
    "evidence": "Read only. Exact file text after copy, old folder still present, second call returns False and leaves 'changed', missing old folder False."
   },
   {
+   "id": "tests/test_project.py::test_buttons_have_readable_roles_and_title_case_labels",
+   "area": "Interface",
+   "role": "Without it, a blue or red button could get letters too faint to read, a status line could drift from the app's one style, and new buttons, menu items or window titles could drift back to mixed-case labels.",
+   "purpose": "Checks button_style.title_case on hand-written labels (small words, verbs with up, extensions, qualifiers, file and tool names), status_html for each level, that every colour role of a button has white letters at 4.5 to 1 or better on its fill, hover and pressed colours in both themes, and that every label written as a literal in app/ (buttons, menu items and menus, window titles, message and file dialog titles) is already in Title Case.",
+   "cases": [
+    {
+     "input": "title_case('save pair to primer database…')",
+     "expected": "'Save Pair to Primer Database…'"
+    },
+    {
+     "input": "title_case('use for off-target checks')",
+     "expected": "'Use for Off-target Checks'"
+    },
+    {
+     "input": "title_case('Install pLannotate…')",
+     "expected": "unchanged (inner capital kept)"
+    },
+    {
+     "input": "title_case('+ file'); title_case('Of the')",
+     "expected": "'+ File'; 'Of the'"
+    },
+    {
+     "input": "title_case('move up'); title_case('save as…'); title_case('check with IDT')",
+     "expected": "'Move Up'; 'Save as…'; 'Check with IDT'"
+    },
+    {
+     "input": "title_case('export as GenBank (.gb)…'); title_case('update /translation now')",
+     "expected": "'Export as GenBank (.gb)…'; 'Update /translation Now'"
+    },
+    {
+     "input": "title_case('open hub.txt for table2asn')",
+     "expected": "'Open hub.txt for table2asn'"
+    },
+    {
+     "input": "status_html('3 < 4'); status_html('Every junction fits', 'ok'); status_html('No product', 'bad')",
+     "expected": "'3 &lt; 4'; green span with '✓ '; red span starting '✗ '"
+    },
+    {
+     "input": "contrast of primary/danger _text on base, _hover, _pressed, light and dark",
+     "expected": ">= 4.5 each"
+    },
+    {
+     "input": "every label in app/*.py, parsed with ast: the first text of QPushButton/addButton/addAction/QAction/addMenu/setWindowTitle (both branches of a conditional), main.py's action(menu, label), and the title of QMessageBox/QInputDialog/QFileDialog calls",
+     "expected": "equal to its title_case"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "A label built in an f-string, held in a name, or set with setText() is not seen.",
+    "Does not check where the buttons sit or set_ready's tooltips (no widget tests); the layouts were checked on the guide screenshots."
+   ]
+  },
+  {
    "id": "tests/test_parts_library.py::test_collections_sources_and_switches",
    "area": "Features Database (parts library)",
    "role": "Without it, the parts library could show parts from a source the user switched off, lose source/measurement metadata, let users delete shipped parts, or crash on one bad row.",

@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QScrollArea, QTextBrowser, QVBoxLayout, QWidget,
 )
 
+import button_style
 import changelog
 import feedback
 import online
@@ -45,7 +46,7 @@ TIPS = [
     "Ctrl+wheel makes the letters bigger or smaller; Ctrl+0 brings back the default size.",
     "On a circular sequence, click the red origin bar to scroll endlessly: the end runs on into base 1.",
     "In the Alignment view, Shift+drag selects bases and a click on a track name hides it.",
-    "Tools > Plasmid Checkup tells how well each CDS of a plasmid should be expressed.",
+    "Plasmid Checkup (pick it in a pane's view list) tells how well each CDS of a plasmid should be expressed.",
     "F1 lists every keyboard shortcut, for the menus and for each panel.",
     "Ctrl+Shift+C copies the reverse complement of the selected bases.",
     "F3 and Shift+F3 jump to the next or previous match of your search.",
@@ -167,7 +168,7 @@ class SponsorsDialog(QDialog):
         self.news.setMarkdown(f"**New in {project.VERSION}**\n\n{notes}" if notes else "")
         self.news.setMaximumHeight(180)
         self.news.setVisible(bool(notes))
-        self.full_changelog = QPushButton("Full changelog…", clicked=lambda: ChangelogDialog(self).exec())
+        self.full_changelog = QPushButton("Full Changelog…", clicked=lambda: ChangelogDialog(self).exec())
         self.full_changelog.setVisible(bool(changelog.text()))
 
         # Recent files: pinned ones first (bold), then the others; the whole path as tooltip (two files of the same name differ by
@@ -251,6 +252,7 @@ class SponsorsDialog(QDialog):
                                      toolTip="Unticked, the page opens at the first start of each day; Help > Welcome opens it any time")
         buttons = QDialogButtonBox(QDialogButtonBox.Ok)
         buttons.button(QDialogButtonBox.Ok).setText("Continue")
+        button_style.dialog(buttons)
         buttons.accepted.connect(self.accept)
         bottom = QHBoxLayout()
         bottom.addWidget(links)
