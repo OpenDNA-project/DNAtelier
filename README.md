@@ -48,11 +48,11 @@ You can insert, delete, replace, paste, rotate or reverse-complement a sequence,
 to. That includes `join` and `complement` features, fuzzy ends and features that cross the origin. The tests make hundreds of random
 edits and check every base against an independent model.
 
-There is also [unlimited undo with a plain-English History](docs/USER_GUIDE.md) ("Inserted 5 bp at 301: …") and a
-[search bar](docs/USER_GUIDE.md) that finds DNA on both strands, with IUPAC codes and fuzzy matches. It also finds protein motifs in
-six frames, feature names and primers. Other tools are a [protein view with 3D structures](docs/USER_GUIDE.md) from RCSB PDB,
-AlphaFold DB or ESMFold, a [construct check-up that shows transcription units](docs/USER_GUIDE.md), and
-[ORF detection](docs/USER_GUIDE.md). The program has light and dark themes, autosave and crash recovery. It reads and writes
+There is also [unlimited undo with a plain-English History](docs/guide/openDNA-guide.md#chapter-3) ("Inserted 5 bp at 301: …") and a
+[search bar](docs/guide/openDNA-guide.md#chapter-4) that finds DNA on both strands, with IUPAC codes and fuzzy matches. It also finds protein motifs in
+six frames, feature names and primers. Other tools are a [protein view with 3D structures](docs/guide/openDNA-guide.md#chapter-10) from RCSB PDB,
+AlphaFold DB or ESMFold, a [construct check-up that shows transcription units](docs/guide/openDNA-guide.md#chapter-5), and
+[ORF detection](docs/guide/openDNA-guide.md#chapter-10). The program has light and dark themes, autosave and crash recovery. It reads and writes
 GenBank, and reads `.dna` and FASTA.
 
 ## Assembly
@@ -63,8 +63,8 @@ Choose your fragments and openDNA designs the primers, then shows each junction 
 their length, Tm and GC, and whether the circle closes. In the picture, pBAD30 is rebuilt from its own backbone and its eilR insert,
 which gives two junctions and four oligos.
 
-[Golden Gate](docs/USER_GUIDE.md) is supported too, with overhang sets checked against published high-fidelity data, as is
-[Sidewinder](docs/USER_GUIDE.md).
+[Golden Gate](docs/guide/openDNA-guide.md#chapter-7) is supported too, with overhang sets checked against published high-fidelity data, as is
+[Sidewinder](docs/guide/openDNA-guide.md#chapter-7).
 
 ## Primers and PCR
 
@@ -75,8 +75,8 @@ mismatches. The PCR tab has three panes: the template, the primers and the produ
 on the template, or select a region and press Design. In the picture, the verification primers of pBAD30 give a 1,281 bp product
 with a heterodimer check.
 
-You can also [design primers for a selection](docs/USER_GUIDE.md), [look for other binding sites](docs/USER_GUIDE.md) in the sequence
-or in a background genome, and run a [restriction digest with a virtual gel](docs/USER_GUIDE.md).
+You can also [design primers for a selection](docs/guide/openDNA-guide.md#chapter-6), [look for other binding sites](docs/guide/openDNA-guide.md#chapter-6) in the sequence
+or in a background genome, and run a [restriction digest with a virtual gel](docs/guide/openDNA-guide.md#chapter-7).
 
 ## Cas9 guides
 
@@ -86,7 +86,7 @@ The Spacer Finder lists the guides in a gene or a whole plasmid, with each cut s
 thumb, not a trained model) and the other sites it matches, both in this sequence and in a background genome. If you add a guide as a
 feature, it is drawn with its protospacer, PAM and cut.
 
-[SaCas9 and Cas12a](docs/USER_GUIDE.md) are supported as well, and any guide has its own [off-target list](docs/USER_GUIDE.md).
+[SaCas9 and Cas12a](docs/guide/openDNA-guide.md#chapter-8) are supported as well, and any guide has its own [off-target list](docs/guide/openDNA-guide.md#chapter-8).
 
 ## Read mapping
 
@@ -96,8 +96,8 @@ The alignment view is similar to IGV. It shows coverage, variants, mismatches an
 primers of the same sequence. The picture uses simulated Illumina reads from a mixed colony, and the dip near 1,900 is a deletion
 carried by part of the population.
 
-Reads can be [mapped with bwa or minimap2](docs/USER_GUIDE.md) (through WSL on Windows), and
-[GFF / GTF / BED / VCF / BAM tracks](docs/USER_GUIDE.md) can be loaded.
+Reads can be [mapped with bwa or minimap2](docs/guide/openDNA-guide.md#chapter-9) (through WSL on Windows), and
+[GFF / GTF / BED / VCF / BAM tracks](docs/guide/openDNA-guide.md#chapter-9) can be loaded.
 
 ## Local alignment
 
@@ -107,8 +107,8 @@ Local Align finds one sequence inside another with a seed-and-extend search that
 drawn as a track. It is not BLAST and it needs no server. In the picture, the araC gene of pBAD30 is found on the *E. coli*
 chromosome at 99.0 % identity, inverted, and its 9 mismatches are listed.
 
-The [background genome](docs/USER_GUIDE.md) is shared by the primer and guide tools, and you can
-[import from NCBI](docs/USER_GUIDE.md) by accession or by search.
+The [background genome](docs/guide/openDNA-guide.md#chapter-6) is shared by the primer and guide tools, and you can
+[import from NCBI](docs/guide/openDNA-guide.md#chapter-2) by accession or by search.
 
 ## Whole genomes
 
@@ -118,8 +118,8 @@ When a file has several records, openDNA lists them and a click opens the one yo
 *Vibrio cholerae* N16961 (2.96 Mb and 1.07 Mb) from a single GenBank file. A 4.6 Mb genome opens in the same window as a 5 kb
 plasmid.
 
-[Multi-record GenBank and FASTA](docs/USER_GUIDE.md) files work this way, you can search every record at once, and
-[whole genomes can be downloaded from NCBI](docs/USER_GUIDE.md).
+[Multi-record GenBank and FASTA](docs/guide/openDNA-guide.md#chapter-2) files work this way, you can search every record at once, and
+[whole genomes can be downloaded from NCBI](docs/guide/openDNA-guide.md#chapter-2).
 
 ## Privacy
 
@@ -131,6 +131,7 @@ check, and it tells you before it does. [PRIVACY.md](PRIVACY.md) lists exactly w
 | | |
 |---|---|
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | Hands-on walk-through: edit, annotate, design primers, assemble |
+| [docs/guide/openDNA-guide.md](docs/guide/openDNA-guide.md) | The user guide: every window and tool, chapter by chapter, with pictures |
 | [docs/USER_GUIDE.md](docs/USER_GUIDE.md) | Every feature, the Python API, the primer database, read mapping |
 | [PRIVACY.md](PRIVACY.md) | What is sent over the network, what is stored where, how to delete it |
 | [SECURITY.md](SECURITY.md) | Reporting a vulnerability; the unsigned exe and how to verify it |

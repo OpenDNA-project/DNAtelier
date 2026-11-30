@@ -145,5 +145,6 @@ and shows ✓/✗ with times. If any fails, please report it with the message sh
 
 ## Where next
 
+- [The openDNA guide](guide/openDNA-guide.md): every window and tool, chapter by chapter.
 - [USER_GUIDE.md](USER_GUIDE.md): everything else (genome view and tracks, read mapping, variants, Local Align, the Python API).
 - [test-report/README.md](test-report/README.md): what is tested, test by test.

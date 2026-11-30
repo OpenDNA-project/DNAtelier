@@ -32,7 +32,7 @@ FILE = Path(__file__).with_name("sponsors.json")
 DEMO_NAME = "pBAD30_eilR.gb"
 DEMO = next((p for p in (Path(__file__).with_name("demo") / DEMO_NAME, Path(__file__).parent.parent / "demo" / DEMO_NAME)
              if p.exists()), None)
-USER_GUIDE_URL = f"{project.REPO_URL}/blob/main/docs/USER_GUIDE.md"
+USER_GUIDE_URL = f"{project.REPO_URL}/blob/main/docs/guide/openDNA-guide.md"
 TIPS = [
     "Ctrl+G goes to a position; Ctrl+T makes a feature from the selected bases.",
     "Right-click selected bases to add a forward or reverse primer there.",

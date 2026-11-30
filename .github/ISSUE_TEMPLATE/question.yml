@@ -6,7 +6,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        Please look at the [user guide](https://github.com/OpenDNA-project/openDNA/blob/main/docs/USER_GUIDE.md) and the [tutorial](https://github.com/OpenDNA-project/openDNA/blob/main/docs/TUTORIAL.md) first.
+        Please look at the [user guide](https://github.com/OpenDNA-project/openDNA/blob/main/docs/guide/openDNA-guide.md) and the [tutorial](https://github.com/OpenDNA-project/openDNA/blob/main/docs/TUTORIAL.md) first.
         Do not paste private sequences.
   - type: textarea
     id: question
