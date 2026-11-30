@@ -893,7 +893,28 @@ Detecting needs no network.
 **Related tools in the Tools menu**
 
 - **Detect ORFs…**: open reading frames ([chapter 10](#chapter-10)).
-- **Plasmid Checkup (expression of each CDS)…**: draws temporary features (not saved, not in the table or the History, not editable).
+- **Plasmid Checkup (expression of each CDS)…**: should each gene be expressed? ([below](#c5-checkup)).
+
+<a id="c5-checkup"></a>
+
+### Plasmid Checkup
+
+**Tools > Plasmid Checkup…** traces the transcription units of a construct and says, for each CDS, whether it should be expressed. It opens a tab with the checkup beside the file's own map and sequence (it is also a view in the *Tools* group of a pane's picker; picked there, it adds a map and a sequence pane beside it when the tab has none). It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
+
+- **The verdict of a CDS**, one per host:
+    - *Expressed*: a promoter upstream on its strand, no terminator in between, and the signals its host needs.
+    - *Likely*: it relies on a *predicted* promoter or RBS, or on a weak RBS / Kozak.
+    - *Unlikely*: no RBS, the transcription start after the RBS, no polyA signal, no start or stop codon, or a stop codon inside.
+    - *Not expressed*: no promoter upstream on its strand, a terminator before it or inside it, or a Pol III promoter.
+- **The hosts.** *Bacteria* is always judged. *Eukaryotic cells* is judged too when the plasmid has a eukaryotic promoter (CMV, EF-1α, CAG, SV40, PGK, GAL1, TEF…). Each kind of unit ends at its own kind of terminator: a bacterial unit reads through polyA signals and yeast terminators; a eukaryotic one reads through bacterial terminators and ends at a polyA signal (or a yeast terminator). A eukaryotic CDS needs a Kozak context (a purine at −3, G at +4) instead of an RBS.
+- **Transcription units.** A unit runs from a promoter to the first terminator downstream on the same strand (all round a circular plasmid, or to the end of a linear one, when there is none; every CDS on that strand is then reached, and those more than 3 kb away get a note). One tree lists the units, each with the CDSs it carries and their verdict per host, then the CDSs no unit reaches (*Not transcribed*). Select a row to select it in the file's views.
+- **What it reads.** The annotated promoters, terminators and RBS (and `regulatory` features with that class), the promoters and terminators of the parts library ([section 6](#c5-s6)), and, in sequences up to 300 kb, motifs it finds itself: σ70 promoters (−35 `TTGACA`, −10 `TATAAT`), intrinsic terminators (a G-C rich hairpin and a T tract) and Shine-Dalgarno sites. The notes say what a promoter needs (IPTG for lac / tac / trc, arabinose for araBAD, aTc for tet, T7 RNA polymerase for T7…) and whether the plasmid carries the regulator.
+- **How a unit is drawn.** While the checkup is shown, the units and the library or predicted elements it found are drawn in the file's views as *temporary* features (under the Display filter; not saved, not in the table or the History; they can be selected and hovered, not edited; they go when the tab is hidden). A unit is a thin line over its promoter, a thicker one from the transcription start, and a **T bar** where a terminator stops it (an arrowhead when nothing does: it runs on). Overlapping units each start at their own promoter, in lanes of their own.
+    - A **+1** is written only when the base is known: an annotated TSS (a `TSS` feature, or one named "+1", "TSS" or "transcription start", inside the promoter or up to 50 bp after it), or a T7 / T3 / SP6 promoter (+1 is the base after its conserved box). Elsewhere the start is estimated (the promoter's 3′ end, about 7 bp after a predicted −10 box): the line widens there with no "+1", and the notes say "+1 estimated".
+    - A unit's name says how it ends, for bacteria: *intrinsic* (a hairpin and T tract were found) or *rho-dependent?* (an annotated terminator with no such hairpin: rho-dependent, or not a terminator at all). Eukaryotic units end at a polyA signal.
+- **Replication origins.** A table names each origin (pUC, pMB1 / ColE1, p15A, pSC101, R6K, RK2, RSF1010, pBBR1, F, f1, SV40, 2µ, ARS / CEN…), where it replicates, its usual copy number and what it needs (R6K: a *pir*+ host), and warns when there is no bacterial origin or two of the same incompatibility group.
+- **Add to the file.** *Add units to the document* adds the units as `mRNA` features, and the ticked library or predicted elements can be added too. A unit carries a `/OpenDNA_tu` qualifier that only openDNA reads (other programs see an ordinary mRNA; GFF3 and the NCBI table leave it out). Nothing changes in the file until you add.
+- **Settings…** opens the page of this tool ([chapter 11, section 4](#c11-s4)). From the command line: `checkup` ([chapter 12](#chapter-12)).
 
 <a id="c5-s6"></a>
 
@@ -1633,6 +1654,22 @@ The Spacer Finder has no keyboard shortcut.
 
 - **Export > Alignments (SAM)** writes a loaded BAM back out as plain SAM (whole file).
 
+<a id="c9-terminal"></a>
+
+### The Terminal
+
+Everything external openDNA runs (mapping, assembly, multiple alignment) goes through the **Terminal** view, so you see, copy or change every command. Pick *Terminal* under *Tools* in a pane's view picker, or use **Import > Alignments > Map Reads**, which opens it on *Align reads*. It is marked WIP. On Windows it runs in WSL; elsewhere in bash. Each Terminal pane has its own session.
+
+- **Layout.** The pipelines are on the left, a bash session on the right. In the session, `$REF` is this file as FASTA (all its records, as on screen, rewritten before each command) and `$DOC` is its file. `Up` / `Down` recall earlier commands; **Stop** ends the running command and every program it started; **+ file** inserts a quoted path.
+- **`open <file>`** brings a result back: a BAM, VCF, GFF or BED becomes a track of the Alignment view; an aligned FASTA fills the Multiple alignment tab of Local Align (`open --msa` forces it); a FASTA or GenBank file opens as a new file; anything else (an HTML report) opens in your browser.
+- **The pipelines** are forms with a *Preset* for the common cases and the options under *Advanced*:
+    - **Align reads**: clean the reads (fastp for short reads, filtlong for long ones), map with bwa mem or minimap2, then a sorted, indexed BAM opened as a track on the file mapped against (this one, another open one, or a FASTA / GenBank file).
+    - **Assemble (Unicycler)**: Illumina, Nanopore or hybrid; the same cleanup, Unicycler, then QUAST; the contigs open as a new file.
+    - **Multiple alignment**: MAFFT (auto or L-INS-i) or Clustal Omega, on this file's records and any files you add.
+- **What a run leaves.** A folder `<output>_run/` beside its output, with the inputs, `command.txt`, `log.txt` and the tools' reports; at the end a short QC summary (reads kept, % mapped, N50) and clickable links to the reports.
+- **Install tools** creates or extends the conda environment `opendna-tools` (bioconda) inside WSL's conda (several hundred MB). openDNA never installs WSL itself. The same install is offered by **Help > Run Setup Again…** ([chapter 11](#chapter-11)).
+- To try it without real reads, `python tests/fake_reads.py [plasmid] [folder]` simulates Nanopore and Element reads of a plasmid with typical cloning errors (mutations, indels, an inversion, a duplication, mixed populations), maps them with *Align reads*, and writes `truth.tsv` listing what was planted.
+
 <a id="c9-s6"></a>
 
 ## 6. Other tracks
@@ -1844,10 +1881,20 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
 
 ## 4. 3D structure
 
-- **3D structure…** opens a window that finds a structure for the protein, and **says which service the sequence goes to before it asks**.
-- Sources: your cache, the AlphaFold database (needs a UniProt accession), the PDB (90 % identity or more), linked entries, **ESMFold** (up to 400 aa), or a **local command** of yours (with `{fasta}` and `{pdb}`).
-- It can open the structure in a browser and save a PDB file. Up to 5 structures are kept per session.
-- **Click a residue** in the 3D view to select its codons; **`Shift`+click** extends from the last one.
+**3D structure…** (a button of the Protein view) opens a window that finds a structure for the protein. Pick the source, then press **Get structure**. The window **says which service the sequence goes to before it asks**, and nothing is sent until you press the button. The sequence leaves your computer only for the PDB, ESMFold and *Auto* sources.
+
+- **Sources**
+    - **Auto**: your cache first, then AlphaFold DB (when the CDS has a UniProt accession in its `db_xref`, or you type one), then the PDB, then ESMFold. It takes the closest PDB entry of 90 % identity or more by itself.
+    - **PDB**: **Search PDB** lists the entries that have a chain like your protein (50 % identity or more, over 25 amino acids or more), the closest first, with identity, how much of the protein the chain covers, title, organism, method, resolution and chains. Pick one and press **Show this entry** (or double-click it); it is then the one kept for this protein.
+    - **Linked entries**: **List entries** lists the PDB entries the CDS links in its `db_xref` (`PDB:1BTL`, as ENA records have them) and those the PDB maps to its UniProt accession. Each is compared with your protein on its closest chain, so a link to another protein shows a low identity. Only the codes and the accession are sent. It is chosen to begin with when the CDS has PDB links (NCBI records carry no PDB links, but often a UniProt accession).
+    - **AlphaFold DB**: by UniProt accession (only the accession is sent).
+    - **ESMFold**: a prediction from the sequence alone, up to 400 amino acids, on Meta's ESM Atlas server.
+    - **Local command**: your own AlphaFold / ColabFold / Boltz, as a command with `{fasta}` and `{pdb}` in it.
+- **The cache.** Structures are kept in the `structures` folder of the data folder ([chapter 11](#chapter-11)): the same sequence is not asked for twice. Delete the folder to forget them.
+- **The model.** It shows in the Protein view beside the letters (under them in a tall pane), for as long as that protein is shown: a tube through the backbone, thick in helices, medium in strands, coloured by confidence, rainbow, chain or secondary structure. The residues you select in the sequence are highlighted on it, with their atoms. On a PDB entry the chains are aligned to your protein, so their own numbering and missing residues do not matter; the line above the model says when only part of the protein is in it. Above the model, what the database says about the structure: name, source, entry (a link), method, resolution, organism, identity, coverage, chains, mean pLDDT and how much of the protein is in the model.
+- **Mouse.** **Click** a residue to select its codons (`Shift`+click selects up to it); **drag** to turn; **right-drag** to move; **wheel** to zoom; **double-click** to fit; **hover** for a residue's name.
+- **Open 3D view in the browser** shows a self-contained page (3Dmol.js): cartoon, sticks or surface, coloured by confidence (pLDDT, as AlphaFold DB does), rainbow or chain. **Save PDB…** keeps the file.
+- A prediction is a model, not a measurement: the low-confidence (orange) parts are not reliable.
 - **Import > Proteins > Protein FASTA (3D Structure)…** and **From NCBI (Protein)…** open this window on a protein with no DNA.
 
 <a id="c10-s5"></a>
