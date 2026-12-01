@@ -17,8 +17,8 @@ from opendna_core import dimer
 import button_style
 from primer_db import add_primers
 from primer_design import DEFAULT_MAX_LEN, DEFAULT_MIN_LEN, DEFAULT_TM, DEFAULT_WINDOW, LIMITS, design_region, salt
-from primer_panel import (MARKS, MAX_NAME, ReportView, conditions, is_degenerate, limit, primer_checks, primer_problem, warm_genome,
-                          worst)
+from primer_panel import (MARKS, MAX_NAME, ReportView, conditions, dimer_level, is_degenerate, primer_checks, primer_problem,
+                          warm_genome, worst)
 from tools import ToolDialog, pcr_product, product_range
 from data_table import DataTable
 from uikit import fit_columns, plural, run_busy
@@ -426,5 +426,4 @@ def heterodimer(forward, reverse):
     if is_degenerate(forward) or is_degenerate(reverse):
         return (name, "info", "not calculated for a degenerate primer")
     anywhere, end = dimer(forward.upper(), reverse.upper(), **salt(conditions()))
-    level = "bad" if end < limit("dimer3_bad") or anywhere < limit("dimer_bad") else "warn" if end < -5 or anywhere < -9 else "ok"
-    return (name, level, f"ΔG {anywhere:.1f} (3′ end {end:.1f}) kcal/mol")
+    return (name, dimer_level(anywhere, end), f"ΔG {anywhere:.1f} (3′ end {end:.1f}) kcal/mol")

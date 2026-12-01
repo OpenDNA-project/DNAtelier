@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 import button_style
 from assembly import TAIL_COLOR, anneal_len, oligo_checks
 from editor import reverse_complement as rc
-from primer_panel import melting_temp
+from primer_panel import melting_temp, score
 from uikit import run_busy
 
 DEFAULT_TM, DEFAULT_GROUP, DEFAULT_WARN = 60.0, 30, 120   # the panel's starting values and the command line's defaults (app/cli.py)
@@ -132,13 +132,19 @@ def design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GRO
     expected = linear
     if len(product) != len(expected) or product not in expected + expected:
         raise ValueError("The primers do not rebuild the edited sequence (unexpected: please report it).")
+    from opendna_core import Document
+    template = Document.new_sequence("product", expected, True)   # the plasmid the primers amplify: where else they could prime
+    scores = {}
     for name, seq, an in rows:
-        for label, level, what in oligo_checks((name, seq, an, "")):
+        checks = oligo_checks((name, seq, an, ""), template)
+        scores[name] = score(checks)
+        for label, level, what in checks:
             if level in ("warn", "bad"):
                 notes.append(("warn", f"{name}: {label} {what}"))
         if len(seq) > LONG_PRIMER:
             notes.append(("warn", f"{name} is {len(seq)} nt long."))
-    return SimpleNamespace(rows=rows, notes=notes, product=expected, change=((a + spin) % n, b + spin if b + spin <= n else b + spin - n, text), skipped=[])
+    return SimpleNamespace(rows=rows, notes=notes, product=expected, scores=scores,
+                           change=((a + spin) % n, b + spin if b + spin <= n else b + spin - n, text), skipped=[])
 
 
 def with_primers(doc, r):
@@ -383,7 +389,9 @@ class KldPage(QWidget):
             tail = len(seq) - n
             t = melting_temp(seq[tail:])
             html.append(f"<tr><td><b>{name}</b></td><td style='font-family:monospace'><span style='color:{TAIL_COLOR}'>"
-                        f"{seq[:tail]}</span>{seq[tail:]}</td><td>{len(seq)} nt</td><td>{f'{t:.1f} °C' if t else ''}</td></tr>")
+                        f"{seq[:tail]}</span>{seq[tail:]}</td><td>{len(seq)} nt</td><td>{f'{t:.1f} °C' if t else ''}</td>"
+                        f"<td title='Primer score: 0 is perfect, higher is worse (Settings &gt; Primer checks)'>"
+                        f"score {r.scores.get(name, 0):.1f}</td></tr>")
         html.append("</table>")
         for level, note in r.notes:
             html.append(f"<p>{button_style.status_html(note, 'warn' if level == 'warn' else None)}</p>")

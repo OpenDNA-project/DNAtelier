@@ -6,6 +6,7 @@ is never stored: Editor.match_primers recomputes it on the current sequence afte
 edit, including sites with a few mismatches ("almost binds", orange, the mismatched bases written on the line).
 """
 from html import escape
+import re
 import threading
 from pathlib import Path
 
@@ -75,21 +76,34 @@ def tm_sort_key(seq):
 
 
 def structure(seq):
-    """Secondary structure ΔG (kcal/mol, 37 °C) and warnings for one primer.
-    Limits are the usual rules of thumb: hairpin 3' < -2 / any < -3, self-dimer 3' < -5 /
-    any < -9."""
+    """Secondary structure ΔG (kcal/mol, 37 °C) and warnings for one primer, by the ? limits of Settings > Primer checks
+    (hairpin, self-dimer). `excess`: how far beyond those limits, summed (kcal/mol; the score's share of the two checks)."""
     c = conditions()
     salt = {k: c[k] for k in ("na_mm", "mg_mm", "dntp_mm")}
     hp, hp3 = hairpin(seq, **salt)
     sd, sd3 = dimer(seq, seq, **salt)
     warnings = []
-    if hp3 < -2 or hp < -3:
+    over_hp = max(0.0, limit("hairpin_warn3") - hp3) + max(0.0, limit("hairpin_warn") - hp)
+    over_sd = max(0.0, limit("dimer3_warn") - sd3) + max(0.0, limit("dimer_warn") - sd)
+    if over_hp:
         warnings.append(f"hairpin {min(hp, hp3):.1f}")
-    if sd3 < -5:
+    if sd3 < limit("dimer3_warn"):
         warnings.append(f"3′ self-dimer {sd3:.1f}")
-    elif sd < -9:
+    elif sd < limit("dimer_warn"):
         warnings.append(f"self-dimer {sd:.1f}")
-    return {"hairpin": hp, "self": sd, "self3": sd3, "warnings": warnings}
+    return {"hairpin": hp, "self": sd, "self3": sd3, "warnings": warnings, "hairpin_excess": over_hp, "self_excess": over_sd}
+
+
+def hairpin_level(s):
+    """ok / warn / bad of a `structure` result's hairpin."""
+    return "bad" if s["hairpin"] < limit("hairpin_bad") else "warn" if any(w.startswith("hairpin") for w in s["warnings"]) else "ok"
+
+
+def dimer_level(anywhere, end):
+    """ok / warn / bad of a dimer's ΔG (anywhere, at the 3′ ends): a self-dimer or two primers of a pair, the same limits."""
+    if end < limit("dimer3_bad") or anywhere < limit("dimer_bad"):
+        return "bad"
+    return "warn" if end < limit("dimer3_warn") or anywhere < limit("dimer_warn") else "ok"
 
 
 def structure_text(seq):
@@ -176,12 +190,39 @@ tool_settings.register(CHECKS, [
     Param("gc_margin", "GC ? within this much outside (else ✗)", 10, 0, 50, suffix=" %"),
     Param("clamp_min", "3′ clamp ✓: at least … G/C in the last 5 bases", 1, 0, 5),
     Param("clamp_max", "3′ clamp ✓: at most … G/C in the last 5 bases", 3, 0, 5),
-    Param("hairpin_bad", "Hairpin ✗ below", -6.0, -20, 0, step=0.5, suffix=" kcal/mol",
-          tip="? from the usual limits: 3′ end below -2 or anywhere below -3 kcal/mol."),
-    Param("dimer3_bad", "Self-dimer ✗: 3′ end below", -8.0, -20, 0, step=0.5, suffix=" kcal/mol",
-          tip="? from the usual limits: 3′ end below -5 or anywhere below -9 kcal/mol."),
-    Param("dimer_bad", "Self-dimer ✗: anywhere below", -12.0, -30, 0, step=0.5, suffix=" kcal/mol"),
+    Param("run_max", "Run ✓: at most … identical bases in a row", 4, 1, 20,
+          tip="One more is ?, two more ✗ (Primer3 refuses more than 5)."),
+    Param("hairpin_warn3", "Hairpin ?: 3′ end below", -2.0, -20, 0, step=0.5, suffix=" kcal/mol"),
+    Param("hairpin_warn", "Hairpin ?: anywhere below", -3.0, -20, 0, step=0.5, suffix=" kcal/mol"),
+    Param("hairpin_bad", "Hairpin ✗ below", -6.0, -20, 0, step=0.5, suffix=" kcal/mol"),
+    Param("dimer3_warn", "Dimer ?: 3′ end below", -5.0, -20, 0, step=0.5, suffix=" kcal/mol",
+          tip="Self-dimers and the two primers of a pair."),
+    Param("dimer_warn", "Dimer ?: anywhere below", -9.0, -30, 0, step=0.5, suffix=" kcal/mol"),
+    Param("dimer3_bad", "Dimer ✗: 3′ end below", -8.0, -20, 0, step=0.5, suffix=" kcal/mol"),
+    Param("dimer_bad", "Dimer ✗: anywhere below", -12.0, -30, 0, step=0.5, suffix=" kcal/mol"),
 ])
+BAD = 10.0   # what a ✗ adds to a score: a primer with one ranks below every primer without
+
+
+class Check(tuple):
+    """A check (name, level, text) that unpacks like the plain triple, with `excess`: how far outside its ✓ band (in score points)."""
+
+    def __new__(cls, name, level, text, excess=0.0):
+        c = super().__new__(cls, (name, level, text))
+        c.excess = excess
+        return c
+
+
+def score(checks):
+    """One number for a primer's checks, lower is better: each check's distance outside its ✓ band, plus BAD per ✗. The units:
+    1 per °C of Tm, per 5 % of GC, per G/C of 3′ clamp, per kcal/mol of hairpin or dimer, per °C an off-target site melts
+    above the minimum Tm of a site; 2 per base of a run."""
+    return sum(getattr(c, "excess", 0.0) + (BAD if c[1] == "bad" else 0.0) for c in checks)
+
+
+def outside(value, low, high):
+    """How far `value` is outside [low, high] (0 inside)."""
+    return max(low - value, value - high, 0.0)
 
 
 def limit(key):
@@ -314,49 +355,77 @@ def primer_checks(editor, sequence, genome_mode="wait"):
     `genome_mode` "wait": search now (a big genome takes a while), "cached": use the finished search or show "searching…"."""
     if len(sequence) < 8:
         return [("Primer", "info", "Type at least 8 bases.")]
+    return intrinsic_checks(sequence) + specificity_checks(editor.doc, sequence) + [genome_check(editor, sequence, genome_mode)]
+
+
+def longest_run(seq):
+    """Length of the longest stretch of one base (A, C, G or T) in `seq`."""
+    return max((len(m.group()) for m in re.finditer(r"([ACGT])\1*", seq.upper())), default=0)
+
+
+def intrinsic_checks(sequence, core=None):
+    """The checks of an oligo on its own, by the limits of Settings > Primer checks: Tm, GC, 3′ clamp and Run of `core` (default: the
+    whole oligo; a designed primer passes the part that anneals), hairpin and self-dimer of the whole oligo. Each is a `Check`."""
+    core = core or sequence
     checks = []
-    t = tm_sort_key(sequence)
+    t = tm_sort_key(core)
     if t > -1e8:   # a degenerate primer is judged on its lowest Tm
-        shown = tm_text(sequence)
-        checks.append(("Tm", band(t, limit("tm_low"), limit("tm_high"), limit("tm_margin")),
-                       f"{shown} °C ({len(sequence)} nt)"))
-    up = sequence.upper()
+        lo, hi = limit("tm_low"), limit("tm_high")
+        checks.append(Check("Tm", band(t, lo, hi, limit("tm_margin")), f"{tm_text(core)} °C ({len(core)} nt)", outside(t, lo, hi)))
+    up = core.upper()
     gc = 100 * sum(c in "GCS" for c in up) / len(up)
-    checks.append(("GC", band(gc, limit("gc_low"), limit("gc_high"), limit("gc_margin")), f"{gc:.0f} %"))
+    lo, hi = limit("gc_low"), limit("gc_high")
+    checks.append(Check("GC", band(gc, lo, hi, limit("gc_margin")), f"{gc:.0f} %", outside(gc, lo, hi) / 5))
     clamp, lo, hi = sum(c in "GC" for c in up[-5:]), limit("clamp_min"), limit("clamp_max")
-    checks.append(("3′ clamp", "ok" if lo <= clamp <= hi else "warn",
-                   f"{clamp} G/C in the last 5 bases" + ("" if lo <= clamp <= hi else f" ({lo}–{hi} is best)")))
+    checks.append(Check("3′ clamp", "ok" if lo <= clamp <= hi else "warn",
+                        f"{clamp} G/C in the last 5 bases" + ("" if lo <= clamp <= hi else f" ({lo}–{hi} is best)"), outside(clamp, lo, hi)))
+    run, most = longest_run(up), limit("run_max")
+    checks.append(Check("Run", "ok" if run <= most else "warn" if run == most + 1 else "bad",
+                        f"{run} identical bases in a row" + ("" if run <= most else f" (at most {most} is best)"), 2 * max(0, run - most)))
     if is_degenerate(sequence):   # the pairing model only knows A C G T
-        checks.append(("Hairpin / dimer", "info", "not calculated for a degenerate primer"))
+        checks.append(Check("Hairpin / dimer", "info", "not calculated for a degenerate primer"))
     else:
         s = structure(sequence)
-        hp = min(s["hairpin"], 0.0)
-        checks.append(("Hairpin", "bad" if s["hairpin"] < limit("hairpin_bad") else
-                       "warn" if any(w.startswith("hairpin") for w in s["warnings"]) else "ok", f"ΔG {hp:.1f} kcal/mol"))
-        checks.append(("Self-dimer", "bad" if s["self3"] < limit("dimer3_bad") or s["self"] < limit("dimer_bad") else
-                       "warn" if any("dimer" in w for w in s["warnings"]) else "ok",
-                       f"ΔG {s['self']:.1f} (3′ end {s['self3']:.1f}) kcal/mol"))
+        checks.append(Check("Hairpin", hairpin_level(s), f"ΔG {min(s['hairpin'], 0.0):.1f} kcal/mol", s["hairpin_excess"]))
+        checks.append(Check("Self-dimer", dimer_level(s["self"], s["self3"]), f"ΔG {s['self']:.1f} (3′ end {s['self3']:.1f}) kcal/mol",
+                            s["self_excess"]))
+    return checks
 
-    n = editor.length
+
+def site_melts(doc, sequence, site):
+    """Tm (°C) of `sequence`'s bases that anneal at `site` (start, end, strand, mismatches) of `doc`, mismatches counted; None for
+    bases the model does not know."""
+    start, end, strand, _ = site
+    n = doc.length
+    template = doc.sequence(start, min(end, n)) + (doc.sequence(0, end - n) if end > n else "")   # (a site may pass the origin)
+    return duplex_tm(sequence[len(sequence) - (end - start):].upper(), (template if strand > 0 else reverse_complement(template)).upper(),
+                     **conditions())
+
+
+def specificity_checks(doc, sequence):
+    """Where the oligo binds in `doc` (Binds here) and where else its 3′ end could prime (Non-specific (sequence): ✗ when the whole
+    annealing part binds more than once). The sites are those of Settings > Primer binding, each melting at its minimum Tm or above;
+    an off-target site's excess is how far above that minimum it melts."""
+    n = doc.length
     seed3, exact, mismatches = binding()
     warm = tm_rule()   # (every site below the minimum Tm left out, as where they are drawn)
-    sites = editor.doc.binding_sites(sequence, mismatches, seed3, exact, **warm)
-    checks.append(("Binds here", "ok" if sites else "warn",
-                   _listing([site_text(*x, n) for x in sites]) if sites else "nowhere in this sequence"))
+    sites = doc.binding_sites(sequence, mismatches, seed3, exact, **warm)
+    checks = [Check("Binds here", "ok" if sites else "warn",
+                    _listing([site_text(*x, n) for x in sites]) if sites else "nowhere in this sequence")]
     seed, mm = homology_settings()
     rule = f"last {seed} nt, {'exact' if mm == 0 else f'≤{mm} mismatch'}" + min_tm_text()
     core = annealing_part(sequence)
-    full = editor.doc.binding_sites(core, 0, len(core), **warm)  # the whole annealing part, exact
+    full = doc.binding_sites(core, 0, len(core), **warm)  # the whole annealing part, exact
     bound = {three_prime_end(x) for x in sites}
-    others = [h for h in editor.doc.binding_sites(sequence, mm, seed, **warm) if three_prime_end(h) not in bound]
+    others = [h for h in doc.binding_sites(sequence, mm, seed, **warm) if three_prime_end(h) not in bound]
+    excess = sum(max(0.0, (site_melts(doc, sequence, h) or warm["min_tm"]) - warm["min_tm"]) for h in others)
+    name = "Non-specific (sequence)"
     if len(full) > 1:
-        checks.append(("Non-specific (sequence)", "bad", f"the whole primer binds {len(full)} places"))
+        checks.append(Check(name, "bad", f"the whole primer binds {len(full)} places", excess))
     elif others:
-        checks.append(("Non-specific (sequence)", "warn",
-                       f"3′ end ({rule}) also matches: " + _listing([site_text(*h, n) for h in others])))
+        checks.append(Check(name, "warn", f"3′ end ({rule}) also matches: " + _listing([site_text(*h, n) for h in others]), excess))
     else:
-        checks.append(("Non-specific (sequence)", "ok", f"no other 3′ match ({rule})"))
-    checks.append(genome_check(editor, sequence, genome_mode))
+        checks.append(Check(name, "ok", f"no other 3′ match ({rule})"))
     return checks
 
 

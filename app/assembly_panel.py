@@ -31,12 +31,12 @@ import recombineering as R
 import runner
 from assembly import (
     FRAG_COLORS, GG_ENZYMES, GIBSON_DEFAULTS, GIBSON_LIMITS, JOINT_COLOR, RESTRICTION, TAIL_COLOR, Frag, analyse, auto_primers, cut_fragment, digest_pieces, end_words,
-    joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, junction_window, oligo_checks, piece_doc, simulate, snapshot, transfer_primers,
+    joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, junction_window, oligo_checks, piece_doc, row_template, simulate, snapshot, transfer_primers,
 )
 from kld import KldPage
 from editor import Editor, feature_color, primer_sequence, reverse_complement as rc
 from primer_db import db
-from primer_panel import MARKS, checks_html, melting_temp, worst
+from primer_panel import MARKS, checks_html, melting_temp, score, worst
 from sequence_view import SequenceView
 from sourcefiles import OPEN_FILTER, add_recent, read_document, recent_files
 from uikit import fit_columns, plural, right_aligned, run_busy
@@ -546,16 +546,17 @@ class ReportDialog(QDialog):
         junctions.setHtml(junction_html(d))
         how = "".join(f"<li>{escape(j)}</li>" for j in d.junctions)
         report.setHtml(f"<b>Checks</b>{checks_html(d.checks)}<br><b>Junctions</b>{joints_html(d)}<br><b>How each junction is made</b><ul>{how}</ul>")
-        table = QTableWidget(len(d.rows), 5)
-        table.setHorizontalHeaderLabels(["Name", "Sequence 5′→3′ (tail in lowercase)", "Anneal Tm", "Length", "Checks"])
+        table = QTableWidget(len(d.rows), 6)
+        table.setHorizontalHeaderLabels(["Name", "Sequence 5′→3′ (tail in lowercase)", "Anneal Tm", "Length", "Score", "Checks"])
         table.setEditTriggers(QAbstractItemView.NoEditTriggers)
         fit_columns(table, stretch=1, cap=480)   # an oligo's whole sequence, up to 480 px
         for r, row in enumerate(d.rows):
-            checks = [c for c in oligo_checks(row) if row[2] or c[0] in ("Hairpin", "Self-dimer")]
+            checks = [c for c in oligo_checks(row, row_template(d, row)) if row[2] or c[0] in ("Hairpin", "Self-dimer")]
             t = melting_temp(row[1][len(row[1]) - row[2]:]) if row[2] else None
-            for c, v in enumerate([row[0], row[1], f"{t:.1f} °C" if t else "", f"{len(row[1])} nt", MARKS[worst(checks)][0]]):
+            for c, v in enumerate([row[0], row[1], f"{t:.1f} °C" if t else "", f"{len(row[1])} nt",
+                                   f"{score(checks):.1f}", MARKS[worst(checks)][0]]):
                 item = QTableWidgetItem(v)
-                if c in (2, 3):
+                if c in (2, 3, 4):
                     right_aligned(item)
                 item.setToolTip(checks_html(checks))
                 table.setItem(r, c, item)

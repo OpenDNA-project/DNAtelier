@@ -228,10 +228,10 @@ def test_pcr_batch_gives_the_pairs_the_panel_gives(tmp_path, capsys, monkeypatch
     assert "already exists" in run(capsys, "pcr", "run", gb, table, "--out", out)[2]
     # by default each primer is a summary (the checks that are not fine); the file and --full keep every check
     first = res["rows"][0]["pairs"][0]["fwd"]
-    assert "checks" not in first and first["checks_passed"] + len(first["issues"]) == 8 and all(c["level"] != "ok" for c in first["issues"])
+    assert "checks" not in first and first["checks_passed"] + len(first["issues"]) == 9 and all(c["level"] != "ok" for c in first["issues"])
     saved = json.loads((out / "report.jsonl").read_text(encoding="utf-8").splitlines()[0])["pairs"][0]["fwd"]
     full = json.loads(run(capsys, "pcr", "check", gb, table, "--tm", 62, "--full")[1])["rows"][0]["pairs"][0]["fwd"]
-    assert len(saved["checks"]) == len(full["checks"]) == 8 and "issues" not in full and [c for c in saved["checks"] if c["level"] != "ok"] == first["issues"]
+    assert len(saved["checks"]) == len(full["checks"]) == 9 and "issues" not in full and [c for c in saved["checks"] if c["level"] != "ok"] == first["issues"]
     # every pair bad: the row warns and offers a wider window, and the window itself stays at 0 (the user's choice)
     import primer_panel
     monkeypatch.setattr(primer_panel, "worst", lambda checks: "bad")

@@ -4,7 +4,7 @@
 
 ## `test_release_metadata_and_exe_recipe_are_consistent`
 
-**Result:** ✅ passed in 0.94 s · [line 23](../../tests/test_project.py#L23) · **Area:** Release packaging · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 1.08 s · [line 23](../../tests/test_project.py#L23) · **Area:** Release packaging · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, a release could ship with mismatched version numbers (breaking the updater) or a Windows exe missing data files the app needs (parts library, tool settings, 3D viewer), which only shows up for users of the frozen build; or a missing or malformed changelog would reach the start page and the release description.
 
@@ -32,9 +32,28 @@ Checks project.py's version equals core/Cargo.toml and core/pyproject.toml and i
 
 - 13 Nov 2026: gap closed. The proposed checks were added, pass on the current code and fail under the mutation that slipped through before. Was: 'every data file the app reads is bundled by the spec' is a substring test ('"name"' in SPEC): a name in a comment, a hiddenimports list or an excludes list satisfies it, so a frozen exe missing tools.toml would ship.
 
+## `test_the_function_index_lists_every_function_as_it_stands`
+
+**Result:** ✅ passed in 0.91 s · [line 109](../../tests/test_project.py#L109) · **Area:** Repository and release metadata · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
+
+**Why it matters:** Without it, docs/FUNCTIONS.md - the page an agent reads before writing a helper - would quietly describe an older program, and agents would write second copies of functions that already exist, which is how the window, the command line and the tests drift apart.
+
+Checks that the generated function index is the code as it stands: regenerating it from app/ and core/src/lib.rs produces exactly the committed page, the page says it is generated, every public function of primer_panel.py appears in it with its signature, and the one primer ruleset (score, intrinsic_checks) is findable there.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | function_index.main(['--check']) | 0: the page on disk equals what the code produces now |
+| 2 | the page's text | contains 'do not edit' |
+| 3 | every signature function_index.python_functions() finds in primer_panel.py | each appears in the page, in backticks |
+| 4 | 'score(checks)' and 'intrinsic_checks(sequence, core=None)' | both in the page |
+
+**Review notes:**
+
+- Proves the page matches the generator, not that the generator describes every function well: a function with no docstring is listed as "(no description)" and still passes.
+
 ## `test_old_data_folder_is_copied_once`
 
-**Result:** ✅ passed in 0.01 s · [line 109](../../tests/test_project.py#L109) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.02 s · [line 123](../../tests/test_project.py#L123) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, users upgrading from the program's old name could lose their primers and settings, or a later start could overwrite their new data with the old copy.
 
@@ -53,7 +72,7 @@ Checks copy_old_data copies the old-name data folder to the new location when th
 
 ## `test_welcome_slots_hold_four_and_expire`
 
-**Result:** ✅ passed in 0.08 s · [line 123](../../tests/test_project.py#L123) · **Area:** Welcome page · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 137](../../tests/test_project.py#L137) · **Area:** Welcome page · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the naming vote on the welcome page could ship with a broken link, a missing picture or a fifth slot silently dropped, or stay up after its end date; or the page could open at every start (or never) instead of once a day.
 
@@ -73,7 +92,7 @@ Checks sponsors.load returns four filled slots with an https link, a button, a '
 
 ## `test_buttons_have_readable_roles_and_title_case_labels`
 
-**Result:** ✅ passed in 0.56 s · [line 147](../../tests/test_project.py#L147) · **Area:** Interface · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.62 s · [line 161](../../tests/test_project.py#L161) · **Area:** Interface · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, a blue or red button could get letters too faint to read, a status line could drift from the app's one style, and new buttons, menu items or window titles could drift back to mixed-case labels.
 

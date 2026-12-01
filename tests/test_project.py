@@ -106,6 +106,20 @@ def test_release_metadata_and_exe_recipe_are_consistent():
     assert {16, 32, 48, 256} <= sizes, sizes
 
 
+def test_the_function_index_lists_every_function_as_it_stands():
+    """docs/FUNCTIONS.md, the page an agent reads before writing a helper, is the code as it is: a function added, renamed or
+    removed without rebuilding it makes this fail, so the page can never quietly describe an older program."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import function_index
+
+    assert function_index.main(["--check"]) == 0, "run scripts/function_index.py and commit docs/FUNCTIONS.md"
+    page = function_index.PAGE.read_text(encoding="utf-8")
+    assert "do not edit" in page, "the page says it is generated"
+    for signature, _ in function_index.python_functions()["primer_panel.py"]:
+        assert f"`{signature}`" in page
+    assert "`score(checks)`" in page and "`intrinsic_checks(sequence, core=None)`" in page, "the one primer ruleset is findable"
+
+
 def test_old_data_folder_is_copied_once(tmp_path):
     """The settings and primers of the program's old name come along to the new data folder, once, and the old folder stays."""
     from primer_db import OLD_DATA_NAME, copy_old_data

@@ -18,7 +18,6 @@ Core (Rust):
 - **Won't fix** (decided 2026-11-21): `core/src/bio.rs` does not report an ORF that runs off a linear end (only complete ORFs, stop included).
 
 App (Python):
-- `app/primer_design.py`: candidates are cut to 25 per side before the uniqueness check.
 - `app/assembly.py`: Type IIS sites near a linear end are dropped as "no site".
 - Locations like `(10.20)..30` and a lone remote location (`J00194.1:100..202`) are kept in the file but have no extent, so they are not drawn
   (the test only checks the text round trip, `tests/test_core_formats.py`).
@@ -76,4 +75,7 @@ App (Python):
 - Hairpin and dimer free energies are not compared with a published ntthal value; digest fragment sizes are checked only by their sum.
 
 ## Found by agents (add new ones here, newest first)
+
+- `app/assembly.py`: a Sidewinder oligo's score and checks are its own only (Tm, GC, clamp, run, hairpin, self-dimer). It binds no
+  template, so "where else does it prime" has no meaning for it; the other assembly oligos are checked against their fragment’s source file.
 

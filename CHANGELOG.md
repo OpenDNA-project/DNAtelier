@@ -9,10 +9,13 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
 
 **Bugfixes**
+- Primer design no longer offers a pair that primes in a second place when a clean primer existed: every candidate is now judged, not only the 25 that looked best before specificity was checked.
+- The primer ranking and the ✓/?/✗ marks can no longer disagree: the designed pairs, the Primers panel, PCR, KLD and the Assembly oligos are scored by one set of limits, all of them in Tools → Settings.
 - The multiple alignment no longer gives a low, wrong identity without warning when a stretch is shifted far or two circular files start at different bases.
 - Quick Align no longer leaves out a piece of the query that shares a few bases with the piece next to it.
 
 **UI/UX**
+- Primer checks gained a Run line (too many identical bases in a row), and the ? limits for hairpins and dimers joined the ✗ ones in Settings; the Assembly oligo table and the KLD primers show a score (0 is perfect, higher is worse).
 - The Multiple alignment tab has a synteny plot above the alignment: each sequence's blocks in the colour of the stretch of the first sequence they match, and hovering a block draws lines that follow its stretch row by row from the first sequence down to it (they lean to a moved block and cross at an inverted one); a click on a block shows it in the alignment, and a legend under the alignment names the underline colours.
 
 

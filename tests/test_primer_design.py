@@ -26,7 +26,8 @@ from primer_db import add_primer, db
 from sequence_view import PRIMER_COLOR, TEMP_COLOR, primer_color
 
 DEFAULT_LIMITS = {"tm_low": 52.0, "tm_high": 65.0, "tm_margin": 7.0, "gc_low": 40, "gc_high": 60, "gc_margin": 10,
-                  "clamp_min": 1, "clamp_max": 3, "hairpin_bad": -6.0, "dimer3_bad": -8.0, "dimer_bad": -12.0}
+                  "clamp_min": 1, "clamp_max": 3, "run_max": 4, "hairpin_warn3": -2.0, "hairpin_warn": -3.0,
+                  "hairpin_bad": -6.0, "dimer3_warn": -5.0, "dimer_warn": -9.0, "dimer3_bad": -8.0, "dimer_bad": -12.0}
 
 rng = random.Random(21)
 SEQ = "".join(rng.choice("ACGT") for _ in range(600))
@@ -278,3 +279,88 @@ def test_the_files_written_for_ordering(tmp_path):
     with pytest.raises(ValueError):
         primer_db.export_order([], empty / "o.csv")
     assert not os.listdir(empty)
+
+
+def test_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it(tmp_path, monkeypatch):
+    """The checks of the Primers panel, the PCR designer and the Assembly/KLD oligos are the one function with the one set of
+    limits: the score counts each check's distance outside its ✓ band in its own unit, a ✗ adds BAD, and the designer's lazy
+    best-first scan settles exactly the candidates a full scan would, so a unique primer is never lost behind 25 repeated ones."""
+    import assembly
+    import primer_design as PD
+    from primer_panel import BAD, intrinsic_checks, score, specificity_checks
+
+    # --- the score is the distance outside each ✓ band, in the documented units ---
+    clean = "ACACGTCAGCACGAAACTTGTT"    # inside every band: Tm 61.5, GC 45 %, 1 G/C in the last 5, no run, no structure
+    base = intrinsic_checks(clean)
+    assert {lv for _, lv, _ in base} == {"ok"} and score(base) == 0.0, "a primer inside every band scores 0"
+    tm_now = PP.melting_temp(clean)
+    with tool_settings.override({(PP.CHECKS, "tm_high"): tm_now - 3}):      # 3 °C too warm: 1 point per °C
+        assert score(intrinsic_checks(clean)) == pytest.approx(3.0)
+    gc_now = 100 * sum(c in "GC" for c in clean) / len(clean)
+    with tool_settings.override({(PP.CHECKS, "gc_high"): gc_now - 10}):     # 10 % too rich: 1 point per 5 %
+        assert score(intrinsic_checks(clean)) == pytest.approx(2.0)
+    with tool_settings.override({(PP.CHECKS, "clamp_max"): 0}):             # the last 5 bases hold 1 G/C: 1 point each
+        assert score(intrinsic_checks(clean)) == pytest.approx(1.0)
+    run = "ACACGTCAGCTTTTTTCTTGTT"   # a run of 6: 2 points per base over the most allowed, and nothing once it is allowed
+    assert PP.longest_run(run) == 6 and PP.longest_run(clean) <= 4
+    with tool_settings.override({(PP.CHECKS, "run_max"): 6}):
+        allowed = score(intrinsic_checks(run))
+    assert score(intrinsic_checks(run)) == pytest.approx(allowed + 4.0 + BAD), "2 per base over the most allowed, and two over is a cross"
+    assert [lv for n, lv, _ in intrinsic_checks(run) if n == "Run"] == ["bad"]
+    with tool_settings.override({(PP.CHECKS, "run_max"): 5}):   # one over: a question mark, the same 2 points per base
+        assert [lv for n, lv, _ in intrinsic_checks(run) if n == "Run"] == ["warn"]
+        assert score(intrinsic_checks(run)) == pytest.approx(allowed + 2.0)
+    strong = "GCGCGCGCAAAAGCGCGCGC"                                        # a hairpin past the ✗ limit
+    assert PP.worst(intrinsic_checks(strong)) == "bad" and score(intrinsic_checks(strong)) > BAD
+
+    # --- the designer, the Primers panel and an Assembly oligo all read that one function ---
+    seq = random_dna(1200, 11)
+    ed = editor_of(seq)
+    c = PD.candidate(clean, 60.0, PP.conditions(), float("inf"))
+    assert c["penalty"] == pytest.approx(abs(c["tm"] - 60.0) + score(intrinsic_checks(clean)))
+    panel = {n: lv for n, lv, _ in PP.primer_checks(ed, clean)}
+    oligo = {n: lv for n, lv, _ in assembly.oligo_checks(("o", clean, len(clean), ""), ed.doc)}
+    for name in ("Tm", "GC", "3′ clamp", "Run", "Hairpin", "Self-dimer", "Binds here", "Non-specific (sequence)"):
+        assert panel[name] == oligo[name], name
+
+    # --- an off-target site costs how far above the minimum Tm of a site it melts ---
+    nonspecific = lambda doc: next(c for c in specificity_checks(doc, clean) if c[0] == "Non-specific (sequence)")
+    twice = Document.new_sequence("t", seq[:300] + clean + seq[300:600] + clean + seq[600:], False)
+    assert nonspecific(twice)[1] == "bad", "the whole primer binding twice is a cross"
+    swap = {"A": "C", "C": "A", "G": "T", "T": "G"}
+    decoy = "".join(swap[c] for c in clean[-15:-12]) + clean[-12:]   # its last 12 bases, then mismatches: a priming site, not a binding one
+    primes = Document.new_sequence("p", seq[:300] + clean + seq[300:600] + decoy + seq[600:], False)
+    assert nonspecific(primes)[1] == "ok", "a site that melts below the minimum Tm of a site is not an off-target"
+    with tool_settings.override({(primer_db.BINDING, "min_tm"): 20.0}):   # warm enough to count: the off-target Tm calculator decides
+        off = nonspecific(primes)
+        site = next(h for h in primes.binding_sites(clean, 0, 12, **PP.tm_rule()) if h[0] >= 600)
+        assert off[1] == "warn" and off.excess > 0 and off.excess == pytest.approx(PP.site_melts(primes, clean, site) - 20.0)
+
+    # --- the lazy best-first scan settles exactly what a full scan would, whatever the cut would have dropped ---
+    block = random_dna(300, 3)
+    start, apart = 480, 222                       # the target, and the one base by which the second copy of the block differs
+    copy = block[:apart] + ("A" if block[apart] != "A" else "C") + block[apart + 1:]
+    twin = Editor(Document.new_sequence("r", random_dna(200, 99) + block + random_dna(200, 98) + copy + random_dna(200, 97), False),
+                  tmp_path / "r.gb")
+    side = []
+    for a in range(start - 60, start + 1):        # the forward candidates of `design` with a 60 bp window
+        for length in range(18, 26):
+            got = PD.candidate(twin.doc.sequence(a, a + length).upper(), 60.0, PP.conditions(), float("inf"))
+            if got:
+                got.update(raw=a)
+                side.append(got)
+    side.sort(key=lambda c: c["penalty"])
+    fresh = lambda cs: [dict(c, notes=list(c["notes"])) for c in cs]
+    cut = fresh(side[:PD.KEEP])                   # what the old designer judged: the best KEEP by their own checks, and no others
+    for c in cut:
+        c["penalty"] += score(specificity_checks(twin.doc, c["seq"]))
+    settled = PD.settle(twin.doc, fresh(side))
+    assert min(c["penalty"] for c in cut) > settled[0]["penalty"] + 5,         "every one of the best KEEP primes in both copies here; the clean primer is the one just outside"
+    every = sorted(({**c, "penalty": c["penalty"] + score(specificity_checks(twin.doc, c["seq"]))} for c in side),
+                   key=lambda c: c["penalty"])[:PD.KEEP]
+    assert [c["seq"] for c in settled] == [c["seq"] for c in every], "the same answer as scoring every candidate"
+    scored = {"n": 0}
+    real = PD.specificity_checks
+    monkeypatch.setattr(PD, "specificity_checks", lambda doc, s: (scored.update(n=scored["n"] + 1), real(doc, s))[1])
+    assert [c["seq"] for c in PD.settle(twin.doc, fresh(side))] == [c["seq"] for c in every] and scored["n"] < len(side),         "and it stops before scoring them all"
+    assert PD.design(twin, start, start + 200, window=60, tm_tolerance=None), "pairs are still found in the repeated stretch"

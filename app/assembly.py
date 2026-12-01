@@ -14,7 +14,7 @@ from opendna_core import Document, find_primers
 import overhangs as OH
 from editor import gc_percent, reverse_complement as rc, site_location
 from enzymes import COMMON, find_cuts, find_sites, site_spans
-from primer_panel import MARKS, band, limit, melting_temp, structure, worst
+from primer_panel import MARKS, band, hairpin_level, intrinsic_checks, melting_temp, specificity_checks, structure, worst
 import theme
 
 # name -> (enzyme in enzymes.py, recognition site, spacer between site and overhang, overhang length)
@@ -108,6 +108,8 @@ class Design:
     """The result of one analysis: oligos, checks, junction texts and how the product is made."""
     def __init__(self, frags, circular):
         self.names = [f.name for f in frags]
+        # A fragment's whole source file: where its primers could also prime (a view built in code has only the fragment itself).
+        self.sources = {f.name: getattr(f, "src", None) or f.doc for f in frags}
         self.flipped = [f.flipped for f in frags]   # reverse-complemented from what was added
         self.note = ""       # one sentence on how this method joins the fragments
         self.seqs = [f.seq for f in frags]   # as used in the product (a vector: its backbone; Golden Gate: digested)
@@ -177,27 +179,21 @@ def add_primers(d, name, seq, left, right, target, kind, left_ext="", right_ext=
     d.rows.append((f"{name}-R", (right_ext + rc(right)).lower() + rc(seq)[:nr], nr, kind))
 
 
-def oligo_checks(row):
-    """Tm and GC of the annealing part, hairpin and self-dimer of the whole oligo."""
+def row_template(d, row):
+    """The Document one oligo row anneals to: the source file of the fragment it is named after ("<fragment>-F"), or None (a
+    Sidewinder oligo, which binds nothing, or a name that matches no fragment)."""
+    name = row[0].rsplit("-", 1)[0]
+    return None if row[3].startswith("Sidewinder oligo") else d.sources.get(name)
+
+
+def oligo_checks(row, template=None):
+    """The Primers panel's checks of one oligo row: its own (Tm, GC, 3′ clamp and run of the annealing part, hairpin and self-dimer
+    of the whole oligo) and, given the Document its annealing part is made for (`template`), where it binds there and where else."""
     _, seq, n, _ = row
-    core = seq[len(seq) - n:] if n else seq
-    out, t = [], melting_temp(core)
-    if t is not None:
-        out.append(("Tm (annealing part)", band(t, limit("tm_low"), limit("tm_high"), limit("tm_margin")),
-                    f"{t:.1f} °C ({len(core)} nt)"))
-    gc = gc_percent(core)
-    out.append(("GC", band(gc, limit("gc_low"), limit("gc_high"), limit("gc_margin")), f"{gc:.0f} %"))
-    if len(seq) >= 8:
-        s = structure(seq)
-        out.append(("Hairpin", hairpin_level(s), f"ΔG {min(s['hairpin'], 0):.1f} kcal/mol"))
-        out.append(("Self-dimer", "bad" if s["self3"] < limit("dimer3_bad") or s["self"] < limit("dimer_bad") else
-                    "warn" if any("dimer" in w for w in s["warnings"]) else "ok",
-                    f"ΔG {s['self']:.1f} (3′ end {s['self3']:.1f}) kcal/mol"))
+    out = intrinsic_checks(seq, seq[len(seq) - n:] if n else seq)
+    if template is not None and n:
+        out += specificity_checks(template, seq)
     return out
-
-
-def hairpin_level(s):
-    return "bad" if s["hairpin"] < limit("hairpin_bad") else "warn" if any(w.startswith("hairpin") for w in s["warnings"]) else "ok"
 
 
 def occurrences(text, pattern, circular):

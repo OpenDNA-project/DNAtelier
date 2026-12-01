@@ -144,6 +144,20 @@ Mistakes made on the last one, and what to do instead:
 - **Commit with `tests.json` untouched only when no test changed.** A pure refactor needs no report
   rebuild; adding or renaming a test does (see above).
 
+## Before you write a helper: the function index
+
+`docs/FUNCTIONS.md` lists every public function of `app/` and of the Rust core with the first line of its docstring. Search it
+before adding a helper: a second copy of a function is how the window, the command line and the tests drift apart. It is
+generated, never edited by hand, and `tests/test_project.py` fails when it is stale, so a change that adds, renames or removes
+a function rebuilds it in the same change:
+
+```bash
+.venv\Scripts\python.exe scripts/function_index.py
+```
+
+Primer scoring in particular is one ruleset: `primer_panel.intrinsic_checks` / `specificity_checks` / `score`, with every
+limit a setting. The PCR designer, the Primers panel, KLD and the Assembly oligos all call them; never write a second scorer.
+
 ## Where a setting goes
 
 Everything is kept in the data folder (`primer_db.data_dir()`), in three files, plus the keyring and the open file:

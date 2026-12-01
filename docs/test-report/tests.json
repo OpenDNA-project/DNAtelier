@@ -3906,11 +3906,11 @@
    "id": "tests/test_primer_design.py::test_primer_check_levels_follow_their_limits",
    "area": "Primer quality checks",
    "role": "Without it, the green/orange/red verdicts on a primer could fire at the wrong value or ignore the user's own limits, so primers that will not work would look fine (or vice versa) before they are ordered.",
-   "purpose": "Checks that the documented default limits are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none.",
+   "purpose": "Checks that the documented default limits (the Run limit and the ? limits of hairpins and dimers among them) are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none.",
    "cases": [
     {
      "input": "primer_db.settings() and the CHECKS tool settings",
-     "expected": "INI format file at data_dir()/settings.ini (tool_settings.store()); declared defaults equal DEFAULT_LIMITS exactly"
+     "expected": "INI format file at data_dir()/settings.ini (tool_settings.store()); declared defaults equal DEFAULT_LIMITS exactly (11 limits plus run_max and the four ? limits)"
     },
     {
      "input": "band(v, 52, 65, 7) for 51.9, 52, 65, 65.1, 72, 72.1, 45, 44.9",
@@ -9675,6 +9675,90 @@
    "strength": "adequate",
    "issues": [
     "The window's rows and buttons (hub_dialog) are checked by hand, not by a test: the suite builds no widgets."
+   ]
+  },
+  {
+   "id": "tests/test_primer_design.py::test_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it",
+   "area": "Primer quality checks",
+   "role": "Without it, the three places that judge a primer (the Primers panel, the PCR designer, the Assembly and KLD oligos) could drift apart again, so a pair could rank first and still be marked ✗; and the designer could go back to scoring only the 25 candidates that looked best before specificity was checked, quietly offering a primer that primes twice when a clean one existed.",
+   "purpose": "Checks that one function scores every primer and that the score is the documented distance outside each ✓ band: 1 point per °C of Tm, per 5 % of GC and per G/C of 3' clamp, 2 per base of a run, and BAD (10) for any ✗. Checks that the designer's candidate penalty is exactly the Tm distance plus that score, that the Primers panel and an Assembly oligo give the same level for every check of the same sequence, that an off-target site costs how far above the minimum Tm of a site it melts (and costs nothing when it melts below it), and that the lazy best-first scan returns exactly what scoring every candidate returns while scoring fewer of them - on a template built so that every one of the best KEEP candidates primes in both copies of a repeated block and the clean primer is the one just outside the old cut.",
+   "cases": [
+    {
+     "input": "intrinsic_checks of ACACGTCAGCACGAAACTTGTT (Tm 61.5, GC 45 %, 1 G/C in the last 5, no run, no structure)",
+     "expected": "every level ok and score 0.0"
+    },
+    {
+     "input": "tm_high set to its Tm - 3; gc_high to its GC - 10; clamp_max to 0",
+     "expected": "score 3.0; 2.0; 1.0"
+    },
+    {
+     "input": "ACACGTCAGCTTTTTTCTTGTT (a run of 6) with run_max 6, then 4, then 5",
+     "expected": "ok and a baseline score; bad and baseline + 4 + BAD; warn and baseline + 2"
+    },
+    {
+     "input": "GCGCGCGCAAAAGCGCGCGC (a hairpin past the ✗ limit)",
+     "expected": "worst level bad and a score above BAD"
+    },
+    {
+     "input": "primer_design.candidate(clean, 60.0, conditions, inf)",
+     "expected": "penalty == |Tm - 60| + score(intrinsic_checks(clean))"
+    },
+    {
+     "input": "primer_checks(editor, clean) and assembly.oligo_checks((name, clean, len, ''), the same Document)",
+     "expected": "the same level for Tm, GC, 3' clamp, Run, Hairpin, Self-dimer, Binds here and Non-specific (sequence)"
+    },
+    {
+     "input": "the whole primer present twice in the sequence",
+     "expected": "Non-specific (sequence) is bad"
+    },
+    {
+     "input": "a decoy holding only the primer's last 12 bases, with the minimum Tm of a site at its default 40 °C, then at 20 °C",
+     "expected": "ok (the site melts too low to count); then warn with excess == the site's Tm - 20, above 0"
+    },
+    {
+     "input": "a 300 bp block repeated with one base changed, the forward candidates of a 60 bp window at base 480: the best KEEP by their own checks, scored for specificity, against settle()",
+     "expected": "settle's best penalty is more than 5 points better than anything the old cut could reach"
+    },
+    {
+     "input": "settle(doc, candidates) against scoring all 488 candidates and taking the best KEEP",
+     "expected": "the same sequences in the same order, with fewer than 488 specificity scorings"
+    },
+    {
+     "input": "design(editor, 480, 680, window=60) on that template",
+     "expected": "pairs are still found"
+    }
+   ],
+   "oracle": "independent implementation",
+   "strength": "strong",
+   "issues": []
+  },
+  {
+   "id": "tests/test_project.py::test_the_function_index_lists_every_function_as_it_stands",
+   "area": "Repository and release metadata",
+   "role": "Without it, docs/FUNCTIONS.md - the page an agent reads before writing a helper - would quietly describe an older program, and agents would write second copies of functions that already exist, which is how the window, the command line and the tests drift apart.",
+   "purpose": "Checks that the generated function index is the code as it stands: regenerating it from app/ and core/src/lib.rs produces exactly the committed page, the page says it is generated, every public function of primer_panel.py appears in it with its signature, and the one primer ruleset (score, intrinsic_checks) is findable there.",
+   "cases": [
+    {
+     "input": "function_index.main(['--check'])",
+     "expected": "0: the page on disk equals what the code produces now"
+    },
+    {
+     "input": "the page's text",
+     "expected": "contains 'do not edit'"
+    },
+    {
+     "input": "every signature function_index.python_functions() finds in primer_panel.py",
+     "expected": "each appears in the page, in backticks"
+    },
+    {
+     "input": "'score(checks)' and 'intrinsic_checks(sequence, core=None)'",
+     "expected": "both in the page"
+    }
+   ],
+   "oracle": "round-trip/self-consistency",
+   "strength": "adequate",
+   "issues": [
+    "Proves the page matches the generator, not that the generator describes every function well: a function with no docstring is listed as \"(no description)\" and still passes."
    ]
   }
  ],

@@ -4,15 +4,15 @@
 
 ## `test_primer_check_levels_follow_their_limits`
 
-**Result:** ✅ passed in 0.01 s · [line 75](../../tests/test_primer_design.py#L75) · **Area:** Primer quality checks · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.01 s · [line 76](../../tests/test_primer_design.py#L76) · **Area:** Primer quality checks · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the green/orange/red verdicts on a primer could fire at the wrong value or ignore the user's own limits, so primers that will not work would look fine (or vice versa) before they are ordered.
 
-Checks that the documented default limits are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none.
+Checks that the documented default limits (the Run limit and the ? limits of hairpins and dimers among them) are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none.
 
 | # | Input | Expected output |
 |---|---|---|
-| 1 | primer_db.settings() and the CHECKS tool settings | INI format file at data_dir()/settings.ini (tool_settings.store()); declared defaults equal DEFAULT_LIMITS exactly |
+| 1 | primer_db.settings() and the CHECKS tool settings | INI format file at data_dir()/settings.ini (tool_settings.store()); declared defaults equal DEFAULT_LIMITS exactly (11 limits plus run_max and the four ? limits) |
 | 2 | band(v, 52, 65, 7) for 51.9, 52, 65, 65.1, 72, 72.1, 45, 44.9 | warn, ok, ok, warn, warn, bad, warn, bad |
 | 3 | Tm values 51.9 / 52 / 58 / 65 / 65.1 / 72 / 72.1 / 45 / 44.9 / 20 | warn, ok, ok, ok, warn, warn, bad, warn, bad, bad |
 | 4 | tm_low 55 and tm_margin 2, Tm 53.0 then 52.9 | warn then bad - moving the limit moves the verdict |
@@ -28,7 +28,7 @@ Checks that the documented default limits are exactly what the settings declare 
 
 ## `test_where_a_primer_comes_from_decides_how_it_is_kept`
 
-**Result:** ✅ passed in 0.03 s · [line 159](../../tests/test_primer_design.py#L159) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 160](../../tests/test_primer_design.py#L160) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a primer from the shared database could be confused with one stored in the file, be drawn in the wrong colour or hidden by the wrong filter, or an imported primer could fail to be saved or to undo cleanly.
 
@@ -48,7 +48,7 @@ Checks the flags, colour and display-filter behaviour of the four primer origins
 
 ## `test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle`
 
-**Result:** ✅ passed in 0.03 s · [line 219](../../tests/test_primer_design.py#L219) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.07 s · [line 220](../../tests/test_primer_design.py#L220) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, designing primers for a target at or across a plasmid's origin could return nothing, or primers whose bases are not actually on the template or whose product does not contain the target.
 
@@ -68,7 +68,7 @@ Checks that on a circular 3000 bp sequence the designer returns pairs for a targ
 
 ## `test_the_files_written_for_ordering`
 
-**Result:** ✅ passed in 0.02 s · [line 244](../../tests/test_primer_design.py#L244) · **Area:** Oligo order files · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 245](../../tests/test_primer_design.py#L245) · **Area:** Oligo order files · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the plate file sent to a synthesis company could put oligos in the wrong wells, overflow past well 96, drop the scale or purification, or corrupt names and sequences - a real-money error.
 
@@ -83,3 +83,25 @@ Checks that the IDT plate export fills wells down the columns, starts a new plat
 | 5 | name containing a tab and a newline, plain format | written as 'a b c' (whitespace becomes a space) |
 | 6 | sequence 'acgtNNRYacgt', plain format | 'ACGTNNRYACGT' - degenerate bases kept, upper-cased |
 | 7 | an empty order into an empty directory | ValueError and no file created |
+
+## `test_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it`
+
+**Result:** ✅ passed in 0.12 s · [line 284](../../tests/test_primer_design.py#L284) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
+
+**Why it matters:** Without it, the three places that judge a primer (the Primers panel, the PCR designer, the Assembly and KLD oligos) could drift apart again, so a pair could rank first and still be marked ✗; and the designer could go back to scoring only the 25 candidates that looked best before specificity was checked, quietly offering a primer that primes twice when a clean one existed.
+
+Checks that one function scores every primer and that the score is the documented distance outside each ✓ band: 1 point per °C of Tm, per 5 % of GC and per G/C of 3' clamp, 2 per base of a run, and BAD (10) for any ✗. Checks that the designer's candidate penalty is exactly the Tm distance plus that score, that the Primers panel and an Assembly oligo give the same level for every check of the same sequence, that an off-target site costs how far above the minimum Tm of a site it melts (and costs nothing when it melts below it), and that the lazy best-first scan returns exactly what scoring every candidate returns while scoring fewer of them - on a template built so that every one of the best KEEP candidates primes in both copies of a repeated block and the clean primer is the one just outside the old cut.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | intrinsic_checks of ACACGTCAGCACGAAACTTGTT (Tm 61.5, GC 45 %, 1 G/C in the last 5, no run, no structure) | every level ok and score 0.0 |
+| 2 | tm_high set to its Tm - 3; gc_high to its GC - 10; clamp_max to 0 | score 3.0; 2.0; 1.0 |
+| 3 | ACACGTCAGCTTTTTTCTTGTT (a run of 6) with run_max 6, then 4, then 5 | ok and a baseline score; bad and baseline + 4 + BAD; warn and baseline + 2 |
+| 4 | GCGCGCGCAAAAGCGCGCGC (a hairpin past the ✗ limit) | worst level bad and a score above BAD |
+| 5 | primer_design.candidate(clean, 60.0, conditions, inf) | penalty == \|Tm - 60\| + score(intrinsic_checks(clean)) |
+| 6 | primer_checks(editor, clean) and assembly.oligo_checks((name, clean, len, ''), the same Document) | the same level for Tm, GC, 3' clamp, Run, Hairpin, Self-dimer, Binds here and Non-specific (sequence) |
+| 7 | the whole primer present twice in the sequence | Non-specific (sequence) is bad |
+| 8 | a decoy holding only the primer's last 12 bases, with the minimum Tm of a site at its default 40 °C, then at 20 °C | ok (the site melts too low to count); then warn with excess == the site's Tm - 20, above 0 |
+| 9 | a 300 bp block repeated with one base changed, the forward candidates of a 60 bp window at base 480: the best KEEP by their own checks, scored for specificity, against settle() | settle's best penalty is more than 5 points better than anything the old cut could reach |
+| 10 | settle(doc, candidates) against scoring all 488 candidates and taking the best KEEP | the same sequences in the same order, with fewer than 488 specificity scorings |
+| 11 | design(editor, 480, 680, window=60) on that template | pairs are still found |
