@@ -31,7 +31,7 @@ Forces GenBank and FASTA saves to fail in several ways and checks the original f
 
 ## `test_corrupt_and_truncated_files_are_a_clear_error`
 
-**Result:** ✅ passed in 1.52 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 1.40 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening a truncated or damaged file could crash the app or, worse, open a partial sequence that the user then saves over the original.
 
@@ -52,7 +52,7 @@ Truncates a real .dna and a GenBank file at many points and checks each open eit
 
 ## `test_random_edits_keep_bases_and_features_then_undo_redo_exactly`
 
-**Result:** ✅ passed in 17.52 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 20.72 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, some combination of edits (especially across the origin or with joins) could shift features onto the wrong bases or make undo/redo restore a different document, corrupting annotations silently.
 
@@ -100,7 +100,7 @@ Checks the edited_ranges list after typing, replacing, pasting and deleting; tha
 
 ## `test_undo_history_steps`
 
-**Result:** ✅ passed in 0.15 s · [line 376](../../tests/test_documents.py#L376) · **Area:** Undo history · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.16 s · [line 376](../../tests/test_documents.py#L376) · **Area:** Undo history · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the History panel could show wrong step names, primer database changes could fall out of sync with base edits on undo/redo, the DNA lock could be bypassed, or undo across records of a multi-record file could go in the wrong order.
 
@@ -155,11 +155,11 @@ Copies a selection as reverse complement and pastes it into another document, ch
 
 ## `test_text_exports_and_the_project_file`
 
-**Result:** ✅ passed in 0.02 s · [line 573](../../tests/test_documents.py#L573) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 573](../../tests/test_documents.py#L573) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, GFF3/BED/feature-table/protein exports could be malformed (e.g. wrong strand convention for NCBI submission) and Open DNA Project files could lose tracks, the Alignment view's track layout, display settings or the DNA lock.
 
-Checks the text exports of the demo vector and a built two-CDS sequence (GFF3 header and strand column, BED line count, NCBI table header and minus-strand start>stop, translations, FASTA width), the submission file pair, and that a .oDNA project round-trips sequence, features, tracks, display and lock, finds a moved track, and rejects a non-zip file. The project keeps each track's chosen feature types and fields, the primer sites shown or hidden by hand, the signal tracks, and the Alignment view's track layout (the track in its group, only the styles changed from the defaults).
+Checks the text exports of the demo vector and a built two-CDS sequence (GFF3 header and strand column, BED line count, NCBI table header and minus-strand start>stop, translations, FASTA width), the submission file pair, and that a .oDNA project round-trips sequence, features, tracks, display and lock, finds a moved track, and rejects a non-zip file. The project keeps each track's chosen feature types and fields, the primer sites shown or hidden by hand, the signal tracks, and the Alignment view's track layout (the track in its group, only the styles changed from the defaults). The GFF3 phase column of a CDS counts the bases of the parts read before it, a CDS through the origin being one stretch.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -167,14 +167,15 @@ Checks the text exports of the demo vector and a built two-CDS sequence (GFF3 he
 | 2 | bed_text | one line per feature span |
 | 3 | tbl_text | first line '>Feature <seq_id>'; first CDS start<stop iff plus strand; no ApEinfo or label qualifiers |
 | 4 | proteins_fasta(demo) | starts with '>' |
-| 5 | Built TT+ATGAAACCCGGGTAA+TT+RC(gene)+TT with CDS 3..17 and complement(20..34) | proteins ['MKPG','MKPG']; table has '3\t17\tCDS', '34\t20\tCDS' and a 'note rev' line |
-| 6 | translate('ATGAAATAA'); fasta_text('x', 75 A) | 'MK*'; lines of 70 and 5 |
-| 7 | write_submission | .fsa starts with '>seq_id'; .tbl exists |
-| 8 | is_project on a.oDNA, B.ODNA, old.odp and a.gb | True for the first three (any case, and the .odp of older versions), False for a.gb |
-| 9 | save_project with a GFF track (added in group 'Hub', dense), GC % shown and Bases unfrozen (both against their defaults), a signal track s.bw, enzymes on, misc_feature hidden, DNA locked | zip holds exactly sequence.gb and project.json; version, dna_locked, track relative 'extra.gff3' and absolute path, display settings recorded; no *.part left; the track entry keeps types ['gene'], and primer_sites has 'rule' and 'primers'; signals = [s.bw with its path, relative path, seqid and name]; track_layout = {nodes: [Sequence group with the 5 built-in rows, Hub group with extra.gff3, s.bw], styles: {extra.gff3: {mode: dense}, GC %: {shown: true}, Bases: {frozen: false}}} |
-| 10 | open_project | same sequence and feature count; metadata equals what was written |
-| 11 | project_file for a track whose absolute path is gone, project moved | resolves to moved/extra.gff3 |
-| 12 | open_project on 'not a zip' bytes | OSError matching 'not an Open DNA Project' |
+| 5 | Built TT+ATGAAACCCGGGTAA+TT+RC(gene)+TT with CDS 3..17 and complement(20..34) | proteins ['MKPG','MKPG']; table has '3\t17\tCDS', '34\t20\tCDS' and a 'note rev' line; GFF3 lines CDS 3..17 + and 20..34 - both have phase 0 |
+| 6 | a 60 bp circle with CDSs join(56..60,1..7), complement(join(3..10,20..26)) and join(3..10,20..25) with codon_start 2 | (start, end, phase) of the GFF3 CDS lines: (56,60,0), (1,7,1), (3,10,2), (20,26,0), (3,10,1), (20,25,2) |
+| 7 | translate('ATGAAATAA'); fasta_text('x', 75 A) | 'MK*'; lines of 70 and 5 |
+| 8 | write_submission | .fsa starts with '>seq_id'; .tbl exists |
+| 9 | is_project on a.oDNA, B.ODNA, old.odp and a.gb | True for the first three (any case, and the .odp of older versions), False for a.gb |
+| 10 | save_project with a GFF track (added in group 'Hub', dense), GC % shown and Bases unfrozen (both against their defaults), a signal track s.bw, enzymes on, misc_feature hidden, DNA locked | zip holds exactly sequence.gb and project.json; version, dna_locked, track relative 'extra.gff3' and absolute path, display settings recorded; no *.part left; the track entry keeps types ['gene'], and primer_sites has 'rule' and 'primers'; signals = [s.bw with its path, relative path, seqid and name]; track_layout = {nodes: [Sequence group with the 5 built-in rows, Hub group with extra.gff3, s.bw], styles: {extra.gff3: {mode: dense}, GC %: {shown: true}, Bases: {frozen: false}}} |
+| 11 | open_project | same sequence and feature count; metadata equals what was written |
+| 12 | project_file for a track whose absolute path is gone, project moved | resolves to moved/extra.gff3 |
+| 13 | open_project on 'not a zip' bytes | OSError matching 'not an Open DNA Project' |
 
 **Review notes:**
 
@@ -188,7 +189,7 @@ Checks the text exports of the demo vector and a built two-CDS sequence (GFF3 he
 
 ## `test_track_layout_moves_groups_reloads_and_bulk_helpers`
 
-**Result:** ✅ passed in 0.00 s · [line 664](../../tests/test_documents.py#L664) · **Area:** Alignment view tracks · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 671](../../tests/test_documents.py#L671) · **Area:** Alignment view tracks · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the Tracks panel could lose or double tracks when they are dragged between groups, a change could reach the views without a redraw, a project could close without offering to save a layout changed by hand, a project could reopen with tracks scrambled or styles broken, Group by Name, the light-to-dark colours or Fit could give wrong values, and two loaded files of the same name (or one named like a built-in row) could share one row, with nothing to show it, or highlighted regions could be lost from a project or read wrong from a BED file.
 
@@ -226,7 +227,7 @@ Drives the track layout model the Tracks panel edits (no widget): adding rows to
 
 ## `test_display_switches_and_kind_counts`
 
-**Result:** ✅ passed in 0.01 s · [line 802](../../tests/test_documents.py#L802) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 809](../../tests/test_documents.py#L809) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits.
 
@@ -246,7 +247,7 @@ Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and che
 
 ## `test_label_text_is_black_or_white_by_contrast_and_always_readable`
 
-**Result:** ✅ passed in 0.06 s · [line 826](../../tests/test_documents.py#L826) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.07 s · [line 833](../../tests/test_documents.py#L833) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Feature names drawn on a light or mid-tone colour could be hard or impossible to read.
 
@@ -265,7 +266,7 @@ text_color_on picks black or white by WCAG contrast ratio, so the letters on any
 
 ## `test_table_sort_key_puts_numbers_in_order_before_words`
 
-**Result:** ✅ passed in 0.00 s · [line 842](../../tests/test_documents.py#L842) · **Area:** Drawing · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 849](../../tests/test_documents.py#L849) · **Area:** Drawing · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A click on a table header could put 1,200 before 95, or scatter a column of locations, sizes and dates.
 
@@ -281,3 +282,23 @@ data_table.sort_key, the order of every table of the application that has no key
 **Review notes:**
 
 - The key only: the table itself (sorting, filter, the row to its thing) was checked by hand offscreen on the Detect, Spacer Finder, ORF, Checkup and other tables, because the suite builds no widgets.
+
+## `test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole`
+
+**Result:** ✅ passed in 0.00 s · [line 860](../../tests/test_documents.py#L860) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
+
+**Why it matters:** A feature through the origin of a plasmid could be read as a stretch of the whole sequence by one tool and as two parts by another, and bases typed at the origin could leave a hole in it or miss the source feature.
+
+units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | 100 bp circle, g = complement(join(95..100,1..10)), j = join(11..20,31..40), source 1..100; units.spans/extent on a circle and on a line | g: [(94,110)], extent (94,110), strand -1; j keeps its two parts, extent (10,40); on a line g is [(94,100),(0,10)] with extent (0,100) |
+| 2 | units.contains(g, p) for p in 93, 94, 99, 0, 9, 10, 104, 110 | False, True, True, True, True, False, True, False |
+| 3 | units.read_dna(g) and (j) | seq[94:] + seq[:10]; seq[10:20] + seq[30:40] |
+| 4 | insert TTT at 0, then GG at 103 | g = complement(join(98..103,1..13)) then complement(join(98..105,1..13)); source 1..103 then 1..105; read_dna(g) = doc.sequence(97,105) + doc.sequence(0,13) |
+| 5 | overwrite_across_origin(103, 'NNNN'), then undo | sequence = 'NN' + before[2:103] + 'NN', one history step more, g unchanged; undo restores the sequence and the step count |
+
+**Review notes:**
+
+- Partly overlaps the Rust test the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end: this one checks the Python side (units) as well as the document.

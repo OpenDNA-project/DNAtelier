@@ -71,7 +71,7 @@ not in the pane drop-down and cannot be split. Close it with its ✕ (its conten
 
 The top half is the setup and the map, the bottom half is the same sequence view as in the editor (read-only) on the file behind the selected fragment.
 
-1. **Method:** *Gibson / HiFi*, *Golden Gate* (then pick the enzyme) or *Sidewinder*, and the **number of fragments** (1 to 12).
+1. **Method:** *Gibson / HiFi*, *Golden Gate* (then pick the enzyme) or *Restriction / ligation*, and the **number of fragments** (1 to 12).
    Each fragment appears as a gray box, *Fragment 1*, *Fragment 2*…
 2. **Click a gray box.** A menu asks where the DNA comes from: *Currently open files*, *Recently opened files* or *Browse…*.
    Choose `demo_vector.gb` for Fragment 1, `demo_insert.gb` for Fragment 2 and `demo_terminator.gb` for Fragment 3.
@@ -130,15 +130,7 @@ table is not included, so the check is a rule of thumb (see *Help → Citations*
 Try breaking it: reverse-complement the insert (its sites now face the wrong way, so the junctions go red), or choose BsmBI (the vector has
 no BsmBI sites, and the panel says so).
 
-## 9. Assembly 3: Sidewinder
-
-Sidewinder builds each fragment from two annealed oligos of at most 165 nt, so it wants **short** fragments (about
-60-150 bp). Choose *Sidewinder*, set the number of fragments to 3 and give each box a short stretch (select ~100 bp in a file and press
-**Use as fragment**). Sidewinder always gives a linear product, and its toeholds come from the product itself, so the junctions always "fit";
-each card shows the toehold on both strands, its barcode and the checks (GC, unique, distinct from the other toeholds); the 165 nt limit is in the status line. Select a box to read its two oligos under the sequence. The layout is a simplified reading of the method: check it against the paper
-before ordering.
-
-## 10. Check the tool itself
+## 9. Check the tool itself
 
 *Help → Troubleshooting → Self-Test… → Run all* runs the built-in checks (edits, annotation drift, primer binding)
 and shows ✓/✗ with times. If any fails, please report it with the message shown.

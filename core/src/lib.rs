@@ -18,6 +18,7 @@ pub mod primers;
 pub mod salis;
 pub mod search;
 pub mod signals;
+pub mod thal;
 pub mod dna_file;
 pub mod tracks;
 
@@ -351,6 +352,12 @@ impl Document {
     /// Substitute bases at `pos` (same length; features do not move). Undoable.
     fn overwrite(&mut self, pos: usize, bases: &str) -> PyResult<()> {
         Ok(self.inner.overwrite(pos, bases.as_bytes())?)
+    }
+
+    /// Substitute `bases` from `pos` on a circular sequence, passing the end round to the start (`pos + len(bases) > length`):
+    /// features do not move; ONE undo step.
+    fn overwrite_across_origin(&mut self, pos: usize, bases: &str) -> PyResult<()> {
+        Ok(self.inner.overwrite_across_origin(pos, bases.as_bytes())?)
     }
 
     /// PCR product as a new unsaved Document: prefix + bases [start, end) + suffix
@@ -1108,12 +1115,20 @@ fn multiple_alignment(py: Python<'_>, seqs: Vec<String>, circular: Vec<bool>, re
     Ok((rows, pack(a.positions), pack(a.block_of), blocks, a.notes))
 }
 
+/// `[(a, b)]` parts of a feature on a circle of `n` bases in unwrapped coordinates (a part across the origin is one span that
+/// ends past `n`; see `locations::unwrap_spans`).
+#[pyfunction]
+fn unwrap_spans(spans: Vec<(i64, i64)>, n: i64) -> Vec<(i64, i64)> {
+    locations::unwrap_spans(&spans, n)
+}
+
 /// The module itself: `import opendna_core`. The function name must match the module name.
 #[pymodule]
 fn opendna_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // The primer-binding defaults, declared here only: the Settings page reads them.
     m.add("BINDING_SEED", primers::SEED)?;
     m.add("EXACT_3P", primers::EXACT_3P)?;
+    m.add_function(wrap_pyfunction!(unwrap_spans, m)?)?;
     m.add_function(wrap_pyfunction!(tm, m)?)?;
     m.add_function(wrap_pyfunction!(tm_range, m)?)?;
     m.add_function(wrap_pyfunction!(site_tm, m)?)?;

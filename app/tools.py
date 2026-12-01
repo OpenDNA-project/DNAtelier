@@ -15,6 +15,7 @@ import button_style
 import inventory
 from enzymes import COMMON, MAX_DRAWN_CUTS, EnzymeFilter, describe, find_cuts, is_owned, wanted
 import genetic_code
+import units
 from sequence_view import cds_codons, codons
 from data_table import DataTable
 from uikit import SYNC_LIMIT, Latest, fit_columns, no_auto_default, plural, run_busy
@@ -198,9 +199,10 @@ class OrfDialog(ToolDialog):
     def annotated(self, s, e, strand):
         """The CDS feature already annotating ORF [s, e) (same strand, same stop), or None."""
         for f in self.editor.features:
-            if f.kind == "CDS" and f.strand == strand and (
-                    max(b for _, b in f.spans) == e if strand > 0 else min(a for a, _ in f.spans) == s):
-                return f
+            if f.kind == "CDS" and f.strand == strand:
+                first, last = units.extent(f, self.editor.length, self.editor.circular)   # (an ORF through the origin ends past the length, as its CDS does)
+                if last == e if strand > 0 else first == s:
+                    return f
         return None
 
     def reload(self):

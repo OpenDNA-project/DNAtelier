@@ -1,8 +1,11 @@
 """Codon usage tables: how often an organism uses each of the 64 codons (per thousand codons). No GUI code here.
 
-openDNA ships none: the published tables (Kazusa, HIVE-CUTs ...) have no licence that lets a program redistribute them. You bring
-your own: import a CSV (`codon,aa,per_thousand`, or just codon and frequency), or make a table by hand in the codon editor. Each one is
-a JSON file in `codon_usage/` of the data folder (the one place where all the app's data lives, see primer_db.data_dir).
+openDNA ships tables of its own (codon_tables.json beside this file, read-only): genome-wide counts made by scripts/codon_table_build.py
+from the CDS of NCBI RefSeq reference genomes, each naming its assembly and download date. They are counted here because the well-known
+published tables (Kazusa, HIVE-CUTs ...) grant no right to redistribute them, while NCBI places no restriction on GenBank/RefSeq data.
+A built-in table is chosen independently of the genetic code, and cannot be edited or deleted: duplicate it to change it. You can also
+bring your own: import a CSV (`codon,aa,per_thousand`, or just codon and frequency), or make a table by hand in the codon editor. Each
+one is a JSON file in `codon_usage/` of the data folder (the one place where all the app's data lives, see primer_db.data_dir).
 
 A table is a SimpleNamespace(name, per_thousand {codon: float}, source, note). A codon the organism does not use at all has frequency 0;
 which codons are *removed* from a genetic code is the code's business (genetic_code.py), not the table's.
@@ -10,6 +13,7 @@ which codons are *removed* from a genetic code is the code's business (genetic_c
 `cai` and `rare_codons` score a coding sequence against a table: the usual codon adaptation index (Sharp & Li 1987) from each codon's
 frequency relative to the most used synonymous codon."""
 import csv
+import functools
 import json
 import math
 import re
@@ -23,6 +27,7 @@ from primer_db import data_dir
 
 BASES = "TCAG"
 CODONS = [a + b + c for a in BASES for b in BASES for c in BASES]
+DEFAULT = "E. coli K-12 MG1655"   # the table in use until another is chosen, so Recode and Compare work out of the box
 RARE = 0.1   # a codon used less than this fraction of the most used synonymous codon is "rare"
 
 
@@ -119,15 +124,31 @@ def user_tables():
     return out
 
 
+@functools.lru_cache(maxsize=1)
+def builtin_tables():
+    """name -> table: the tables shipped with openDNA (read-only; empty when the data file is missing)."""
+    try:
+        data = json.loads(Path(__file__).with_name("codon_tables.json").read_text(encoding="utf-8"))
+        return {d["name"]: _table(d["name"], d["per_thousand"], d["source"], d.get("note", "")) for d in data}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def is_builtin(name):
+    return name in builtin_tables()
+
+
 def all_tables():
-    """name -> table: the tables you made or imported."""
-    return user_tables()
+    """name -> table: the tables you made or imported, then the built-in ones."""
+    return {**user_tables(), **builtin_tables()}
 
 
 def save_user(table):
     """Save `table` under its name (a table of that name is replaced). Raises ValueError for an empty name or a file that cannot be written."""
     if not table.name.strip():
         raise ValueError("A codon table needs a name.")
+    if is_builtin(table.name):
+        raise ValueError(f"'{table.name}' is a built-in table and cannot be changed: give your copy another name.")
     tmp = _file(table.name).with_suffix(".tmp")
     try:
         tmp.write_text(json.dumps({"name": table.name, "source": table.source, "note": table.note,
@@ -139,6 +160,8 @@ def save_user(table):
 
 
 def delete_user(name):
+    if is_builtin(name):
+        raise ValueError(f"'{name}' is a built-in table and cannot be deleted.")
     _file(name).unlink(missing_ok=True)
     if active_name() == name:
         set_active("")
@@ -191,9 +214,9 @@ def adopt(entry):
 
 
 def active():
-    """The table in use: the one chosen in Settings, or the first one you have when it is gone; None when you have none."""
+    """The table in use: the one chosen in Settings, or the built-in DEFAULT when none is chosen or the chosen one is gone."""
     tables = all_tables()
-    return tables.get(active_name()) or next(iter(tables.values()), None)
+    return tables.get(active_name()) or tables.get(DEFAULT) or next(iter(tables.values()), None)
 
 
 # ---- scoring a coding sequence ---------------------------------------------------------------------------------------------

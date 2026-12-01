@@ -76,6 +76,7 @@ Checks local_align.clean_query on accepted formats and on errors with their mess
 | 7 | adjacent hits; 200 bp query gap; 50 bp template skip; template jumps back; strand change | 'contiguous'; 'insertion in the query: 200 bp unmatched'; 'deletion from the query: 50 bp...'; 'template jumps back'; 'inversion breakpoint' |
 | 8 | two reverse pieces running backwards; circle 4900..5000 then 50..150 | 'contiguous'; 'deletion from the query: 50 bp' |
 | 9 | summarize 1 hit; 3 hits with gap and inversion; [] | '1 piece: 1 forward'; '3 pieces: 2 forward, 1 inverted ... 200 bp unmatched (#1→#2)' with both junction labels; '' |
+| 10 | strand change on a circle: hit 0..100 -> 4900..5000 then an inverted hit 100..200 -> 50..150, circular and linear | circular: 'inversion breakpoint (strand changes): 50 bp of the template skipped'; linear: 4,750 bp |
 
 **Review notes:**
 
@@ -88,7 +89,7 @@ Checks local_align.clean_query on accepted formats and on errors with their mess
 
 ## `test_folder_search_finds_a_query_in_its_file_record_place_and_strand`
 
-**Result:** ✅ passed in 1.28 s · [line 421](../../tests/test_core_alignment.py#L421) · **Area:** Folder Search · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 1.29 s · [line 425](../../tests/test_core_alignment.py#L425) · **Area:** Folder Search · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, Folder Search could fail to find a sequence in the user's files, report the wrong file, record, position or strand, or crash on an unreadable file.
 

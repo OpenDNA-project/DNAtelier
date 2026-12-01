@@ -6,3 +6,4 @@ ViennaRNA   # optional at run time (hairpin folding of the Synthesis tab's Salis
 pyinstaller
 pytest-xdist   # run test files in parallel: scripts/test_changed.py
 pytest-timeout
+primer3-py   # compares the hairpin and dimer energies with Primer3 (the test skips without it)

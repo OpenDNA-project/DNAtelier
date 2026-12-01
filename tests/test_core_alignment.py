@@ -400,6 +400,10 @@ def test_local_align_query_cleaning_and_junction_texts():
     # strand change: the closest pair of ends, min(|1500-1100|, |1000-1600|, |1500-1000|, |1600-1100|) = 400
     assert junction_text(a, hit(100, 200, 1500, 1600, -1), n, False) == (
         "inversion breakpoint (strand changes): 400 bp of the template skipped")
+    # strand change across the origin of a circle: the ends 4950 apart on the line are 50 apart round it (the closest pair, 5000 - 4950)
+    inverted = hit(100, 200, 50, 150, -1)
+    assert junction_text(hit(0, 100, 4900, 5000), inverted, n, True) == "inversion breakpoint (strand changes): 50 bp of the template skipped"
+    assert junction_text(hit(0, 100, 4900, 5000), inverted, n, False) == "inversion breakpoint (strand changes): 4,750 bp of the template skipped"
     # 50 bp of query between the pieces where 100 bp of template are skipped
     assert junction_text(a, hit(150, 250, 1200, 1300), n, False) == (
         "unmatched query in place of template: 50 bp unmatched in the query; 100 bp of the template skipped")

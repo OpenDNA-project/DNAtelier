@@ -1,7 +1,8 @@
 """Does an imported track (GFF3 / GTF / BED / VCF) or BAM file belong to the open sequence? `mismatches` lists what does not fit:
 another sequence name, items past the end of the sequence, VCF REF bases that are not the bases here, a BAM reference of another
 length. The import still goes ahead (the user may know better, e.g. a renamed chromosome): this only warns."""
-from pathlib import Path
+from pathlib import Path
+from uikit import plural
 
 CHECKED = 5000   # items read for the checks (the first ones of the sequence): enough to tell, fast on any file
 
@@ -49,7 +50,7 @@ def mismatches(editor, track, seqid, length=None, path="", signal=None):
         past = [i for i in past if i[0] >= editor.length or i[1] > 2 * editor.length]
     if past:
         far = max(e for _, e, *_ in past)
-        out.append(f"{len(past):,}{'+' if more else ''} item(s) lie beyond the end of this sequence ({editor.length:,} bp; "
+        out.append(f"{plural(len(past), 'item')}{'+' if more else ''} beyond the end of this sequence ({editor.length:,} bp; "
                    f"the track reaches {far:,}).")
     items, _ = track.query(seqid, 0, editor.length, CHECKED)
     wrong, checked, example = 0, 0, None
@@ -65,6 +66,6 @@ def mismatches(editor, track, seqid, length=None, path="", signal=None):
             wrong += 1
             example = example or f"position {start + 1:,}: the file says {ref}, the sequence has {here_bases}"
     if wrong:
-        out.append(f"{wrong:,} of {checked:,} variant(s) checked have REF bases that are not the bases of this sequence "
+        out.append(f"{wrong:,} of {plural(checked, 'variant')} checked: REF bases that are not the bases of this sequence "
                    f"({example}): the variants were called against another version of it.")
     return out

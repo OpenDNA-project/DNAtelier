@@ -23,6 +23,7 @@ import button_style
 import codon_usage
 import genetic_code
 import theme
+import units
 from editor import gc_percent as gc, mono_font, reverse_complement
 from genetic_code import translate
 from enzymes import COMMON, site_spans
@@ -68,18 +69,7 @@ def feature_source(doc, f):
     return stretch_source(doc, first - 1, last, f.strand, f.label, plan.table, plan.frame)
 
 
-def circular_bases(doc, a, b):
-    """The bases a..b (0-based, end exclusive) of `doc`; on a circular sequence a or b may lie outside it (the bases wrap round the origin)."""
-    n = doc.length
-    if not doc.circular:
-        return doc.sequence(max(0, a), min(b, n))
-    out = ""
-    while a < b:
-        s = a % n
-        e = min(n, s + b - a)
-        out += doc.sequence(s, e)
-        a += e - s
-    return out
+circular_bases = units.bases
 
 
 def stretch_source(doc, start, end, strand, label, table, frame):
@@ -171,13 +161,9 @@ def recode_tries(s, usage, tries=1, seed=1, **rules):
 
 
 def write_recoded(doc, s, r):
-    """Write the recoded bases of `r` over the CDS `s` in `doc` (same length: nothing moves); in two pieces when it runs through the origin."""
-    bases, n = recoded_bases(s, r), doc.length
-    if s.end <= n:
-        doc.overwrite(s.start, bases)
-    else:
-        doc.overwrite(s.start, bases[:n - s.start])
-        doc.overwrite(0, bases[n - s.start:])
+    """Write the recoded bases of `r` over the CDS `s` in `doc` (same length: nothing moves); one undo step even when it runs through the origin."""
+    bases = recoded_bases(s, r)
+    (doc.overwrite if s.end <= doc.length else doc.overwrite_across_origin)(s.start, bases)
 
 
 def recoded_bases(s, r):

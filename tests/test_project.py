@@ -212,3 +212,13 @@ def _labels(source):
         elif name in LABEL_CALLS and args:
             found += texts(args[0]) or (texts(args[1]) if len(args) > 1 else [])   # addAction(icon, "Label")
     return found
+
+
+def test_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units():
+    """Where a feature is, on a line or across the origin of a circle, is read in ONE place (app/units.py: spans, extent, contains, read_dna).
+    A min / max over `f.spans` anywhere else is the hull that was linear for a feature through the origin (and made each tool handle that
+    case by itself), so it fails here: use units.extent."""
+    hull = re.compile(r"\b(?:min|max)\([^()]*\bfor\b[^()]*\bin [\w.]*\.spans\b")
+    found = [f"{path.name}:{n}: {line.strip()}" for path in sorted((ROOT / "app").glob("*.py")) if path.name != "units.py"
+             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if hull.search(line)]
+    assert not found, "\n".join(found)

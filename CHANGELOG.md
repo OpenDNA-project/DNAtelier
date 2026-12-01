@@ -6,6 +6,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Features**
+- Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS and Compare CDS work without importing a table.
+- Added: Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all rows if none are selected) as tab-separated text with the header row.
+- Removed: Sidewinder assembly (to be written again later).
 - Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
 
 **Bugfixes**
@@ -15,8 +18,27 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Quick Align no longer leaves out a piece of the query that shares a few bases with the piece next to it.
 - The command line translates a CDS as the sequence view does: a GTG or TTG start codon is Met, and /transl_except is followed.
 - Adding the sequences of a file that names one sequence three times no longer freezes the program.
+- Features, introns and ORFs that run through the origin of a circular sequence are now found, annotated, translated, selected and imported as one piece; importing names the multi-part features it leaves out.
+- Typing bases at the origin, inside a feature that runs through it, now grows the feature with no hole; a whole-sequence source feature keeps covering the sequence when bases are typed at either end.
+- Mutations: c.-N now wraps round a circle, an insertion at the origin of a CDS through it counts as coding, and a change in several CDSs gives one effect per CDS.
+- Recoding a CDS through the origin is now one Undo step.
+- Align: the gap at a strand change is measured the short way round a circle, and a paired Compare says it compared the two sequences as linear.
+- GFF3 export now writes a valid CDS phase (0, 1 or 2) for every part.
+- Locations like (10.20)..30 are drawn over their widest extent and written back unchanged; a feature that only points to another record is listed in a note when the file opens.
+- Hairpin and primer-dimer checks now count mismatches, loops, bulges and dangling ends (as Primer3 does), so primers that were shown as clean but fold or pair with themselves are flagged.
+- Pasting from the right-click menu or Edit > Paste into a sequence field, and into the New Sequence box, now cleans FASTA headers, spaces, numbers and line breaks like Ctrl+V does.
+- A plain click on the red origin bar now places the cursor; Ctrl+click or right-click toggles endless scrolling.
+- Messages no longer show "(s)": one item reads "1 item", several read "3 items".
+- Structure downloads refuse any address that is not https://.
+- A Golden Gate site too close to the end of a fragment now says its overhang runs off the fragment and how many bases to add, instead of "no site".
+- Overhang pairs one base apart are no longer flagged when both are in the published high-fidelity set.
+- Assembly "Save Primers to Database" can now be undone, and clicking the empty space around the fragment boxes no longer opens the "choose a source" menu.
 
 **UI/UX**
+- Right-click a CDS to Recode it or Compare it under another genetic code.
+- The pane view list says "Detect Common Features", like the menu and Settings; the full changelog window is titled "openDNA Changelog".
+- Menu items whose name does not say what they do now show a one-line tooltip.
+- The orange warning text in the primer tooltip and the KLD change list follows the light and dark themes.
 - Primer checks gained a Run line (too many identical bases in a row), and the ? limits for hairpins and dimers joined the ✗ ones in Settings; the Assembly oligo table and the KLD primers show a score (0 is perfect, higher is worse).
 - The Multiple alignment tab has a synteny plot above the alignment: each sequence's blocks in the colour of the stretch of the first sequence they match, and hovering a block draws lines that follow its stretch row by row from the first sequence down to it (they lean to a moved block and cross at an inverted one); a click on a block shows it in the alignment, and a legend under the alignment names the underline colours.
 

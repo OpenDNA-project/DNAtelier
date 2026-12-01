@@ -9,6 +9,7 @@
 //!   is its own reverse complement).
 
 use crate::search::pattern_mask;
+use crate::thal;
 
 /// Reaction conditions for Tm. Defaults are Primer3's.
 #[derive(Clone, Copy, Debug)]
@@ -53,7 +54,7 @@ fn end_term(b: u8) -> (f64, f64) {
 }
 
 /// Salt correction of ΔS for a duplex of `len` bases (Mg²⁺ converted to equivalent Na⁺).
-fn salt_ds(len: usize, c: &Conditions) -> f64 {
+pub(crate) fn salt_ds(len: usize, c: &Conditions) -> f64 {
     let na_eq = c.na_mm + 120.0 * (c.mg_mm - c.dntp_mm).max(0.0).sqrt();
     0.368 * (len - 1) as f64 * (na_eq / 1000.0).ln()
 }
@@ -409,28 +410,7 @@ fn seed_mismatches(
     Some(mm)
 }
 
-/// ΔG at 37 °C (kcal/mol) of a perfectly paired duplex formed by `s` and its complement:
-/// nearest-neighbour ΔH/ΔS with the same salt correction as `tm`. `init`: add the duplex
-/// initiation terms (two separate strands); hairpin stems use a loop term instead.
-fn stem_dg(s: &[u8], c: &Conditions, init: bool) -> f64 {
-    let (mut dh, mut ds) = (0.0, 0.0);
-    if init {
-        for end in [s[0], s[s.len() - 1]] {
-            let (h, e) = end_term(end);
-            dh += h;
-            ds += e;
-        }
-    }
-    for pair in s.windows(2) {
-        let (h, e) = nn(pair);
-        dh += h;
-        ds += e;
-    }
-    ds += salt_ds(s.len(), c);
-    dh - 310.15 * ds / 1000.0
-}
-
-fn pairs(a: u8, b: u8) -> bool {
+pub(crate) fn pairs(a: u8, b: u8) -> bool {
     matches!((a, b), (b'A', b'T') | (b'T', b'A') | (b'C', b'G') | (b'G', b'C'))
 }
 
@@ -441,80 +421,22 @@ pub fn clean(seq: &[u8]) -> Vec<u8> {
 
 /// Most stable primer-dimer between `a` and `b` (both 5'->3'; pass the same sequence twice
 /// for a self-dimer). Returns (ΔG of the most stable dimer, ΔG of the most stable dimer
-/// that pairs a 3' end), in kcal/mol; 0.0 when nothing pairs. 3'-end dimers matter most:
-/// the polymerase can extend them.
-///
-/// shortcut: only perfectly paired stretches of ≥ 2 bp are scored (no internal loops,
-/// mismatches or dangling ends), like quick primer checkers; replace with a full
-/// thermodynamic alignment (Primer3's thal) if borderline cases matter.
+/// that pairs a 3' end), in kcal/mol at 37 °C; 0.0 when nothing pairs stably. 3'-end dimers matter most:
+/// the polymerase can extend them. Scored by `thal::dimers`, Primer3's nearest-neighbour alignment (mismatches,
+/// loops, bulges, dangling ends), never above 0.
 pub fn dimer_dg(a: &[u8], b: &[u8], c: &Conditions) -> (f64, f64) {
-    let (a, b) = (clean(a), clean(b));
-    // Antiparallel: a (5'->3') against b read 3'->5'.
-    let br: Vec<u8> = b.iter().rev().copied().collect();
-    let (mut best, mut best_3p) = (0.0f64, 0.0f64);
-    // a[i] faces br[i - shift]; try every overlap.
-    for shift in -(br.len() as i64) + 1..a.len() as i64 {
-        let mut run_start: Option<usize> = None;
-        for i in 0..=a.len() {
-            let j = i as i64 - shift;
-            let ok = i < a.len() && j >= 0 && (j as usize) < br.len() && pairs(a[i], br[j as usize]);
-            match (ok, run_start) {
-                (true, None) => run_start = Some(i),
-                (false, Some(start)) => {
-                    run_start = None;
-                    if i - start >= 2 {
-                        let dg = stem_dg(&a[start..i], c, true);
-                        best = best.min(dg);
-                        // a's 3' end is a[len-1]; b's 3' end is br[0].
-                        let touches_3p = i == a.len() || start as i64 - shift == 0;
-                        if touches_3p {
-                            best_3p = best_3p.min(dg);
-                        }
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
-    (best, best_3p)
-}
-
-/// Hairpin loop initiation ΔG37 (kcal/mol), SantaLucia & Hicks 2004; longer loops grow
-/// logarithmically.
-fn loop_dg(n: usize) -> f64 {
-    const TABLE: [f64; 8] = [3.5, 3.5, 3.3, 4.0, 4.2, 4.3, 4.5, 4.6]; // loops of 3..=10
-    if n <= 10 { TABLE[n - 3] } else { 4.6 + 2.44 * R * 310.15 / 1000.0 * (n as f64 / 10.0).ln() }
+    let (any, end) = thal::dimers(a, b, c);
+    let end = end.map_or(0.0, |t| t.dg.min(0.0));
+    (any.map_or(0.0, |t| t.dg.min(0.0)).min(end), end)
 }
 
 /// Most stable hairpin: (ΔG, ΔG of the most stable hairpin whose stem includes the 3'-end
-/// base), kcal/mol; 0.0 when none is stable. Loops of ≥ 3 bases, stems of ≥ 2 bp.
-/// shortcut: perfectly paired stems only, as `dimer_dg`.
+/// base), kcal/mol at 37 °C; 0.0 when none is stable. Scored by `thal::hairpin`, Primer3's nearest-neighbour
+/// alignment (mismatches, loops, bulges, dangling ends). The first is never above the second: a hairpin that
+/// pairs the 3' end is also a hairpin.
 pub fn hairpin_dg(seq: &[u8], c: &Conditions) -> (f64, f64) {
-    let s = clean(seq);
-    let n = s.len();
-    let (mut best, mut best_3p) = (0.0f64, 0.0f64);
-    // Stem: s[i + t] pairs with s[j - t] for t = 0..k; the loop is s[i + k ..= j - k].
-    for i in 0..n {
-        for j in (i + 5)..n {
-            // Only maximal stems: skip if the pair just outside also pairs.
-            if !pairs(s[i], s[j]) || (i > 0 && j + 1 < n && pairs(s[i - 1], s[j + 1])) {
-                continue;
-            }
-            let mut k = 0;
-            while i + k < j - k && pairs(s[i + k], s[j - k]) && (j - k) - (i + k) - 1 >= 3 {
-                k += 1;
-            }
-            if k < 2 {
-                continue;
-            }
-            let dg = stem_dg(&s[i..i + k], c, false) + loop_dg((j - k + 1) - (i + k));
-            best = best.min(dg);
-            if j == n - 1 {
-                best_3p = best_3p.min(dg);
-            }
-        }
-    }
-    (best, best_3p)
+    let end = thal::hairpin_3p(seq, c).map_or(0.0, |t| t.dg.min(0.0));
+    (thal::hairpin(seq, c).map_or(0.0, |t| t.dg.min(0.0)).min(end), end)
 }
 
 pub fn revcomp(seq: &[u8]) -> Vec<u8> {
@@ -732,6 +654,71 @@ mod tests {
         near_end[25] = b'A'; // was C
         assert_eq!(binding_sites(template, &near_end, false, SEED, 1, EXACT_3P)[0].mismatches, 1);
         assert!(binding_sites(template, &near_end, false, SEED, 1, 5).is_empty());
+    }
+
+    #[test]
+    fn hairpin_and_dimer_energies_by_hand_from_the_primer3_tables() {
+        let c = Conditions::default();
+        // salt correction of the default conditions, cal/(K·mol) for each base pair after the first of a duplex
+        let salt = 0.368 * ((50.0 + 120.0 * 0.9f64.sqrt()) / 1000.0).ln();
+        let dg = |dh: f64, ds: f64| (dh - 310.15 * ds) / 1000.0;
+        // GCGCGC against itself, end to end: 5 stacks (3 x GC, 2 x CG: -9.8 and -10.6 kcal/mol, -24.4 and -27.2 cal/(K·mol), SantaLucia & Hicks 2004),
+        // duplex initiation 200 cal/mol and -5.6 cal/(K·mol), the symmetry term -1.4, no end terms (nothing hangs over, GC ends).
+        let dh = 200.0 + 3.0 * -9800.0 + 2.0 * -10600.0;
+        let ds = -5.6 + 3.0 * -24.4 + 2.0 * -27.2 - 1.4 + 5.0 * salt;
+        let (any, end) = dimer_dg(b"GCGCGC", b"GCGCGC", &c);
+        assert!((any - dg(dh, ds)).abs() < 1e-6 && any == end, "{any} {end} {}", dg(dh, ds));
+        // ... and its melting temperature uses the symmetric strand term R ln(C), not R ln(C/4)
+        let tm = thal::dimer(b"GCGCGC", b"GCGCGC", &c, thal::End::Any).unwrap().tm;
+        assert!((tm - (dh / (ds + R * (c.primer_nm * 1e-9).ln()) - 273.15)).abs() < 1e-6, "{tm}");
+        // GGGGAAAAACCCC: a stem of 4 pairs (3 x GG/CC: -8.0 kcal/mol, -19.9 cal/(K·mol)), a hairpin loop of 5 (0 cal/mol, -10.64 cal/(K·mol)) and
+        // the terminal mismatch G·A / C·A that closes it (-8.0 kcal/mol, -22.5 cal/(K·mol)); the stem starts at the 5' end and ends at the 3' end.
+        let (dh, ds) = (3.0 * -8000.0 - 8000.0, 3.0 * -19.9 - 10.64 - 22.5 + 3.0 * salt);
+        let h = thal::hairpin(b"GGGGAAAAACCCC", &c).unwrap();
+        assert!((h.dg - dg(dh, ds)).abs() < 1e-6 && (h.tm - (dh / ds - 273.15)).abs() < 1e-6, "{h:?}");
+        assert_eq!(hairpin_dg(b"GGGGAAAAACCCC", &c), (h.dg, h.dg));
+        // a base hanging over the 3' end: the hairpin is a little more stable (dangling end), but it no longer pairs the 3' end base
+        let (all, three) = hairpin_dg(b"GGGGAAAAACCCCT", &c);
+        assert!(all < h.dg && three == 0.0, "{all} {three}");
+        // nothing pairs, too short, empty, not a base: 0 (no structure), never an error
+        assert_eq!(dimer_dg(b"AAAA", b"AAAA", &c), (0.0, 0.0));
+        assert_eq!((hairpin_dg(b"ACGT", &c), hairpin_dg(b"", &c), dimer_dg(b"", b"ACGT", &c)), ((0.0, 0.0), (0.0, 0.0), (0.0, 0.0)));
+        assert!(hairpin_dg(b"ACGNNNACGTTTTGGGACGTNNNN", &c).0 < 0.0);
+    }
+
+    #[test]
+    fn thal_pinned_values_and_the_two_ends_of_the_contract() {
+        // Values of this port (regression), checked against Primer3 to within 0.5-1.5 kcal/mol in tests/test_primer_design.py (the differences are
+        // those between Primer3 2.6.1, which primer3-py ships, and its main branch, which this follows: see thal.rs).
+        let c = Conditions::default();
+        let near = |got: (f64, f64), want: (f64, f64)| (got.0 - want.0).abs() < 0.002 && (got.1 - want.1).abs() < 0.002;
+        // (oligo, hairpin, self-dimer), each (anywhere, with a 3' end)
+        let cases: [(&[u8], (f64, f64), (f64, f64)); 6] = [
+            (b"GCGCTCAAAAGCGAGC", (-2.985, -1.296), (-6.025, -3.536)),           // a hairpin with a mismatch in its stem
+            (b"GCGCGACAAAAGCGCGC", (-4.625, -4.625), (-10.105, -10.105)),         // a one-base bulge
+            (b"GCGCATTCAAAAGAGTGCGC", (-3.952, -3.952), (-9.760, -9.760)),         // a stem broken by mismatches
+            (b"ACACGTCAGCACGAAACTTGTT", (-0.892, -0.069), (-3.240, -1.429)),      // a clean primer
+            (b"AGCTGACTCGAGTCAGCT", (-5.242, -5.242), (-19.432, -19.432)),       // a 3' self-dimer (palindrome with a 3' end)
+            (b"GCCGGCGCCGGCGGCCGCGC", (-4.404, -2.748), (-18.525, -14.998)),      // GC rich
+        ];
+        for (s, hp, sd) in cases {
+            let name = String::from_utf8_lossy(s);
+            assert!(near(hairpin_dg(s, &c), hp), "{name}: hairpin {:?}", hairpin_dg(s, &c));
+            assert!(near(dimer_dg(s, s, &c), sd), "{name}: self-dimer {:?}", dimer_dg(s, s, &c));
+            // a stronger structure anywhere is never weaker than one that has to carry a 3' end
+            let (hp, hp3) = hairpin_dg(s, &c);
+            let (sd, sd3) = dimer_dg(s, s, &c);
+            assert!(hp <= hp3 && sd <= sd3 && hp3 <= 0.0 && sd3 <= 0.0, "{name}");
+        }
+        // two different oligos: the answer does not depend on their order, and a 3' end pairing carries more than the end of only one
+        let (a, b) = (b"AGCGGATAACAATTTCACACAGGA", b"GTAAAACGACGGCCAGT");
+        assert_eq!(dimer_dg(a, b, &c), dimer_dg(b, a, &c));
+        assert!(near(dimer_dg(a, b, &c), (-2.053, -1.173)));
+        // more salt stabilises every structure
+        let salty = Conditions { na_mm: 300.0, ..c };
+        assert!(dimer_dg(b"ACACGTCAGCACGAAACTTGTT", b"ACACGTCAGCACGAAACTTGTT", &salty).0 < -3.24);
+        // lower case and U read as in `tm`
+        assert_eq!(hairpin_dg(b"gcgctcaaaagcgagc", &c), hairpin_dg(b"GCGCTCAAAAGCGAGC", &c));
     }
 
     #[test]

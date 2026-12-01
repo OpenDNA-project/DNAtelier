@@ -1,6 +1,6 @@
 """Codon work: recoding a CDS for a codon usage table without ever changing the protein, reading a CDS under two genetic
-codes, and the usage tables themselves (CSV in and out, tables of your own, the adaptation index). openDNA ships no codon
-usage table (no licence allows it), so every table here is made up."""
+codes, and the usage tables themselves (the built-in tables counted from RefSeq, CSV in and out, tables of your own, the adaptation
+index). The tables a test makes up are made up."""
 import os
 import random
 import re
@@ -22,8 +22,9 @@ import checkup
 import codon_tools as ct
 import codon_usage as cu
 import genetic_code
+from sequence_view import cds_codons
 from assembly_panel import FragmentEditor
-from editor import reverse_complement
+from editor import Editor, reverse_complement
 from enzymes import COMMON, Enzyme, find_cuts
 from sample_files import PLASMID
 
@@ -167,6 +168,22 @@ def test_codon_choice_follows_the_table_and_the_edit_is_one_undo_step():
     assert [(g.kind, g.location, g.label) for g in ed.features] == features
     assert ed.undo() and ed.doc.sequence() == before
 
+    # --- a CDS through the origin of a circle is read and written whole, and Undo of the write is one step ---
+    gene = "ATGAAACCCGGGTAA"   # M K P G *; the ring holds it as gene[8:] + 6 other bases + gene[:8], so codon 3 (CCC) straddles the origin
+    ring = Editor(Document.new_sequence("ring", gene[8:] + "TTTTTT" + gene[:8], True), "ring.gb")
+    ring.add_features([("CDS", "join(14..21,1..7)", [("label", "oc")])])
+    f = ring.features[0]
+    assert "".join(aa for _, aa, _, _ in cds_codons(ring.doc, f)) == "MKPG*"
+    assert [(c[0], c[2], c[3]) for c in cds_codons(ring.doc, f)][2] == (20, 19, 22), "the codon over the origin ends past the length"
+    src = ct.cds_source(ring)
+    assert (src.seq, src.start, src.end) == (gene, 13, 28)
+    ring_before, steps = ring.doc.sequence(), len(ring.doc.history()[0])
+    assert ring.overwrite_bases(src.start, "ATGAAGCCAGGCTGA")
+    new = "ATGAAGCCAGGCTGA"
+    assert ring.doc.sequence() == new[8:] + "TTTTTT" + new[:8]
+    assert ring.features[0].location == "join(14..21,1..7)" and len(ring.doc.history()[0]) == steps + 1
+    assert ring.undo() and ring.doc.sequence() == ring_before and len(ring.doc.history()[0]) == steps
+
     # --- a locked DNA refuses it ---
     ed.dna_locked = True
     assert not ed.overwrite_bases(ed.start, ed.doc.sequence(ed.start, ed.end))
@@ -199,14 +216,24 @@ def test_comparing_a_cds_under_two_genetic_codes():
 
 
 def test_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tmp_path, monkeypatch):
-    """No table ships with the app; a table (with the genetic code beside it) survives a CSV round trip and bad files are
+    """The built-in tables are complete, read-only and the default; a table (with the genetic code beside it) survives a CSV round trip and bad files are
     refused; tables of yours live in the data folder and one that cannot be written is reported, not lost; the adaptation
     index and the rare codons follow the table, and so do the checkup's notes; a recoded code reads its removed codons
     as X."""
     import fileio
-    # --- nothing ships, and nothing breaks without a table ---
-    assert cu.all_tables() == {} and cu.active() is None
-    assert checkup.codon_notes("ATG" + "CTA" * 20 + "TAA") == []   # no table: no note, no error
+    # --- the built-in tables: 64 codons adding up to 1000, E. coli as counted, read-only, and the table in use by default ---
+    assert len(cu.builtin_tables()) >= 10 and cu.DEFAULT in cu.builtin_tables() and cu.user_tables() == {}
+    for b in cu.builtin_tables().values():
+        assert len(b.per_thousand) == 64 and sum(b.per_thousand.values()) == pytest.approx(1000, abs=0.5) and "NCBI RefSeq GCF_" in b.source
+    ecoli = cu.builtin_tables()[cu.DEFAULT]   # counted over 4297 CDS, 1,331,587 codons of NC_000913.3 (genetic code 11)
+    assert [ecoli.per_thousand[c] for c in ("ATG", "GCG", "CTG", "AGG")] == pytest.approx([27.91, 34.00, 53.29, 1.08], abs=0.01)
+    assert cu.active_name() == "" and cu.active().name == cu.DEFAULT   # a fresh data folder: Recode and Compare have a table
+    with pytest.raises(ValueError, match="built-in"):
+        cu.save_user(cu.duplicate(ecoli, cu.DEFAULT))
+    with pytest.raises(ValueError, match="built-in"):
+        cu.delete_user(cu.DEFAULT)
+    assert cu.DEFAULT in cu.all_tables() and cu.user_tables() == {}
+    assert checkup.codon_notes("ATG" + "CTG" * 20 + "TAA") == []   # all best codons of the default table: nothing to say
 
     # --- CSV in and out, and the files that are refused ---
     t = flat(AAA=40.0)
@@ -253,7 +280,7 @@ def test_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tmp_path
     mine = cu.duplicate(flat("Original"), "Recoded host")
     cu.save_user(mine)
     assert (cu.folder() / "Recoded_host.json").is_file() and cu.folder().parent == Path(os.environ["OPENDNA_DATA_DIR"])
-    assert list(cu.all_tables()) == ["Recoded host"] and cu.all_tables()["Recoded host"].note == "Copy of Original."
+    assert list(cu.user_tables()) == ["Recoded host"] and cu.all_tables()["Recoded host"].note == "Copy of Original."
     with pytest.raises(ValueError, match="needs a name"):
         cu.save_user(cu.duplicate(mine, "  "))
     (cu.folder() / "broken.json").write_text("{not json", encoding="utf-8")
@@ -261,7 +288,7 @@ def test_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tmp_path
     cu.set_active("Recoded host")
     assert cu.active().name == "Recoded host"
     cu.delete_user("Recoded host")
-    assert cu.all_tables() == {} and cu.active_name() == "" and cu.active() is None   # the table in use went
+    assert cu.user_tables() == {} and cu.active_name() == "" and cu.active().name == cu.DEFAULT   # the table in use went
 
     # --- a table that cannot be written is reported, not lost ---
     def locked(tmp, target, *a, **k):
@@ -269,7 +296,7 @@ def test_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tmp_path
     monkeypatch.setattr(fileio, "replace", locked)
     with pytest.raises(ValueError, match="could not be saved.*being used by another process"):
         cu.save_user(flat("Mine"))
-    assert cu.all_tables() == {}
+    assert cu.user_tables() == {}
     aas, starts = genetic_code.recoded(11, ["AGA"])
     with pytest.raises(ValueError, match="could not be saved"):
         genetic_code.save_code("A code of mine", aas, starts)

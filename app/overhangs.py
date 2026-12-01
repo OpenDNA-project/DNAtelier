@@ -37,9 +37,10 @@ def mismatches(a, b):
 
 def pair_risk(a, b):
     """How likely overhangs a and b are to be joined to each other by mistake: 'bad' (equal or
-    reverse complements: certain), 'warn' (one base apart) or None. Compared as written and as
-    reverse complement (b could also pair with a's complement). Two overhangs from VALIDATED are
-    exempt from the one-base rule: the paper built one assembly from all 25 of them."""
+    reverse complements: certain), 'warn' (one base apart: allowed when both are in the published
+    set) or None. Compared as written and as reverse complement (b could also pair with a's
+    complement). The published fidelity data beats the rule of thumb: two overhangs from VALIDATED
+    pass even when one base apart, since the paper built one assembly from all 25 of them."""
     risk = None
     for other in (b, rc(b)):
         m, _ = mismatches(a, other)
@@ -68,8 +69,8 @@ def assess(overhangs):
                 (bad if risk == "bad" else warn).append(f"{b}/{a}")
     out.append(("Overhangs orthogonal", "bad" if bad else "warn" if warn else "ok",
                 ("equal or reverse complements: " + ", ".join(bad) + "; " if bad else "")
-                + ("one base apart, so a mismatched pair (often G:T) can ligate: " + ", ".join(warn) if warn else "")
-                or "no two overhangs are equal, complementary or one base apart"))
+                + ("one base apart (allowed only when both are in the published set), so a mismatched pair (often G:T) can ligate: " + ", ".join(warn) if warn else "")
+                or "no two overhangs are equal or complementary, or one base apart unless both are published"))
     weak = [o for o in overhangs if is_weak(o)]
     out.append(("Overhang GC mix", "warn" if weak else "ok",
                 "all G/C or all A/T (weak or sticky): " + ", ".join(weak) if weak else "mixed"))
@@ -94,8 +95,8 @@ def junction_checks(overhang, others):
     near = [q for q in others if q != overhang and rc(q) != overhang and pair_risk(overhang, q) == "warn"]
     out.append(("orthogonal", "bad" if certain else "warn" if near else "ok",
                 f"reverse complement of {', '.join(certain)}: they will ligate" if certain else
-                f"one base from {', '.join(near)}: a mismatched pair (often G:T) can ligate" if near else
-                "no other overhang is equal, complementary or one base apart"))
+                f"one base from {', '.join(near)} (allowed only when both are published): a mismatched pair (often G:T) can ligate" if near else
+                "no other overhang is equal or complementary, or one base apart unless both are published"))
     weak = is_weak(overhang)
     out.append(("GC mix", "warn" if weak else "ok", "all G/C or all A/T (weak or sticky)" if weak else "mixed"))
     if len(overhang) == 4:
@@ -126,4 +127,5 @@ def preference(overhang, chosen):
 if __name__ == "__main__":
     assert not [c for c in assess(VALIDATED) if c[1] in ("bad", "warn")], assess(VALIDATED)
     assert [c for c in assess(POOR_EXAMPLE) if c[1] == "warn"], assess(POOR_EXAMPLE)
+    assert pair_risk("ACCA", "ACCT") == "warn", "the one-base rule still flags a pair that is not published"
     print("ok")

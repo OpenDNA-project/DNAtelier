@@ -133,8 +133,11 @@ def _junction(prev, cur, n, circular):
     qgap = cur.qstart - prev.qend
     if prev.strand != cur.strand:
         label = "inversion breakpoint (strand changes)"
-        # The template pieces meet at their near ends: whichever pair is closest.
-        tgap = min(abs(cur.start - prev.end), abs(prev.start - cur.end), abs(cur.start - prev.start), abs(cur.end - prev.end))
+        # The template pieces meet at their near ends: whichever pair is closest (the short way round, on a circle).
+        def apart(x, y):
+            d = abs(x - y)
+            return min(d % n, n - d % n) if circular and n else d
+        tgap = min(apart(cur.start, prev.end), apart(prev.start, cur.end), apart(cur.start, prev.start), apart(cur.end, prev.end))
         return qgap, tgap, label
     tgap = cur.start - prev.end if prev.strand > 0 else prev.start - cur.end
     if circular and n:
@@ -381,7 +384,7 @@ class LocalAlignDialog(ToolDialog):
         self.tabs.setCurrentWidget(self.canvas)
         blocks = "; ".join(msa.describe(b) for b in alignment.blocks[1] if b.kind != "in place")
         button_style.set_status(self.status, f"A {len(a):,} bp, B {len(b):,} bp: {alignment.identity(1):.1f} % identity over {alignment.width:,} columns"
-                                + "".join(f". {t}" for t in [blocks, *alignment.notes] if t))
+                                + "".join(f". {t}" for t in [blocks, *alignment.notes, "Compared as linear sequences."] if t))
 
     def run(self):
         if self.paired.isChecked():

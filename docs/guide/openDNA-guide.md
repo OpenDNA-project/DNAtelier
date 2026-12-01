@@ -137,7 +137,6 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Assembly:
         - Gibson / HiFi
         - Golden Gate
-        - Sidewinder
         - Restriction / ligation
         - KLD
     - Recombineering
@@ -1197,13 +1196,13 @@ A progress window (**Background Genome**, with Cancel) shows while it runs. If i
 
 # Chapter 7: Assembly, restriction sites and digests
 
-> **Reading this as an agent?** Only some of this chapter is on the command line: `oDNA-cli gibson check|run` (Gibson), `kld check|run` (HGVS mutations), `recombineering check|run`, `sites` (restriction sites and digests) and `synthesis`. Golden Gate, Sidewinder and Restriction / ligation exist only in the window. [Section 9](#c7-s9) lists the commands; recipes: `skills show gibson`, `kld`, `recombineering`, `sites`.
+> **Reading this as an agent?** Only some of this chapter is on the command line: `oDNA-cli gibson check|run` (Gibson), `kld check|run` (HGVS mutations), `recombineering check|run`, `sites` (restriction sites and digests) and `synthesis`. Golden Gate and Restriction / ligation exist only in the window. [Section 9](#c7-s9) lists the commands; recipes: `skills show gibson`, `kld`, `recombineering`, `sites`.
 
 <a id="c7-s1"></a>
 
 ## 1. What is here
 
-- **Assembly**: join pieces of DNA into one new sequence, and design the primers or oligos that make the joins work. Methods: **Gibson / HiFi**, **Golden Gate**, **Sidewinder**, **Restriction / ligation**, **KLD**, and (a tab of its own) **Recombineering**.
+- **Assembly**: join pieces of DNA into one new sequence, and design the primers or oligos that make the joins work. Methods: **Gibson / HiFi**, **Golden Gate**, **Restriction / ligation**, **KLD**, and (a tab of its own) **Recombineering**.
 - **Restriction sites and digests**: where enzymes cut, and a virtual gel of the pieces.
 - **Test Synthesis**: will a company be able to make this fragment?
 
@@ -1218,7 +1217,7 @@ Assembly never changes the files you build from. The product opens in a **new un
 ![The Assembly tab with a Gibson design of 2 fragments, with 5 numbered areas](images/assembly_annotated.png)
 
 - **1 · The top strip.**
-    - **Method**: *Gibson / HiFi*, *Golden Gate*, *Sidewinder*, *Restriction / ligation*, *KLD*. A **WIP** badge marks methods still being finished: Golden Gate, Sidewinder and Recombineering.
+    - **Method**: *Gibson / HiFi*, *Golden Gate*, *Restriction / ligation*, *KLD*. A **WIP** badge marks methods still being finished: Golden Gate and Recombineering.
     - **Fragments**: how many pieces (1 to 12; starts at 3). Reducing it asks before dropping a piece that already has a source.
     - Settings of the method ([section 3](#c7-s3)): **Overlap**, **Overlap Tm ≥**, **Annealing Tm**, **Enzyme**.
     - **Circular product (plasmid)**: on by default.
@@ -1266,12 +1265,6 @@ The panel checks the fragments **as they are**. **Design primers** then adds wha
 - Each fragment is cut at its sites; a junction fits when the right overhang of one equals the left overhang of the next. A **destination vector** is cut at exactly two sites facing away from each other.
 - **Design primers** adds a tail to each primer: a `ttt` pad, the enzyme site, a spacer and the overhang. Overhangs are chosen from a validated set of 25 four-base overhangs (Potapov 2018), avoiding palindromes, weak GC / AT, and overhangs equal or one base apart.
 - Checks: **enzyme sites in a fragment** (red: *domesticate*, mutate them), sites left in the product, and per junction **unique**, **not palindromic**, **orthogonal**, **GC mix**, **validated**.
-
-### Sidewinder (WIP)
-
-- Always a **linear** product, from **at least two** fragments. Per fragment two oligos (`<name>-coding`, `<name>-barcode`) built from 10-base toeholds taken from the product itself and 18-base random barcodes, plus a primer pair for the whole product.
-- **Design primers** is disabled: *Sidewinder oligos are designed for you*, and listed under the sequence. Oligos are at most 165 bases.
-- The layout is a simplified one: check it against the paper before ordering (Help > Citations).
 
 ### Restriction / ligation
 
@@ -1367,7 +1360,7 @@ Right-click selected bases > **Test Synthesis…**, or **Synthesis** in a pane's
 
 ## 7. Good to know
 
-- **Circular**: Gibson, Golden Gate and Restriction / ligation work linear or circular; Sidewinder is always linear; Recombineering and KLD need a circular sequence.
+- **Circular**: Gibson, Golden Gate and Restriction / ligation work linear or circular; Recombineering and KLD need a circular sequence.
 - Assembly works on **copies**: it never changes a source file, and there is no undo for it (nothing was changed). KLD is different: it works on the open file's real edits.
 - **Design primers** replaces primers you chose before. A vector is cut, not amplified.
 - The product preview only appears when every junction fits.

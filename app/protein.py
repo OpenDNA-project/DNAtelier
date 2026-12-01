@@ -28,6 +28,7 @@ from file_tabs import page_of
 import genetic_code
 import structure
 import tool_settings
+import units
 from sequence_view import cds_codons, codons
 from structure_dialog import StructureDialog
 from protein_tracks import TrackLegend, TrackText
@@ -215,11 +216,16 @@ class ProteinView(QWidget):
         ed = self.editor
         plan = genetic_code.cds_plan(ed.doc, f)     # /transl_table, /codon_start and /transl_except of this CDS
         cods = cds_codons(ed.doc, f)
-        extent = (min(s for s, _ in f.spans), max(e for _, e in f.spans))
-        return dict(kind="CDS", feature=f.index, name=f.label or "CDS", accession=structure.accession_of(f.qualifiers),
+        extent = units.extent(f, ed.length, ed.circular)   # (end past the length for a CDS through the origin)
+        return dict(kind="CDS", feature=f.index, strand=f.strand, name=f.label or "CDS", accession=structure.accession_of(f.qualifiers),
                     links=structure.pdb_links(f.qualifiers), cods=cods, extent=extent, version=ed.version,
                     title=f"<b>{escape(f.label or 'CDS')}</b> · CDS {extent[0] + 1:,}–{extent[1]:,}, {'reverse' if f.strand < 0 else 'forward'} strand"
                           + genetic_code.table_note(plan.table) + (" · translation not reproducible" if plan.why else ""))
+
+    def _within(self, extent, start, end):
+        """The selection [start, end) lies in `extent` (read modulo the length on a circle: a selection after the origin is in the tail of a CDS through it)."""
+        n = self.editor.length
+        return any(extent[0] <= start + k and end + k <= extent[1] for k in ((0, n) if self.editor.circular and n else (0,)))
 
     def _selection_source(self):
         ed = self.editor
@@ -228,8 +234,8 @@ class ProteinView(QWidget):
         k = self.frame.currentIndex()
         strand = 1 if k < 3 else -1
         table = genetic_code.table_id()
-        cods = codons(ed.doc, ed.selected_spans(), strand, k % 3, table)
-        return dict(kind="selection", feature=None, name=f"translation {ed.start + 1}", accession="", links=[], cods=cods, extent=(ed.start, ed.end), version=ed.version,
+        cods = codons(ed.doc, [(ed.start, ed.end)], strand, k % 3, table)   # (end past the length: through the origin)
+        return dict(kind="selection", feature=None, strand=strand, name=f"translation {ed.start + 1}", accession="", links=[], cods=cods, extent=(ed.start, ed.end), version=ed.version,
                     title=f"Translation of {ed.start + 1:,}–{ed.end - (ed.length if ed.wraps else 0):,} in frame {FRAMES[k]}" + genetic_code.table_note(table))
 
     def refresh(self, force=False):
@@ -237,7 +243,7 @@ class ProteinView(QWidget):
         ed, src = self.editor, self.src
         f = ed.by_index.get(ed.current_feature) if ed.current_feature is not None else None
         pinned = (not force and src and src["kind"] == "CDS" and src["version"] == ed.version and
-                  src["extent"][0] <= ed.start and ed.end <= src["extent"][1] and not (f and f.kind == "CDS" and f.index != src["feature"]))
+                  self._within(src["extent"], ed.start, ed.end) and not (f and f.kind == "CDS" and f.index != src["feature"]))
         if pinned:
             self._highlight()
             return
@@ -408,8 +414,8 @@ class ProteinView(QWidget):
         for f in ed.features:
             if f.index == src["feature"] or f.kind in HIDDEN_KINDS or f.kind in ("CDS", "gene"):
                 continue
-            lo, hi = min(s for s, _ in f.spans), max(e for _, e in f.spans)
-            covered = [i for i, c in enumerate(cods) if c[2] < hi and c[3] > lo]
+            lo, hi = units.extent(f, ed.length, ed.circular)
+            covered = [i for i, c in enumerate(cods) if units.overlaps(c[2], c[3], lo, hi, ed.length, ed.circular)]
             if covered:
                 item = QListWidgetItem(f"{f.label or f.kind} ({f.kind}) · aa {covered[0] + 1:,}–{covered[-1] + 1:,}")
                 item.setData(Qt.UserRole, f.index)
@@ -419,7 +425,7 @@ class ProteinView(QWidget):
     def _highlight(self):
         """Mark the residues of the selection in the sequence: on the Selection track (the letters stay plain) and on the 3D view."""
         ed, src = self.editor, self.src
-        hit = [i for i, c in enumerate(src["cods"]) if c[2] < ed.end and c[3] > ed.start] if src and ed.end > ed.start else []
+        hit = [i for i, c in enumerate(src["cods"]) if units.overlaps(c[2], c[3], ed.start, ed.end, ed.length, ed.circular)] if src and ed.end > ed.start else []
         if set(hit) != self.text.marked:
             self.text.marked = set(hit)
             self.text.viewport().update()
@@ -444,7 +450,9 @@ class ProteinView(QWidget):
         if part:
             self.own = True
             try:
-                self.editor.select(min(c[2] for c in part), max(c[3] for c in part))
+                first, last = (part[0], part[-1]) if self.src["strand"] > 0 else (part[-1], part[0])   # (cods run in reading order)
+                end = last[3] if last[3] > first[2] else last[3] + self.editor.length   # the last codon after the origin of a circle
+                self.editor.select(first[2], end)
                 self.editor.reveal.emit(part[0][2])
             finally:
                 self.own = False

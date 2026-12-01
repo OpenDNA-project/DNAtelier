@@ -22,7 +22,6 @@ SHOW_TAGS = True
 # key: (what it is, said in the tag's tooltip; still a work in progress?)
 FEATURES = {
     "golden_gate": ("Golden Gate assembly", True),
-    "sidewinder": ("Sidewinder assembly", True),
     "recombineering": ("Recombineering (λ Red, dsDNA cassette)", True),
     "protein": ("The protein interface (the Protein view and 3D structures)", True),
     "mapping": ("The Terminal and its pipelines (mapping, assembly, multiple alignment; through WSL on Windows, bash on Linux and macOS)", True),

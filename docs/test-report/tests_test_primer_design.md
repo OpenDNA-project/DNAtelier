@@ -4,11 +4,11 @@
 
 ## `test_primer_check_levels_follow_their_limits`
 
-**Result:** ✅ passed in 0.00 s · [line 76](../../tests/test_primer_design.py#L76) · **Area:** Primer quality checks · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.02 s · [line 76](../../tests/test_primer_design.py#L76) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the green/orange/red verdicts on a primer could fire at the wrong value or ignore the user's own limits, so primers that will not work would look fine (or vice versa) before they are ordered.
 
-Checks that the documented default limits (the Run limit and the ? limits of hairpins and dimers among them) are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none.
+Checks that the documented default limits (the Run limit and the ? limits of hairpins and dimers among them) are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none. Last, compares the hairpin and dimer free energies of the Rust core with primer3-py's thal on a fixed list, with a tolerance per case.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -18,17 +18,21 @@ Checks that the documented default limits (the Run limit and the ? limits of hai
 | 4 | tm_low 55 and tm_margin 2, Tm 53.0 then 52.9 | warn then bad - moving the limit moves the verdict |
 | 5 | 20 nt primers with 4,5,6,7,8,12,13,14,15,20 G's | bad, bad, warn, warn, ok, ok, warn, warn, bad, bad; with gc_low 45 / gc_margin 5 the 8/9/10 cases give warn, ok, ok; lower-case bases count the same |
 | 6 | primers ending ATATA / ATATG / AGCTA / AGCTG / CGCTG / GCGCG | 0 GC in the last 5 -> warn; 1-3 -> ok; 4-5 -> warn; with clamp_max 4 the 4-GC end becomes ok |
-| 7 | a clean primer, a GGATCC...GGATCC loop, a GC-clamped hairpin, and dimer-prone primers | ok/ok; hairpin warn then bad; self-dimer warn then bad |
+| 7 | a clean primer, a GGATCC...GGATCC loop, a GC-clamped hairpin, the loop primer as self-dimer and ACGCGTACGCGTACGCGT | ok/ok; hairpin warn then bad; self-dimer warn (3' end dG -7.2) then bad (-23.6) |
 | 8 | hairpin_bad set 0.01 either side of the primer's own hairpin dG (and the same for dimer3_bad / dimer_bad) | verdict flips warn <-> bad exactly at the crossing; setting only the 'anywhere' limit still gives bad |
 | 9 | a 4-base primer / worst() over mixed levels / checks_html | [('Primer','info','Type at least 8 bases.')]; worst gives warn, bad, info and info for an empty list; the HTML carries the ok and bad marks and the value text |
+| 10 | 16 oligos (perfect, mismatched, bulged and internal-loop hairpins, 3' self-dimers, M13 forward, GC rich, AT rich, T10A10) and 4 pairs, Na 50 mM, Mg 1.5 mM, dNTP 0.6 mM, primer 50 nM | core hairpin and self-dimer dG within a per-case tolerance of primer3.calc_hairpin / calc_homodimer (0.1 to 1.6 kcal/mol); core dimer of each pair within 0.1 to 1.1 of calc_heterodimer, with dG(any) <= dG(3' end) <= 0 |
 
 **Review notes:**
 
 - Tm is stubbed to a fixed value, so the actual melting-temperature calculation is not exercised here.
+- The last section is skipped when primer3-py is not installed (importorskip; a test-only dependency): the sections above still run.
+- primer3-py ships thal of Primer3 release 2.6.1; the Rust port follows Primer3's development branch, which changed thal (mismatched internal loops, one end term per helix end, tetraloop entropies, salt correction inside the alignment, duplex initiation -5.6 cal/(K mol)). So the two differ by design, and the tolerances are the largest deviation measured plus a margin, not a claim of equality.
+- A tolerance of 1.6 kcal/mol on some self-dimers would let a moderate error in those structures pass; the pinned values in the Rust tests cover them.
 
 ## `test_where_a_primer_comes_from_decides_how_it_is_kept`
 
-**Result:** ✅ passed in 0.04 s · [line 160](../../tests/test_primer_design.py#L160) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.04 s · [line 202](../../tests/test_primer_design.py#L202) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a primer from the shared database could be confused with one stored in the file, be drawn in the wrong colour or hidden by the wrong filter, or an imported primer could fail to be saved or to undo cleanly.
 
@@ -48,7 +52,7 @@ Checks the flags, colour and display-filter behaviour of the four primer origins
 
 ## `test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle`
 
-**Result:** ✅ passed in 0.07 s · [line 220](../../tests/test_primer_design.py#L220) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.29 s · [line 262](../../tests/test_primer_design.py#L262) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, designing primers for a target at or across a plasmid's origin could return nothing, or primers whose bases are not actually on the template or whose product does not contain the target.
 
@@ -68,7 +72,7 @@ Checks that on a circular 3000 bp sequence the designer returns pairs for a targ
 
 ## `test_the_files_written_for_ordering`
 
-**Result:** ✅ passed in 0.03 s · [line 245](../../tests/test_primer_design.py#L245) · **Area:** Oligo order files · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 287](../../tests/test_primer_design.py#L287) · **Area:** Oligo order files · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the plate file sent to a synthesis company could put oligos in the wrong wells, overflow past well 96, drop the scale or purification, or corrupt names and sequences - a real-money error.
 
@@ -86,7 +90,7 @@ Checks that the IDT plate export fills wells down the columns, starts a new plat
 
 ## `test_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it`
 
-**Result:** ✅ passed in 0.12 s · [line 284](../../tests/test_primer_design.py#L284) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.26 s · [line 326](../../tests/test_primer_design.py#L326) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the three places that judge a primer (the Primers panel, the PCR designer, the Assembly and KLD oligos) could drift apart again, so a pair could rank first and still be marked ✗; and the designer could go back to scoring only the 25 candidates that looked best before specificity was checked, quietly offering a primer that primes twice when a clean one existed.
 

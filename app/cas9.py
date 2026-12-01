@@ -105,7 +105,7 @@ def candidates(seq, circular, nuclease, offset=0, wrap=False):
 def ambiguity_note(seq):
     """"" or the words saying the sequence holds bases that are not A, C, G or T: no guide is listed over them (a site needs real bases)."""
     k = len(seq) - sum(map(seq.count, "ACGTacgt"))
-    return f"{k:,} base(s) are N or an ambiguity code: no guide is listed over them." if k else ""
+    return f"{plural(k, 'base')} {'is' if k == 1 else 'are'} N or an ambiguity code: no guide is listed over them." if k else ""
 
 
 def stretch(doc, selection=None):
@@ -567,6 +567,7 @@ class Cas9Dialog(ToolDialog):
         menu = QMenu(self.table)
         menu.addAction("Add as Feature" if len(chosen) == 1 else f"Add Selected as Features ({len(chosen)})",
                        lambda chosen=chosen: self.add(chosen))
+        self.table.copy_action(menu)
         self.table.value_filter.cell_actions(menu, pos)   # show only / hide the value of the cell, as in the other tables
         return menu
 

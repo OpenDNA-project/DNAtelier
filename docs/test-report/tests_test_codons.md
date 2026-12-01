@@ -4,7 +4,7 @@
 
 ## `test_recoding_preserves_the_protein_and_obeys_the_constraints`
 
-**Result:** ✅ passed in 0.12 s · [line 79](../../tests/test_codons.py#L79) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.11 s · [line 80](../../tests/test_codons.py#L80) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, recoding a CDS could silently change the protein the user is cloning, or leave a forbidden restriction site, a bad GC window or a hidden RBS in the synthesised gene.
 
@@ -18,11 +18,11 @@ Checks the invariant that a recoded CDS translates to the same protein on either
 
 ## `test_codon_choice_follows_the_table_and_the_edit_is_one_undo_step`
 
-**Result:** ✅ passed in 0.06 s · [line 113](../../tests/test_codons.py#L113) · **Area:** Codon recoding · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.07 s · [line 114](../../tests/test_codons.py#L114) · **Area:** Codon recoding · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, recoding could ignore the chosen usage table (defeating its purpose), be irreproducible between runs, or leave the document in a state undo cannot restore.
 
-Checks that 'highest frequency' always picks the most used codon, that 'frequency-matched' reproduces the table's shares statistically, that a zero-frequency codon is avoided unless it is the only option, that a seed makes the result reproducible, that a non-codon selection is refused, and that applying a recoding is a single undo step which a locked sequence refuses.
+Checks that 'highest frequency' always picks the most used codon, that 'frequency-matched' reproduces the table's shares statistically, that a zero-frequency codon is avoided unless it is the only option, that a seed makes the result reproducible, that a non-codon selection is refused, and that applying a recoding is a single undo step which a locked sequence refuses. A CDS through the origin of a circle is read and rewritten whole, the write being one undo step.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -32,7 +32,8 @@ Checks that 'highest frequency' always picks the most used codon, that 'frequenc
 | 4 | the same CDS recoded with seed 3 twice, then seed 4 | identical with the same seed, different with another; ValueError 'whole number of codons' for 'ATGAA' |
 | 5 | selections of 10 bases, a caret, and 30 bases | 'whole number of codons' message; 'Select a CDS' message; a 30 bp selection read as strand +1 starting at 0 with those bases |
 | 6 | applying a recoding to a minus-strand CDS via overwrite_bases, then undo | sequence changes but keeps its length, the CDS reads the recoded bases, all feature kinds/locations/labels unchanged, one undo restores the original bases |
-| 7 | the same edit with dna_locked = True | overwrite_bases returns False and the sequence is unchanged |
+| 7 | ring = gene[8:] + TTTTTT + gene[:8] (gene ATGAAACCCGGGTAA), CDS join(14..21,1..7); cds_codons, cds_source, overwrite_bases of ATGAAGCCAGGCTGA, undo | protein MKPG*; codon 3 reads (20,19,22), its end past the length; source (gene, 13, 28); sequence new[8:] + TTTTTT + new[:8], location unchanged, one history step; undo restores the ring and the step count |
+| 8 | the same edit with dna_locked = True | overwrite_bases returns False and the sequence is unchanged |
 
 **Review notes:**
 
@@ -40,7 +41,7 @@ Checks that 'highest frequency' always picks the most used codon, that 'frequenc
 
 ## `test_comparing_a_cds_under_two_genetic_codes`
 
-**Result:** ✅ passed in 0.00 s · [line 176](../../tests/test_codons.py#L176) · **Area:** Genetic code comparison · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.00 s · [line 193](../../tests/test_codons.py#L193) · **Area:** Genetic code comparison · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the comparison that tells a user a gene will be truncated in another host (TGA read as stop instead of Trp) could point at the wrong codon or miscount the final stop.
 
@@ -60,15 +61,15 @@ Checks that comparing a CDS under two genetic codes reports the gained and lost 
 
 ## `test_usage_tables_their_files_and_what_they_say_about_a_gene`
 
-**Result:** ✅ passed in 0.17 s · [line 201](../../tests/test_codons.py#L201) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.15 s · [line 218](../../tests/test_codons.py#L218) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.
 
-Checks that no table ships and nothing breaks without one; CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes.
+Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes.
 
 | # | Input | Expected output |
 |---|---|---|
-| 1 | fresh data folder | all_tables() == {}, active() is None, checkup.codon_notes(...) == [] with no error |
+| 1 | fresh data folder: builtin_tables(), DEFAULT, user_tables(), active_name(), active() | at least 10 built-in tables (13 shipped) including DEFAULT; each with 64 codons summing to 1000 (+-0.5) and a source 'NCBI RefSeq GCF_'; E. coli ATG 27.91, GCG 34.00, CTG 53.29, AGG 1.08 per thousand (+-0.01); user_tables() == {}; active_name() == '' and active().name == DEFAULT; saving or deleting the built-in raises 'built-in'; all_tables() still lists it; checkup.codon_notes('ATG' + 'CTG'*20 + 'TAA') == [] |
 | 2 | write_csv of a flat table (AAA=40) then read_csv | name 'My organism', source 'a paper', AAA 40.0, 64 codons |
 | 3 | a headerless codon/frequency list using U instead of T | TTT 0 and GGG 63 (accepted) |
 | 4 | CSV with 1 row / with codon 'XYZ' / with amino acid 'B' / with no aa column | ValueError '64 codons'; ValueError 'not a codon'; ValueError 'not an amino acid'; aas is None but the table is accepted |
@@ -84,3 +85,4 @@ Checks that no table ships and nothing breaks without one; CSV import/export inc
 
 - Far too large: CSV parsing, user-file storage, write failures, CAI maths, checkup notes and genetic-code management are six independent features in one test; a single failure stops the rest from running.
 - Mutates global state (active table, tool settings) and relies on try/finally to clean up.
+- The E. coli values are counted from NC_000913.3 by scripts/codon_table_build.py and pinned here: they confirm the shipped file, not the counting.

@@ -4,7 +4,7 @@
 
 ## `features_follow_every_kind_of_edit`
 
-**Result:** ✅ passed · [line 1298](../../core/src/document.rs#L1298) · **Area:** Document editing / undo · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 1391](../../core/src/document.rs#L1391) · **Area:** Document editing / undo · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, an insert, delete or replace could move, grow, shrink or drop annotations (plain, complement, joined, fuzzy) so they no longer sit on their bases.
 
@@ -50,7 +50,7 @@ An insertion inside a feature grows it, marks the document modified, and undo/re
 
 ## `edits_are_validated_and_empty_or_overwrite_edits_behave`
 
-**Result:** ✅ passed · [line 1504](../../core/src/document.rs#L1504) · **Area:** Document editing / validation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 1597](../../core/src/document.rs#L1597) · **Area:** Document editing / validation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, bad ranges or letters could corrupt the sequence or be silently dropped, and empty or overwrite edits could change bases or features they should not.
 
@@ -80,7 +80,7 @@ Inverted ranges, ranges past the end and invalid letters are refused and leave n
 
 ## `genbank_text_and_qualifiers_survive_saves_and_edits`
 
-**Result:** ✅ passed · [line 1587](../../core/src/document.rs#L1587) · **Area:** GenBank I/O · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 1680](../../core/src/document.rs#L1680) · **Area:** GenBank I/O · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, saving could rewrap, unquote or alter qualifier text and a GenBank file would no longer reload as it was written.
 
@@ -101,7 +101,7 @@ Qualifiers wrapped over several lines are joined correctly on read (spaces in no
 
 ## `feature_edits_and_translation_refresh_are_single_undo_steps`
 
-**Result:** ✅ passed · [line 1670](../../core/src/document.rs#L1670) · **Area:** Feature editing / undo · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 1763](../../core/src/document.rs#L1763) · **Area:** Feature editing / undo · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a feature change or a /translation refresh could take several undos, or one undo could leave the annotations half restored.
 
@@ -122,7 +122,7 @@ Adding and deleting features are undo steps; multi-line qualifier text is normal
 
 ## `copy_paste_and_reverse_complement_keep_features_on_their_bases`
 
-**Result:** ✅ passed · [line 1744](../../core/src/document.rs#L1744) · **Area:** Copy/paste with features · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 1837](../../core/src/document.rs#L1837) · **Area:** Copy/paste with features · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, pasted or reverse-complemented annotations could land on the wrong bases or strand.
 
@@ -150,7 +150,7 @@ Copying a range brings the overlapping part of features with relative coordinate
 
 ## `primer_sites_and_pcr_products`
 
-**Result:** ✅ passed · [line 1883](../../core/src/document.rs#L1883) · **Area:** PCR product · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 1976](../../core/src/document.rs#L1976) · **Area:** PCR product · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a PCR product could have the wrong bases or tails, and saving primer sites could change the document or its undo history.
 
@@ -171,7 +171,7 @@ A PCR product is a new linear, unsaved document with primer tails added and feat
 
 ## `a_window_through_the_origin_of_a_circle_wraps_for_features_and_gc`
 
-**Result:** ✅ passed · [line 1929](../../core/src/document.rs#L1929) · **Area:** Document windows · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 2022](../../core/src/document.rs#L2022) · **Area:** Document windows · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A feature or GC value in the stretch just after the origin of a circular sequence could be left out of a window that runs through the origin, without a word.
 
@@ -190,7 +190,7 @@ On a circular document features_in and gc_bins treat a window past the length as
 
 ## `gc_bins_exact_and_from_blocks`
 
-**Result:** ✅ passed · [line 1947](../../core/src/document.rs#L1947) · **Area:** GC content plot · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 2040](../../core/src/document.rs#L2040) · **Area:** GC content plot · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** The GC-content plot could show wrong values, or stale values after an edit or undo on long sequences that use the block cache.
 
@@ -212,11 +212,11 @@ GC fractions per bin are exact for short ranges and correct through the cached-b
 
 ## `circular_edits_across_the_origin`
 
-**Result:** ✅ passed · [line 1967](../../core/src/document.rs#L1967) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 2060](../../core/src/document.rs#L2060) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, edits, copies and features across a plasmid's origin could lose or shift bases.
 
-Copying across the origin brings an origin-spanning feature as one contiguous range; replacing across the origin is one exact undo step; a range not crossing the origin is refused. Replacing a range that wraps the origin gives a sequence that is a rotation of the equivalent string edit, returns where the new bases start, keeps the circle, and is one exact undo step. Inserting at position 0 or n of a circle, and deleting across the origin, keep features (including one spanning the origin) on their own bases. A feature spanning the origin of a circle keeps its bases through edits outside it, grows the right part on inserts inside, trims on deletes, and keeps its bases in order under any rotation. Replacing a stretch across the origin trims only the overlapped bases of features on either side and places pasted features on the new bases.
+Copying across the origin brings an origin-spanning feature as one contiguous range; replacing across the origin is one exact undo step; a range not crossing the origin is refused. Replacing a range that wraps the origin gives a sequence that is a rotation of the equivalent string edit, returns where the new bases start, keeps the circle, and is one exact undo step. Inserting at position 0 or n of a circle goes inside a feature that runs through the origin (no hole), and deleting across the origin keeps features on their own bases. A feature spanning the origin of a circle keeps its bases through edits outside it, grows the right part on inserts inside, trims on deletes, and keeps its bases in order under any rotation. Replacing a stretch across the origin trims only the overlapped bases of features on either side and places pasted features on the new bases.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -224,9 +224,9 @@ Copying across the origin brings an origin-spanning feature as one contiguous ra
 | 2 | edit_across_origin(17, 23, 'GG') | returns 14, len 16, seq[14..16]='GG' |
 | 3 | undo; redo; edit_across_origin(5,10,'') | record == original, no further undo, redo gives len 16; error |
 | 4 | 60 random bp (Lcg 5), circular, genes 11..30 and 36..50; (start,end,new) in (55,63,'GGG'), (50,61,''), (59,61,'TTTTT'), (30,90,''), (30,90,'A'), (59,61,''), (10,70,'CC') | length == model length; result is a rotation of new + rot[end-start..]; got[at..at+len(new)] == new; circular; 1 undo step; undo restores record |
-| 5 | 60 random bp (Lcg 6), circular, gene 11..20, rep_origin join(56..60,1..5); replace(at,at,'TTT') for at in 0, 60 | len 63; circular; 'o' covers seq[55..]+seq[..5]; 'g' covers seq[10..20]; len field consistent; undo exact |
+| 5 | 60 random bp (Lcg 6), circular, gene 11..20, rep_origin join(56..60,1..5); replace(at,at,'TTT') for at in 0, 60 | len 63; circular; 'o' covers seq[55..]+TTT+seq[..5] (the new bases are inside it, no hole); 'g' covers seq[10..20]; len field consistent; undo exact |
 | 6 | edit_across_origin(57, 63, '') | len 54; seq == seq[3..57]; 'g' unchanged; 'o' covers seq[55..57]+seq[3..5]; undo exact |
-| 7 | 200 random bp (Lcg 98), circular, o = join(191..200,1..10), g = 101..150; insert 'ACGT' / replace at (0,0),(200,200),(100,110),(160,170),(10,10),(190,190) | o covers s[190..]+s[..10] |
+| 7 | 200 random bp (Lcg 98), circular, o = join(191..200,1..10), g = 101..150; insert 'ACGT' / replace at (0,0),(200,200),(100,110),(160,170),(10,10),(190,190) | o covers s[190..]+s[..10] for inserts away from the origin; at 0 and 200 the new bases are inside it |
 | 8 | insert at 195; insert at 5 | o covers s[190..195]+ACGT+s[195..]+s[..10]; s[190..]+s[..5]+ACGT+s[5..10] |
 | 9 | delete 0..5; delete 195..200 | o covers s[190..]+s[5..10]; s[190..195]+s[..10] |
 | 10 | rotate(k) for k in 1,5,9,10,11,60,100,150,190,191,195,199 | bio(o) == own; bio(g) == s[100..150]; undo exact |
@@ -237,9 +237,25 @@ Copying across the origin brings an origin-spanning feature as one contiguous ra
 
 - (was circular_edit_across_the_origin_equals_the_rotated_string_edit) Only 'is some rotation' of the model is checked (line 1832), not the exact rotation, and the two genes' positions after the edit are never asserted.
 
+## `the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end`
+
+**Result:** ✅ passed · [line 2214](../../core/src/document.rs#L2214) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
+
+**Why it matters:** Bases typed at the origin could leave a hole in a feature through it or miss the source feature, and an overwrite across the end could break undo or move features.
+
+Inserting at the origin of a circle goes inside a feature through it; the source feature takes bases typed at either end (with two, each end to its own); overwrite_across_origin is one undo step that moves no feature; a feature that points only to another record is reported when the file is opened.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | 100 bp circle, complement(join(94..100,1..10)) and 5..20; insert TTT at 0, undo | g spans [(96,103),(0,13)], strand -1; the plain feature moves to (7,23); undo gives [(93,100),(0,10)] |
+| 2 | linear, source 1..100; insert TT at 0, then GG at 102 | source (0,102), then (0,104) |
+| 3 | two source features; insert T at 0, then G at 101 | base 1 goes to the first: (0,101) and (1,101); the append goes to the first that ended at the end: (0,102) and (1,101) |
+| 4 | join(95..100,1..5); overwrite_across_origin(96, NNNNNN); undo | sequence = NN + middle + NNNN; spans unchanged; edited_ranges [(0,2),(96,100)]; undo restores the record; a second undo fails; (10, AC) is an error and (99, AC) works |
+| 5 | misc_feature J00194.1:100..202 and join(1..5,J00194.1:100..202) | note_remote_features: notes == ['1 feature points to another record (J00194.1): kept in the file, not shown'] (only the feature with no local part) |
+
 ## `rotating_and_making_linear`
 
-**Result:** ✅ passed · [line 2113](../../core/src/document.rs#L2113) · **Area:** Rotate (set origin) · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 2256](../../core/src/document.rs#L2256) · **Area:** Rotate (set origin) · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, rotating a circle or making it linear could move features off their bases or not undo back to the circle.
 
@@ -263,7 +279,7 @@ Rotating a circular sequence moves bases and features; an origin-spanning featur
 
 ## `history_texts_and_the_modified_flag`
 
-**Result:** ✅ passed · [line 2169](../../core/src/document.rs#L2169) · **Area:** History panel · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 2312](../../core/src/document.rs#L2312) · **Area:** History panel · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the History panel could describe steps wrongly and the unsaved-changes flag could lie, so changes could be lost on close.
 
@@ -284,7 +300,7 @@ The history summary records position, removed length, inserted text and feature 
 
 ## `random_edits_undo_redo_follow_a_snapshot_and_string_model`
 
-**Result:** ✅ passed · [line 2349](../../core/src/document.rs#L2349) · **Area:** Document editing / undo (model-based) · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 2492](../../core/src/document.rs#L2492) · **Area:** Document editing / undo (model-based) · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Some combination of edits, pastes, rotations, flips, undo, redo and save could corrupt the bases, desynchronise undo/redo, or get the unsaved-changes flag wrong.
 
@@ -301,7 +317,7 @@ The history summary records position, removed length, inserted text and feature 
 
 ## `edited_ranges_follow_edits_undo_redo_the_origin_and_save`
 
-**Result:** ✅ passed · [line 2506](../../core/src/document.rs#L2506) · **Area:** Edited-bases highlight · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 2649](../../core/src/document.rs#L2649) · **Area:** Edited-bases highlight · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the blue marking of edited bases could point at the wrong bases after edits, undo, redo or a save.
 

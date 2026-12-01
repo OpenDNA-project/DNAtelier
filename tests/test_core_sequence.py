@@ -182,32 +182,16 @@ def test_hairpins_and_dimers():
     # More salt: more stable (more negative)
     assert core.hairpin("GCGCGCTTTTGCGCGC", na_mm=200)[0] < core.hairpin("GCGCGCTTTTGCGCGC", na_mm=20)[0]
     assert core.dimer(pal := "GAATTCGAATTC", pal, na_mm=200)[0] < core.dimer(pal, pal, na_mm=20)[0]
-    # --- exact energies by hand from the SL98 table above ---
-    # dG37 = dH - 310.15 * (dS + 0.368 * (N - 1) * ln(Na / 1 M)) / 1000; dimers add the initiation of both ends, hairpins
-    # the SantaLucia & Hicks 2004 loop term (3: 3.5, 4: 3.5, 5: 3.3, 6: 4.0 kcal/mol). No Mg, no dNTP: Na_eq = Na.
-    def stem_by_hand(stem, na_mm, init):
-        dh = sum(SL98[a + b][0] for a, b in zip(stem, stem[1:]))
-        ds = sum(SL98[a + b][1] for a, b in zip(stem, stem[1:]))
-        if init:
-            for end in (stem[0], stem[-1]):
-                h, s = SL98_INIT["AT" if end in "AT" else "GC"]
-                dh, ds = dh + h, ds + s
-        return dh - 310.15 * (ds + 0.368 * (len(stem) - 1) * math.log(na_mm / 1000)) / 1000
+    # --- pinned energies of the full model (ported from Primer3 thal; the two hand calculations from its tables are the Rust test
+    # `hairpin_and_dimer_energies_by_hand_from_the_primer3_tables`, the comparison with primer3-py is in test_primer_design) ---
     salt = dict(mg_mm=0, dntp_mm=0)
-    # GCGCGCGC with itself: 4 GC + 3 CG steps and two GC ends: dH -70.8, dS -184.8, dG -70.8 + 310.15 * 0.1848 = -13.48428
-    assert stem_by_hand("GCGCGCGC", 1000, True) == pytest.approx(-13.48428, abs=1e-9)
-    assert core.dimer("GCGCGCGC", "GCGCGCGC", na_mm=1000, **salt) == pytest.approx((-13.48428, -13.48428), abs=1e-6)
-    # Hairpin: 6 bp GCGCGC stem (dH -50.6, dS -127.6: -11.02486) + loop of 4 (3.5) = -7.52486, at 1 M and at 50 mM Na
-    stem6 = stem_by_hand("GCGCGC", 1000, False)
-    assert stem6 == pytest.approx(-11.02486, abs=1e-9)
-    assert core.hairpin("GCGCGCTTTTGCGCGC", na_mm=1000, **salt) == pytest.approx((stem6 + 3.5,) * 2, abs=1e-6)
-    assert stem_by_hand("GCGCGC", 50, False) + 3.5 == pytest.approx(-5.815267, abs=1e-6)   # dS += 0.368 * 5 * ln(0.05)
-    assert core.hairpin("GCGCGCTTTTGCGCGC", na_mm=50, **salt) == pytest.approx((-5.815267,) * 2, abs=1e-5)
-    # 3' flag: one or two unpairable bases after the stem leave no 3' hairpin; + GC makes a new one ending at the 3' base
-    # (G0..C5 pair the last six bases G12..C17, loop TTTTGC of 6: -11.02486 + 4.0)
-    for tail in ("A", "CC", "A" * 10):
-        assert core.hairpin("GCGCGCTTTTGCGCGC" + tail, na_mm=1000, **salt) == pytest.approx((stem6 + 3.5, 0.0), abs=1e-6), tail
-    assert core.hairpin("GCGCGCTTTTGCGCGCGC", na_mm=1000, **salt) == pytest.approx((stem6 + 3.5, stem6 + 4.0), abs=1e-6)
+    assert core.dimer("GCGCGCGC", "GCGCGCGC", na_mm=1000, **salt) == pytest.approx((-13.05007, -13.05007), abs=1e-4)
+    assert core.hairpin("GCGCGCTTTTGCGCGC", na_mm=1000, **salt) == pytest.approx((-8.884833, -8.884833), abs=1e-4)
+    assert core.hairpin("GCGCGCTTTTGCGCGC", na_mm=50, **salt)[0] == pytest.approx(-7.17524, abs=1e-4)   # less salt, less stable
+    # 3' flag: unpairable bases after the stem leave no 3' hairpin; a CC tail that can pair makes a weaker one; a GC tail a stronger one
+    for tail, three in (("A", 0.0), ("A" * 10, 0.0), ("CC", -3.75259)):
+        assert core.hairpin("GCGCGCTTTTGCGCGC" + tail, na_mm=1000, **salt) == pytest.approx((-8.884833, three), abs=1e-4), tail
+    assert core.hairpin("GCGCGCTTTTGCGCGCGC", na_mm=1000, **salt) == pytest.approx((-8.884833, -7.63944), abs=1e-4)
 
 
 def test_gc_bins_match_an_exact_count():

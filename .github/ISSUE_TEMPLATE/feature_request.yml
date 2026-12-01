@@ -1,7 +1,7 @@
 name: Request a feature
 description: Suggest something openDNA could do, or do better.
 title: "[Feature]: "
-labels: ["type: feature", "status: new"]
+labels: ["enhancement", "needs-triage"]
 body:
   - type: markdown
     attributes:

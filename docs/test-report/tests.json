@@ -1550,7 +1550,7 @@
    "id": "tests/test_core_sequence.py::test_hairpins_and_dimers",
    "area": "Primer hairpins and dimers",
    "role": "Without it, the hairpin and primer-dimer warnings in primer checks could report nonsense (positive energies, asymmetric pairs, wrong 3'-end flag) without being caught.",
-   "purpose": "Checks core.hairpin and core.dimer on designed palindromes and stems, and general sign, symmetry and ordering properties on random primers. There is no external reference for the actual dG values.",
+   "purpose": "Checks core.hairpin and core.dimer on designed palindromes and stems, general sign, symmetry and ordering properties on random primers, and the pinned energies of the full nearest-neighbour model (Primer3 thal port) for a GC dimer and a hairpin at two salts with the 3' flag.",
    "cases": [
     {
      "input": "hairpin GGATCC TTTT GGATCC",
@@ -1587,18 +1587,23 @@
     {
      "input": "Na 200 vs 20 mM",
      "expected": "hairpin and dimer more negative at higher salt"
+    },
+    {
+     "input": "GCGCGCGC dimer and GCGCGC TTTT GCGCGC hairpin, Na 1 M, no Mg/dNTP; the hairpin at 50 mM",
+     "expected": "dimer -13.05007; hairpin -8.884833; at 50 mM -7.17524 (less stable with less salt)"
+    },
+    {
+     "input": "hairpin GCGCGCTTTTGCGCGC followed by A, A*10, CC and GC",
+     "expected": "3' dG 0.0, 0.0, -3.75259 and -7.63944 (any dG stays -8.884833)"
     }
    ],
-   "oracle": "property/invariant",
+   "oracle": "regression value",
    "strength": "adequate",
    "issues": [
-    "No absolute dG value is checked against Primer3 or a hand calculation: a scaled or shifted energy model would still pass."
+    "The pinned values are those of the port itself, not an independent calculation: the hand calculations from the Primer3 tables are in the Rust test hairpin_and_dimer_energies_by_hand_from_the_primer3_tables and the comparison with primer3-py is in test_primer_check_levels_follow_their_limits."
    ],
    "verdict": "sound",
-   "evidence": "Mutation pytest -p mutplug (scratch plugin audit_core/mutplug.py, env MUT=...), MUT=dg_scale: core.hairpin and core.dimer return 0.7 x the real dG; the test still passes. MUT=dg_salt (salt correction removed, only a 1e-6 monotone residue left) also passes. Read core/src/primers.rs stem_dg/loop_dg/hairpin_dg/dimer_dg.",
-   "fixed": [
-    "13 Nov 2026: gap closed. The proposed checks were added, pass on the current code and fail under the mutation that slipped through before. Was: No absolute dG is asserted, so a wrong NN parameter, a wrong loop_dg table entry, a scaled energy or a broken salt correction (0.368*(N-1)*ln(Na_eq)) pass: only signs, symmetry and orderings are checked (proven with a 0.7x scale and with salt ignored). | The 3'-end flag is only checked on 2 hand cases plus any<=3' on random pairs; a 3' flag that is set for every hairpin ending within the last base or two is not distinguished."
-   ]
+   "evidence": "Rewritten on the branch: the old stem-only hand values no longer describe the model, so the exact values of the full model are pinned and checked elsewhere."
   },
   {
    "id": "tests/test_core_sequence.py::test_gc_bins_match_an_exact_count",
@@ -1971,6 +1976,10 @@
     {
      "input": "summarize 1 hit; 3 hits with gap and inversion; []",
      "expected": "'1 piece: 1 forward'; '3 pieces: 2 forward, 1 inverted ... 200 bp unmatched (#1→#2)' with both junction labels; ''"
+    },
+    {
+     "input": "strand change on a circle: hit 0..100 -> 4900..5000 then an inverted hit 100..200 -> 50..150, circular and linear",
+     "expected": "circular: 'inversion breakpoint (strand changes): 50 bp of the template skipped'; linear: 4,750 bp"
     }
    ],
    "oracle": "hand-computed",
@@ -2157,7 +2166,7 @@
    "id": "tests/test_core_formats.py::test_feature_locations_round_trip",
    "area": "GenBank feature locations",
    "role": "Without it, opening and saving a GenBank file could silently change or drop complex feature locations (joins, complement, fuzzy ends, between-base sites, remote references).",
-   "purpose": "Adds each of 20 GenBank location forms to a document and checks the written text, spans and strand, that the written form re-parses to itself, and that a GenBank file with these locations survives save and reload. It also checks that an EMBL file cut short is still read and says so.",
+   "purpose": "Adds each of 20 GenBank location forms to a document and checks the written text, spans and strand, that the written form re-parses to itself, and that a GenBank file with these locations survives save and reload. It also checks that an EMBL file cut short is still read and says so. A location with a fuzzy end is drawn over its widest extent and kept as written; a part on another record has no extent and is reported in the document's notes; edits move the numbers of a fuzzy location.",
    "cases": [
     {
      "input": "20 forms: 10..20, 5, 5..5, complement, join, order, complement(join), join(complement...), <, >, 10^11, 200^1, one-of, bond, remote J00194.1, gap(10)",
@@ -2172,8 +2181,8 @@
      "expected": "refused (OSError/ValueError), nothing added; type 'two words' refused"
     },
     {
-     "input": "GenBank file with 10..(20.30) and join(1..5,(10.20)..(30.40))",
-     "expected": "kept word for word after load and save; typing it in raises 'outside'"
+     "input": "GenBank file with 10..(20.30), join(1..5,(10.20)..(30.40)), (10.20)..30 and J00194.1:100..202; saved and reloaded; replace(0,0,'TT'); adding 10..(20.300)",
+     "expected": "locations kept word for word after load and save; spans [(9,30)], [(0,40)], [(9,30)], []; doc.notes == ['1 feature points to another record (J00194.1): kept in the file, not shown']; after the insert (10.20)..30 reads (12.22)..32 with spans (11,32); 10..(20.300) raises 'outside'"
     },
     {
      "input": "GenBank file with every non-gap form, saved and reloaded",
@@ -2908,18 +2917,18 @@
      "expected": "joint still 'existing overlap' but check 'Homology (a -> b)' = warn"
     },
     {
-     "input": "Gibson circular/linear, Sidewinder, and Golden Gate designs",
+     "input": "Gibson circular, Gibson linear and Golden Gate designs",
      "expected": "for every joint with kind != 'none', the bases at joint.pos in the product equal joint.seq (read round the circle)"
     },
     {
-     "input": "Golden Gate joints / Sidewinder joints",
-     "expected": "Golden Gate: a and b spans both (pos, pos+4); Sidewinder: a[0] == b[0] == pos + TOEHOLD"
+     "input": "Golden Gate joints",
+     "expected": "a and b spans both (pos, pos+4)"
     }
    ],
    "oracle": "hand-computed",
    "strength": "strong",
    "issues": [
-    "Long test covering four separate behaviours; a failure in the last block does not say which engine is wrong without reading the loop.",
+    "Long test covering three separate behaviours; a failure in the last block does not say which engine is wrong without reading the loop.",
     "Tm threshold 52 is hard-coded here and also in the primer tests."
    ],
    "verdict": "sound",
@@ -2929,7 +2938,7 @@
    "id": "tests/test_assembly.py::test_golden_gate_products_and_overhang_checks",
    "area": "Golden Gate assembly",
    "role": "Without it, a Golden Gate design could produce a circle with the wrong overhangs, accept overhangs that cross-ligate or repeat, or fail to warn about leftover enzyme sites, so the cloning would not work at the bench.",
-   "purpose": "Checks a vector-plus-inserts assembly end to end (primer design skips the vector, product is one circle, no BsaI site left), the overhang actually carried by each end, the errors for a mismatched end, a missing site, an internal site or a malformed destination vector, the per-junction quality checks, and the published validated overhang set.",
+   "purpose": "Checks a vector-plus-inserts assembly end to end (primer design skips the vector, product is one circle, no BsaI site left), the overhang actually carried by each end, the errors for a mismatched end, a missing site, an internal site or a malformed destination vector, the per-junction quality checks, a site whose cut falls off the end of the fragment, and the published validated overhang set (which passes by design, while a pair one base apart is flagged only when not both overhangs are published).",
    "cases": [
     {
      "input": "vector (two outward BsaI sites, end bases GGAG and TCGC) + inserts 700 bp and 220 bp, BsaI",
@@ -2960,12 +2969,16 @@
      "expected": "check 'BsaI sites in g0' = bad, not ok"
     },
     {
+     "input": "a fragment ending ...GGAG + ttt + GGTCTC + a (the BsaI cut falls past the end)",
+     "expected": "problem names 'BsaI site at', 'too close to the end' and 'add at least 4 bases after it', not 'no BsaI site'; joint kind 'none'; not ok"
+    },
+    {
      "input": "overhang sets: [GGAG,GGAG,TCGC] / [GATC,...] / [GGTT,GGTA,TCGC] / [AAAA,...] / [CAGT,ACTG,TCGC]",
      "expected": "('unique','bad'); ('not palindromic','bad') (absent for GGTT); ('orthogonal','warn') and ('validated','info'); ('GC mix','warn'); ('orthogonal','bad') for a reverse-complement pair"
     },
     {
-     "input": "overhangs.VALIDATED and POOR_EXAMPLE",
-     "expected": "25 distinct 4 nt overhangs, no bad/warn from assess(); the poor set yields warns; pair_risk(GGAG,CTCC)='bad', pair_risk(GGAG,GGAA)='warn'; junction_checks(GGAG,[TCGC,CAGT]) all ok"
+     "input": "overhangs.VALIDATED, POOR_EXAMPLE and the pairs one base apart",
+     "expected": "25 distinct 4 nt overhangs, no bad/warn from assess(); every published pair one base apart has pair_risk None; pair_risk(ACCA,ACCT) and (GGAG,GGAT) = 'warn' (not both published); assess([ACCA,ACCT,TCGC]) warns; the poor set yields warns; pair_risk(GGAG,CTCC)='bad', pair_risk(GGAG,GGAA)='warn'; junction_checks(GGAG,[TCGC,CAGT]) all ok"
     },
     {
      "input": "pick_overhangs candidates",
@@ -2978,62 +2991,7 @@
     "Also re-tests the overhangs module directly (OH.assess, pair_risk, junction_checks), which could live in its own test."
    ],
    "verdict": "sound",
-   "evidence": "Read only (test + app/assembly.py, app/overhangs.py). The overhangs each end carries are read back and compared with the ring the test built (TCGC, CAGT, GGAG in that order), the product length 3*(4+250) pins that each piece contributes its left overhang exactly once, the mismatch / no-site / internal-site errors are matched on their text and level, and every junction-check level is asserted per overhang set, including 'bad' for a reverse-complement pair. OH.VALIDATED is pinned to 25 distinct 4 nt overhangs with no bad or warn."
-  },
-  {
-   "id": "tests/test_assembly.py::test_sidewinder_oligos_toeholds_and_barcodes",
-   "area": "Sidewinder assembly",
-   "role": "Without it, the ordered oligos could fail to tile the intended product, repeat a toehold so the assembly joins in the wrong place, or reuse barcodes, and the user would only discover it after paying for synthesis.",
-   "purpose": "Checks that Sidewinder's toeholds are taken from the product itself (scarless), straddle the fragment boundaries, slide when they would be ambiguous, that the coding oligos tile the product exactly, that barcode arms are the right length, composition and mutually orthogonal, that the product is always linear and carries the fragments' features, and that the same input gives the same oligos.",
-   "cases": [
-    {
-     "input": "three fragments 100/120/90 bp (first seed of 60 that gives a clean design)",
-     "expected": "d.ok; product is the plain concatenation, 310 bp; two joints of kind 'toehold' (a,b) and (b,c)"
-    },
-    {
-     "input": "each toehold",
-     "expected": "length TOEHOLD, equals product[pos:pos+TOEHOLD], centre within MAX_SHIFT of the boundary (100, 220), occurs exactly once in the product"
-    },
-    {
-     "input": "the -coding oligo rows",
-     "expected": "a/b/c coding strands equal product[:e0], product[e0:e1], product[e1:]; a and b each end with their toehold"
-    },
-    {
-     "input": "the -barcode oligo rows",
-     "expected": "each starts with the reverse complement of its coding strand; arms of BARCODE, BARCODE, 0 nt; the two arms differ; every oligo <= MAX_OLIGO nt"
-    },
-    {
-     "input": "simulate(parts, d)",
-     "expected": "feature 'pro' at (0,50), 'cds1' at (109,160); no fragment-name features; sequence equals the product. With preview=True, markers a/b/c at (0,100),(100,220),(220,310)"
-    },
-    {
-     "input": "fragment c made to contain the exact 10 bases the boundary toehold would use",
-     "expected": "the planted repeat occurs twice in the product; the chosen toehold differs from it and is unique; still within MAX_SHIFT of base 100; check text 'occurs once in the product'; the coding oligos still concatenate to the product"
-    },
-    {
-     "input": "the two barcode arms, 8-mers of both strands",
-     "expected": "no shared 8-mer between the arms; GC count 8-10; no 4-base homopolymer; no 8-mer shared with any toehold"
-    },
-    {
-     "input": "re-analysing the same fragments / two different seeds",
-     "expected": "identical oligo rows; equal product length but different barcode arms"
-    },
-    {
-     "input": "analyse with circular=True",
-     "expected": "design still linear, two joints, 'Linear product' check present, simulated document not circular, same product as the linear run; Gibson in contrast closes with 2 joints and circular=True"
-    },
-    {
-     "input": "one fragment only / three ~300 bp fragments",
-     "expected": "ValueError 'at least two'; and for long fragments not ok with check 'Oligos at most <MAX_OLIGO> nt' = bad"
-    }
-   ],
-   "oracle": "property/invariant",
-   "strength": "strong",
-   "issues": [
-    "The opening loop over 60 seeds hides how often a random design is rejected; if the toehold picker regressed to accept almost nothing, the test would still pass on a later seed."
-   ],
-   "verdict": "sound",
-   "evidence": "Read only. The product is compared with an independent concatenation of the fragments' own sequences; each toehold must equal product[pos:pos+TOEHOLD], occur once in the product and sit within MAX_SHIFT of the boundary; the coding oligos are compared slice by slice with the product; the barcode arms are checked for length, GC count, homopolymers and 8-mer orthogonality against each other and against every toehold; the planted-repeat case forces the slide and still requires the oligos to concatenate to the product."
+   "evidence": "Read only (test + app/assembly.py, app/overhangs.py). Updated for the branch: the clipped-site message and the published-set rule are asserted on their text and level."
   },
   {
    "id": "tests/test_assembly.py::test_products_keep_every_orf_on_its_own_bases",
@@ -3052,10 +3010,6 @@
     {
      "input": "Golden Gate, vector + three ORF fragments, seeds 0-5",
      "expected": "four joints of kind 'overhang', circular product, every ORF still annotated over all of its bases despite the overhang eating 0-4 bases"
-    },
-    {
-     "input": "Sidewinder on three short ORFs (30/40/35 codons)",
-     "expected": "two joints; ORFs intact"
     },
     {
      "input": "middle ORF on the minus strand, with Gibson linear, Gibson circular and Golden Gate",
@@ -3109,8 +3063,8 @@
      "expected": "length 20, shared 0, two added tails of 10 nt, one on 'start' and one on 'end'; text contains '20 bp homology', 'adds 10 nt' twice, 'start of Fragment' and 'end of Fragment'"
     },
     {
-     "input": "Golden Gate product / Sidewinder product",
-     "expected": "2*(n fragments)-2 primer_bind features and 'overhang' in the junction summary; Sidewinder product has no primer_bind feature"
+     "input": "Golden Gate product",
+     "expected": "2*(n fragments)-2 primer_bind features and 'overhang' in the junction summary"
     },
     {
      "input": "two fragments overlapping 30 bp with no primers",
@@ -3169,7 +3123,7 @@
    "id": "tests/test_assembly.py::test_restriction_ligation_end_rules_and_warnings",
    "area": "Restriction / ligation end compatibility",
    "role": "Without it, the program could pair ends that cannot actually ligate (or refuse ones that can) and stay silent about an insert that can go in backwards or a vector that will re-close on itself.",
-   "purpose": "Checks the end-compatibility rule base by base (same sticky bases, same overhang kind, blunt with blunt, 3' with 3'), the Orientation and Vector self-ligation warnings and where they are shown, the message for ends that do not match, the errors for a vector or insert not cut the right number of times, and the pieces a double digest produces.",
+   "purpose": "Checks the end-compatibility rule base by base (same sticky bases, same overhang kind, blunt with blunt, 3' with 3'), the Orientation and Vector self-ligation warnings and where they are shown, the message for ends that do not match, the errors for a vector or insert not cut the right number of times, and the pieces a double digest produces. Restriction/ligation is method 2 in analyse() (there is no Sidewinder method any more).",
    "cases": [
     {
      "input": "cut_end for EcoRI/BamHI/XhoI/EcoRV/SmaI/PstI/NsiI",
@@ -3222,15 +3176,15 @@
    "id": "tests/test_assembly.py::test_assembly_reports_bad_input_instead_of_failing",
    "area": "Assembly input validation",
    "role": "Without it, a zero-length or very short fragment could crash the assembly panel with a traceback instead of showing the user a red check saying what is wrong.",
-   "purpose": "Runs every method (Gibson, Golden Gate, Sidewinder), circular and linear, with a fragment of 0, 5 and 18 bp and checks that analysis and automatic primer design report bad or warning checks rather than raising; also that an empty stretch of a source gives an empty fragment, and that a repeated Golden Gate overhang blocks the design.",
+   "purpose": "Runs every method (Gibson, Golden Gate), circular and linear, with a fragment of 0, 5 and 18 bp and checks that analysis and automatic primer design report bad or warning checks rather than raising; also that an empty stretch of a source gives an empty fragment, and that a repeated Golden Gate overhang blocks the design.",
    "cases": [
     {
-     "input": "fragments 300 / {0,5,18} / 250 bp, methods 0-2, circular and linear, analysed as given",
+     "input": "fragments 300 / {0,5,18} / 250 bp, methods 0-1, circular and linear, analysed as given",
      "expected": "never ok, at least one bad check, every bad check carries explanatory text"
     },
     {
      "input": "the same after auto_primers",
-     "expected": "no exception; Sidewinder or size 0 still not ok with a bad check; otherwise 'Fragment length' = warn naming fragment B"
+     "expected": "no exception; size 0 still not ok with a bad check; otherwise 'Fragment length' = warn naming fragment B"
     },
     {
      "input": "the 0 bp fragment",
@@ -3552,7 +3506,7 @@
    "id": "tests/test_codons.py::test_codon_choice_follows_the_table_and_the_edit_is_one_undo_step",
    "area": "Codon recoding",
    "role": "Without it, recoding could ignore the chosen usage table (defeating its purpose), be irreproducible between runs, or leave the document in a state undo cannot restore.",
-   "purpose": "Checks that 'highest frequency' always picks the most used codon, that 'frequency-matched' reproduces the table's shares statistically, that a zero-frequency codon is avoided unless it is the only option, that a seed makes the result reproducible, that a non-codon selection is refused, and that applying a recoding is a single undo step which a locked sequence refuses.",
+   "purpose": "Checks that 'highest frequency' always picks the most used codon, that 'frequency-matched' reproduces the table's shares statistically, that a zero-frequency codon is avoided unless it is the only option, that a seed makes the result reproducible, that a non-codon selection is refused, and that applying a recoding is a single undo step which a locked sequence refuses. A CDS through the origin of a circle is read and rewritten whole, the write being one undo step.",
    "cases": [
     {
      "input": "300 random codons recoded with method HIGHEST against the uneven table",
@@ -3577,6 +3531,10 @@
     {
      "input": "applying a recoding to a minus-strand CDS via overwrite_bases, then undo",
      "expected": "sequence changes but keeps its length, the CDS reads the recoded bases, all feature kinds/locations/labels unchanged, one undo restores the original bases"
+    },
+    {
+     "input": "ring = gene[8:] + TTTTTT + gene[:8] (gene ATGAAACCCGGGTAA), CDS join(14..21,1..7); cds_codons, cds_source, overwrite_bases of ATGAAGCCAGGCTGA, undo",
+     "expected": "protein MKPG*; codon 3 reads (20,19,22), its end past the length; source (gene, 13, 28); sequence new[8:] + TTTTTT + new[:8], location unchanged, one history step; undo restores the ring and the step count"
     },
     {
      "input": "the same edit with dna_locked = True",
@@ -3630,11 +3588,11 @@
    "id": "tests/test_codons.py::test_usage_tables_their_files_and_what_they_say_about_a_gene",
    "area": "Codon usage tables and genetic codes",
    "role": "Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.",
-   "purpose": "Checks that no table ships and nothing breaks without one; CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes.",
+   "purpose": "Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes.",
    "cases": [
     {
-     "input": "fresh data folder",
-     "expected": "all_tables() == {}, active() is None, checkup.codon_notes(...) == [] with no error"
+     "input": "fresh data folder: builtin_tables(), DEFAULT, user_tables(), active_name(), active()",
+     "expected": "at least 10 built-in tables (13 shipped) including DEFAULT; each with 64 codons summing to 1000 (+-0.5) and a source 'NCBI RefSeq GCF_'; E. coli ATG 27.91, GCG 34.00, CTG 53.29, AGG 1.08 per thousand (+-0.01); user_tables() == {}; active_name() == '' and active().name == DEFAULT; saving or deleting the built-in raises 'built-in'; all_tables() still lists it; checkup.codon_notes('ATG' + 'CTG'*20 + 'TAA') == []"
     },
     {
      "input": "write_csv of a flat table (AAA=40) then read_csv",
@@ -3681,7 +3639,8 @@
    "strength": "strong",
    "issues": [
     "Far too large: CSV parsing, user-file storage, write failures, CAI maths, checkup notes and genetic-code management are six independent features in one test; a single failure stops the rest from running.",
-    "Mutates global state (active table, tool settings) and relies on try/finally to clean up."
+    "Mutates global state (active table, tool settings) and relies on try/finally to clean up.",
+    "The E. coli values are counted from NC_000913.3 by scripts/codon_table_build.py and pinned here: they confirm the shipped file, not the counting."
    ],
    "verdict": "sound",
    "evidence": "Read only (test + app/codon_usage.py, app/genetic_code.py). Every branch carries a concrete value: the CSV round trip down to the per-thousand numbers and the '# code:' line, the four refused files matched on their message, the file name and folder of a user table, the PermissionError path asserting that nothing was registered, CAI compared with hand arithmetic (1/50 and its square root), the checkup note's exact phrases, and translate('AGAAGG', code) == 'XR'."
@@ -3906,7 +3865,7 @@
    "id": "tests/test_primer_design.py::test_primer_check_levels_follow_their_limits",
    "area": "Primer quality checks",
    "role": "Without it, the green/orange/red verdicts on a primer could fire at the wrong value or ignore the user's own limits, so primers that will not work would look fine (or vice versa) before they are ordered.",
-   "purpose": "Checks that the documented default limits (the Run limit and the ? limits of hairpins and dimers among them) are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none.",
+   "purpose": "Checks that the documented default limits (the Run limit and the ? limits of hairpins and dimers among them) are exactly what the settings declare and that they are stored in the data folder, that Tm, GC, 3' clamp, hairpin and self-dimer levels change exactly at their thresholds and follow the limits when they are moved, and that verdicts roll up with a short primer getting none. Last, compares the hairpin and dimer free energies of the Rust core with primer3-py's thal on a fixed list, with a tolerance per case.",
    "cases": [
     {
      "input": "primer_db.settings() and the CHECKS tool settings",
@@ -3933,8 +3892,8 @@
      "expected": "0 GC in the last 5 -> warn; 1-3 -> ok; 4-5 -> warn; with clamp_max 4 the 4-GC end becomes ok"
     },
     {
-     "input": "a clean primer, a GGATCC...GGATCC loop, a GC-clamped hairpin, and dimer-prone primers",
-     "expected": "ok/ok; hairpin warn then bad; self-dimer warn then bad"
+     "input": "a clean primer, a GGATCC...GGATCC loop, a GC-clamped hairpin, the loop primer as self-dimer and ACGCGTACGCGTACGCGT",
+     "expected": "ok/ok; hairpin warn then bad; self-dimer warn (3' end dG -7.2) then bad (-23.6)"
     },
     {
      "input": "hairpin_bad set 0.01 either side of the primer's own hairpin dG (and the same for dimer3_bad / dimer_bad)",
@@ -3943,12 +3902,19 @@
     {
      "input": "a 4-base primer / worst() over mixed levels / checks_html",
      "expected": "[('Primer','info','Type at least 8 bases.')]; worst gives warn, bad, info and info for an empty list; the HTML carries the ok and bad marks and the value text"
+    },
+    {
+     "input": "16 oligos (perfect, mismatched, bulged and internal-loop hairpins, 3' self-dimers, M13 forward, GC rich, AT rich, T10A10) and 4 pairs, Na 50 mM, Mg 1.5 mM, dNTP 0.6 mM, primer 50 nM",
+     "expected": "core hairpin and self-dimer dG within a per-case tolerance of primer3.calc_hairpin / calc_homodimer (0.1 to 1.6 kcal/mol); core dimer of each pair within 0.1 to 1.1 of calc_heterodimer, with dG(any) <= dG(3' end) <= 0"
     }
    ],
-   "oracle": "hand-computed",
-   "strength": "strong",
+   "oracle": "independent implementation",
+   "strength": "adequate",
    "issues": [
-    "Tm is stubbed to a fixed value, so the actual melting-temperature calculation is not exercised here."
+    "Tm is stubbed to a fixed value, so the actual melting-temperature calculation is not exercised here.",
+    "The last section is skipped when primer3-py is not installed (importorskip; a test-only dependency): the sections above still run.",
+    "primer3-py ships thal of Primer3 release 2.6.1; the Rust port follows Primer3's development branch, which changed thal (mismatched internal loops, one end term per helix end, tetraloop entropies, salt correction inside the alignment, duplex initiation -5.6 cal/(K mol)). So the two differ by design, and the tolerances are the largest deviation measured plus a margin, not a claim of equality.",
+    "A tolerance of 1.6 kcal/mol on some self-dimers would let a moderate error in those structures pass; the pinned values in the Rust tests cover them."
    ],
    "verdict": "sound",
    "evidence": "Read only (test + app/primer_panel.py). Each level is asserted at its threshold and 0.1 either side (Tm, GC by exact G count, 3' clamp by the last five bases), the limits are then moved and the verdict must move with them, the structure limits are crossed at +-0.01 around the primer's own dG, and the roll-up and the short-primer case are literal. Tm is stubbed deliberately: the test claims the levels, not the melting-temperature maths."
@@ -4810,7 +4776,7 @@
    "id": "tests/test_documents.py::test_text_exports_and_the_project_file",
    "area": "Exports and project file",
    "role": "Without it, GFF3/BED/feature-table/protein exports could be malformed (e.g. wrong strand convention for NCBI submission) and Open DNA Project files could lose tracks, the Alignment view's track layout, display settings or the DNA lock.",
-   "purpose": "Checks the text exports of the demo vector and a built two-CDS sequence (GFF3 header and strand column, BED line count, NCBI table header and minus-strand start>stop, translations, FASTA width), the submission file pair, and that a .oDNA project round-trips sequence, features, tracks, display and lock, finds a moved track, and rejects a non-zip file. The project keeps each track's chosen feature types and fields, the primer sites shown or hidden by hand, the signal tracks, and the Alignment view's track layout (the track in its group, only the styles changed from the defaults).",
+   "purpose": "Checks the text exports of the demo vector and a built two-CDS sequence (GFF3 header and strand column, BED line count, NCBI table header and minus-strand start>stop, translations, FASTA width), the submission file pair, and that a .oDNA project round-trips sequence, features, tracks, display and lock, finds a moved track, and rejects a non-zip file. The project keeps each track's chosen feature types and fields, the primer sites shown or hidden by hand, the signal tracks, and the Alignment view's track layout (the track in its group, only the styles changed from the defaults). The GFF3 phase column of a CDS counts the bases of the parts read before it, a CDS through the origin being one stretch.",
    "cases": [
     {
      "input": "gff3_text(demo_vector)",
@@ -4830,7 +4796,11 @@
     },
     {
      "input": "Built TT+ATGAAACCCGGGTAA+TT+RC(gene)+TT with CDS 3..17 and complement(20..34)",
-     "expected": "proteins ['MKPG','MKPG']; table has '3\\t17\\tCDS', '34\\t20\\tCDS' and a 'note rev' line"
+     "expected": "proteins ['MKPG','MKPG']; table has '3\\t17\\tCDS', '34\\t20\\tCDS' and a 'note rev' line; GFF3 lines CDS 3..17 + and 20..34 - both have phase 0"
+    },
+    {
+     "input": "a 60 bp circle with CDSs join(56..60,1..7), complement(join(3..10,20..26)) and join(3..10,20..25) with codon_start 2",
+     "expected": "(start, end, phase) of the GFF3 CDS lines: (56,60,0), (1,7,1), (3,10,2), (20,26,0), (3,10,1), (20,25,2)"
     },
     {
      "input": "translate('ATGAAATAA'); fasta_text('x', 75 A)",
@@ -6825,7 +6795,7 @@
    "id": "core/src/document.rs::tests::circular_edits_across_the_origin",
    "area": "Circular editing across the origin",
    "role": "Without it, edits, copies and features across a plasmid's origin could lose or shift bases.",
-   "purpose": "Copying across the origin brings an origin-spanning feature as one contiguous range; replacing across the origin is one exact undo step; a range not crossing the origin is refused. Replacing a range that wraps the origin gives a sequence that is a rotation of the equivalent string edit, returns where the new bases start, keeps the circle, and is one exact undo step. Inserting at position 0 or n of a circle, and deleting across the origin, keep features (including one spanning the origin) on their own bases. A feature spanning the origin of a circle keeps its bases through edits outside it, grows the right part on inserts inside, trims on deletes, and keeps its bases in order under any rotation. Replacing a stretch across the origin trims only the overlapped bases of features on either side and places pasted features on the new bases.",
+   "purpose": "Copying across the origin brings an origin-spanning feature as one contiguous range; replacing across the origin is one exact undo step; a range not crossing the origin is refused. Replacing a range that wraps the origin gives a sequence that is a rotation of the equivalent string edit, returns where the new bases start, keeps the circle, and is one exact undo step. Inserting at position 0 or n of a circle goes inside a feature that runs through the origin (no hole), and deleting across the origin keeps features on their own bases. A feature spanning the origin of a circle keeps its bases through edits outside it, grows the right part on inserts inside, trims on deletes, and keeps its bases in order under any rotation. Replacing a stretch across the origin trims only the overlapped bases of features on either side and places pasted features on the new bases.",
    "cases": [
     {
      "input": "sample (ori complement(join(18..20,1..3))); features_across(15, 25)",
@@ -6845,7 +6815,7 @@
     },
     {
      "input": "60 random bp (Lcg 6), circular, gene 11..20, rep_origin join(56..60,1..5); replace(at,at,'TTT') for at in 0, 60",
-     "expected": "len 63; circular; 'o' covers seq[55..]+seq[..5]; 'g' covers seq[10..20]; len field consistent; undo exact"
+     "expected": "len 63; circular; 'o' covers seq[55..]+TTT+seq[..5] (the new bases are inside it, no hole); 'g' covers seq[10..20]; len field consistent; undo exact"
     },
     {
      "input": "edit_across_origin(57, 63, '')",
@@ -6853,7 +6823,7 @@
     },
     {
      "input": "200 random bp (Lcg 98), circular, o = join(191..200,1..10), g = 101..150; insert 'ACGT' / replace at (0,0),(200,200),(100,110),(160,170),(10,10),(190,190)",
-     "expected": "o covers s[190..]+s[..10]"
+     "expected": "o covers s[190..]+s[..10] for inserts away from the origin; at 0 and 200 the new bases are inside it"
     },
     {
      "input": "insert at 195; insert at 5",
@@ -7470,7 +7440,7 @@
    "oracle": "independent implementation",
    "strength": "adequate",
    "issues": [
-    "One demo plasmid only: a join or a feature across the origin is not exercised."
+    "One demo plasmid plus one synthetic GTG-start CDS: a join or a feature across the origin is not exercised here (see the HGVS origin test)."
    ],
    "verdict": "sound"
   },
@@ -8274,8 +8244,12 @@
    "id": "tests/test_agent_cli.py::test_detect_features_calls_a_part_known_only_when_a_feature_covers_exactly_its_bases",
    "area": "Command line for agents",
    "role": "A part could be reported as already annotated just because another feature overlaps it, hiding a real missing part.",
-   "purpose": "A stub editor with one terminator feature: the same bases (either strand for a terminator) count as known; a feature shifted by 5 bp or larger than the part does not, but still counts as covered for the Plasmid Checkup; a CDS on the other strand does not count. Also: the same type on the same bases in the other direction is found (reversed_twin), and turned() turns a location round.",
+   "purpose": "A stub editor with one terminator feature: the same bases (either strand for a terminator) count as known; a feature shifted by 5 bp or larger than the part does not, but still counts as covered for the Plasmid Checkup; a CDS on the other strand does not count. Also: the same type on the same bases in the other direction is found (reversed_twin), and turned() turns a location round. On a circle, a feature through the origin join(951..1000,1..20) is the hit 950..1020 (end past the length) and is annotated; the reversed twin is found across the origin too.",
    "cases": [
+    {
+     "input": "a terminator join(951..1000,1..20) (spans [(950,1000),(0,20)]) on a 1000 bp circle; hit 950..1020, and 950..1010; the same feature on strand -1",
+     "expected": "already_there for 950..1020, not for 950..1010; reversed_twin finds the -1 one for the +1 hit 950..1020"
+    },
     {
      "input": "feature = the hit's bases, strand +1 or -1, a terminator",
      "expected": "known"
@@ -8333,7 +8307,7 @@
    "oracle": "independent implementation",
    "strength": "adequate",
    "issues": [
-    "Only Gibson is covered: Golden Gate, Sidewinder and restriction/ligation have no command yet.",
+    "Only Gibson is covered: Golden Gate and restriction/ligation have no command yet.",
     "The product's origin is the window's (a few bases before fragment 1): the test compares it as a circle."
    ],
    "verdict": "sound"
@@ -9768,6 +9742,225 @@
    "issues": [
     "Proves the page matches the generator, not that the generator describes every function well: a function with no docstring is listed as \"(no description)\" and still passes."
    ]
+  },
+  {
+   "id": "tests/test_agent_cli.py::test_hgvs_changes_at_the_origin_wrap_and_every_cds_a_change_falls_in_is_reported",
+   "area": "Command line for agents",
+   "role": "A change typed in HGVS on a circular plasmid near the origin could land on the wrong bases, be read in the wrong frame, or report the effect for only one of the genes it falls in.",
+   "purpose": "On a circle, c.-N wraps round the origin, a CDS through the origin is read across it, an insertion exactly at the origin of one is coding and in frame, and a change that lies in two CDSs gives one effect per CDS (the single effect being the first).",
+   "cases": [
+    {
+     "input": "ring = CDS[9:] + 50 bases + CDS[:9] with two CDSs join(63..71,1..12) named oc and twin; oc:c.10A>G",
+     "expected": "start 0, end 1, text G, hgvs o.1A>G, effect missense"
+    },
+    {
+     "input": "the same change",
+     "expected": "effects name oc and twin; hgvs_protein 'oc:p.(Lys4Glu); twin:p.(Lys4Glu)'"
+    },
+    {
+     "input": "oc:c.9_10insCCC and o.71_1insCCC",
+     "expected": "start = end = n, text CCC, 'in-frame insertion', p.(Glu3_Lys4insPro); the o. form is also an in-frame insertion"
+    },
+    {
+     "input": "a CDS 3..23 on a circle: gx:c.-3 (last base of the plasmid) and gx:c.-2T>C",
+     "expected": "change at the last base, effect 'non-coding'; c.-2 is base 1"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": [
+    "Amino-acid names come from the module's own translation, not an outside tool (hand-computed AAA -> GAA is Lys4Glu)."
+   ]
+  },
+  {
+   "id": "tests/test_documents.py::test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole",
+   "area": "Circular editing across the origin",
+   "role": "A feature through the origin of a plasmid could be read as a stretch of the whole sequence by one tool and as two parts by another, and bases typed at the origin could leave a hole in it or miss the source feature.",
+   "purpose": "units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step.",
+   "cases": [
+    {
+     "input": "100 bp circle, g = complement(join(95..100,1..10)), j = join(11..20,31..40), source 1..100; units.spans/extent on a circle and on a line",
+     "expected": "g: [(94,110)], extent (94,110), strand -1; j keeps its two parts, extent (10,40); on a line g is [(94,100),(0,10)] with extent (0,100)"
+    },
+    {
+     "input": "units.contains(g, p) for p in 93, 94, 99, 0, 9, 10, 104, 110",
+     "expected": "False, True, True, True, True, False, True, False"
+    },
+    {
+     "input": "units.read_dna(g) and (j)",
+     "expected": "seq[94:] + seq[:10]; seq[10:20] + seq[30:40]"
+    },
+    {
+     "input": "insert TTT at 0, then GG at 103",
+     "expected": "g = complement(join(98..103,1..13)) then complement(join(98..105,1..13)); source 1..103 then 1..105; read_dna(g) = doc.sequence(97,105) + doc.sequence(0,13)"
+    },
+    {
+     "input": "overwrite_across_origin(103, 'NNNN'), then undo",
+     "expected": "sequence = 'NN' + before[2:103] + 'NN', one history step more, g unchanged; undo restores the sequence and the step count"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": [
+    "Partly overlaps the Rust test the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end: this one checks the Python side (units) as well as the document."
+   ]
+  },
+  {
+   "id": "tests/test_parts_library.py::test_importing_a_file_takes_a_part_through_the_origin_and_names_the_multi_part_features_it_leaves",
+   "area": "Parts library",
+   "role": "Importing a plasmid could cut a part that crosses the origin into the wrong bases, or skip spliced features without telling the user.",
+   "purpose": "Import adds a feature across the origin of a circular file as the one stretch it is, and says which features of several parts it did not take, instead of skipping them silently.",
+   "cases": [
+    {
+     "input": "200 bp random circle with promoter join(191..200,1..10) 'across', terminator 21..40 'plain', CDS join(51..60,81..90) 'spliced'; annotation.import_files([p.gb], rejected)",
+     "expected": "returns 2"
+    },
+    {
+     "input": "the parts of the library",
+     "expected": "'across' = bases[190:] + bases[:10] and 'plain' = bases[20:40], upper case"
+    },
+    {
+     "input": "the rejected list",
+     "expected": "only 'spliced', its reason naming p.gb and 'several parts'"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "One random file only; the part names come from the labels, not from other qualifiers."
+   ]
+  },
+  {
+   "id": "tests/test_project.py::test_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units",
+   "area": "Project checks",
+   "role": "A tool could compute where a feature starts and ends with its own min/max over the parts and get a feature through the origin wrong, as each tool once did separately.",
+   "purpose": "Scans the app modules (not units.py) for a min() or max() over the spans of a feature and fails when it finds one: units.extent is the only place that does it.",
+   "cases": [
+    {
+     "input": "every app/*.py line other than in units.py, searched with the pattern min|max(... for ... in x.spans)",
+     "expected": "no match"
+    }
+   ],
+   "oracle": "property/invariant",
+   "strength": "weak",
+   "issues": [
+    "A text pattern: a hull written another way (a loop, sorted()[0]) passes; it guards the habit, not the result.",
+    "A one-line min/max with a bracket inside the generator is not matched."
+   ]
+  },
+  {
+   "id": "core/src/primers.rs::tests::hairpin_and_dimer_energies_by_hand_from_the_primer3_tables",
+   "area": "Primer hairpins and dimers",
+   "role": "Without it, the hairpin and primer-dimer energies behind every primer check could be off by a wrong stack value, end term or salt correction without anyone noticing.",
+   "purpose": "Two energies computed by hand from the Primer3 tables (stacks, duplex initiation, symmetry, loop and terminal mismatch, salt correction) must equal the core's; plus the 3' end flag and the cases that give 0.",
+   "cases": [
+    {
+     "input": "GCGCGC against itself, default conditions",
+     "expected": "dG = (200 + 3*-9800 + 2*-10600 - 310.15*(-5.6 + 3*-24.4 + 2*-27.2 - 1.4 + 5*salt))/1000 for 'anywhere' and for the 3' end; Tm uses R ln(C), not R ln(C/4)"
+    },
+    {
+     "input": "hairpin GGGGAAAAACCCC",
+     "expected": "dG and Tm from 3 GG/CC stacks, the loop of 5 and the G.A/C.A closing mismatch (dG -2.5863, Tm 64.27); equal for both flags"
+    },
+    {
+     "input": "GGGGAAAAACCCCT",
+     "expected": "a little more stable (dangling end) but 3' dG is 0.0"
+    },
+    {
+     "input": "AAAA dimer; ACGT and '' hairpins; '' with ACGT; a hairpin with N bases",
+     "expected": "(0,0) for the first four; the last is < 0 (no error)"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": []
+  },
+  {
+   "id": "core/src/primers.rs::tests::thal_pinned_values_and_the_two_ends_of_the_contract",
+   "area": "Primer hairpins and dimers",
+   "role": "Without it, a change to the thermodynamic model would shift every hairpin and dimer verdict without a failing test.",
+   "purpose": "Pins the port's energies on six self-structures and one pair, and checks the invariants of the contract: anywhere <= 3' end <= 0, the order of a pair does not matter, more salt is more stable, lower case reads like upper case.",
+   "cases": [
+    {
+     "input": "six oligos (mismatched stem, one-base bulge, stem with mismatches, clean primer, 3' palindrome, GC rich)",
+     "expected": "hairpin and self-dimer (any, 3' end) equal the pinned values within 0.002, e.g. GCGCTCAAAAGCGAGC hairpin (-2.985, -1.296)"
+    },
+    {
+     "input": "AGCGGATAACAATTTCACACAGGA with GTAAAACGACGGCCAGT, in both orders",
+     "expected": "equal; (-2.053, -1.173)"
+    },
+    {
+     "input": "clean primer self-dimer at Na 300 mM against the default",
+     "expected": "< -3.24"
+    },
+    {
+     "input": "gcgctcaaaagcgagc",
+     "expected": "same as upper case"
+    }
+   ],
+   "oracle": "regression value",
+   "strength": "adequate",
+   "issues": [
+    "The values are the port's own output; the comparison with primer3-py (tolerances 0.1-1.6 kcal/mol, because the port follows Primer3's development branch, not release 2.6.1) is in tests/test_primer_design.py."
+   ]
+  },
+  {
+   "id": "core/src/document.rs::tests::the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end",
+   "area": "Circular editing across the origin",
+   "role": "Bases typed at the origin could leave a hole in a feature through it or miss the source feature, and an overwrite across the end could break undo or move features.",
+   "purpose": "Inserting at the origin of a circle goes inside a feature through it; the source feature takes bases typed at either end (with two, each end to its own); overwrite_across_origin is one undo step that moves no feature; a feature that points only to another record is reported when the file is opened.",
+   "cases": [
+    {
+     "input": "100 bp circle, complement(join(94..100,1..10)) and 5..20; insert TTT at 0, undo",
+     "expected": "g spans [(96,103),(0,13)], strand -1; the plain feature moves to (7,23); undo gives [(93,100),(0,10)]"
+    },
+    {
+     "input": "linear, source 1..100; insert TT at 0, then GG at 102",
+     "expected": "source (0,102), then (0,104)"
+    },
+    {
+     "input": "two source features; insert T at 0, then G at 101",
+     "expected": "base 1 goes to the first: (0,101) and (1,101); the append goes to the first that ended at the end: (0,102) and (1,101)"
+    },
+    {
+     "input": "join(95..100,1..5); overwrite_across_origin(96, NNNNNN); undo",
+     "expected": "sequence = NN + middle + NNNN; spans unchanged; edited_ranges [(0,2),(96,100)]; undo restores the record; a second undo fails; (10, AC) is an error and (99, AC) works"
+    },
+    {
+     "input": "misc_feature J00194.1:100..202 and join(1..5,J00194.1:100..202)",
+     "expected": "note_remote_features: notes == ['1 feature points to another record (J00194.1): kept in the file, not shown'] (only the feature with no local part)"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": []
+  },
+  {
+   "id": "core/src/locations.rs::tests::unwrapped_spans_and_ambiguous_locations",
+   "area": "Locations",
+   "role": "A feature through the origin could be read as two stretches, and a location with a fuzzy end could be given no extent or be moved wrongly by an edit.",
+   "purpose": "unwrap_spans joins the parts of a feature through the origin into one stretch with its end past the length; through_origin tells it; a fuzzy location has its widest extent and its numbers move with insertions and deletions; a location on another record has no extent.",
+   "cases": [
+    {
+     "input": "unwrap_spans on 4862: [(4799,4862),(0,20)], [(4799,4850),(0,20)], [(1,5),(10,20)]",
+     "expected": "[(4799,4882)]; [(4799,4850),(4862,4882)]; unchanged"
+    },
+    {
+     "input": "through_origin([(93,100),(0,10)], 100) and [(0,100)]",
+     "expected": "true; false"
+    },
+    {
+     "input": "(10.20)..30: spans, after insert 5 at 0, after delete 5 at 0, after delete 40, written form",
+     "expected": "(9,30); (14,35); (4,25); None; (15.25)..35"
+    },
+    {
+     "input": "complement(join(1..5,(10.20)..(30.40))) and J00194.1:100..202",
+     "expected": "([(0,40)], -1); no spans"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": []
   }
  ],
  "removed": [

@@ -12,7 +12,7 @@ from bisect import bisect_left, insort
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import QEvent, QMimeData, QObject, QRegularExpression, QThreadPool, Signal
+from PySide6.QtCore import QEvent, QMimeData, QObject, QRegularExpression, Qt, QThreadPool, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QRegularExpressionValidator
 from PySide6.QtWidgets import QApplication, QToolTip
 
@@ -26,6 +26,7 @@ from enzymes import COMMON, MAX_DRAWN_CUTS, EnzymeFilter, find_sites, is_owned, 
 from genes import GENE, redundant_genes
 from perf import timed
 from uikit import SYNC_LIMIT, Latest
+import units
 from units import is_tu
 import tool_settings
 import track_layout
@@ -158,12 +159,9 @@ def feature_color(f):
     return type_color(f.kind)
 
 
-def feature_bounds(f):
-    """Selectable range of a feature. Origin-spanning features select their first part."""
-    starts = [s for s, _ in f.spans]
-    if starts != sorted(starts):  # wraps around the origin
-        return f.spans[0]
-    return f.spans[0][0], max(e for _, e in f.spans)
+def feature_bounds(f, n, circular):
+    """Selectable range of a feature: all of it, `end` past the length for one through the origin of a circle (units.extent)."""
+    return units.extent(f, n, circular)
 
 
 def primer_sequence(f):
@@ -214,7 +212,7 @@ def pack_lanes(features):
         j = bisect_left(occupied, (s, s))
         return (j == 0 or occupied[j - 1][1] <= s) and (j == len(occupied) or occupied[j][0] >= e)
 
-    for f in sorted(features, key=lambda f: min(s for s, _ in f.spans)):
+    for f in sorted(features, key=lambda f: sorted(f.spans)[0][0]):
         spans = [(s, max(e, s + 1)) for s, e in f.spans]
         lane = next((i for i, occ in enumerate(lanes) if all(free(occ, s, e) for s, e in spans)), None)
         if lane is None:
@@ -227,22 +225,37 @@ def pack_lanes(features):
 
 
 class _PasteCleaner(QObject):
-    """Ctrl+V (Shift+Insert) in a sequence field: the clipboard goes through `clean`, so a pasted FASTA record or a GenBank block
-    (header line, spaces, line breaks, numbers) lands as bare letters; text that is not a sequence is refused with a tooltip
-    that says why. (The validator alone would have refused the whole paste.) The right-click menu's Paste still goes
-    through the validator only."""
+    """The one paste of a sequence field (a line or a box): Ctrl+V (Shift+Insert), the right-click menu's Paste and Edit > Paste all run
+    `paste`, so the clipboard goes through `clean`: a pasted FASTA record or a GenBank block (header line, spaces, line
+    breaks, numbers) lands as bare letters, and text that is not a sequence is refused with a tooltip that says why."""
 
     def __init__(self, field, clean):
         super().__init__(field)
         self.field, self.clean = field, clean
+        field._paste_cleaner = self
         field.installEventFilter(self)
+        field.setContextMenuPolicy(Qt.CustomContextMenu)
+        field.customContextMenuRequested.connect(self.menu)
+
+    def paste(self):
+        try:
+            text = self.clean(QApplication.clipboard().text())
+            (self.field.insert if hasattr(self.field, "insert") else self.field.insertPlainText)(text)
+        except ValueError as err:
+            QToolTip.showText(self.field.mapToGlobal(self.field.rect().bottomLeft()), str(err), self.field)
+
+    def menu(self, pos):
+        """The field's usual menu, its Paste item replaced by `paste`."""
+        menu = self.field.createStandardContextMenu()
+        for action in menu.actions():
+            if action.text().replace("&", "").startswith("Paste"):
+                action.triggered.disconnect()
+                action.triggered.connect(self.paste)
+        menu.exec(self.field.mapToGlobal(pos))
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.KeyPress and event.matches(QKeySequence.Paste):
-            try:
-                self.field.insert(self.clean(QApplication.clipboard().text()))
-            except ValueError as err:
-                QToolTip.showText(self.field.mapToGlobal(self.field.rect().bottomLeft()), str(err), self.field)
+            self.paste()
             return True
         return False
 
@@ -1176,10 +1189,7 @@ class Editor(QObject):
         f = self.feature_by_index(index)
         if f is None:
             return
-        start, end = feature_bounds(f)
-        starts = [s for s, _ in f.spans]
-        if self.circular and starts != sorted(starts):  # crosses the origin: all of it
-            start, end = f.spans[0][0], self.length + f.spans[-1][1]
+        start, end = feature_bounds(f, self.length, self.circular)
         # A temporary feature selects its bases only: there is no feature in the document to edit or delete.
         self.select(start, end, feature=index if index in self.by_index else None)
         self.reveal.emit(self.start)
@@ -1242,9 +1252,8 @@ class Editor(QObject):
         def write():
             if pos + len(bases) <= n:
                 self.doc.overwrite(pos, bases)
-            else:   # through the origin of a circular sequence: in two pieces (Undo takes two steps)
-                self.doc.overwrite(pos, bases[:n - pos])
-                self.doc.overwrite(0, bases[n - pos:])
+            else:   # through the origin of a circular sequence: still one undo step
+                self.doc.overwrite_across_origin(pos, bases)
         done = self._edit(write, pos)
         if done:
             self.select(pos, pos + len(bases))
@@ -1449,9 +1458,8 @@ class Editor(QObject):
         cut in two."""
         out = []
         for f in self.features:
-            starts = [s for s, _ in f.spans]
-            wraps = starts != sorted(starts)  # crosses the current origin
-            if any(s < pos < e for s, e in f.spans) or (pos == 0 and wraps):
+            parts = units.spans(f, self.length, self.circular)
+            if any(a < pos < b or a < pos + self.length < b for a, b in parts) or (pos == 0 and parts[-1][1] > self.length):   # (the origin is inside a feature that passes it)
                 out.append(f)
         return out
 
@@ -1570,7 +1578,7 @@ class Editor(QObject):
                                  for f in self.features]
         for f, text in zip(self.features, self._search_text):
             if needle in text:
-                hits.append((*feature_bounds(f), f.index))
+                hits.append((*feature_bounds(f, self.length, self.circular), f.index))
         for t in self.tracks:
             found = t.track.search(q, TRACK_HITS, t.seqid)
             if len(found) >= TRACK_HITS:
@@ -1611,7 +1619,7 @@ class Editor(QObject):
         needle = name.strip().lower()
         for f in self.features:
             if needle == f.label.lower() or any(k in NAME_KEYS and v and v.lower() == needle for k, v in f.qualifiers):
-                return (*feature_bounds(f), f.index)
+                return (*feature_bounds(f, self.length, self.circular), f.index)
         for t in self.tracks:
             for _, s, e, _, item_name, _ in t.track.search(name, TRACK_HITS, t.seqid):
                 if item_name.lower() == needle:

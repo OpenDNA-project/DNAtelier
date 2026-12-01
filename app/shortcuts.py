@@ -58,7 +58,7 @@ PANELS = {
     ],
     "Features table": [
         ("Click a row", "Select the feature"),
-        ("Delete", "Delete the selected feature(s)"),
+        ("Delete", "Delete the selected features"),
         ("Right-click", "Delete, hide/show (all selected rows), add to the Features Database…"),
     ],
     "History panel": [

@@ -52,7 +52,7 @@ HELP = {
         "Type in the filter box to narrow the list; right-click a column title to keep only some values; click a title to sort.",
         "Click a row to select the feature in every view (Ctrl/Shift+click for several); double-click to edit it.",
         "Delete removes the selected features (one undo step).",
-        "Right-click: delete, hide, Add to Features Database, Show only Type = X. A CDS also has Copy Translation and Show Translation.",
+        "Right-click: delete, hide, Add to Features Database, Show only Type = X. A CDS also has Copy Translation, Show Translation, Recode CDS and Compare CDS.",
         "Hiding is a display choice: the feature stays in the file.",
     ],
     "Primers": [
@@ -130,13 +130,13 @@ HELP = {
         "It checks the design, not expression levels. The cog tunes the motif prediction.",
     ],
     "Assembly": [
-        "Plans a Gibson / HiFi, Golden Gate, Sidewinder or restriction / ligation assembly of up to 12 fragments (KLD is on the same menu).",
+        "Plans a Gibson / HiFi, Golden Gate or restriction / ligation assembly of up to 12 fragments (KLD is on the same menu).",
         "Click a fragment box to take its DNA from an open or recent file: a copy, whole or a selected stretch, or the PCR product of two primers.",
         "Right-click a fragment: source, move, reverse complement, destination vector.",
         "Junction pills show whether the ends fit (✓ ? ✗); click one for the details.",
         "Design Primers adds the tails the method needs; Save Primers to Database keeps them.",
         "Perform Assembly (enabled when every junction fits) opens the product as a new unsaved sequence. Source files are never changed.",
-        "Golden Gate, Sidewinder and Recombineering are work in progress.",
+        "Golden Gate and Recombineering are work in progress.",
     ],
     "Recombineering": [
         "Replaces or deletes a region of a circular genome with a cassette (λ Red).",

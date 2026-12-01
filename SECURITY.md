@@ -6,7 +6,7 @@ Please report security problems **privately**, not in a public issue.
 
 1. Preferred: use GitHub's private vulnerability reporting. On the repository page open **Security > Report a vulnerability**
    (https://github.com/OpenDNA-project/openDNA/security/advisories/new). Only the maintainer sees it.
-2. Or write to `<project email>`. Do not send sequence files you cannot share; describe how to reproduce instead.
+2. Or write to `opendnaproject@gmail.com`. Do not send sequence files you cannot share; describe how to reproduce instead.
 
 Please include: the openDNA version (Help > About), what you did, what happened, and, if you can, a small file that triggers it.
 This is a one-person, spare-time project: expect an acknowledgement within about a week and a fix or a clear answer as soon as it can be done. Please

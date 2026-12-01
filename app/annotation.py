@@ -27,6 +27,7 @@ import multigb
 import plannotate_tool
 import runner
 import tool_settings
+import units
 from editor import HIDDEN_KINDS, reverse_complement, site_location
 import parts_library
 from parts_library import add_parts, describe, load_parts
@@ -51,22 +52,27 @@ PROTEIN_DATABASES = {"fpbase", "swissprot"}   # pLannotate's searches that compa
 
 
 def feature_part(doc, f, source):
-    """(name, kind, sequence in the feature's orientation, source) of a single-span feature."""
-    s, e = f.spans[0]
-    seq = doc.sequence(s, e)
+    """(name, kind, sequence in the feature's orientation, source) of a feature that is one stretch (one through the origin of a circle too)."""
+    seq = units.read_dna(doc, f)
     return (f.label, f.kind, reverse_complement(seq) if f.strand < 0 else seq, source)
 
 
 def import_files(paths, rejected=None):
-    """Every named single-span feature (not source/primer/gene) of these files into the
-    user library. Returns how many parts were added; `rejected` receives (name, why) of those that cannot be stored."""
+    """Every named single-stretch feature (not source/primer/gene) of these files into the
+    user library. Returns how many parts were added; `rejected` receives (name, why) of those that cannot be stored, and of the
+    features made of several parts (introns and exons), which a library part cannot be."""
     new = []
     for path in paths:
         doc = Document(str(path))
         for f in doc.features():
-            if f.kind in HIDDEN_KINDS or f.kind == genes.GENE or len(f.spans) != 1 or not f.label:
+            if f.kind in HIDDEN_KINDS or f.kind == genes.GENE or not f.label:
                 continue
-            if 6 <= f.spans[0][1] - f.spans[0][0] <= 10_000:
+            if len(units.spans(f, doc.length, doc.circular)) != 1:
+                if rejected is not None:
+                    rejected.append((f.label, f"{Path(path).name}: made of several parts ({f.location}), not a single stretch"))
+                continue
+            s, e = units.extent(f, doc.length, doc.circular)
+            if 6 <= e - s <= 10_000:
                 new.append(feature_part(doc, f, Path(path).name))
     return add_parts(new, rejected)
 
@@ -182,10 +188,10 @@ def already_there(editor, kind, s, e, strand, exact=True):
     part); with `exact` False, it covers most of them or lies mostly inside them (a shorter annotation of the same thing).
     Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand."""
     probe = SimpleNamespace(start=s, end=e)
-    for f in editor.visible_features(s, min(e, editor.length), overlays=False):   # a tool's temporary ones are not annotations
+    for f in editor.visible_features(s, e, overlays=False):   # a tool's temporary ones are not annotations
         if f.kind == genes.GENE or (kind == "CDS" and f.strand != strand):
             continue
-        fs, fe = genes.span_of([f])
+        fs, fe = genes.span_of([f], editor.length, editor.circular)
         if (fs, fe) == (s, e) if exact else overlap(probe, SimpleNamespace(start=fs, end=fe)) >= 0.8 * min(e - s, fe - fs):
             return True
     return False
@@ -200,8 +206,8 @@ def reversed_twin(editor, kind, s, e, strand):
     """The existing feature of the same type on exactly these bases but in the other direction (both have one), or None."""
     if not strand:
         return None
-    for f in editor.visible_features(s, min(e, editor.length), overlays=False):
-        if f.kind == kind and f.strand == -strand and genes.span_of([f]) == (s, e):
+    for f in editor.visible_features(s, e, overlays=False):
+        if f.kind == kind and f.strand == -strand and genes.span_of([f], editor.length, editor.circular) == (s, e):
             return f
     return None
 

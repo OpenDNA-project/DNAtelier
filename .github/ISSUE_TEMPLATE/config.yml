@@ -1,5 +1,5 @@
 # Blank issues are off: every issue starts from one of the forms in this folder, so each one has the same information
-# and the same labels (type + status) that drive the public roadmap.
+# and the same labels (the type, plus needs-triage).
 blank_issues_enabled: false
 contact_links:
   - name: Read the user guide and tutorial

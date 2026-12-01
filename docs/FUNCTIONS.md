@@ -27,8 +27,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/annotation.py
 
-- `feature_part(doc, f, source)` — (name, kind, sequence in the feature's orientation, source) of a single-span feature.
-- `import_files(paths, rejected=None)` — Every named single-span feature (not source/primer/gene) of these files into the user library. Returns how many parts were added; `rejected` receives (name, why) of those that cannot be stored.
+- `feature_part(doc, f, source)` — (name, kind, sequence in the feature's orientation, source) of a feature that is one stretch (one through the origin of a circle too).
+- `import_files(paths, rejected=None)` — Every named single-stretch feature (not source/primer/gene) of these files into the user library. Returns how many parts were added; `rejected` receives (name, why) of those that cannot be stored, and of the features made of several parts (introns and exons), which a library part cannot be.
 - `detect(editor, kinds=None, run=None)` — Hits of library parts on the sequence: SimpleNamespace(name, kind, start, end, strand, identity, protein, source, collection, organism, strength, units, measured, known, reversed, covered), sorted by start. `reversed`: the file's feature of the same type on exactly these bases but in the other direction (or None). `known`: a feature of the same type already covers exactly the same bases (on the same strand for a CDS); `covered`: one covers most of them. `measured`: the strength its source reports, as text ("TS 98 (E. coli)"), or "". `kinds`: only parts of these types. `run(work)`: how the search itself (Rust, it lets go of Python's lock) is run, e.g. in a thread behind a busy dialog; by default, here.
 - `plannotate_hits(editor, rows)` — pLannotate's rows (plannotate_tool.annotate) as hits shaped like detect()'s, `origin` THEIRS, `source` "pLannotate: <its database>" (snapgene, fpbase, swissprot, Rfam). A fragment keeps pLannotate's own mark, "(fragment)", after the name.
 - `same_thing(own, theirs)` — The two tools found the same feature: mostly the same bases, the same type (or one of them only says misc_feature), and the same strand for a coding sequence (other parts are annotated on either strand).
@@ -49,7 +49,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `snapshot(doc, name=None)` — An independent copy of a Document (bases, features, topology): fragments never share state with a file that is open in an editor.
 - `anneal_len(seq, target)` — Length (18-35) of the start of `seq` whose Tm reaches `target`; as much as there is if short.
 - `add_primers(d, name, seq, left, right, target, kind, left_ext='', right_ext='')` — Forward/reverse primer for `seq`. `left`/`right` = neighbour bases added 5' of the annealing part, `*_ext` = bases in front of those (site, spacer). Extensions are lowercase.
-- `row_template(d, row)` — The Document one oligo row anneals to: the source file of the fragment it is named after ("<fragment>-F"), or None (a Sidewinder oligo, which binds nothing, or a name that matches no fragment).
+- `row_template(d, row)` — The Document one oligo row anneals to: the source file of the fragment it is named after ("<fragment>-F"), or None (a name that matches no fragment).
 - `oligo_checks(row, template=None)` — The Primers panel's checks of one oligo row: its own (Tm, GC, 3′ clamp and run of the annealing part, hairpin and self-dimer of the whole oligo) and, given the Document its annealing part is made for (`template`), where it binds there and where else.
 - `occurrences(text, pattern, circular)` — How often `pattern` or its reverse complement occurs in `text` (looping if circular).
 - `shared_kmer(a, b, k=10)` — True if a and b (either strand) share a k-mer.
@@ -64,12 +64,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `backbone(seq, enzyme, doc_length)` — Destination vector between its two sites: (bases incl. both overhangs, start on the vector, error). The backbone is the arc that holds no site (the vector without the dropout).
 - `pick_overhangs(cands, fixed, k)` — One (position, overhang) per junction, greedily: no palindromes, none equal to or one base off another overhang (or its reverse complement), not all G/C or all A/T, and the overhangs of the published high-fidelity set (see overhangs.py) first.
 - `design_golden_gate(frags, circular, enzyme, target=60.0)` — (no description)
-- `toehold_cuts(product, bounds, lengths)` — Where each coding strand ends: half a toehold past the fragment boundary, slid by up to MAX_SHIFT nt when the toehold there occurs more than once in the product or sits within 2 bases of one already chosen. The toehold is taken from the product wherever it sits, so sliding stays scarless: it only moves which oligo carries those bases. Fragments too short to give the slide room keep the boundary itself, so a tiny or empty one still fails the toehold checks.
-- `design_sidewinder(frags, target=60.0)` — Sidewinder (Robinson et al., Nature 2026; bioRxiv 2026 oligo-pool follow-up): each fragment is two annealed oligos, a coding strand (the final sequence) and a barcode strand (its reverse complement plus an 18 nt barcode arm that builds the third helix of a three-way junction with the neighbour). Neighbours meet at 10 nt toeholds taken from the product itself, so the result is scarless; Taq ligase seals the junctions and PCR removes the barcode arms. Simplified: coding strand i runs from the end of toehold i-1 to the end of toehold i; barcode strand i is its reverse complement plus barcode i (none on the last fragment). Check the strand layout against the paper before ordering.
 - `frag_rows(frags, kind)` — The primers the fragments carry, as oligo rows.
 - `tail_intervals(d, frags)` — d.tails: for each fragment, where in the product the bases its primers' tails added sit; d.tail_primers: whose they are. A tail counts where a neighbour carries the same bases (d.shared): they are still the fragment's own bases there, as when each of two primers adds half of a Gibson overlap. Round the origin of a circle an interval is cut in two.
 - `analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=100)` — Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp).
 - `site_events(seq, enzyme, circular)` — Where a Type IIS enzyme cuts `seq`: sorted [(top-strand cut, orientation)]. Orientation +1: the site is on the top strand and the enzyme cuts to its right; -1: on the bottom strand, cut to its left. The overhang is seq[cut:cut + k]; the bottom strand is cut k bases further right.
+- `clipped_sites(seq, enzyme)` — The sites of a linear `seq` whose cut falls off one of its ends, as text for a failed junction (what site_events skips): ["BsaI site at 41-46 is too close to the end: its overhang runs off the fragment (add at least 3 bases after it)"].
 - `analyse_golden_gate(frags, circular, enzyme)` — Golden Gate: each fragment is digested at the sites it carries (a site near its start facing in, one near its end facing in); neighbours fit when the overhang one ends with is the one the next starts with.
 - `end_words(e)` — (no description)
 - `ends_fit(a, b)` — Can end `a` (the right end of one fragment) be ligated to end `b` (the left end of the next)? Sticky ends need the same kind and the same bases (BamHI and BglII both leave GATC); a blunt end joins a blunt end. Which enzyme made them does not matter.
@@ -81,12 +80,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `site_survives(product, circular, enzyme, pos, length)` — Is there a recognition site of `enzyme` across the junction at `pos` of the product (`length` bases of overhang; 0 = a blunt join)?
 - `analyse_restriction(frags, circular, enzymes)` — Restriction / ligation: each fragment is cut with the chosen enzymes (a vector as a circle); neighbours fit when the end of one can be ligated to the start of the next. Checks the junctions, which sites the joins destroy, whether a fragment fits in both orientations and whether the vector can close on itself; the product is exactly what the ligase makes.
 - `junction_cards(d)` — What the map shows in place of each junction: SimpleNamespace(level, title, brief, lines, chips, closing, text). `brief`: (what joins, "Tm · GC"), the two short lines of the compact form; the full card is `title`, `lines` and `chips`. `lines`: a few lines of sequence (the joining bases on both strands, or the two ends with their sites); `chips`: [(short name, level, text)], the checks of that junction.
-- `analyse(frags, method, circular, enzyme='BsaI', min_ov=20, min_tm=52.0, tm=60.0, enzymes=('EcoRI', 'BamHI'), max_ov=100)` — Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 Sidewinder, 3 restriction / ligation with the two `enzymes`). Raises ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites).
+- `analyse(frags, method, circular, enzyme='BsaI', min_ov=20, min_tm=52.0, tm=60.0, enzymes=('EcoRI', 'BamHI'), max_ov=100)` — Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites).
 - `auto_primers(frags, method, circular, enzyme='BsaI', min_ov=20, max_ov=40, min_tm=52.0, tm=60.0)` — Give every fragment new primers carrying what the method needs at each junction (a homology tail for Gibson; site, spacer and overhang for Golden Gate), designed on the fragments' cores, so primers chosen earlier are replaced. Returns how many fragments got primers.
 - `wrapped(feature, length)` — The location of `feature` when the part of it past base `length` carries on at the start of a circle that long. Written again from its base ranges (a fuzzy `<` or `>` mark is lost, which only matters for a feature that wraps).
 - `placed_features(doc, window, at, length, circular)` — The features of `doc` over its bases [window[0], window[1]) as (kind, location, qualifiers), clipped to the window, for a product of `length` bases where window[0] sits at product position `at`. On a circular product what runs past its end carries on at its start (the bases that close the circle are the first bases of the first fragment). The core can only move features to the right (a paste does it), so they go through a scratch PCR product with `at` filler bases in front of the window.
 - `transfer_primers(doc, frags)` — The primers that made the fragments (typed, picked in a file or designed) as primer_bind features of the product, at the sites where they bind it: the product shows them like any primer of the program, and a file saved from it stores them. A primer is found by its bases, the way the sequence view finds every primer: a Gibson tail is the neighbour's own end, so the whole primer binds; a Golden Gate site and spacer are cut off, so they hang off the product as a tail.
-- `simulate(frags, d, preview=False, tails=True)` — The assembled product as an unsaved Document: each fragment's features moved into place and the primers that made the fragments (transfer_primers), nothing more, so the file Perform Assembly opens carries only what the sequences had. `preview`: also what the panel draws to tell the parts apart, one misc_feature per fragment named after it in the fragment's colour and one per junction (the homology, overhang or toehold) in slate; `tails`: and, in a preview, one per primer tail in orange (the junction inspector shows them, the product view of the panel does not).
+- `simulate(frags, d, preview=False, tails=True)` — The assembled product as an unsaved Document: each fragment's features moved into place and the primers that made the fragments (transfer_primers), nothing more, so the file Perform Assembly opens carries only what the sequences had. `preview`: also what the panel draws to tell the parts apart, one misc_feature per fragment named after it in the fragment's colour and one per junction (the homology or overhang) in slate; `tails`: and, in a preview, one per primer tail in orange (the junction inspector shows them, the product view of the panel does not).
 - `junction_facts(d, j)` — What the bases that join junction `j` are made of: SimpleNamespace(length, added, shared). `added`: [(primer, fragment index, "start" | "end" of that fragment, bases)], the bases of the joint a primer's tail puts there; `shared`: the rest, which both neighbours already had.
 - `junction_summary(d, j)` — One or two sentences on junction `j` for the inspector: what joins the two fragments, how much of it a primer adds and how much they already shared (the part that was easy to lose track of in the old text).
 - `junction_window(doc, d, j, context=50)` — (a Document of the product around junction `j`, where the joint starts in it, where the document starts in the product): the joint and `context` bases each side, round the origin for the junction that closes a circle, with the features and primers there (a primer reaches about 60 bases from it).
@@ -277,12 +276,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `cds_source(editor)` — The coding sequence the selection stands for: SimpleNamespace(start, end, strand, seq, left, right, table, frame, label) with `seq` read 5'→3' on the coding strand, `left`/`right` the bases on either side of it (same orientation), or a sentence saying why there is none (a string). A selected CDS feature is read as annotated (its table, /codon_start); bare DNA selected is read from its first base on the top strand with the table chosen in Settings.
 - `feature_source(doc, f)` — `cds_source` for the CDS feature `f` of `doc`, read as annotated (its table, /codon_start). One that runs through the origin of a circular sequence is read as the stretch from its start round to its end (`end` above the length); any other join is refused.
-- `circular_bases(doc, a, b)` — The bases a..b (0-based, end exclusive) of `doc`; on a circular sequence a or b may lie outside it (the bases wrap round the origin).
 - `stretch_source(doc, start, end, strand, label, table, frame)` — The CDS source for the bases start..end (0-based; on a circular sequence `end` may pass the length: the stretch runs through the origin).
 - `problems(text, lo, hi, avoid, max_run, rbs, gc_range, window)` — What is wrong in the part [lo, hi) of `text` (the rest of `text` is only the neighbours, read so that a site across the edge is seen): [(what, start, end)] with positions in `text`. `avoid` are Enzyme tuples, `gc_range` (low, high) per cent or None.
 - `recode_source(s, usage, **rules)` — `recode` of the CDS `s` (from `cds_source` / `feature_source`) for the codon usage `usage`; `rules` as `recode` takes them (and `seed`).
 - `recode_tries(s, usage, tries=1, seed=1, **rules)` — `recode_source` with the seeds `seed` .. `seed + tries - 1`: the result with the fewest rules not met (the first one on a tie; it stops at the first with none), with `.seed` = the seed that gave it. One try is what the window's first preview gives.
-- `write_recoded(doc, s, r)` — Write the recoded bases of `r` over the CDS `s` in `doc` (same length: nothing moves); in two pieces when it runs through the origin.
+- `write_recoded(doc, s, r)` — Write the recoded bases of `r` over the CDS `s` in `doc` (same length: nothing moves); one undo step even when it runs through the origin.
 - `recoded_bases(s, r)` — The bases to write over `s.start`..`s.end` of the sequence for the result `r` of `recode_source` (the same length: the features stay put).
 - `recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_WINDOW, max_run=MAX_RUN, rbs=True, left='', right='', seed=0)` — Rewrite the codons of `seq` (a whole number of codons, A/C/G/T) for the codon usage `table`, keeping the protein that `code` (a codon → letter dict) reads in it. Returns SimpleNamespace(seq, codons, changed, gc_before, gc_after, unmet): `unmet` is a list of sentences for the rules that could not be met (empty when all were). `left` and `right` are the neighbouring bases, used only to see problems across the CDS's edges.
 - `compare(seq, code_a, code_b)` — The protein of `seq` under two codes: SimpleNamespace(a, b, differ [codon numbers from 1], gained [..], lost [..]). `gained`: codons that are an internal stop only under `code_b` (the gene would be cut short there), `lost`: internal stops of `code_a` that `code_b` reads as an amino acid (read-through). The last codon is not internal: a final stop is expected.
@@ -294,7 +292,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `write_csv(table, path, code=None)` — Write `table` as CSV. `code` (a genetic_code TABLES entry) travels in the same file: its name in `# code:`, its letters in the `aa` column and its start codons in `start`, so one file carries both. Without it the standard table's letters are written, as before, and the file says nothing about a code.
 - `folder()` — (no description)
 - `user_tables()` — (no description)
-- `all_tables()` — name -> table: the tables you made or imported.
+- `builtin_tables()` — name -> table: the tables shipped with openDNA (read-only; empty when the data file is missing).
+- `is_builtin(name)` — (no description)
+- `all_tables()` — name -> table: the tables you made or imported, then the built-in ones.
 - `save_user(table)` — Save `table` under its name (a table of that name is replaced). Raises ValueError for an empty name or a file that cannot be written.
 - `delete_user(name)` — (no description)
 - `duplicate(table, name)` — (no description)
@@ -302,7 +302,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `set_active(name)` — (no description)
 - `project_entry()` — The table in use, for an Open DNA Project (None when there is none).
 - `adopt(entry)` — Use the codon usage table a project was saved with; one that is missing here is added, and one of the same name with other numbers is kept beside it as "name (from project)". Returns a sentence for the status bar ('' when nothing changed).
-- `active()` — The table in use: the one chosen in Settings, or the first one you have when it is gone; None when you have none.
+- `active()` — The table in use: the one chosen in Settings, or the built-in DEFAULT when none is chosen or the chosen one is gone.
 - `adaptiveness(table, code=None)` — codon -> w, its frequency over the highest frequency of the codons of the same amino acid (0 for a codon never used, and the stops, Met and Trp, which have no synonym, are left out of the index).
 - `cai(seq, table, code=None)` — The codon adaptation index of the coding sequence `seq` (0-1, geometric mean of w over its codons that have synonyms), or None when it has none. A codon the table never uses counts as 0.01 (Sharp & Li's floor) so one such codon does not give 0.
 - `rare_codons(seq, table, code=None, limit=RARE)` — [(codon number from 1, codon)] of the codons of `seq` the table uses less than `limit` times as much as the best synonym.
@@ -375,7 +375,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `contrast(a, b)` — WCAG contrast ratio of two colours, 1 (none) to 21 (black on white); 4.5 is the minimum for readable text.
 - `text_color_on(background)` — Black or white, whichever has the higher contrast on `background`. Whatever the colour, that is at least 4.58 to 1 (the worst colour, a grey of luminance 0.18, gives it with either): a mid-tone that a brightness threshold sent the wrong way is read right.
 - `feature_color(f)` — (no description)
-- `feature_bounds(f)` — Selectable range of a feature. Origin-spanning features select their first part.
+- `feature_bounds(f, n, circular)` — Selectable range of a feature: all of it, `end` past the length for one through the origin of a circle (units.extent).
 - `primer_sequence(f)` — Full 5'->3' sequence of a primer_bind feature from its /note="sequence: ...", or None (then only the annealed bases are known).
 - `site_location(start, end, strand, length)` — GenBank location text for a binding site (end may pass the origin).
 - `split_at_origin(start, end, length)` — [(start, end)] of bases start..end on a sequence of `length` bases: two parts when `end` passes the origin (a circle).
@@ -408,6 +408,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `sequence_fasta(editor)` — The whole sequence as FASTA, its topology in the header (what Export > FASTA and table2asn write).
 - `fasta_text(name, seq, header_extra='', width=70)` — (no description)
 - `gff3_text(editor)` — Every feature (sources and primer sites excepted) as GFF3; a feature in several parts is one line per part, sharing its ID.
+- `gff_pieces(f, n, circular)` — The lines a feature takes in a GFF3 file, [(start, end)] in sequence order: its parts, a part through the origin of a circle cut at the end (GFF3 has no coordinate past the length).
+- `cds_phases(pieces, strand, qualifiers)` — The GFF3 phase (0, 1 or 2: the bases to drop from the start of this part to reach a codon) of each part of a CDS, as text, from the bases of the parts read before it (the rightmost part first on the minus strand), the first one from /codon_start.
 - `bed_text(editor)` — BED6: one line per part of each feature (0-based starts).
 - `tbl_text(editor)` — NCBI 5-column feature table. Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial end is marked < (5') or > (3'). The label becomes a note when nothing else names the feature.
 - `write_submission(editor, path)` — table2asn input: `path` with .fsa (sequence) and .tbl (features) suffixes; returns both paths.
@@ -429,6 +431,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/feature_table.py
 
 - `feature_actions(menu, parent, editor, index)` — Edit / Delete (and, for a CDS, its translation on/off) for feature `index`.
+- `cds_dialog(parent, editor, index, name)` — Open the Tools-menu dialog `name` (codon_tools) on CDS `index`: the dialogs read the selected feature.
 - `copy_translation(editor, f)` — The protein of CDS `f` (without its stop) on the clipboard.
 - `features_actions(menu, parent, editor, indices)` — Delete / Hide / Show (and, for CDSs, their translation on/off) for several features at once.
 - `set_translations(editor, cds, on)` — Draw (on) or not the amino acids of these CDSs.
@@ -513,7 +516,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/genes.py
 
-- `span_of(features)` — (no description)
+- `span_of(features, n, circular)` — (start, end) over the features (end past `n` for one through the origin of a circle: units.extent).
 - `redundant_genes(features)` — Indices of the gene features at exactly the bases (and strand) of a CDS.
 
 ## app/genetic_code.py
@@ -673,8 +676,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/mutation.py
 
-- `hull(f)` — (first, last) base of a feature, 1-based inclusive, over all its parts.
-- `arc(f, n, circular)` — (first, last) of a feature on the molecule, 1-based inclusive, `last` above `n` when a circular feature runs through the origin: the arc from the part after the largest gap between parts (the wrap-around gap included) round to the part before it.
+- `hull(f, n, circular)` — (first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin).
 - `find_feature(doc, name)` — The one feature called `name` (its label, case ignored, or #INDEX). A gene and its CDS share a label: the CDS is the one meant.
 - `coding_positions(f)` — Plasmid index (0-based) of every base of a feature, in the direction of the feature.
 - `parse(spec)` — (feature name or None, scope 'c' | 'o' | 'p', kind, groups) of one mutation text.
@@ -686,7 +688,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `t3(aa)` — (no description)
 - `to_stop(protein)` — `protein` up to and including its first stop.
 - `residues(aas, first)` — HGVS text of the amino acids `aas` that start at residue number `first`: Lys12, or Lys12_Gly14.
-- `effect(doc, seq, start, end, text, warnings)` — (HGVS protein text of the CDS the change falls in, effect word); ("", "non-coding") outside every CDS.
+- `effect(doc, seq, start, end, text, warnings)` — [SimpleNamespace(feature, hgvs_protein, effect)], one per CDS the change falls in (the whole change inside one part, a CDS through the origin read across it, an insertion exactly at the origin of one included); when there is none, one with feature None and `effect` "non-coding" (or "overlaps CDS edge").
 
 ## app/ncbi.py
 
@@ -715,7 +717,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `is_weak(o)` — All one base, all G/C or all A/T.
 - `mismatches(a, b)` — (count, wobble count) of the bases where overhang `a` differs from `b`. A mismatch is wobble-capable when it is a transition (A<->G, C<->T): the two then pair as G:T.
-- `pair_risk(a, b)` — How likely overhangs a and b are to be joined to each other by mistake: 'bad' (equal or reverse complements: certain), 'warn' (one base apart) or None. Compared as written and as reverse complement (b could also pair with a's complement). Two overhangs from VALIDATED are exempt from the one-base rule: the paper built one assembly from all 25 of them.
+- `pair_risk(a, b)` — How likely overhangs a and b are to be joined to each other by mistake: 'bad' (equal or reverse complements: certain), 'warn' (one base apart: allowed when both are in the published set) or None. Compared as written and as reverse complement (b could also pair with a's complement). The published fidelity data beats the rule of thumb: two overhangs from VALIDATED pass even when one base apart, since the paper built one assembly from all 25 of them.
 - `assess(overhangs)` — Checks for the overhangs of one assembly: [(name, level, text)] with level ok / warn / bad / info.
 - `junction_checks(overhang, others)` — The checks of one overhang among the `others` of the same assembly, for its junction's card: [(short name, level, text)].
 - `junction_level(overhang, others)` — ok / warn / bad for one junction's overhang among the `others` of the same assembly.
@@ -1215,7 +1217,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `tu_qualifier(tss, ending, stopped, exact=False)` — (no description)
 - `tu_of(feature)` — SimpleNamespace(tss, ending, stopped) of a feature saved as a unit, or None.
 - `is_tu(feature)` — (no description)
+- `spans(f, n, circular)` — [(start, end)] of the parts of `f` (0-based, end excluded) in reading order. On a circle, parts that went round the origin continue past `n` (only the tail passes it, parts touching at the origin are one: join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n.
 - `extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)).
+- `contains(f, pos, n, circular)` — Base `pos` (read modulo `n` on a circle) is in one of the parts of `f`.
+- `overlaps(a, b, start, end, n, circular)` — [a, b) and [start, end) share a base; on a circle either may pass `n` (positions read modulo n).
+- `bases(doc, a, b)` — The bases a..b (0-based, end excluded) of `doc`; on a circular sequence a or b may lie outside it (they are read modulo the length).
+- `read_dna(doc, f)` — The bases under the parts of `f`, part after part in the order the feature lists them, top strand (a part through the origin read across it).
 - `geometry(f, n, circular)` — How to draw unit `f`: SimpleNamespace(pieces [(a, b, thick)] on the sequence (none crossing the origin), tss (the gap where +1 starts), end (the gap at the 3' end), stopped, strand). None if `f` is not a unit.
 
 ## app/updater.py
@@ -1330,6 +1337,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `binding_sites(primer, max_mismatches, seed, exact_3p, min_tm, na_mm)` — Where `primer` anneals: list of (start, end, strand, mismatches), top-strand coordinates; on circular records `end` can be > length (wraps through the origin). `seed` = how many 3'-end bases must match; use ~12 to look for mis-priming. `exact_3p` of them must match exactly. `min_tm` (°C) and the PCR conditions: only the sites that melt that high, mismatches counted (primers::warm_sites).
 - `edit_features(changes, Option<FeatureTuple>)` — Several feature changes as one undo step: a list of (index or None, feature tuple or None). (i, f) replaces #i, (None, f) adds f, (i, None) deletes #i. Indexes are those before the call.
 - `overwrite(pos, bases)` — Substitute bases at `pos` (same length; features do not move). Undoable.
+- `overwrite_across_origin(pos, bases)` — Substitute `bases` from `pos` on a circular sequence, passing the end round to the start (`pos + len(bases) > length`): features do not move; ONE undo step.
 - `pcr_product(name, start, end, prefix, suffix)` — PCR product as a new unsaved Document: prefix + bases [start, end) + suffix (end may pass the origin of a circular template). Features come along, clipped.
 - `orfs(min_codons, table, alternative_starts)` — Open reading frames of at least `min_codons` codons: list of (start, end, strand), end includes the stop codon; on a circular sequence an ORF across the origin has `end` past the length. `table`: NCBI genetic code (stops are its stops; unknown ids fall back to 1). `alternative_starts`: also start at the table's other start codons (GTG, TTG, ...), not only ATG.
 - `cds_plan(index, default_table)` — How CDS feature `index` is translated: (NCBI table id, frame 0-2 = /codon_start - 1, first codon may be read as Met when it is a start codon (the 5' end is complete and the frame is 0), [(codon number, amino acid letter or "*")] from /transl_except, why it cannot be (empty when fine)). `default_table` is used when the feature has no /transl_table. See code.rs `plan_cds`.
@@ -1389,4 +1397,5 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `salis_repeats(seq, k_low)` — `opendna_core.salis_repeats(seq, k_low)`: the Synthesis Success Calculator's maximal repeats as (length, found_as_inverted, sorted 0-based starts). `seq` must be upper-case A/C/G/T.
 - `salis_hairpin_gc(seq)` — `opendna_core.salis_hairpin_gc(seq)`: (highest stem GC fraction among the calculator's rule-based hairpins, 0.0 if none; (start, end) of that hairpin's stem-loop-stem, or None). `seq` must be upper-case A/C/G/T.
 - `multiple_alignment(seqs, circular, reference)` — `msa(seqs, circular, reference=0)`: (rows, positions, block_of, blocks, notes), the alignment of `seqs` anchored on `seqs[reference]`: per row its aligned text, per column (packed i32 bytes) the 0-based position of its base (-1: gap) and its block (-1: none), the row's blocks and its notes. See msa.rs.
+- `unwrap_spans(spans, i64)` — `[(a, b)]` parts of a feature on a circle of `n` bases in unwrapped coordinates (a part across the origin is one span that ends past `n`; see `locations::unwrap_spans`).
 - `opendna_core(m, PyModule>)` — The module itself: `import opendna_core`. The function name must match the module name.

@@ -25,6 +25,8 @@ How to read the "where" column: *bundled* = its code or data is inside this repo
 | DM Sans (font) | static Medium and Bold instances of the Google Fonts release | SIL Open Font License 1.1, Copyright 2014 The DM Sans Project Authors | https://github.com/googlefonts/dm-fonts | build: in `packaging/fonts/` (licence: `packaging/fonts/OFL.txt`), used by `packaging/make_icon.py`; the wordmark images carry outlines of its letters, the font itself is not in the exe |
 | pytest, Biopython, pyflakes | current | MIT; Biopython licence (BSD-3-Clause style); MIT | https://pytest.org/ , https://biopython.org/ , https://github.com/PyCQA/pyflakes | test |
 | Synthesis Success Calculator (Halper SM, Hossain A, Salis HM, ACS Synth Biol 2020;9(7):1563-1571, doi:10.1021/acssynbio.9b00460) | master, 2020 | GPL-3.0 (Copyright (c) Sean Halper, Ayaan Hossain, Howard Salis; the repository's README offers "MIT or GPLv3", its LICENSE file is the GPLv3) | https://github.com/hsalis/SalisLabCode | ported: `app/synthesis_salis.py` and `core/src/salis.rs` follow `seq_eval.py`, `RepeatFinder.py` and `PyVRNA.py`; the trained forest (`SSC_forest.pkl`) is bundled as `app/salis_forest.json.gz`. openDNA is AGPL-3.0, which GPL-3.0 code may be combined with |
+| Primer3 `thal` (thermodynamic alignment of hairpins and primer dimers: `src/thal.c`, `thal.h`, `thal_params.c`, `thal_default_params.h`) | main branch, December 2026 (the release is 2.6.1) | GPL-2.0-or-later ("version 2 of the License, or (at your option) any later version"). Copyright (c) 1996-2012 Whitehead Institute for Biomedical Research, Steve Rozen and Helen Skaletsky (thal.h: 1996-2018, with Andreas Untergasser) | https://github.com/primer3-org/primer3 , https://primer3.org/ | ported: `core/src/thal.rs` is a Rust port of `thal.c` (algorithm, constants and the SantaLucia and Hicks 2004 parameter tables); used by `core/src/primers.rs` for the hairpin and primer-dimer free energies. openDNA is AGPL-3.0, which GPL-2.0-or-later code may be combined with (see below) |
+| primer3-py | 2.4.0 | GPL-2.0-or-later | https://github.com/libnano/primer3-py | test: the oracle that `tests/test_primer_design.py` compares the ported energies with (skipped when it is not installed); it bundles Primer3 2.6.1 |
 | ViennaRNA | 2.8.0 (the user installs it: `pip install ViennaRNA`) | ViennaRNA Package licence: research, educational and commercial use and modification are allowed, but it may not be redistributed for a fee; credit to the authors and the Institute for Theoretical Chemistry, University of Vienna; commercial products must contact the authors | https://www.tbi.univie.ac.at/RNA/ | NOT bundled: imported only when installed, for the DNA hairpin folds of the Synthesis Success Calculator (Lorenz R et al., Algorithms Mol Biol 2011;6:26) |
 | keyring (with jaraco.classes, jaraco.context, jaraco.functools, more-itertools; pywin32-ctypes on Windows; SecretStorage and jeepney on Linux) | 25.7.0 | MIT (SecretStorage and jeepney: BSD-3-Clause and MIT; pywin32-ctypes: BSD-3-Clause) | https://github.com/jaraco/keyring | linked: keeps the Synthesis tab's IDT login in the Windows Credential Manager, macOS Keychain or Linux Secret Service |
 | Biopython (melting-temperature formulas only) | 1.88 | Biopython licence (BSD-3-Clause style) | https://biopython.org/ | `synthesis_salis.tm_nn` ports `Bio.SeqUtils.MeltingTemp.Tm_NN` (nearest-neighbour table of Allawi & SantaLucia 1997, salt correction 7 of Owczarzy et al. 2008) |
@@ -45,6 +47,21 @@ doi:10.1093/bioinformatics/btu829.
 so an empty record can be re-read, the gap letter `-`, and the end of a location). Every change is marked "openDNA patch" in the source.
 The original MIT licence and copyright (c) 2018 David Leslie stay in `core/vendor/gb-io/LICENSE`. The patch is built in through
 `[patch.crates-io]` in `core/Cargo.toml`.
+
+### Primer3 thal (GPL-2.0-or-later), ported
+
+`core/src/thal.rs` is a Rust port of the thermodynamic alignment of Primer3 (`thal.c` with `thal.h`, `thal_params.c` and the default
+tables of `thal_default_params.h`, from https://github.com/primer3-org/primer3, `src/`, main branch, December 2026). Primer3 is
+Copyright (c) 1996-2012 Whitehead Institute for Biomedical Research, Steve Rozen (http://purl.com/STEVEROZEN/) and Helen Skaletsky
+(`thal.h`: 1996-2018, with Andreas Untergasser), and is free software under the GNU General Public License as published by the Free
+Software Foundation, "either version 2 of the License, or (at your option) any later version". `thal.c` and `thal.h` carry that
+notice; `thal_params.c`, `thal_default_params.h` and `thal_draw.c` carry none of their own (they were split out of `thal.c`; the
+repository's licence for them is the same). We use the "or any later version" option to distribute the port under the GNU Affero General
+Public License, version 3, as the rest of openDNA, which the GPL-2.0-or-later allows (by choosing version 3 of the GPL, which section 13 of the AGPL
+and of the GPL lets be combined). The notice of `thal.c` is kept in the header of `core/src/thal.rs`. The thermodynamic parameters are those of SantaLucia J Jr and
+Hicks D, Annu Rev Biophys Biomol Struct 33:415-440 (2004); the salt correction and duplex initiation those of SantaLucia J Jr,
+PNAS 95:1460-1465 (1998). Primer3: Untergasser A et al., Nucleic Acids Res 40:e115 (2012), doi:10.1093/nar/gks596; Koressaar T, Remm M,
+Bioinformatics 23:1289-1291 (2007).
 
 ## Qt / PySide6 (LGPL): what you can do, and how to get the source
 

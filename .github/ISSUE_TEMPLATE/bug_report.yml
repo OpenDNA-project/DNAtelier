@@ -1,7 +1,7 @@
 name: Report a problem
 description: Something does not work, crashes, or gives a wrong result.
 title: "[Bug]: "
-labels: ["type: bug", "status: new"]
+labels: ["bug", "needs-triage"]
 body:
   - type: markdown
     attributes:

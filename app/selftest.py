@@ -130,7 +130,9 @@ class IdModel:
       * ids in a deleted stretch leave every feature (a feature left with none is gone);
       * ids of inserted bases join a feature only when the insertion falls strictly inside
         one of its parts (between two bases of the same part): at a feature's very start
-        or end, or between two parts, they stay outside;
+        or end, or between two parts, they stay outside; except at the origin of a circle
+        (before the first base or after the last), where a feature running through it takes
+        them (into its part that starts at base 1, or that ends at the last base): no hole;
       * rotate / reverse complement keep every feature's own sequence (same ids in reading
         order) and flip the strand for reverse complement;
       * a pasted feature covers exactly the pasted copies of the bases it covered.
@@ -138,6 +140,7 @@ class IdModel:
 
     def __init__(self, doc):
         self.ids = list(range(doc.length))
+        self.circular = doc.circular
         self.next_id = doc.length
         self.parts = [[self.ids[s:e] for s, e in f.spans] for f in doc.features()]
         self.meta = [(f.kind, f.qualifiers, f.strand) for f in doc.features()]
@@ -159,12 +162,20 @@ class IdModel:
         left = kept[start - 1] if start > 0 else None
         right = kept[start] if start < len(kept) else None
         parts_out, meta_out = [], []
+        origin = bool(new_ids) and start == end and self.circular and self.ids and start in (0, len(self.ids))
         for parts, meta in zip(self.parts, self.meta):
             parts = [[i for i in p if i not in deleted] for p in parts]
             parts = [p for p in parts if p]
             if not parts:
                 continue  # every base it covered is gone: so is the feature
-            if new_ids and left is not None and right is not None:
+            head = next((p for p in parts if p[0] == self.ids[0]), None) if origin else None
+            tail = next((p for p in parts if p[-1] == self.ids[-1]), None) if origin else None
+            if head is not None and tail is not None and head is not tail:   # a feature through the origin
+                if start == 0:
+                    head[0:0] = new_ids
+                else:
+                    tail.extend(new_ids)
+            elif new_ids and left is not None and right is not None:
                 for p in parts:
                     if left in p and right in p:  # strictly inside this part
                         k = p.index(right)

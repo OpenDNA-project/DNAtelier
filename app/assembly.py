@@ -1,7 +1,6 @@
 """Assembly engine: what a set of fragments (PCR products, or plain stretches) joins into with
-Gibson / HiFi, Golden Gate, Sidewinder or restriction / ligation: the junctions found at their real ends, the checks, the
+Gibson / HiFi, Golden Gate or restriction / ligation: the junctions found at their real ends, the checks, the
 primers that would add what is missing, and the exact product. The widgets are in assembly_panel.py."""
-import random
 from bisect import bisect_right
 from collections import namedtuple
 from html import escape
@@ -16,16 +15,15 @@ from editor import complement, gc_percent, reverse_complement as rc, site_locati
 from enzymes import COMMON, find_cuts, find_sites, site_spans
 from primer_panel import MARKS, band, hairpin_level, intrinsic_checks, melting_temp, specificity_checks, structure, worst
 import theme
+from uikit import plural
 
 # name -> (enzyme in enzymes.py, recognition site, spacer between site and overhang, overhang length)
 GG_ENZYMES = {"BsaI": ("BsaI", "GGTCTC", 1, 4), "BsmBI / Esp3I": ("BsmBI", "CGTCTC", 1, 4),
               "BbsI": ("BbsI", "GAAGAC", 2, 4), "SapI": ("SapI", "GCTCTTC", 1, 3)}
 PAD = "ttt"                # extra bases 5' of a Golden Gate site so the enzyme can bind near an end
 MIN_EXISTING = 15          # bp: adjacent fragments overlapping at least this much need no tail
-TOEHOLD, BARCODE, MAX_OLIGO = 10, 18, 165   # Sidewinder: toehold nt, barcode nt, longest oligo
-MAX_SHIFT = 20             # nt a Sidewinder toehold may slide from the fragment boundary to dodge a repeat
 # Orange is kept for what a primer adds (TAIL_COLOR, like the tails written in orange in the sequence view), so no fragment is orange;
-# a junction (the homology, overhang or toehold) is a dark slate no fragment has.
+# a junction (the homology or overhang) is a dark slate no fragment has.
 FRAG_COLORS = ["#4fc3f7", "#9ccc65", "#fdd835", "#ba68c8", "#4db6ac", "#f06292", "#a1887f", "#7986cb"]
 TAIL_COLOR, JOINT_COLOR = "#ef6c00", "#546e7a"
 
@@ -96,7 +94,7 @@ class Frag:
 
 
 # One junction between fragment `left` and the next one, `right`. `kind`: what joins them
-# ("existing overlap", "overhang", "toehold") or "none" when the two ends do not fit. `seq`: the
+# ("existing overlap", "overhang") or "none" when the two ends do not fit. `seq`: the
 # bases that join them, starting at `pos` in the product (counted on from 0, so a junction that
 # closes a circle sits at len(product) and wraps round). `a` / `b`: how the left and the right
 # fragment's two strands end there, as (top strand edge, bottom strand edge, unused). The edges
@@ -181,9 +179,8 @@ def add_primers(d, name, seq, left, right, target, kind, left_ext="", right_ext=
 
 def row_template(d, row):
     """The Document one oligo row anneals to: the source file of the fragment it is named after ("<fragment>-F"), or None (a
-    Sidewinder oligo, which binds nothing, or a name that matches no fragment)."""
-    name = row[0].rsplit("-", 1)[0]
-    return None if row[3].startswith("Sidewinder oligo") else d.sources.get(name)
+    name that matches no fragment)."""
+    return d.sources.get(row[0].rsplit("-", 1)[0])
 
 
 def oligo_checks(row, template=None):
@@ -235,7 +232,7 @@ def joints_html(d):
     return f"<table cellspacing='1' cellpadding='1'>{head}{''.join(rows)}</table>"
 
 
-JOINED_BY = {"existing overlap": "homology", "added overlap": "homology", "overhang": "overhang", "toehold": "toehold", "blunt end": "blunt end"}
+JOINED_BY = {"existing overlap": "homology", "added overlap": "homology", "overhang": "overhang", "blunt end": "blunt end"}
 
 
 def joint_line(jt):
@@ -245,7 +242,7 @@ def joint_line(jt):
     if not jt.seq:
         return word
     t, gc = joint_tm(jt.seq), gc_percent(jt.seq)
-    return f"{len(jt.seq)} {'nt' if jt.kind == 'toehold' else 'bp'} {word}" + (f" · {t:.0f} °C" if t is not None else "") + f" · GC {gc:.0f} %"
+    return f"{len(jt.seq)} bp {word}" + (f" · {t:.0f} °C" if t is not None else "") + f" · GC {gc:.0f} %"
 TAIL_BG, TAIL_FG = "#fff3e0", "#bf360c"   # bases a primer tail adds: lowercase, orange on cream
 
 
@@ -368,7 +365,7 @@ def check_product(d):
     product = d.product()
     missing = sum(j.kind == "none" for j in d.joints)
     d.check("Product", "info", f"{len(product):,} bp, {'circular' if d.circular else 'linear'}, "
-                               f"{len(d.names)} fragment(s), {len(d.joints)} junction(s)"
+                               f"{plural(len(d.names), 'fragment')}, {plural(len(d.joints), 'junction')}"
                                + (f", {missing} not joined" if missing else ""))
     if not d.circular:
         d.check("Ends", "info", "a linear product: its two ends are not joined to each other")
@@ -476,7 +473,7 @@ def backbone(seq, enzyme, doc_length):
     name, _, _, k = GG_ENZYMES[enzyme]
     cuts = find_sites(seq, True).get(name, [])
     if len(cuts) != 2:
-        return None, 0, f"destination vector has {len(cuts)} {name} site(s), needs exactly 2"
+        return None, 0, f"destination vector has {plural(len(cuts), name + ' site')}, needs exactly 2"
     c1, c2 = cuts
     arcs = [(c1, c2 - c1 + k), (c2, len(seq) - c2 + c1 + k)]
     arcs = [((seq + seq)[s:s + n], s) for s, n in arcs]
@@ -546,7 +543,7 @@ def design_golden_gate(frags, circular, enzyme, target=60.0):
         if not v:
             cuts = find_sites(s, False).get(ename, [])
             d.check(f"{ename} sites in {f.name}", "bad" if cuts else "ok",
-                    "internal site(s) at " + ", ".join(f"{c + 1:,}" for c in cuts) + " (domesticate: mutate them)" if cuts else "none")
+                    ("internal site at " if len(cuts) == 1 else "internal sites at ") + ", ".join(f"{c + 1:,}" for c in cuts) + " (domesticate: mutate them)" if cuts else "none")
     left_over = find_sites(product, circular).get(ename, [])
     d.check(f"{ename} sites left in product", "warn" if left_over else "ok",
             "at " + ", ".join(f"{c + 1:,}" for c in left_over) + " (the product can be re-cut)" if left_over else "none")
@@ -564,112 +561,6 @@ def design_golden_gate(frags, circular, enzyme, target=60.0):
     d.check("Overhang GC mix", "warn" if weak else "ok", "all G/C or all A/T: " + ", ".join(weak) if weak else "mixed")
     check_product(d)
     check_lengths(d)
-    return d
-
-
-# ---- Sidewinder ---------------------------------------------------------------------------------
-
-
-def toehold_cuts(product, bounds, lengths):
-    """Where each coding strand ends: half a toehold past the fragment boundary, slid by up to
-    MAX_SHIFT nt when the toehold there occurs more than once in the product or sits within 2 bases
-    of one already chosen. The toehold is taken from the product wherever it sits, so sliding stays
-    scarless: it only moves which oligo carries those bases. Fragments too short to give the slide
-    room keep the boundary itself, so a tiny or empty one still fails the toehold checks."""
-    # shortcut: greedy left to right, so a clash only a later junction could resolve is left for the checks to report;
-    # upgrade to a search over all junctions together if real designs hit it.
-    half, cuts, chosen = TOEHOLD // 2, [], []
-    for j, b in enumerate(bounds):
-        room = max(0, min(MAX_SHIFT, lengths[j] // 2, lengths[j + 1] // 2))
-        low = (cuts[-1] if cuts else 0) + TOEHOLD      # every coding strand must hold a whole toehold
-        wanted = [b + half + s for s in sorted(range(-room, room + 1), key=abs) if low <= b + half + s <= len(product)]
-        fits = lambda t: occurrences(product, t, False) == 1 and all(
-            min(sum(x != y for x, y in zip(t, r)) for r in (u, rc(u))) >= 3 for u in chosen)
-        cut = next((c for c in wanted if fits(product[c - TOEHOLD:c])), wanted[0] if wanted else b + half)
-        cuts.append(cut)
-        chosen.append(product[max(0, cut - TOEHOLD):cut])
-    return cuts
-
-
-def design_sidewinder(frags, target=60.0):
-    """Sidewinder (Robinson et al., Nature 2026; bioRxiv 2026 oligo-pool follow-up): each fragment is
-    two annealed oligos, a coding strand (the final sequence) and a barcode strand (its reverse
-    complement plus an 18 nt barcode arm that builds the third helix of a three-way junction with
-    the neighbour). Neighbours meet at 10 nt toeholds taken from the product itself, so the result
-    is scarless; Taq ligase seals the junctions and PCR removes the barcode arms. Simplified: coding
-    strand i runs from the end of toehold i-1 to the end of toehold i; barcode strand i is its
-    reverse complement plus barcode i (none on the last fragment). Check the strand layout
-    against the paper before ordering."""
-    d = Design(frags, False)
-    d.vectors = [False] * len(frags)
-    n = len(frags)
-    product = d.product()
-    bounds = [sum(map(len, d.seqs[:i + 1])) for i in range(n - 1)]
-    cuts = toehold_cuts(product, bounds, [len(s) for s in d.seqs])
-    toeholds = [product[max(0, c - TOEHOLD):c] for c in cuts]   # shorter than TOEHOLD only next to an empty fragment
-    coding = [product[a:b] for a, b in zip([0] + cuts, cuts + [len(product)])]
-    # Seeded on the product itself, not its length: two designs of the same length must not share barcodes,
-    # or their arms could cross-hybridise when the oligos are pooled.
-    rng, barcodes = random.Random(product), []
-    taboo = {x[i:i + 8] for t in toeholds for x in (t, rc(t)) for i in range(len(x) - 7)}
-    while len(barcodes) < n - 1:   # random 18-mers: balanced GC, no repeats, no shared 8-mer
-        for _ in range(5000):
-            b = "".join(rng.choice("ACGT") for _ in range(BARCODE))
-            kmers = {x[i:i + 8] for x in (b, rc(b)) for i in range(BARCODE - 7)}
-            if 8 <= sum(c in "GC" for c in b) <= 10 and not any(c * 4 in b for c in "ACGT") \
-                    and not kmers & taboo and structure(b)["hairpin"] > -2:
-                barcodes.append(b)
-                taboo |= kmers
-                break
-        else:
-            break               # too few: a bad check below, not an exception, so the panel still shows the design
-    for i in range(n):
-        d.rows.append((f"{d.names[i]}-coding", coding[i], 0, "Sidewinder oligo"))
-        d.rows.append((f"{d.names[i]}-barcode", rc(coding[i]) + (barcodes[i] if i < len(barcodes) else ""), 0, "Sidewinder oligo"))
-    add_primers(d, "Sidewinder product", product, "", "", target, "Sidewinder PCR")   # removes the barcode arms
-    d.note = ("Each fragment is a coding strand (top) annealed to its barcode strand (bottom). A coding strand ends "
-              "with the toehold it shares with the next one, and the next coding strand starts right after it.")
-    for j, t in enumerate(toeholds):
-        arm = barcodes[j] if j < len(barcodes) else "none found"
-        d.junctions.append(f"{d.names[j]} → {d.names[j + 1]}: toehold {t}, barcode {arm}")
-        top = cuts[j]            # the coding strand of fragment j ends with the toehold
-        d.joints.append(Joint(d.names[j], d.names[j + 1], "toehold", t, top - TOEHOLD, (top, top, None), (top, top, None)))
-        gc = gc_percent(t)
-        d.check(f"Toehold {j + 1} ends", "ok", f"{d.names[j]} and {d.names[j + 1]} meet at {t}", junction=j, short="ends fit")
-        d.check(f"Toehold {j + 1} GC", band(gc, 30, 70, 10), f"{gc:.0f} %", junction=j, short="GC")
-        if len(t) < TOEHOLD:
-            d.check(f"Toehold {j + 1} length", "bad", f"only {len(t)} of {TOEHOLD} nt: a fragment next to it is empty or too short",
-                    junction=j, short="length")
-        hits = occurrences(product, t, False) if t else 0
-        d.check(f"Toehold {j + 1} unique", "ok" if hits == 1 else "bad",
-                "occurs once in the product" if hits == 1 else f"occurs {hits} times (could join the wrong fragments)",
-                junction=j, short="unique")
-        near = [k + 1 for k, u in enumerate(toeholds) if k != j and
-                min(sum(x != y for x, y in zip(t, r)) for r in (u, rc(u))) < 3]
-        d.check(f"Toehold {j + 1} distinct", "bad" if near else "ok",
-                f"fewer than 3 bases from toehold {', '.join(map(str, near))}" if near else "3 or more bases from every other toehold",
-                junction=j, short="distinct")
-        d.cuts.append([f"barcode {arm}"])
-    long = [r[0] for r in d.rows if r[3] == "Sidewinder oligo" and len(r[1]) > MAX_OLIGO]
-    d.check(f"Oligos at most {MAX_OLIGO} nt", "bad" if long else "ok",
-            "too long (split the fragment): " + ", ".join(long) if long else "every strand fits in one oligo")
-    # The oligo that is ordered is the whole strand, barcode arm included: the arm can fold back on the
-    # coding strand it is joined to, which screening the barcode on its own does not see.
-    risky = []
-    for name, seq, _, kind in d.rows:
-        if kind == "Sidewinder oligo":
-            warnings = structure(seq)["warnings"]
-            if warnings:
-                risky.append(f"{name} ({', '.join(warnings)})")
-    d.check("Oligo structure", "warn" if risky else "ok",
-            "folds or self-dimerises: " + "; ".join(risky) if risky else "no hairpin or self-dimer worth reporting")
-    tiny = [name for name, s in zip(d.names[1:-1], d.seqs[1:-1]) if len(s) < 2 * TOEHOLD]
-    d.check("Fragments hold two toeholds", "warn" if tiny else "ok", "short: " + ", ".join(tiny) if tiny else "ok")
-    d.check("Barcodes orthogonal", "bad" if len(barcodes) < n - 1 else "ok",
-            f"only {len(barcodes)} of {n - 1} found: use fewer fragments" if len(barcodes) < n - 1 else
-            f"{len(barcodes)} × {BARCODE} nt, 8-10 G/C, no 8-mer shared with another barcode or toehold")
-    d.check("Linear product", "info", "Sidewinder gives a linear product: clone it into a vector afterwards")
-    check_product(d)
     return d
 
 
@@ -811,6 +702,22 @@ def site_events(seq, enzyme, circular):
     return sorted(out)
 
 
+def clipped_sites(seq, enzyme):
+    """The sites of a linear `seq` whose cut falls off one of its ends, as text for a failed junction (what site_events skips):
+    ["BsaI site at 41-46 is too close to the end: its overhang runs off the fragment (add at least 3 bases after it)"]."""
+    _, site, spacer, k = GG_ENZYMES[enzyme]
+    n, L, out = len(seq), len(site), []
+    for orient, pattern in ((1, site), (-1, rc(site))):
+        i = seq.find(pattern)
+        while i != -1:
+            t = i + L + spacer if orient > 0 else i - spacer - k
+            if t < 0 or t + k > n:
+                more = f"{-t} bases before it" if t < 0 else f"{t + k - n} bases after it"
+                out.append(f"{enzyme} site at {i + 1}-{i + L} is too close to the end: its overhang runs off the fragment (add at least {more})")
+            i = seq.find(pattern, i + 1)
+    return out
+
+
 def analyse_golden_gate(frags, circular, enzyme):
     """Golden Gate: each fragment is digested at the sites it carries (a site near its start facing in, one
     near its end facing in); neighbours fit when the overhang one ends with is the one the next starts with."""
@@ -821,12 +728,13 @@ def analyse_golden_gate(frags, circular, enzyme):
     njunc = n if circular else n - 1
     info = []   # per fragment: (left overhang or None, right overhang or None, internal sites)
     around = []   # per fragment: the bases (before, overhang, after) at its left end and at its right end
+    clipped = [[] if f.vector else clipped_sites(f.seq, enzyme) for f in frags]   # a site whose cut falls off the end
     for i, f in enumerate(frags):
         seq = f.seq
         if f.vector:
             ev = site_events(seq, enzyme, True)
             if len(ev) != 2:
-                raise ValueError(f"{f.name}: destination vector has {len(ev)} {ename} site(s), needs exactly 2")
+                raise ValueError(f"{f.name}: destination vector has {plural(len(ev), ename + ' site')}, needs exactly 2")
             (t1, o1), (t2, o2) = ev
             if (o1, o2) == (1, -1):      # the arc between the cuts holds neither site
                 start, length = t1, t2 - t1
@@ -881,6 +789,11 @@ def analyse_golden_gate(frags, circular, enzyme):
                       f"no {ename} site: {d.names[a]} has none at its right end" if lo else
                       f"no {ename} site: {d.names[b]} has none at its left end" if ro else
                       f"no {ename} site: neither {d.names[a]}'s right end nor {d.names[b]}'s left end has one")
+            if not (ro and lo):
+                lacking = [x for x, o in ((a, ro), (b, lo)) if not o]
+                notes = [f"{d.names[x]}: {c}" for x in lacking for c in clipped[x]]
+                if notes:   # the site is there, but its cut falls off the end: say so instead of "no site"
+                    reason = "; ".join(notes)
             d.joints.append(Joint(d.names[a], d.names[b], "none", "", p, (p, p, None), (p, p, None)))
             d.problems.append(reason)
             d.junctions.append(f"{d.names[a]} → {d.names[b]}: {reason}")
@@ -901,7 +814,7 @@ def analyse_golden_gate(frags, circular, enzyme):
     for i, (f, (lo, ro, extra)) in enumerate(zip(frags, info)):
         if not f.vector:
             d.check(f"{ename} sites in {f.name}", "bad" if extra else "ok",
-                    "extra or misplaced site(s) at " + ", ".join(f"{c + 1:,}" for c, _ in extra)
+                    ("extra or misplaced site at " if len(extra) == 1 else "extra or misplaced sites at ") + ", ".join(f"{c + 1:,}" for c, _ in extra)
                     + " (domesticate: mutate them)" if extra else "only the two end sites", fragment=i, short="extra site")
     product = d.product()
     left_over = find_sites(product, circular).get(ename, [])
@@ -966,7 +879,7 @@ def cut_fragment(f, enzymes):
     # a circle: the bottom cut is kept as an offset from the top one, so it may fall either side of the origin
     cuts = sorted((t, ((b - t + n // 2) % n) - n // 2, name) for name, pairs in found.items() for t, b in pairs)
     if len(cuts) not in (1, 2):
-        raise ValueError(f"{f.name}: vector has {len(cuts)} {' / '.join(names)} site(s), needs 1 or 2")
+        raise ValueError(f"{f.name}: vector has {plural(len(cuts), ' / '.join(names) + ' site')}, needs 1 or 2")
     first, last = cuts[0], cuts[-1]
     if len(cuts) == 1:
         (t1, d1, n1), (t2, d2, n2) = first, (first[0] + n, first[1], first[2])
@@ -1143,7 +1056,7 @@ def junction_cards(d):
         else:
             L, t = len(jt.seq), joint_tm(jt.seq)
             gc = gc_percent(jt.seq)
-            unit, word = "nt" if jt.kind == "toehold" else "bp", JOINED_BY[jt.kind]
+            unit, word = "bp", JOINED_BY[jt.kind]
             title = joint_line(jt)
             # Gibson joins by homology only, so the word adds nothing there; the other methods say what they join by.
             brief = (word if not L else f"{L} {unit}" + ("" if word == "homology" else f" {word}"),
@@ -1159,15 +1072,9 @@ def junction_cards(d):
 
 
 def analyse(frags, method, circular, enzyme="BsaI", min_ov=20, min_tm=52.0, tm=60.0, enzymes=("EcoRI", "BamHI"), max_ov=100):
-    """Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 Sidewinder, 3 restriction / ligation with the two `enzymes`). Raises
+    """Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises
     ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites)."""
     if method == 2:
-        if len(frags) < 2:
-            raise ValueError("Sidewinder: needs at least two fragments")
-        d = design_sidewinder(frags, tm)
-        d.problems = [None] * len(d.joints)
-        tail_intervals(d, frags)
-    elif method == 3:
         d = analyse_restriction(frags, circular, enzymes)
     else:
         d = analyse_golden_gate(frags, circular, enzyme) if method == 1 else analyse_gibson(frags, circular, min_ov, min_tm, max_ov)
@@ -1254,7 +1161,7 @@ def simulate(frags, d, preview=False, tails=True):
     """The assembled product as an unsaved Document: each fragment's features moved into place and the primers that made the
     fragments (transfer_primers), nothing more, so the file Perform Assembly opens carries only what the sequences had. `preview`:
     also what the panel draws to tell the parts apart, one misc_feature per fragment named after it in the fragment's colour and
-    one per junction (the homology, overhang or toehold) in slate; `tails`: and, in a preview, one per primer tail in orange (the
+    one per junction (the homology or overhang) in slate; `tails`: and, in a preview, one per primer tail in orange (the
     junction inspector shows them, the product view of the panel does not)."""
     doc = Document.new_sequence("Assembly product", "", False)
     spans = []
@@ -1282,7 +1189,7 @@ def simulate(frags, d, preview=False, tails=True):
             if j.kind == "none" or not j.seq or n == 0:
                 continue
             s, e = j.pos % n, j.pos % n + len(j.seq)
-            what = {"toehold": "toehold", "overhang": "overhang"}.get(j.kind, "homology")
+            what = "overhang" if j.kind == "overhang" else "homology"
             where = f"{s + 1}..{e}" if e <= n else f"join({s + 1}..{n},1..{e - n})"   # the closing junction wraps round the origin
             doc.set_feature(None, "misc_feature", where, [("label", f"{what} {j.seq if len(j.seq) <= 8 else str(len(j.seq)) + ' bp'}"),
                                                           ("note", f"joins {j.left} to {j.right}"), ("ApEinfo_fwdcolor", JOINT_COLOR)])
@@ -1324,7 +1231,7 @@ def junction_summary(d, j):
     if jt.kind == "none":
         return d.problems[j] if j < len(d.problems) and d.problems[j] else f"The ends of {left} and {right} do not fit."
     facts = junction_facts(d, j)
-    unit, word = ("nt", "toehold") if jt.kind == "toehold" else ("bp", JOINED_BY[jt.kind])
+    unit, word = "bp", JOINED_BY[jt.kind]
     what = f"The {facts.length} {unit} {word} between {left} and {right}"
     if not facts.added:
         return f"{what} comes from the fragments' own bases: no primer adds anything here."

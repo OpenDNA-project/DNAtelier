@@ -1,5 +1,6 @@
 """Recombineering engine (λ Red, dsDNA cassette): design the primers and the recombinant genome for a cassette that
 replaces a region of the genome, or check a finished fragment (or a primer pair) against a genome. No widgets here."""
+from uikit import plural
 from types import SimpleNamespace
 
 from opendna_core import find_motif, find_primers
@@ -123,10 +124,10 @@ def check(genome, fragment, arm=HOMOLOGY, max_mismatches=MAX_MISMATCHES):
     _, forward, f, hits, lh, rh, e = best
     for side, own, found in (("left", lh, hits[0]), ("right", rh, hits[1])):
         if own[3]:
-            checks.append((f"{side} homology", "bad", f"{own[3]} mismatch(es) against the genome"))
+            checks.append((f"{side} homology", "bad", f"{plural(own[3], 'mismatch', 'mismatches')} against the genome"))
         extra = [h for h in found if h != own]
         if extra:
-            checks.append((f"{side} homology", "bad", f"also matches {len(extra)} other place(s): " + ", ".join(
+            checks.append((f"{side} homology", "bad", f"also matches {plural(len(extra), 'other place')}: " + ", ".join(
                 f"{h[0] + 1}..{h[1]} ({h[3]} mm)" for h in extra[:5])))
     # Exact arms are the genome's own bases: replace only what lies between them. Otherwise the fragment's bases win.
     exact = not (lh[3] or rh[3])

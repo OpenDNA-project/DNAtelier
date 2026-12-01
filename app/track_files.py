@@ -5,6 +5,7 @@ both go through here, so they read a file the same way.
 A loaded track is a SimpleNamespace with `name`, `kind` ("track": GFF, GTF, BED, bigBed, VCF; "signal": bigWig, bedGraph,
 wig; "bam"), `path`, `seqid` (the file's name for this sequence) and what its kind needs (see `make_entry`).
 """
+from uikit import plural
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -95,7 +96,7 @@ def load(editor, path, name=None, seqid=None, types=None, fields=None, group=Non
     if kind == "track":
         types, fields = choose(reader, types, fields)
         if dropped := reader.keep(types, seqid, editor.length if editor.circular else None):
-            warnings.append(f"{file_name}: {dropped} item(s) cross the origin and this sequence is linear: left out")
+            warnings.append(f"{file_name}: {plural(dropped, 'item')} crossing the origin, left out because this sequence is linear")
     lengths = dict(reader.sequences())
     problems = track_check.mismatches(editor, reader if kind == "track" else None, seqid, None if kind == "track" else lengths[seqid],
                                       path, signal=reader if kind == "signal" else None)

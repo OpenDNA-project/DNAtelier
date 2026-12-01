@@ -94,6 +94,9 @@ enum Remap {
     /// `edit_across_origin`): drop the first `head` bases, then replace `removed` bases at
     /// `pos - head` by `inserted` new ones.
     Across { head: usize, pos: usize, removed: usize, inserted: usize },
+    /// An overwrite across the origin (`overwrite_across_origin`): `len` bases from `pos`, round the end to the start,
+    /// swapped for as many new ones. Nothing moves.
+    Overwrite { pos: usize, len: usize },
 }
 
 /// Sort stretches and join those that overlap or touch, dropping inverted ones. An EMPTY stretch `(g, g)` is a
@@ -197,6 +200,12 @@ fn remap_edited(ranges: &mut Vec<(usize, usize)>, edit: &Edit, forward: bool, n:
         }
         // Undoing a rotation by k is a rotation by n - k.
         Remap::Rotate(k) => edited_rotate(ranges, if forward { k } else { n - k }, n),
+        Remap::Overwrite { pos, len } => {
+            let first = len.min(n - pos);
+            for (at, k) in [(pos, first), (0, len - first)] {
+                if forward { edited_forward(ranges, at, k, k) } else { edited_backward(ranges, at, k, k) }
+            }
+        }
         Remap::Across { head, pos, removed, inserted } => {
             if forward {
                 edited_forward_marked(ranges, 0, head, 0, false);
@@ -380,6 +389,7 @@ impl Document {
             let (record, primers, notes) = dna_file::read_file(path)?;
             let mut doc = Document::new(record, primers);
             doc.notes = notes;
+            doc.note_remote_features();
             return Ok(doc);
         }
         // gb-io returns one `Seq` per record in the file (an EMBL file is first turned into GenBank text).
@@ -398,6 +408,7 @@ impl Document {
             1 => {
                 let mut doc = Document::new(records.pop().unwrap(), Vec::new());
                 doc.notes = notes;
+                doc.note_remote_features();
                 Ok(doc)
             }
             0 => Err(io::Error::new(io::ErrorKind::InvalidData, "no GenBank record found")),
@@ -407,6 +418,27 @@ impl Document {
                 io::ErrorKind::InvalidData,
                 format!("file has {n} {} records; a document holds one record (split the file, or use it as the reference genome in Primers > Options, where every record is searched)", if embl { "EMBL" } else { "GenBank" }),
             )),
+        }
+    }
+
+    /// Add to `notes` that features located only on another record (`J00194.1:100..202`) are kept in the file but not shown.
+    fn note_remote_features(&mut self) {
+        let mut accessions: Vec<String> = Vec::new();
+        let mut count = 0;
+        for f in &self.record.features {
+            if locations::spans(&f.location).0.is_empty() && external_name(&f.location).is_some() {
+                count += 1;
+                let name = external_name(&f.location).unwrap();
+                if !accessions.contains(&name) {
+                    accessions.push(name);
+                }
+            }
+        }
+        if count > 0 {
+            self.notes.push(format!(
+                "{count} feature{} point{} to another record ({}): kept in the file, not shown",
+                if count > 1 { "s" } else { "" }, if count > 1 { "" } else { "s" }, accessions.join(", ")
+            ));
         }
     }
 
@@ -664,7 +696,7 @@ impl Document {
     pub fn paste(&mut self, start: usize, end: usize, bases: &[u8], features: Vec<Feature>) -> io::Result<()> {
         self.check_edit(start, end, bases)?;
         let mut after = self.record.features.clone();
-        move_features(&mut after, start as i64, end as i64, bases.len() as i64);
+        move_features(&mut after, start as i64, end as i64, bases.len() as i64, self.len() as i64, self.record.topology == gb_io::seq::Topology::Circular);
         for mut f in features {
             check_feature(&mut f, bases.len() as i64)?;
             // Inserting `start` bases at position 0 = shifting the location right by `start`.
@@ -810,6 +842,36 @@ impl Document {
             features_after: Some(self.record.features.clone()),
             ..Edit::bare(self.record.features.clone())
         });
+        Ok(())
+    }
+
+    /// Overwrite `bases.len()` bases from `pos` on a circular record, passing the end of the sequence round to its start
+    /// (`pos + bases.len() > length`), as ONE undo step. Like `overwrite`, nothing moves or is trimmed.
+    pub fn overwrite_across_origin(&mut self, pos: usize, bases: &[u8]) -> io::Result<()> {
+        let n = self.len();
+        if self.record.topology != gb_io::seq::Topology::Circular || pos >= n || pos + bases.len() <= n || bases.len() > n {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, format!("bad range across the origin: {pos}+{}", bases.len())));
+        }
+        self.check_edit(0, 0, bases)?;
+        let first = n - pos;
+        let mut seq = self.record.seq.clone();
+        seq[pos..].copy_from_slice(&bases[..first]);
+        seq[..bases.len() - first].copy_from_slice(&bases[first..]);
+        let mut edit = Edit {
+            removed: self.record.seq.clone(),
+            inserted: seq,
+            features_after: Some(self.record.features.clone()),
+            remap: Remap::Overwrite { pos, len: bases.len() },
+            ..Edit::bare(self.record.features.clone())
+        };
+        let mut summary = summarize(&edit);
+        summary.pos = pos;
+        summary.removed_len = bases.len();
+        summary.inserted_len = bases.len();
+        summary.inserted = short(bases);
+        summary.removed = short(&[self.record.seq[pos..].to_vec(), self.record.seq[..bases.len() - first].to_vec()].concat());
+        edit.summary = Some(summary);
+        self.push(edit);
         Ok(())
     }
 
@@ -1153,7 +1215,9 @@ impl Document {
             return;
         }
 
-        move_features(&mut self.record.features, start as i64, end as i64, edit.inserted.len() as i64);
+        let len_before = (self.record.seq.len() + (end - start) - edit.inserted.len()) as i64;
+        let circular = self.record.topology == gb_io::seq::Topology::Circular;
+        move_features(&mut self.record.features, start as i64, end as i64, edit.inserted.len() as i64, len_before, circular);
     }
 
     /// Indices of features overlapping `[start, end)`. On a circular sequence the window may pass the end: the part past
@@ -1176,8 +1240,23 @@ impl Document {
     }
 }
 
-/// Move feature locations for "bases [s, e) replaced by n new bases".
-fn move_features(features: &mut Vec<Feature>, s: i64, e: i64, n: i64) {
+/// The record named by a location that is (or, in a join, holds) a part on another record.
+fn external_name(loc: &Location) -> Option<String> {
+    match loc {
+        Location::External(name, Some(_)) => Some(name.clone()),
+        Location::Complement(inner) => external_name(inner),
+        Location::Join(v) | Location::Order(v) | Location::Bond(v) | Location::OneOf(v) => v.iter().find_map(external_name),
+        _ => None,
+    }
+}
+
+/// Move feature locations for "bases [s, e) replaced by n new bases" in a sequence that had `len` bases.
+/// Two things are decided here because they need the length: bases typed at the origin of a circle (`s == e == 0`) go
+/// INTO a feature that runs through it (no hole), and the `source` feature takes bases typed at either end of the
+/// sequence (an insert at base 1 goes to the first `source` that starts at 1, an append to the first one that ends at the
+/// last base), so a whole-sequence `source` keeps covering it.
+fn move_features(features: &mut Vec<Feature>, s: i64, e: i64, n: i64, len: i64, circular: bool) {
+    let (mut grew_start, mut grew_end) = (false, false);
     // `retain_mut` walks the features, edits each in place, and drops the ones whose
     // closure returns false (fully deleted features).
     features.retain_mut(|f| {
@@ -1188,7 +1267,21 @@ fn move_features(features: &mut Vec<Feature>, s: i64, e: i64, n: i64) {
             }
         }
         if n > 0 {
-            f.location = locations::after_insert(&f.location, s, n);
+            let pure = e == s;
+            if pure && &*f.kind == "source" && matches!(f.location, Location::Range(..)) {
+                let (a, b) = match &f.location { Location::Range((a, _), (b, _)) => (*a, *b), _ => (0, 0) };
+                let grows = if s == 0 && a == 0 && !grew_start { grew_start = true; true }
+                    else if s == len && b == len && !grew_end { grew_end = true; true } else { false };
+                if grows {
+                    f.location = locations::after_insert_at_origin(&f.location, n, s);
+                    return true;
+                }
+            }
+            f.location = if pure && circular && (s == 0 || s == len) && locations::through_origin(&locations::spans(&f.location).0, len) {
+                locations::after_insert_at_origin(&f.location, n, s)
+            } else {
+                locations::after_insert(&f.location, s, n)
+            };
         }
         true
     });
@@ -2024,7 +2117,8 @@ ORIGIN
             doc.replace(at, at, b"TTT").unwrap();
             assert_eq!(doc.len(), n + 3);
             assert_eq!(doc.record.topology, gb_io::seq::Topology::Circular);
-            assert_eq!(covered(&doc, "o"), o, "insert at {at} moved the origin-crossing feature");
+            let grown = [&seq[55..], b"TTT".as_slice(), &seq[..5]].concat();
+            assert_eq!(covered(&doc, "o"), grown, "insert at {at}: the origin-crossing feature takes the new bases, no hole");
             assert_eq!(covered(&doc, "g"), g, "insert at {at} moved gene g");
             assert_eq!(doc.record.seq.len(), doc.record.len.unwrap());
             assert!(doc.undo());
@@ -2049,10 +2143,17 @@ ORIGIN
         let own = [&s[190..], &s[..10]].concat();
         let x: &[u8] = b"ACGT";
         // Outside the feature, on either side: unchanged bases.
-        for (a, b) in [(0usize, 0usize), (200, 200), (100, 110), (160, 170), (10, 10), (190, 190)] {
+        for (a, b) in [(100usize, 110usize), (160, 170), (10, 10), (190, 190)] {
             let mut doc = mk();
             doc.replace(a, b, x).unwrap();
             assert_eq!(covered(&doc, "o"), own, "insert at {a}: origin feature drifted");
+            assert!(doc.undo());
+        }
+        // At the origin itself the feature runs through it, so the new bases are inside it.
+        for at in [0usize, 200] {
+            let mut doc = mk();
+            doc.replace(at, at, x).unwrap();
+            assert_eq!(covered(&doc, "o"), [&s[190..], x, &s[..10]].concat(), "insert at {at}");
             assert!(doc.undo());
         }
         // Inside either part: that part grows.
@@ -2107,6 +2208,48 @@ ORIGIN
         assert_eq!(spans_of(&doc, "p"), vec![(at as i64, at as i64 + 3)]);
         assert_eq!(covered(&doc, "b"), s[99..150].to_vec());
         }
+    }
+
+    #[test]
+    fn the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end() {
+        let seq: Vec<u8> = (0..100).map(|i| b"ACGT"[i % 4]).collect();
+        // --- bases typed at the origin go INTO a feature through it (no hole) ---
+        let mut doc = doc_with(&seq, true, vec![feat("gene", "complement(join(94..100,1..10))", "g"), feat("gene", "5..20", "plain")]);
+        doc.replace(0, 0, b"TTT").unwrap();
+        assert_eq!(spans_of(&doc, "g"), vec![(96, 103), (0, 13)], "the part at base 1 grew, nothing in between");
+        assert_eq!(strand_of(&doc, "g"), -1);
+        assert_eq!(spans_of(&doc, "plain"), vec![(7, 23)], "a feature not through the origin just moves");
+        assert!(doc.undo());
+        assert_eq!(spans_of(&doc, "g"), vec![(93, 100), (0, 10)]);
+        // --- the source feature takes bases typed at either end; with two, each end goes to its own ---
+        let mut doc = doc_with(&seq, false, vec![feat("source", "1..100", "s")]);
+        doc.replace(0, 0, b"TT").unwrap();
+        assert_eq!(spans_of(&doc, "s"), vec![(0, 102)]);
+        doc.replace(102, 102, b"GG").unwrap();
+        assert_eq!(spans_of(&doc, "s"), vec![(0, 104)]);
+        let mut doc = doc_with(&seq, false, vec![feat("source", "1..100", "a"), feat("source", "1..100", "b")]);
+        doc.replace(0, 0, b"T").unwrap();
+        assert_eq!((spans_of(&doc, "a"), spans_of(&doc, "b")), (vec![(0, 101)], vec![(1, 101)]), "base 1 goes to the first");
+        doc.replace(101, 101, b"G").unwrap();
+        assert_eq!((spans_of(&doc, "a"), spans_of(&doc, "b")), (vec![(0, 102)], vec![(1, 101)]), "the append goes to the first that ended at the end");
+        // --- overwriting across the end of a circle is one undo step and moves no feature ---
+        let mut doc = doc_with(&seq, true, vec![feat("gene", "join(95..100,1..5)", "o")]);
+        let before = doc.record.clone();
+        doc.overwrite_across_origin(96, b"NNNNNN").unwrap();
+        let mut want = seq.clone();
+        want[96..].copy_from_slice(b"NNNN");
+        want[..2].copy_from_slice(b"NN");
+        assert_eq!(doc.record.seq, want);
+        assert_eq!(spans_of(&doc, "o"), vec![(94, 100), (0, 5)]);
+        assert_eq!(doc.edited_ranges(), vec![(0, 2), (96, 100)]);
+        assert!(doc.undo());
+        assert_eq!(doc.record, before);
+        assert!(!doc.undo(), "one step only");
+        assert!(doc.overwrite_across_origin(10, b"AC").is_err() && doc.overwrite_across_origin(99, b"AC").is_ok());
+        // --- a feature that points only to another record is told about when the file is opened ---
+        let mut doc = doc_with(&seq, true, vec![feat("misc_feature", "J00194.1:100..202", "r"), feat("gene", "join(1..5,J00194.1:100..202)", "half")]);
+        doc.note_remote_features();
+        assert_eq!(doc.notes, vec!["1 feature points to another record (J00194.1): kept in the file, not shown".to_string()]);
     }
 
     #[test]

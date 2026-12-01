@@ -28,7 +28,7 @@ edit. You can design primers, Cas9 guides and assemblies on your own computer, a
 - **Editing that keeps annotations on the right bases**, including `join`, `complement`, fuzzy ends and features across the origin.
   Unlimited undo with a plain-English History, *Set Origin*, From / To boxes that follow the selection, autosave and crash recovery.
 - **Search** on both strands with IUPAC codes and fuzzy matches, protein motifs in six frames, feature names and primers.
-- **Cloning**: Gibson / HiFi, Golden Gate, Sidewinder, KLD (point mutations, insertions, deletions), restriction and ligation
+- **Cloning**: Gibson / HiFi, Golden Gate, KLD (point mutations, insertions, deletions), restriction and ligation
   cloning, each with checked junctions and ready primers. Restriction digests with a virtual gel.
 - **Primers and PCR**: Tm, hairpins, self-dimers and binding sites, a three-pane PCR tab (template, primers, product),
   design for a region, degenerate primers and oligo order export.
@@ -63,8 +63,7 @@ Choose your fragments and openDNA designs the primers, then shows each junction 
 their length, Tm and GC, and whether the circle closes. In the picture, pBAD30 is rebuilt from its own backbone and its eilR insert,
 which gives two junctions and four oligos.
 
-[Golden Gate](docs/guide/openDNA-guide.md#chapter-7) is supported too, with overhang sets checked against published high-fidelity data, as is
-[Sidewinder](docs/guide/openDNA-guide.md#chapter-7).
+[Golden Gate](docs/guide/openDNA-guide.md#chapter-7) is supported too, with overhang sets checked against published high-fidelity data.
 
 ## Primers and PCR
 
@@ -163,5 +162,4 @@ relicense the project: see [CONTRIBUTING.md](CONTRIBUTING.md#copyright-of-contri
 ([TRADEMARKS.md](TRADEMARKS.md)).
 
 openDNA builds on PySide6 / Qt, PyO3, `gb-io`, `noodles`, `quick-xml` and 3Dmol.js. The methods it implements are cited in
-**Help > Citations**: Gibson et al. 2009, Engler et al. 2008, Potapov et al. 2018, SantaLucia 1998, the Cas9 / Cas12a papers and the
-Sidewinder method (Robinson et al., Nature 2026).
+**Help > Citations**: Gibson et al. 2009, Engler et al. 2008, Potapov et al. 2018, SantaLucia 1998, the Cas9 / Cas12a papers.

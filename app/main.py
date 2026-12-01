@@ -21,7 +21,7 @@ from opendna_core import Document, Fasta
 
 from display_panel import DisplayPanel
 from history_panel import HistoryPanel, side_panel_width
-from editor import Editor, clean_pasted, primer_sequence
+from editor import Editor, _PasteCleaner, clean_pasted, primer_sequence
 from shortcuts import ShortcutsDialog
 from sponsors import SponsorsDialog, show_at_startup, tip_of_the_day
 from feature_dialog import edit_feature
@@ -129,6 +129,35 @@ def other_records_note(editor, picker_count):
     return ""
 
 
+# One line for the menu items whose name does not say what they do (see MainWindow.__init__).
+MENU_TIPS = {
+    "Recombineering": "Design the primers and the fragment to edit a genome by lambda Red recombination",
+    "Align Clipboard": "Align the sequence on the clipboard against the open file",
+    "Recode CDS for a Codon Usage Table…": "Rewrite a CDS with the codons a host prefers, keeping the protein",
+    "Compare CDS Under Another Genetic Code…": "Translate the CDSs with a different genetic code and show what changes",
+    "Settings…": "Every tool's parameters, and the program's options",
+    "Remove Tracks…": "Unload the tracks (annotations, signals, reads) loaded on this sequence",
+    "Sequence File as New Chromosome…": "Add a file's sequence as another chromosome of the open file",
+    "Background Genome from NCBI…": "Download a genome to check primers and guides against",
+    "Track Hub (UCSC)…": "Load the tracks of a UCSC track hub",
+    "Set Origin to Selection Start": "Rotate a circular sequence so that position 1 is the first selected base",
+    "Copy Reverse Complement": "Copy the other strand of the selected bases",
+    "Recolor Annotations by Type": "Give every feature the colour of its type",
+    "Update /translation Now": "Recompute the /translation of every CDS from its own bases",
+    "Reset View Tabs": "Put the tabs and panes back as a file first opens",
+    "Display Filter (Side Panel)": "Choose which feature types the views draw",
+    "Citations…": "The papers and tools openDNA relies on, to cite",
+    "Run Setup Again…": "Redo the first-start choices",
+    "File Associations…": "Choose which file types open with openDNA",
+    "Self-Test…": "Check that the program's calculations still give the expected answers",
+    "Performance Timings…": "How long the slow steps took in this session",
+    "Copy Diagnostics": "Copy the versions and the last log lines, to paste in a bug report",
+    "NCBI Submission (.fsa + .tbl for table2asn)…": "The two files NCBI's table2asn needs to submit this sequence",
+    "For Ordering (IDT Plate, CSV)…": "The primers as a plate sheet to upload to IDT",
+    "Image of the Current Tab (SVG, PNG, TIFF)…": "Save what the current tab shows as a picture",
+}
+
+
 class MainWindow(QMainWindow):
     """One file's page: everything of one open file, in a window (a FileHost) of its own or shared with other pages. Nothing here
     is shared with another page."""
@@ -187,6 +216,9 @@ class MainWindow(QMainWindow):
         self._order_menus()
         for menu in self.menuBar().findChildren(QMenu):   # the tooltips written on menu items (what an item does) are shown
             menu.setToolTipsVisible(True)
+            for a in menu.actions():   # (a tip written where the item is made wins; the Assembly methods are left as they are)
+                if a.toolTip() == a.text().replace("&", "") and not menu.title().endswith("Assembly"):
+                    a.setToolTip(MENU_TIPS.get(a.text().replace("&", ""), a.toolTip()))
         self.setAcceptDrops(True)
         self._update_title()
         self._restore_view_switches()
@@ -563,6 +595,7 @@ class MainWindow(QMainWindow):
         dialog.setWindowTitle("New Sequence")
         name = QLineEdit("New sequence", maxLength=100)
         bases = QPlainTextEdit(placeholderText="Paste bases here (optional; numbers, spaces and FASTA headers are removed)")
+        _PasteCleaner(bases, clean_pasted)
         circular = QCheckBox("Circular (plasmid)", checked=True)
         problem = QLabel(wordWrap=True)   # what is wrong with the bases, shown without closing the dialog
         buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
@@ -2064,7 +2097,7 @@ class MainWindow(QMainWindow):
         if w is not None and not isinstance(w, SequenceView):
             target = w.lineEdit() if hasattr(w, "lineEdit") and callable(w.lineEdit) and w.lineEdit() is not None else w
             if callable(getattr(target, own, None)):
-                getattr(target, own)()
+                getattr(getattr(target, "_paste_cleaner", None) if verb == "paste" else None, "paste", getattr(target, own))()
                 return
         ed = self.editor
         if ed is None:

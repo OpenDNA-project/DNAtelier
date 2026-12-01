@@ -22,6 +22,7 @@ import zipfile
 from pathlib import Path
 
 from cut_sites import CAS9_KEYS
+import units
 from units import TU_KEYS
 from editor import COLOR_KEYS
 import fileio
@@ -69,9 +70,32 @@ def gff3_text(editor):
         attrs += [f"{_gff_escape(k)}={_gff_escape(v)}" for k, v in f.qualifiers
                   if v is not None and k not in COLOR_KEYS and k not in ("label", "translation", *CAS9_KEYS, *TU_KEYS)]
         strand = "+" if f.strand > 0 else "-" if f.strand < 0 else "."
-        for s, e in f.spans:
-            lines.append("\t".join([sid, "openDNA", f.kind, str(s + 1), str(e), ".", strand, ".", ";".join(attrs)]))
+        pieces = gff_pieces(f, editor.length, editor.circular)
+        phases = cds_phases(pieces, f.strand, f.qualifiers) if f.kind == "CDS" else ["."] * len(pieces)
+        for (s, e), phase in zip(pieces, phases):
+            lines.append("\t".join([sid, "openDNA", f.kind, str(s + 1), str(e), ".", strand, phase, ";".join(attrs)]))
     return "\n".join(lines) + "\n"
+
+
+def gff_pieces(f, n, circular):
+    """The lines a feature takes in a GFF3 file, [(start, end)] in sequence order: its parts, a part through the origin of a circle cut at the end
+    (GFF3 has no coordinate past the length)."""
+    out = []
+    for a, b in units.spans(f, n, circular):
+        out += [(a - n, b - n)] if a >= n else [(a, n), (0, b - n)] if b > n else [(a, b)]
+    return out
+
+
+def cds_phases(pieces, strand, qualifiers):
+    """The GFF3 phase (0, 1 or 2: the bases to drop from the start of this part to reach a codon) of each part of a CDS, as text, from the bases
+    of the parts read before it (the rightmost part first on the minus strand), the first one from /codon_start."""
+    start = next((int(v) for k, v in qualifiers if k == "codon_start" and v and v.strip() in ("1", "2", "3")), 1)
+    order = range(len(pieces) - 1, -1, -1) if strand < 0 else range(len(pieces))
+    phases, before = [""] * len(pieces), 0
+    for i in order:
+        phases[i] = str((3 - (before - (start - 1)) % 3) % 3)
+        before += pieces[i][1] - pieces[i][0]
+    return phases
 
 
 def bed_text(editor):

@@ -6,6 +6,7 @@ Cut positions are offsets from the start of the recognition site, on the top str
 EcoRI G^AATTC cuts after base 1 on top and after base 5 on the bottom: (1, 5).
 Type IIS enzymes cut outside their site: BsaI GGTCTC(1/5) -> (7, 11).
 """
+from uikit import plural
 from collections import namedtuple
 
 from opendna_core import enzyme_cuts, find_motifs
@@ -145,7 +146,7 @@ def describe(e):
     is whatever you put there."""
     top, bottom = e.cuts[0]
     ends = "blunt ends" if top == bottom else f"{'5′' if top < bottom else '3′'} overhang {abs(bottom - top)} nt"
-    return (f"{e.site}: {notation(e)}, {ends}" + (f", also cuts {len(e.cuts) - 1} more place(s)" if len(e.cuts) > 1 else "")
+    return (f"{e.site}: {notation(e)}, {ends}" + (f", also cuts in {plural(len(e.cuts) - 1, 'more place')}" if len(e.cuts) > 1 else "")
             + (", cuts only methylated DNA" if e.methyl else "") + (f"; also sold as {', '.join(e.aliases)}" if e.aliases else ""))
 
 

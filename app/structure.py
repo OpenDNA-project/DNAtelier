@@ -68,6 +68,8 @@ class Structure:
 
 def fetch(url, data=None, headers=None, timeout=TIMEOUT):
     """The bytes at `url` (a POST when `data` is given). StructureError when it cannot be reached or says no."""
+    if not url.startswith("https://"):
+        raise StructureError(f"Refused to fetch {url}: only https:// addresses are fetched.")
     request = urllib.request.Request(url, data=data, headers={"User-Agent": USER_AGENT, **(headers or {})})
     host = url.split("/")[2]
     try:

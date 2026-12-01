@@ -1,6 +1,6 @@
 # gibson: Gibson / HiFi assembly of fragments
 
-**Use when:** the user wants to join DNA fragments (a backbone, inserts, parts cut from several files) by Gibson or NEBuilder HiFi assembly: primers that add the overlaps, the checks of every junction, and the assembled plasmid. Same as the Assembly panel's Gibson method. (Golden Gate, Sidewinder, restriction/ligation and the panel's other options are not available on the command line yet.)
+**Use when:** the user wants to join DNA fragments (a backbone, inserts, parts cut from several files) by Gibson or NEBuilder HiFi assembly: primers that add the overlaps, the checks of every junction, and the assembled plasmid. Same as the Assembly panel's Gibson method. (Golden Gate, restriction/ligation and the panel's other options are not available on the command line yet.)
 
 ## 1. Look at every source first
 

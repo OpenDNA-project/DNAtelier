@@ -678,23 +678,30 @@ def test_feature_locations_round_trip(tmp_path):
     assert len(doc.features()) == 0, "a refused feature leaves nothing behind"
     with pytest.raises(OSError):
         doc.add_features([("two words", "1..5", [])])
-    # --- a location with a fuzzy end range is kept word for word ---
-    # `10..(20.30)` is not understood as a range, but it must never be cut to its first base: a file keeps it as written
-    # (the feature has no extent, so it is not drawn), and typing one in is refused with a message.
+    # --- a location with a fuzzy end range is kept word for word and drawn over its widest extent ---
+    # `10..(20.30)` is not understood as a range, but it must never be cut to its first base: a file keeps it as written, its span
+    # is the widest the numbers allow (10..30, `(10.20)..30` the same), and a part on another record is not drawn but is told about.
     gb = ("LOCUS       t                        200 bp    DNA     circular UNK 01-JAN-1980\n"
           "FEATURES             Location/Qualifiers\n"
           "     misc_feature    10..(20.30)\n                     /label=\"f\"\n"
           "     misc_feature    join(1..5,(10.20)..(30.40))\n                     /label=\"g\"\n"
+          "     misc_feature    (10.20)..30\n                     /label=\"h\"\n"
+          "     misc_feature    J00194.1:100..202\n                     /label=\"r\"\n"
           "ORIGIN\n        1 " + "acgt" * 50 + "\n//\n")
     src = tmp_path / "fz.gb"
     src.write_text(gb)
     doc = Document(str(src))
-    assert [f.location for f in doc.features()] == ["10..(20.30)", "join(1..5,(10.20)..(30.40))"]
+    shown = ["10..(20.30)", "join(1..5,(10.20)..(30.40))", "(10.20)..30", "J00194.1:100..202"]
+    assert [f.location for f in doc.features()] == shown
+    assert [f.spans for f in doc.features()] == [[(9, 30)], [(0, 40)], [(9, 30)], []]
+    assert doc.notes == ["1 feature points to another record (J00194.1): kept in the file, not shown"]
     out = tmp_path / "fz2.gb"
     doc.write_genbank(str(out))
-    assert [f.location for f in Document(str(out)).features()] == ["10..(20.30)", "join(1..5,(10.20)..(30.40))"]
+    assert [f.location for f in Document(str(out)).features()] == shown
+    doc.replace(0, 0, "TT")   # the numbers of an ambiguous location move with the bases
+    assert doc.features()[2].location == "(12.22)..32" and doc.features()[2].spans == [(11, 32)]
     with pytest.raises(OSError, match="outside"):
-        doc.add_features([("misc_feature", "10..(20.30)", [])])
+        doc.add_features([("misc_feature", "10..(20.300)", [])])
     # --- locations from a genbank file round trip through save ---
     text = "".join(f"     misc_feature    {loc}\n                     /label=\"f{i}\"\n" for i, (loc, *_rest) in enumerate(LOCATION_FORMS)
                     if "gap" not in loc)

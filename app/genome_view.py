@@ -41,6 +41,7 @@ import tool_settings
 import track_actions
 import track_layout
 import track_panel
+import units
 from track_layout import COLORED, SCALED
 from hover import HoverTips, Text
 from primer_db import window_state
@@ -667,7 +668,7 @@ class GenomeCanvas(QWidget):
                 self.need.pop("Features", None)
                 self._density(p, [(s, e) for f in feats for s, e in f.spans], top, h, QColor("#90a4ae"))
             else:
-                boxes = [(self.x(min(s for s, _ in f.spans)), self.x(max(e for _, e in f.spans)), f) for f in feats]
+                boxes = [(self.x(a), self.x(b), f) for f in feats for a, b in [units.extent(f, ed.length, ed.circular)]]
                 for lane, x0, x1, f in self.pack_row("Features", boxes, h):
                     y = top + lane * lh
                     color = ed.colors[f.index]

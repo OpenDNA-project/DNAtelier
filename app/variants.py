@@ -10,6 +10,7 @@ new coordinates, so the reads should be mapped again.
 """
 
 
+from uikit import plural
 ORIGIN = "across the origin"   # the `alt` of a deletion or an uncovered stretch that runs through the origin of a circular sequence
 
 
@@ -78,7 +79,7 @@ def apply_variants(editor, entry, chosen):
     entry.variants, entry.cache = ([] if shifted else None), None
     editor._changed()
     if shifted:
-        editor.error.emit(f"Applied {len(chosen)} change(s). Indels moved the coordinates: map the reads again "
+        editor.error.emit(f"Applied {plural(len(chosen), 'change')}. Indels moved the coordinates: map the reads again "
                           "(Import → Alignments → Map Reads) to check the corrected sequence.")
     return len(chosen)
 

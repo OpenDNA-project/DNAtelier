@@ -44,7 +44,7 @@ TIPS = [
     "Ctrl+Shift+T shows the 3-frame translation under the sequence.",
     "Ctrl+Shift+F opens the Display Filter: choose which feature types are drawn.",
     "Ctrl+wheel makes the letters bigger or smaller; Ctrl+0 brings back the default size.",
-    "On a circular sequence, click the red origin bar to scroll endlessly: the end runs on into base 1.",
+    "On a circular sequence, Ctrl+click (or right-click) the red origin bar to scroll endlessly: the end runs on into base 1.",
     "In the Alignment view, Shift+drag selects bases and a click on a track name hides it.",
     "Plasmid Checkup (pick it in a pane's view list) tells how well each CDS of a plasmid should be expressed.",
     "F1 lists every keyboard shortcut, for the menus and for each panel.",
@@ -113,7 +113,7 @@ class ChangelogDialog(QDialog):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(f"{project.NAME} changelog")
+        self.setWindowTitle(f"{project.NAME} Changelog")
         view = QTextBrowser(openExternalLinks=True)
         view.setMarkdown(changelog.text())
         layout = QVBoxLayout(self)

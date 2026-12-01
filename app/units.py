@@ -1,4 +1,9 @@
-"""Transcription units as features: an mRNA feature from a promoter to the end of its terminator, with a program-specific
+"""How the program reads where a feature is, on a line or a circle (`spans`, `extent`, `contains`, `bases`, `read_dna`), then
+transcription units as features. The accessors are THE way to read a feature's place: a feature across the origin of a circle is ONE
+stretch in unwrapped coordinates (join(4800..4862,1..20) on 4862 bases is (4799, 4882)), a position is always read modulo the length,
+and the GenBank `join(...)` form is only how the file writes it. Never take min/max of `f.spans` anywhere else (a test enforces it).
+
+Transcription units as features: an mRNA feature from a promoter to the end of its terminator, with a program-specific
 qualifier (like the Cas9 guides' OpenDNA_cas9) that tells the views to draw it as a unit rather than an arrow:
 
     ───────━━━━━━━━━━━━━━━━━━━━━━━━━━┫      (minus strand: mirrored)
@@ -12,6 +17,8 @@ when +1 is known to the base (an annotated TSS, a T7 / T3 / SP6 promoter): only 
 here.
 """
 from types import SimpleNamespace
+
+from opendna_core import unwrap_spans
 
 TU_KEY = "OpenDNA_tu"
 TU_KEYS = (TU_KEY, "OpenGenEdit_tu")   # read both: files saved before the rename to openDNA carry the old key
@@ -41,14 +48,47 @@ def is_tu(feature):
     return any(k in TU_KEYS for k, _ in feature.qualifiers)
 
 
+def spans(f, n, circular):
+    """[(start, end)] of the parts of `f` (0-based, end excluded) in reading order. On a circle, parts that went round the origin continue
+    past `n` (only the tail passes it, parts touching at the origin are one: join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n."""
+    parts = list(f.spans)
+    return unwrap_spans(parts, n) if circular and n and len(parts) > 1 else parts
+
+
 def extent(f, n, circular):
     """(start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y))."""
-    s, e = min(a for a, _ in f.spans), max(b for _, b in f.spans)
-    if circular and len(f.spans) > 1 and s == 0 and e == n:
-        first = next((a for a, b in f.spans if b == n), s)
-        last = next((b for a, b in f.spans if a == 0), e)
-        return first, n + last
-    return s, e
+    parts = spans(f, n, circular)
+    return min(a for a, _ in parts), max(b for _, b in parts)
+
+
+def contains(f, pos, n, circular):
+    """Base `pos` (read modulo `n` on a circle) is in one of the parts of `f`."""
+    p = pos % n if circular and n else pos
+    return any(a <= p < b or (circular and a <= p + n < b) for a, b in spans(f, n, circular))
+
+
+def overlaps(a, b, start, end, n, circular):
+    """[a, b) and [start, end) share a base; on a circle either may pass `n` (positions read modulo n)."""
+    return any(a + k < end and b + k > start for k in ((-n, 0, n) if circular and n else (0,)))
+
+
+def bases(doc, a, b):
+    """The bases a..b (0-based, end excluded) of `doc`; on a circular sequence a or b may lie outside it (they are read modulo the length)."""
+    n = doc.length
+    if not doc.circular:
+        return doc.sequence(max(0, a), min(b, n))
+    out = ""
+    while a < b:
+        s = a % n
+        e = min(n, s + b - a)
+        out += doc.sequence(s, e)
+        a += e - s
+    return out
+
+
+def read_dna(doc, f):
+    """The bases under the parts of `f`, part after part in the order the feature lists them, top strand (a part through the origin read across it)."""
+    return "".join(bases(doc, a, b) for a, b in spans(f, doc.length, doc.circular))
 
 
 def geometry(f, n, circular):

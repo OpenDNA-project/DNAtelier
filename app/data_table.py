@@ -4,6 +4,7 @@ what every such table offers, written once:
   * click a column header to sort (numbers as numbers: "1,234-5,678", "94 %" and "12 aa" sort by their first number; a column with a
     better order gives its own key); the order is kept when the table is refilled; before any click the rows stay as they were filled;
   * right-click a header, or a cell, to filter by values (value_filter.py): only for the columns named in `filtered`, the categories;
+  * Ctrl+C and the right-click "Copy Rows" copy the selected rows (all when none is selected) as tab-separated text with the header;
   * the row a user sees is not the thing's number: `data_row(row)` is the number the row was filled as, and `row_of(number)` is the
     reverse. Code that reads its list of things by the row number (`self.hits[row]`) must read it through `data_row` once the table
     can be sorted. `current_data_row()` and `selected_data_rows()` are the two usual ways in.
@@ -23,7 +24,8 @@ import re
 from contextlib import contextmanager
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QTableWidget, QTableWidgetItem
+from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtWidgets import QMenu, QTableWidget, QTableWidgetItem
 
 import value_filter
 
@@ -58,7 +60,8 @@ class KeyedItem(QTableWidgetItem):
 class DataTable(QTableWidget):
     """`columns`: the header texts. `filtered`: those of them that hold categories, to filter by value (right-click). `keys`: for
     value_filter, {column: function(text) -> the value it is filtered by}. `cell_menu`: a right-click on a cell of a filtered column offers
-    Show only / Hide its value; False for a table with a context menu of its own, which adds `self.value_filter.cell_actions(menu, pos)`."""
+    Show only / Hide its value; False for a table with a context menu of its own, which adds `self.copy_action(menu)` and
+    `self.value_filter.cell_actions(menu, pos)`."""
 
     def __init__(self, columns, filtered=(), keys=None, cell_menu=True, parent=None):
         super().__init__(0, len(columns), parent)
@@ -67,7 +70,37 @@ class DataTable(QTableWidget):
         header.setSortIndicator(-1, Qt.AscendingOrder)   # no column sorts until one is clicked (Qt's own default is the first, descending)
         self.setSortingEnabled(True)
         if filtered:
-            value_filter.install(self, list(filtered), keys=keys, cells=cell_menu)
+            value_filter.install(self, list(filtered), keys=keys, cells=False)
+        if cell_menu:
+            self.setContextMenuPolicy(Qt.CustomContextMenu)
+            self.customContextMenuRequested.connect(self._menu)
+
+    def rows_text(self):
+        """The header and the selected rows (all rows when none is selected) as tab-separated lines, in the order shown."""
+        rows = sorted({i.row() for i in self.selectedIndexes()}) or range(self.rowCount())
+        cell = lambda r, c: (self.item(r, c).text() if self.item(r, c) else "").replace("\t", " ").replace("\n", " ")
+        lines = ["\t".join(self.horizontalHeaderItem(c).text() for c in range(self.columnCount()))]
+        return "\n".join(lines + ["\t".join(cell(r, c) for c in range(self.columnCount())) for r in rows if not self.isRowHidden(r)])
+
+    def copy_rows(self):
+        QGuiApplication.clipboard().setText(self.rows_text())
+
+    def copy_action(self, menu):
+        """Add "Copy Rows" to a context menu."""
+        menu.addAction("Copy Rows", self.copy_rows).setEnabled(self.rowCount() > 0)
+
+    def _menu(self, pos):
+        menu = QMenu(self)
+        self.copy_action(menu)
+        if hasattr(self, "value_filter"):
+            self.value_filter.cell_actions(menu, pos)
+        menu.exec(self.viewport().mapToGlobal(pos))
+
+    def keyPressEvent(self, event):
+        if event.matches(QKeySequence.Copy):
+            self.copy_rows()
+        else:
+            super().keyPressEvent(event)
 
     @contextmanager
     def refilling(self, rows):

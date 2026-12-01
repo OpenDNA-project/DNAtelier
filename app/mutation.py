@@ -12,6 +12,7 @@ import re
 from types import SimpleNamespace
 
 import genetic_code
+import units
 from editor import complement, reverse_complement
 from genetic_code import translate
 from user_error import UserError
@@ -40,22 +41,13 @@ ACCEPTED = ("Accepted forms (1-based): lacZ:c.360G>C, lacZ:c.360_365del, lacZ:c.
             "o.1234G>C and the same with o. positions along the plasmid; lacZ:p.Asp120Ala (or lacZ:D120A), lacZ:p.Lys12_Gly14del, "
             "lacZ:p.Lys12_Gly13insAla, lacZ:p.Lys12_Gly14delinsAla, lacZ:p.Gly13dup.")
 
-def hull(f):
-    """(first, last) base of a feature, 1-based inclusive, over all its parts."""
-    return min(s for s, _ in f.spans) + 1, max(e for _, e in f.spans)
+def hull(f, n, circular):
+    """(first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin)."""
+    s, e = units.extent(f, n, circular)
+    return s + 1, e
 
 
-def arc(f, n, circular):
-    """(first, last) of a feature on the molecule, 1-based inclusive, `last` above `n` when a circular feature runs through the origin:
-    the arc from the part after the largest gap between parts (the wrap-around gap included) round to the part before it."""
-    parts = sorted(f.spans)
-    if not circular or len(parts) < 2:
-        return hull(f)
-    gaps = [(parts[i + 1][0] - parts[i][1], i + 1) for i in range(len(parts) - 1)] + [(parts[0][0] + n - parts[-1][1], 0)]
-    _, i = max(gaps)
-    if i == 0:
-        return hull(f)
-    return parts[i][0] + 1, parts[i - 1][1] + n
+arc = hull   # (the name callers know it by)
 
 
 def find_feature(doc, name):
@@ -70,7 +62,7 @@ def find_feature(doc, name):
         cds = [f for f in found if f.kind == "CDS"]
         if len(cds) == 1:
             return cds[0]
-        raise UserError(f"{len(found)} features are called {name!r}: " + ", ".join(f"#{f.index} {f.kind} {hull(f)[0]}..{hull(f)[1]}" for f in found)
+        raise UserError(f"{len(found)} features are called {name!r}: " + ", ".join(f"#{f.index} {f.kind} {hull(f, doc.length, doc.circular)[0]}..{hull(f, doc.length, doc.circular)[1]}" for f in found)
                         + ". Use #INDEX.")
     return found[0]
 
@@ -130,7 +122,7 @@ def resolve(doc, spec, usage=None):
             raise UserError(f"{spec!r}: {name!r} is a {f.kind}, not a CDS: protein positions need a CDS.")
         start, end, text = _protein_change(doc, f, seq, kind, g, usage, warnings, spec)
     else:
-        start, end, text = _dna_change(f if scope == "c" else None, seq, kind, g, warnings, spec)
+        start, end, text = _dna_change(f if scope == "c" else None, seq, kind, g, warnings, spec, doc.circular)
     shift = 0
     if end > n:   # through the origin of the plasmid: worked out in a copy turned so that the change is not on the origin
         from assembly import snapshot
@@ -148,7 +140,7 @@ def resolve(doc, spec, usage=None):
         warnings.append(f"{spec}: no change, the plasmid already has these bases ({seq[asked[0]:asked[1]] or 'nothing to add'}): no primers are designed.")
         r = SimpleNamespace(spec=spec, feature=None if f is None else f.label, start=start, end=end, text=text, warnings=warnings, shift=shift)
         r.hgvs_dna = f"o.{(asked[0] + shift) % n + 1}{'' if asked[1] - asked[0] < 2 else f'_{(asked[1] - 1 + shift) % n + 1}'}="
-        r.hgvs_protein, r.effect = "p.(=)", "no change"
+        r.hgvs_protein, r.effect, r.effects = "p.(=)", "no change", []
         return r
     slide = sliding(seq, start, end, text)
     if slide:
@@ -156,12 +148,16 @@ def resolve(doc, spec, usage=None):
                         "(HGVS writes it at the most 3' place; the primers differ slightly with the place).")
     r = SimpleNamespace(spec=spec, feature=None if f is None else f.label, start=start, end=end, text=text, warnings=warnings, shift=shift)
     r.hgvs_dna = describe(seq, start, end, text, shift)
-    r.hgvs_protein, r.effect = effect(doc, seq, start, end, text, warnings)
+    found = effect(doc, seq, start, end, text, warnings)
+    r.effects = [x for x in found if x.feature is not None]   # one per CDS the change falls in
+    r.effect = found[0].effect   # (the first CDS's, or why there is none)
+    r.hgvs_protein = found[0].hgvs_protein if len(found) == 1 else "; ".join(f"{x.feature}:{x.hgvs_protein}" for x in found)
     return r
 
 
-def _map(f, pos, spec):
-    """Plasmid index of c.`pos` (1 = first base of the feature, -1 = the one before it)."""
+def _map(f, pos, spec, n=None):
+    """Plasmid index of c.`pos` (1 = first base of the feature, -1 = the one before it); `n`: the length of a circular plasmid, where an
+    upstream position past the origin carries on at the other end (c.-N on a feature that starts near it)."""
     idx = coding_positions(f)
     if pos == 0:
         raise UserError(f"{spec!r}: there is no position 0 (c.1 is the first base, c.-1 the one before it).")
@@ -169,10 +165,11 @@ def _map(f, pos, spec):
         if pos > len(idx):
             raise UserError(f"{spec!r}: position {pos} is past the end of {f.label!r} ({len(idx)} bases).")
         return idx[pos - 1]
-    return idx[0] + pos if f.strand > 0 else idx[0] - pos
+    at = idx[0] + pos if f.strand > 0 else idx[0] - pos
+    return at % n if n else at
 
 
-def _dna_change(f, seq, kind, g, warnings, spec):
+def _dna_change(f, seq, kind, g, warnings, spec, circular=False):
     n = len(seq)
     a = int(g["a"])
     b = int(g["b"]) if g.get("b") else a
@@ -185,7 +182,7 @@ def _dna_change(f, seq, kind, g, warnings, spec):
                 raise UserError(f"{spec!r}: position {p} is outside the plasmid (1..{n}).")
         ia, ib, strand = a - 1, b - 1, 1
     else:
-        ia, ib, strand = _map(f, a, spec), _map(f, b, spec), f.strand
+        ia, ib, strand = _map(f, a, spec, n if circular else None), _map(f, b, spec, n if circular else None), f.strand
         for p in (ia, ib):
             if not 0 <= p < n:
                 raise UserError(f"{spec!r}: that position is off the end of the plasmid.")
@@ -193,12 +190,15 @@ def _dna_change(f, seq, kind, g, warnings, spec):
     if kind == "ins":
         if wrapped and (a, b) == (n, 1):   # between the last base and the first
             return n, n, out(g["alt"])
+        if circular and f is not None and {ia, ib} == {0, n - 1}:   # neighbours across the origin
+            return n, n, out(g["alt"])
         if wrapped or abs(ia - ib) != 1:
             raise UserError(f"{spec!r}: an insertion goes between two neighbouring bases (c.360_361insATG).")
         at = max(ia, ib)
         return at, at, out(g["alt"])
-    lo, hi = (ia, ib + n + 1) if wrapped else (min(ia, ib), max(ia, ib) + 1)
-    if not wrapped and a * b > 0 and hi - lo != b - a + 1:
+    through = circular and f is not None and (ia > ib if strand > 0 else ia < ib)   # a range of the feature that runs on through the origin
+    lo, hi = (ia, ib + n + 1) if wrapped else ((ib, ia + n + 1) if through and strand < 0 else (ia, ib + n + 1) if through else (min(ia, ib), max(ia, ib) + 1))
+    if not wrapped and not through and a * b > 0 and hi - lo != b - a + 1:
         raise UserError(f"{spec!r}: that range crosses the origin or a gap of the feature: write it with o. positions.")
     old = (seq + seq)[lo:hi]
     expected = g.get("ref") or ""
@@ -327,27 +327,46 @@ def residues(aas, first):
     return f"{t3(aas[0])}{first}" + ("" if len(aas) == 1 else f"_{t3(aas[-1])}{first + len(aas) - 1}")
 
 
+def _turned(f, start, end, n, circular):
+    """(seq shift, the CDS's parts, the change's start and end) in the plasmid turned by `shift` (the start of a CDS through the origin, else 0),
+    where the CDS no longer passes the origin: the change is then read against plain parts."""
+    first, last = units.extent(f, n, circular)
+    shift = first if last > n else 0
+    s = (start - shift) % n if shift else start
+    return shift, [(a - shift, b - shift) for a, b in units.spans(f, n, circular)], s, s + end - start
+
+
 def effect(doc, seq, start, end, text, warnings):
-    """(HGVS protein text of the CDS the change falls in, effect word); ("", "non-coding") outside every CDS."""
-    delta = len(text) - (end - start)
+    """[SimpleNamespace(feature, hgvs_protein, effect)], one per CDS the change falls in (the whole change inside one part, a CDS through the
+    origin read across it, an insertion exactly at the origin of one included); when there is none, one with feature None and `effect`
+    "non-coding" (or "overlaps CDS edge")."""
+    n, circular = doc.length, doc.circular
     cds = [f for f in doc.features() if f.kind == "CDS"]
-    def part_of(f):   # the part of the CDS (a join, or one through the origin, has several) that holds the whole change
-        return next((k for k, (s, e) in enumerate(f.spans) if s <= start and end <= e and not (start == end and start in (s, e))), None)
-    hits = [f for f in cds if part_of(f) is not None]
-    if not hits:
-        touched = [f for f in cds if any(s < end and start < e for s, e in f.spans)]
-        if touched:
-            warnings.append(f"The change overlaps the edge of {touched[0].label!r}: its protein effect is not worked out.")
-            return "", "overlaps CDS edge"
-        return "", "non-coding"
-    f = hits[0]
-    k = part_of(f)
+    out = []
+    for f in cds:
+        shift, parts, s, e = _turned(f, start, end, n, circular)
+        k = next((i for i, (a, b) in enumerate(parts) if a <= s and e <= b and not (s == e and s in (a, b))), None)
+        if k is not None:
+            text_p, word = _effect_in(doc, f, seq[shift:] + seq[:shift] if shift else seq, parts, k, s, e, text, warnings)
+            out.append(SimpleNamespace(feature=f.label, hgvs_protein=text_p, effect=word))
+    if out:
+        return out
+    touched = [f for f in cds if any(units.overlaps(a, b, start, end, n, circular) for a, b in units.spans(f, n, circular))]
+    if touched:
+        warnings.append(f"The change overlaps the edge of {touched[0].label!r}: its protein effect is not worked out.")
+        return [SimpleNamespace(feature=None, hgvs_protein="", effect="overlaps CDS edge")]
+    return [SimpleNamespace(feature=None, hgvs_protein="", effect="non-coding")]
+
+
+def _effect_in(doc, f, seq, parts, k, start, end, text, warnings):
+    """(HGVS protein text, effect word) of the change [start, end) -> text inside part `k` of CDS `f`; `seq` and `parts` in the same frame."""
+    delta = len(text) - (end - start)
     plan = genetic_code.cds_plan(doc, f)
     code = genetic_code.codon_map(plan.table)
     changed = seq[:start] + text + seq[end:]
-    parts = [(s, e + delta) if i == k else ((s + delta, e + delta) if s >= end else (s, e)) for i, (s, e) in enumerate(f.spans)]   # (the parts after the change move)
-    old_cds = "".join(seq[s:e] for s, e in f.spans)   # (the parts in the order the feature reads them: only the CDS, the rest does not matter)
-    new_cds = "".join(changed[s:e] for s, e in parts)
+    new_parts = [(s, e + delta) if i == k else ((s + delta, e + delta) if s >= end else (s, e)) for i, (s, e) in enumerate(parts)]   # (the parts after the change move)
+    old_cds = "".join(seq[s:e] for s, e in parts)   # (the parts in the order the feature reads them: only the CDS, the rest does not matter)
+    new_cds = "".join(changed[s:e] for s, e in new_parts)
     if f.strand < 0:
         old_cds, new_cds = reverse_complement(old_cds), reverse_complement(new_cds)
     old_p, new_p = to_stop(translate(old_cds[plan.frame:], code)), to_stop(translate(new_cds[plan.frame:], code))

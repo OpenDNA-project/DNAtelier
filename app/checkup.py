@@ -1046,7 +1046,7 @@ class CheckupDialog(ToolDialog):
         if feature is not None:
             self.editor.select_feature(feature)
             return
-        s, e = s % n, min(s % n + (e - s), n)
+        s, e = s % n, s % n + (e - s)   # (a unit through the origin: `end` past the length, which select takes on a circle)
         self.editor.select(s, e)
         self.editor.reveal.emit(s)
 

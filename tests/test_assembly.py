@@ -1,4 +1,4 @@
-"""Assembly engines: Gibson, Golden Gate, Sidewinder, restriction / ligation and recombineering. The products are checked base for base,
+"""Assembly engines: Gibson, Golden Gate, restriction / ligation and recombineering. The products are checked base for base,
 with the features and primers they must carry; no window, panel or drawing is involved."""
 import os
 import random
@@ -18,7 +18,6 @@ import assembly as A
 import assembly_panel as P
 import overhangs as OH
 import recombineering as R
-from editor import reverse_complement
 
 rng = random.Random(1)
 rc = A.rc
@@ -145,8 +144,7 @@ def test_fragment_and_gibson_products():
     # --- every junction sits where it says in the product ---
     f = frags()
     A.auto_primers(f, 0, True)
-    designs = {"gibson circular": A.analyse(f, 0, True), "gibson linear": A.analyse(f, 0, False),
-               "sidewinder": A.analyse(frags(), 2, False)}
+    designs = {"gibson circular": A.analyse(f, 0, True), "gibson linear": A.analyse(f, 0, False)}
     g = [vector_frag(), frag("B", dna(500)), frag("C", dna(300))]
     A.auto_primers(g, 1, True)
     designs["golden gate"] = A.analyse(g, 1, True)
@@ -156,8 +154,6 @@ def test_fragment_and_gibson_products():
                 assert joined_bases(d, j) == j.seq, f"{name}: {j.left} → {j.right}"
     for j in designs["golden gate"].joints:
         assert (j.a[0], j.a[1], j.b[0], j.b[1]) == (j.pos, j.pos + 4, j.pos, j.pos + 4)
-    for j in designs["sidewinder"].joints:
-        assert j.a[0] == j.b[0] == j.pos + A.TOEHOLD
 
 
 # ---- Golden Gate ---------------------------------------------------------------------------------------------------------
@@ -209,6 +205,12 @@ def test_golden_gate_products_and_overhang_checks():
     nosite[2] = frag("g2", "CAGT" + dna(250) + "GGAG")
     d = A.analyse(nosite, 1, True, "BsaI")
     assert "no BsaI site" in d.problems[1] and not d.ok
+    # A site whose cut falls off the end is not "no site": it says how far, and the junction still fails.
+    clipped = ring(ov)
+    clipped[2] = frag("g2", "CAGT" + dna(250) + "GGAG" + "ttt" + "GGTCTC" + "a")
+    d = A.analyse(clipped, 1, True, "BsaI")
+    assert "BsaI site at" in d.problems[1] and "too close to the end" in d.problems[1] and "add at least 4 bases after it" in d.problems[1]
+    assert "no BsaI site" not in d.problems[1] and d.joints[1].kind == "none" and not d.ok
     # A site inside the fragment is a red error naming it.
     inner = ring(ov, [dna(120) + "GGTCTC" + dna(120), dna(250), dna(250)])
     d = A.analyse(inner, 1, True, "BsaI")
@@ -229,7 +231,12 @@ def test_golden_gate_products_and_overhang_checks():
 
     # --- the paper's overhang sets ---
     assert len(OH.VALIDATED) == 25 == len(set(OH.VALIDATED)) and all(len(o) == 4 for o in OH.VALIDATED)
+    # the published set passes by design (the paper's data beats the one-base-apart rule); the rule still flags what is not published
     assert not [c for c in OH.assess(OH.VALIDATED) if c[1] in ("bad", "warn")]
+    one_apart = [(a, b) for a in OH.VALIDATED for b in OH.VALIDATED if a < b and OH.mismatches(a, b)[0] == 1]
+    assert one_apart and all(OH.pair_risk(a, b) is None for a, b in one_apart), "published pairs one base apart are allowed"
+    assert OH.pair_risk("ACCA", "ACCT") == "warn" and OH.pair_risk("GGAG", "GGAT") == "warn", "not both published: flagged"
+    assert [c for c in OH.assess(["ACCA", "ACCT", "TCGC"]) if c[1] == "warn"], "a non-published set with a one-base pair is flagged"
     assert [c for c in OH.assess(OH.POOR_EXAMPLE) if c[1] == "warn"], "the paper's low-fidelity set is flagged"
     assert OH.pair_risk("GGAG", "CTCC") == "bad" and OH.pair_risk("GGAG", "GGAA") == "warn"
     assert {s: lv for s, lv, _ in OH.junction_checks("GGAG", ["TCGC", "CAGT"])} == {
@@ -240,7 +247,7 @@ def test_golden_gate_products_and_overhang_checks():
     assert A.pick_overhangs([[(0, "GGAG")], [(0, "GGAG"), (1, "TCGC")]], [None, None], 4) == [(0, "GGAG"), (1, "TCGC")]
 
 
-# ---- Sidewinder ----------------------------------------------------------------------------------------------------------
+# ---- helpers shared by the tests below --------------------------------------------------
 
 
 def piece(name, seq, features=()):
@@ -248,108 +255,6 @@ def piece(name, seq, features=()):
     if features:
         doc.add_features([(k, loc, [("label", lab)]) for k, loc, lab in features])
     return A.Frag(name, doc)
-
-
-def sidewinder_parts(seed):
-    return [piece("a", random_dna(100, seed), [("promoter", "1..50", "pro")]),
-            piece("b", random_dna(120, seed + 1000), [("CDS", "10..60", "cds1")]),
-            piece("c", random_dna(90, seed + 2000))]
-
-
-def sidewinder_arms(d):
-    """The barcode arms: what each barcode strand carries past the reverse complement of its coding strand."""
-    coding = {r[0]: r[1] for r in d.rows if r[0].endswith("-coding")}
-    arms = [r[1][len(coding[r[0].replace("-barcode", "-coding")]):] for r in d.rows if r[0].endswith("-barcode")]
-    return [a for a in arms if a]
-
-
-def test_sidewinder_oligos_toeholds_and_barcodes():
-    """Sidewinder: the oligos tile the scarless product, a toehold that occurs twice slides until it is unique, the
-    barcodes are orthogonal, the product is linear and carries the fragments' features, and the same fragments give the
-    same oligos."""
-    # --- toeholds, oligos and the product ---
-    for seed in range(60):          # a random draw can hold a poor toehold (the checks are right to say so): take one that is fine
-        parts = sidewinder_parts(seed)
-        d = A.analyse(parts, 2, False)
-        if d.ok:
-            break
-    assert d.ok, "no seed gave a clean Sidewinder design"
-    product = "".join(f.seq for f in parts)
-    assert d.product() == product and len(product) == 310
-    half = A.TOEHOLD // 2
-    assert [j.kind for j in d.joints] == ["toehold"] * 2 and [(j.left, j.right) for j in d.joints] == [("a", "b"), ("b", "c")]
-    for j, b in zip(d.joints, [100, 220]):
-        assert len(j.seq) == A.TOEHOLD
-        assert j.seq == product[j.pos:j.pos + A.TOEHOLD]             # taken from the product itself: scarless
-        assert abs(j.pos + half - b) <= A.MAX_SHIFT                  # straddles the boundary, or slid a little to dodge a repeat
-        assert product.count(j.seq) == 1
-    # The coding strands tile the product: each ends with its toehold, the next starts right after it.
-    coding = {r[0]: r[1] for r in d.rows if r[0].endswith("-coding")}
-    ends = [j.pos + A.TOEHOLD for j in d.joints]
-    assert [coding[n] for n in ("a-coding", "b-coding", "c-coding")] == [product[:ends[0]], product[ends[0]:ends[1]], product[ends[1]:]]
-    assert coding["a-coding"].endswith(d.joints[0].seq) and coding["b-coding"].endswith(d.joints[1].seq)
-    # The barcode strand is the reverse complement plus an 18 nt arm (none on the last fragment); the arms differ.
-    barcode = {r[0]: r[1] for r in d.rows if r[0].endswith("-barcode")}
-    arms = []
-    for name, c in coding.items():
-        full = barcode[name.replace("coding", "barcode")]
-        assert full.startswith(reverse_complement(c))
-        arms.append(full[len(c):])
-    assert [len(a) for a in arms] == [A.BARCODE, A.BARCODE, 0] and len(set(arms[:2])) == 2
-    assert all(len(r[1]) <= A.MAX_OLIGO for r in d.rows if r[3] == "Sidewinder oligo")
-    # The product carries each fragment's features, moved to where the fragment sits, and no marker of its own...
-    doc = A.simulate(parts, d)
-    feats = {f.label: f for f in doc.features()}
-    assert feats["pro"].spans == [(0, 50)] and feats["cds1"].spans == [(100 + 9, 100 + 60)]
-    assert not {"a", "b", "c"} & set(feats)
-    assert doc.sequence(0, None).upper() == product
-    # ...while the panel's preview names them.
-    marks = {f.label: f for f in A.simulate(parts, d, preview=True).features()}
-    assert [(marks[n].spans[0]) for n in ("a", "b", "c")] == [(0, 100), (100, 220), (220, 310)]
-
-    # --- a repeat at the first junction: the toehold slides off it ---
-    a, b = random_dna(100, 7), random_dna(120, 8)
-    planted = (a + b)[95:105]                   # the toehold the boundary itself would give
-    parts = [piece("a", a), piece("b", b), piece("c", random_dna(40, 9) + planted + random_dna(40, 10))]
-    d = A.analyse(parts, 2, False)
-    product = d.product()
-    assert product.count(planted) == 2, "the repeat must really be in the product"
-    assert d.joints[0].seq != planted and product.count(d.joints[0].seq) == 1
-    assert abs(d.joints[0].pos + A.TOEHOLD // 2 - 100) <= A.MAX_SHIFT     # slid, not moved somewhere else entirely
-    assert find_text(d, "Toehold 1 unique") == "occurs once in the product"
-    assert "".join(r[1] for r in d.rows if r[0].endswith("-coding")) == product, "sliding only moves which oligo carries the bases"
-
-    # --- the barcodes are orthogonal to each other and to every toehold ---
-    kmers = lambda s: {x[i:i + 8] for x in (s, reverse_complement(s)) for i in range(len(x) - 7)}
-    arms = sidewinder_arms(d)
-    assert len(arms) == 2 and all(len(x) == A.BARCODE for x in arms)
-    assert not kmers(arms[0]) & kmers(arms[1])
-    for arm in arms:
-        assert 8 <= sum(c in "GC" for c in arm) <= 10 and not any(c * 4 in arm for c in "ACGT")
-        assert all(not kmers(arm) & kmers(j.seq) for j in d.joints)
-
-    # --- same fragments, same oligos; two products of the same length, different barcodes ---
-    again = A.analyse([piece(f.name, f.seq) for f in parts], 2, False)
-    assert [r[1] for r in again.rows] == [r[1] for r in d.rows], "an order must be reproducible"
-    one, two = A.analyse(sidewinder_parts(11), 2, False), A.analyse(sidewinder_parts(12), 2, False)
-    assert len(one.product()) == len(two.product())        # same length, different sequence
-    assert sidewinder_arms(one) != sidewinder_arms(two), "barcodes are drawn from the product, not from its length"
-
-    # --- the product is linear even when a circle is asked for, and needs at least two fragments ---
-    parts = sidewinder_parts(3)
-    linear, asked_circular = A.analyse(parts, 2, False), A.analyse(sidewinder_parts(3), 2, True)
-    for d in (linear, asked_circular):
-        assert not d.circular and len(d.joints) == 2          # two junctions, not three: nothing joins the last to the first
-        assert any(c[0] == "Linear product" for c in d.checks)
-        assert not A.simulate(parts, d).circular
-    assert linear.product() == asked_circular.product()
-    gibson = [piece("a", random_dna(300, 1)), piece("b", random_dna(300, 2))]
-    A.auto_primers(gibson, 0, True)
-    assert A.analyse(gibson, 0, True).circular and len(A.analyse(gibson, 0, True).joints) == 2   # Gibson closes the loop
-    with pytest.raises(ValueError, match="at least two"):
-        A.analyse(parts[:1], 2, False)
-    long = A.analyse(frags(), 2, False)
-    assert not long.ok and find_check(long, f"Oligos at most {A.MAX_OLIGO} nt")[1] == "bad", "Sidewinder wants short fragments"
 
 
 # ---- every ORF keeps its own bases ---------------------------------------------------------------------------------------
@@ -405,7 +310,7 @@ def assert_orfs_intact(product, orfs):
 
 def test_products_keep_every_orf_on_its_own_bases():
     """Whatever supplies the bases of a junction, every ORF is still annotated over all of its bases: Gibson (linear and
-    circular, every frame offset), Golden Gate (the overhang eats into an end), Sidewinder, an ORF on the minus strand and
+    circular, every frame offset), Golden Gate (the overhang eats into an end), an ORF on the minus strand and
     one that starts inside an overlap the fragments already share."""
     # --- Gibson with new primers: half of the overlap sits on the neighbour (10 to 13 bases: every frame offset) ---
     for overlap in range(20, 26):
@@ -433,12 +338,6 @@ def test_products_keep_every_orf_on_its_own_bases():
         product = A.simulate(g, d)
         assert product.circular
         assert_orfs_intact(product, orfs)
-
-    # --- Sidewinder ---
-    f, orfs = three_orfs(codons=(30, 40, 35))
-    d = A.analyse(f, 2, False)
-    assert len(d.joints) == 2
-    assert_orfs_intact(A.simulate(f, d), orfs)
 
     # --- an ORF on the minus strand: its start sits at the fragment's right end, its stop at the left end ---
     for method, circular in ((0, False), (0, True), (1, True)):
@@ -526,14 +425,12 @@ def test_the_product_carries_the_features_and_the_primers_of_its_fragments():
         assert {side for _, _, side, _ in facts.added} == {"start", "end"}, "one primer on each side of the junction"
         text = A.junction_summary(d, j)
         assert "20 bp homology" in text and text.count("adds 10 nt") == 2 and "start of Fragment" in text and "end of Fragment" in text
-    # Golden Gate: the primers are found by the bases that are in the product; Sidewinder's oligos bind nowhere.
+    # Golden Gate: the primers are found by the bases that are in the product.
     g = [vector_frag()] + three_orfs()[0]
     A.auto_primers(g, 1, True)
     dg = A.analyse(g, 1, True)
     sites = [x for x in A.simulate(g, dg).features() if x.kind == "primer_bind"]
     assert len(sites) == 2 * len(g) - 2 and "overhang" in A.junction_summary(dg, 1)
-    sw = three_orfs(codons=(30, 40, 35))[0]
-    assert not [x for x in A.simulate(sw, A.analyse(sw, 2, False)).features() if x.kind == "primer_bind"]
 
     # --- what the fragments already share is not credited to a primer ---
     src = Document.new_sequence("plasmid", dna(1000))
@@ -574,7 +471,7 @@ def ligation(vector, insert, enzymes, features=(), insert_features=()):
     v = frag("vec", vector, features, vector=True)
     v.doc.circular = True
     i = frag("ins", insert, insert_features)
-    return [v, i], A.analyse([v, i], 3, True, enzymes=enzymes)
+    return [v, i], A.analyse([v, i], 2, True, enzymes=enzymes)
 
 
 def directional():
@@ -638,7 +535,7 @@ def test_restriction_ligation_products():
     bam, xho = seq.index("GGATCC"), seq.index("CTCGAG")
     v = A.Frag("pBAD30", A.snapshot(Document(str(demo / "pBAD30_RC.gb"))), vector=True)
     cassette = A.Frag("eilR cassette", A.snapshot(whole), bam - 4, xho + 10)   # BamHI to XhoI, cut out as a linear fragment
-    d = A.analyse([v, cassette], 3, True, enzymes=("BamHI", "XhoI"))
+    d = A.analyse([v, cassette], 2, True, enzymes=("BamHI", "XhoI"))
     assert d.ok, [c for c in d.checks if c[1] == "bad"]
     # The vector is cut at BamHI and XhoI and its long arc (XhoI round the origin to BamHI) kept; the cassette closes it.
     assert d.product().upper() == seq[xho + 1:] + seq[:bam + 1] + seq[bam + 1:xho + 1] and len(d.product()) == len(seq)
@@ -685,7 +582,7 @@ def test_restriction_ligation_end_rules_and_warnings():
     assert not d.ok and d.joints[0].kind == "none" and "ends do not match" in d.problems[0] and "EcoRI" in d.problems[0] and "BamHI" in d.problems[0]
     assert A.junction_cards(d)[0].level == "bad" and A.junction_cards(d)[0].brief == ("ends do not fit", "")
     i.flip()
-    assert A.analyse([v, i], 3, True, enzymes=("EcoRI", "BamHI")).ok
+    assert A.analyse([v, i], 2, True, enzymes=("EcoRI", "BamHI")).ok
     _, blunt_design = ligation(clean(300) + "GATATC" + clean(400), clean(5) + "GAATTC" + clean(100) + "GAATTC" + clean(5), ("EcoRV", "EcoRI"))
     assert not blunt_design.ok, "a blunt vector end does not take a sticky insert"
     with pytest.raises(ValueError, match="needs 1 or 2"):
@@ -713,7 +610,7 @@ def test_assembly_reports_bad_input_instead_of_failing():
     a source is a fragment with no bases; a repeated Golden Gate overhang blocks the assembly."""
     # --- a tiny or empty fragment gives a bad check, never an exception ---
     bad_checks = lambda d: [c for c in d.checks if c[1] == "bad"]
-    for method, method_name in ((0, "gibson"), (1, "golden gate"), (2, "sidewinder")):
+    for method, method_name in ((0, "gibson"), (1, "golden gate")):
         for circular in (True, False):
             for size in (0, 5, 18):
                 case = f"{method_name}, {'circular' if circular else 'linear'}, {size} bp"
@@ -722,8 +619,8 @@ def test_assembly_reports_bad_input_instead_of_failing():
                 assert not d.ok and bad_checks(d) and all(text for _, _, text in bad_checks(d)), case
                 A.auto_primers(parts, method, circular)                 # designing primers for it must not fail either
                 d = A.analyse(parts, method, circular)
-                if method == 2 or size == 0:
-                    assert not d.ok and bad_checks(d), case             # Sidewinder needs two toeholds; nothing joins an empty fragment
+                if size == 0:
+                    assert not d.ok and bad_checks(d), case             # nothing joins an empty fragment
                 else:                                                   # tails can give a short one its overlaps: the length warning is left
                     assert dict((n, lv) for n, lv, _ in d.checks)["Fragment length"] == "warn" and "B" in find_text(d, "Fragment length"), case
                 if size == 0:

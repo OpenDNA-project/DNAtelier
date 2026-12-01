@@ -11,13 +11,14 @@ from html import escape
 from types import SimpleNamespace
 
 from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QColor, QGuiApplication
+from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSpinBox, QSplitter, QTextBrowser,
     QVBoxLayout, QWidget,
 )
 
 import button_style
+import theme
 from assembly import TAIL_COLOR, anneal_len, oligo_checks
 from editor import reverse_complement as rc
 from primer_panel import melting_temp, score
@@ -308,7 +309,7 @@ class KldPage(QWidget):
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
             item.setCheckState(Qt.Checked if self.manual.get(c, c in auto_keys) else Qt.Unchecked)
             if len(c[2]) > self.warn.value():
-                item.setForeground(QColor("#ef6c00"))
+                item.setForeground(theme.color("status_warn"))
             self.changes.addItem(item)
         self.changes.blockSignals(False)
         self._design()

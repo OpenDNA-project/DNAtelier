@@ -35,7 +35,7 @@ from assembly import (
 )
 from kld import KldPage
 from editor import Editor, feature_color, primer_sequence, reverse_complement as rc
-from primer_db import db
+from primer_db import add_primers, db
 from primer_panel import MARKS, checks_html, melting_temp, score, worst
 from sequence_view import SequenceView
 from sourcefiles import OPEN_FILTER, add_recent, read_document, recent_files
@@ -348,7 +348,7 @@ class AssemblyMap(QWidget):
                 self.junction_clicked.emit(j)
                 return
         i = self._at(event.position())
-        if i < 0:
+        if i < 0 or not self.boxes[i].contains(event.position()):   # only a box answers a click, not the bar around it
             return
         f = self.slots[i]
         self.current, self.dragging = i, False
@@ -626,13 +626,13 @@ class JunctionDialog(QDialog):
 # ---- the panel ---------------------------------------------------------------------------------------------
 
 
-METHOD_WIP = [None, "golden_gate", "sidewinder", None, None]   # per method of the list: its feature in wip.FEATURES, if unfinished
+METHOD_WIP = [None, "golden_gate", None, None]   # per method of the list: its feature in wip.FEATURES, if unfinished
 
 
 class AssemblyPanel(QWidget):
     """See the module docstring. `win`: the main window (for the open files and for opening the product)."""
 
-    METHODS = ["Gibson / HiFi", "Golden Gate", "Sidewinder", "Restriction / ligation", "KLD"]
+    METHODS = ["Gibson / HiFi", "Golden Gate", "Restriction / ligation", "KLD"]
     KLD = True       # the last entry of METHODS is KLD (its own page); in the Recombineering panel it is Recombineering
     WIP = METHOD_WIP
 
@@ -675,8 +675,8 @@ class AssemblyPanel(QWidget):
         # (label, widget, methods, column): the options of different methods share columns, only one of them is shown at a time
         for label, w, only, col in (("Method", method_box, None, 0), ("Fragments", self.count, None, 1), ("Enzyme", self.enzyme, (1,), 2),
                                     ("Overlap", self.min_ov, (0,), 3), ("to", self.max_ov, (0,), 4), ("Overlap Tm ≥", self.ov_tm, (0,), 5),
-                                    ("Annealing Tm", self.anneal_tm, (0, 1, 2, 4), 6),
-                                    ("Left homology", self.homology[0], (4,), 3), ("Right homology", self.homology[1], (4,), 4)):
+                                    ("Annealing Tm", self.anneal_tm, (0, 1, 3), 6),
+                                    ("Left homology", self.homology[0], (3,), 3), ("Right homology", self.homology[1], (3,), 4)):
             lab = QLabel(label)
             grid.addWidget(lab, 0, col)
             grid.addWidget(w, 1, col)
@@ -736,7 +736,6 @@ class AssemblyPanel(QWidget):
         self.nothing = QLabel("Choose a source for the selected fragment.", alignment=Qt.AlignCenter)
         self.seqstack.addWidget(self.nothing)
         self.which = QLabel()
-        self.primer_info = QTextBrowser(maximumHeight=90)
         self.by_region = QRadioButton("Selected stretch", checked=True)
         self.by_primers = QRadioButton("PCR with two primers")
         self.forward, self.reverse = QComboBox(minimumContentsLength=14), QComboBox(minimumContentsLength=14)
@@ -771,7 +770,6 @@ class AssemblyPanel(QWidget):
         middle = QHBoxLayout()
         left = QVBoxLayout()
         left.addWidget(self.seqstack, 1)
-        left.addWidget(self.primer_info)
         middle.addLayout(left, 1)
         middle.addWidget(controls)
         lbox.addLayout(middle, 1)
@@ -811,14 +809,13 @@ class AssemblyPanel(QWidget):
         return self.strip.current
 
     def is_circular(self):
-        m = self.method.currentIndex()
-        return self.recombining() or self.circular.isChecked() and m != 2   # recombineering edits a circular genome
+        return self.recombining() or self.circular.isChecked()   # recombineering edits a circular genome
 
     def recombining(self):
-        return not self.KLD and self.method.currentIndex() == 4
+        return not self.KLD and self.method.currentIndex() == 3
 
     def kld_mode(self):
-        return self.KLD and self.method.currentIndex() == 4
+        return self.KLD and self.method.currentIndex() == 3
 
     def _method_changed(self):
         m = self.method.currentIndex()
@@ -836,13 +833,13 @@ class AssemblyPanel(QWidget):
         for lab, w, _ in self.options[:2]:   # recombineering has one method and two boxes, always: nothing to choose
             lab.setVisible(not rec)
             w.setVisible(not rec)
-        self.circular.setEnabled(m != 2 and not rec)
+        self.circular.setEnabled(not rec)
         for w in self.site_widgets:
-            w.setVisible(m == 3)
+            w.setVisible(m == 2)
         self.buttons["homology"].setToolTip(
             "Design new primers that carry what the method needs at each junction (an overlap tail for Gibson, a site + "
-            "spacer + overhang for Golden Gate)" if m < 2 else "Sidewinder oligos are designed for you" if m == 2 else
-            "Restriction / ligation uses the sites the fragments already have: there is nothing to design" if m == 3 else
+            "spacer + overhang for Golden Gate)" if m < 2 else
+            "Restriction / ligation uses the sites the fragments already have: there is nothing to design" if m == 2 else
             "Give the cassette primers whose 5' tails are the genome's homologies on each side of the region to replace")
         self.analyse()
 
@@ -902,7 +899,7 @@ class AssemblyPanel(QWidget):
             menu.addAction("Move Left", lambda: self._move_to(i, i - 1)).setEnabled(i > 0)
             menu.addAction("Move Right", lambda: self._move_to(i, i + 1)).setEnabled(i < len(self.slots) - 1)
             menu.addAction("Reverse Complement", lambda: self._flip_at(i))
-            if self.method.currentIndex() in (1, 3):
+            if self.method.currentIndex() in (1, 2):
                 vector = menu.addAction("Destination Vector (Cut at Its Two Sites)" if self.method.currentIndex() == 1
                                         else "Vector (Cut at Its One or Two Sites)")
                 vector.setCheckable(True)
@@ -1007,7 +1004,7 @@ class AssemblyPanel(QWidget):
         return d is not None and all(j.kind != "none" for j in d.joints)
 
     def _show_product(self):
-        """The exact product below, like a fragment: each fragment a coloured bar, each homology / overhang / toehold amber."""
+        """The exact product below, like a fragment: each fragment a coloured bar, each homology / overhang amber."""
         if not self._product_ready():
             return
         self._drop_product()
@@ -1021,9 +1018,8 @@ class AssemblyPanel(QWidget):
         for w in (self.by_region, self.by_primers, self.forward, self.reverse):
             w.setEnabled(False)   # they are about choosing a fragment; _show_source turns them back on
         self.buttons_update()   # (Use as Fragment too, with the reason)
-        self.primer_info.setVisible(False)
-        self.chosen.setText("Each fragment is a coloured bar named after it; the homologies (Gibson), overhangs (Golden Gate) or toeholds "
-                            "(Sidewinder) that join them are slate. The primers that made the fragments are drawn as primers: hover or "
+        self.chosen.setText("Each fragment is a coloured bar named after it; the homologies (Gibson), or overhangs (Golden Gate) "
+                            "that join them are slate. The primers that made the fragments are drawn as primers: hover or "
                             "click one to see where it is. Click a junction on the map to see what its primers added.")
 
     def _show_source(self, i):
@@ -1061,7 +1057,7 @@ class AssemblyPanel(QWidget):
 
     def _refresh_primers(self):
         """The primers of the selected fragment are drawn by the view (arrow, tail beside it; teal and "temporary" until they are in
-        the database, details on hover). Only a Sidewinder fragment's oligos, which bind nowhere, are listed in a box."""
+        the database, details on hover)."""
         i = self.current
         f = self.slots[i] if 0 <= i < len(self.slots) else None
         src = self.sources[i] if 0 <= i < len(self.sources) else None
@@ -1069,27 +1065,6 @@ class AssemblyPanel(QWidget):
             known = {r["name"]: r["sequence"].upper() for r in db().rows}
             designed = [(p[0], p[1]) for p in ((f.fwd, f.rev) if f else ()) if p]
             src.editor.set_extra(src.file_primers, [p for p in designed if known.get(p[0]) != p[1].upper()])
-        oligos = self.method.currentIndex() == 2
-        self.primer_info.setVisible(oligos)
-        self.primer_info.setHtml(self._primers_html(f) if oligos else "")
-
-    def _primers_html(self, f):
-        if f is None or not (self.design and self.method.currentIndex() == 2):
-            return ""
-        rows = [r for r in self.design.rows if r[0].startswith(f.name + "-")]
-        out = ["<span style='color:gray'>Sidewinder oligos of this fragment (the product is then amplified with its own primer pair).</span><br>"]
-        for name, seq, anneal, _ in rows:
-            # A Sidewinder oligo is not a primer: only its hairpin and self-dimer mean something.
-            checks = [c for c in oligo_checks((name, seq, anneal, "")) if anneal or c[0] in ("Hairpin", "Self-dimer")]
-            tail, core = (seq[:len(seq) - anneal], seq[len(seq) - anneal:]) if anneal else ("", seq)
-            t = melting_temp(core) if anneal else None
-            level = worst(checks)
-            bad = "; ".join(f"{n} {tx}" for n, lv, tx in checks if lv in ("warn", "bad"))
-            out.append(f"<tt><b>{escape(name)}</b> 5′-<span style='color:#bf360c'>{escape(tail.lower())}</span>{escape(core.upper())}-3′</tt> "
-                       f"&nbsp;{len(seq)} nt" + (f" · Tm {t:.1f} °C" if t else "") +
-                       f" <b><font color='{MARKS[level][1]}'>{MARKS[level][0]}</font></b>"
-                       + (f" <span style='color:gray'>{escape(bad)}</span>" if bad else "") + "<br>")
-        return "".join(out)
 
     def _selection_changed(self, src):
         """Something was selected in a source's view: a stretch, or primers (click one, or shift-click a second one on the
@@ -1156,7 +1131,7 @@ class AssemblyPanel(QWidget):
         name = self._free_name(stem if (start, end) == (0, src.doc.length) else f"{stem} {start + 1}-{end}", i)
         # A whole circular file is a vector in restriction / ligation: cut as a ring, not as a line.
         if vector is None:
-            vector = bool(old and old.vector) or (self.method.currentIndex() == 3 and src.doc.circular and (start, end) == (0, src.doc.length))
+            vector = bool(old and old.vector) or (self.method.currentIndex() == 2 and src.doc.circular and (start, end) == (0, src.doc.length))
         f = Frag(name, src.doc, start, end, fwd, rev, vector=vector, source=src.label)
         f.enzymes = (self.site_a.currentText(), self.site_b.currentText())
         self.slots[i] = f
@@ -1233,7 +1208,7 @@ class AssemblyPanel(QWidget):
         its ends must fit theirs (red if not), and a fragment that would also fit turned round is a warning (it could ligate either way)."""
         box, i = self.candidates, max(self.current, 0)
         box.clear()
-        if self.method.currentIndex() != 3:
+        if self.method.currentIndex() != 2:
             return
         src = self.sources[i] if i < len(self.sources) else None
         pair = (self.site_a.currentText(), self.site_b.currentText())
@@ -1325,7 +1300,7 @@ class AssemblyPanel(QWidget):
                 text, color = (f"{plural(missing, 'junction')} {'does' if missing == 1 else 'do'} not fit" if missing else "A check failed") + \
                     (": press \"Design Primers\" to give the ends what the method needs, or change the fragments."
                      if missing and (self.method.currentIndex() in (0, 1) or self.recombining()) else
-                     ": change the fragments or the enzymes." if missing and self.method.currentIndex() == 3 else f" ({', '.join(bad[:3])})."), "bad"
+                     ": change the fragments or the enzymes." if missing and self.method.currentIndex() == 2 else f" ({', '.join(bad[:3])})."), "bad"
             # What is not about one junction or one fragment (the circle, leftover sites...); the rest is on the cards and boxes.
             notes = "<br>".join(button_style.status_html(f"{n}: {t}", lv) for n, lv, t in d.global_checks if lv in ("warn", "bad"))
         button_style.set_status(self.status, text, color)
@@ -1349,7 +1324,7 @@ class AssemblyPanel(QWidget):
 
     # -- actions
     def add_homology(self):
-        if None in self.slots or self.method.currentIndex() in (2, 3):
+        if None in self.slots or self.method.currentIndex() == 2:
             return
         if self.recombining():
             return self._design_recombineering()
@@ -1445,22 +1420,20 @@ class AssemblyPanel(QWidget):
         d = self.design
         if not d:
             return
-        counts = {"added": 0, "exists": 0, "conflict": 0, "invalid": 0}
-        for name, seq, _, kind in d.rows:
-            counts[db().add(name, seq, kind)] += 1
-        button_style.set_status(self.status, f"Database: {counts['added']} added, {counts['exists']} already there, "
-                                f"{counts['conflict']} skipped (name taken by another sequence)"
-                                + (f", {counts['invalid']} refused (not a valid primer: a name or bases the database cannot take)"
-                                   if counts["invalid"] else ""))
+        report = add_primers(getattr(self.win, "editor", None), [(name, seq) for name, seq, _, _ in d.rows], "Saved")   # one undo step
+        button_style.set_status(self.status, f"Database: {report['added']} added, {report['exists']} already there, "
+                                f"{len(report['conflict'])} skipped (name taken by another sequence)"
+                                + (f", {len(report['invalid'])} refused (not a valid primer: a name or bases the database cannot take)"
+                                   if report["invalid"] else ""))
         self._refresh_primers()   # the ones now in the database are regular primers
 
 
 class RecombineeringPanel(AssemblyPanel):
     """Tools > Recombineering: the assembly panel with its one method, for a genome and a cassette."""
-    METHODS = AssemblyPanel.METHODS[:4] + ["Recombineering"]
+    METHODS = AssemblyPanel.METHODS[:3] + ["Recombineering"]
     KLD = False
-    WIP = [None, "golden_gate", "sidewinder", None, "recombineering"]
+    WIP = [None, "golden_gate", None, "recombineering"]
 
     def __init__(self, win):
         super().__init__(win)
-        self.method.setCurrentIndex(4)
+        self.method.setCurrentIndex(3)

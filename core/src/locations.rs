@@ -40,7 +40,8 @@ pub fn after_insert(loc: &Location, pos: i64, n: i64) -> Location {
         Location::Order(v) => Location::Order(v.iter().map(|l| after_insert(l, pos, n)).collect()),
         Location::Bond(v) => Location::Bond(v.iter().map(|l| after_insert(l, pos, n)).collect()),
         Location::OneOf(v) => Location::OneOf(v.iter().map(|l| after_insert(l, pos, n)).collect()),
-        // External references point into another record; gaps have no position.
+        // Text with ambiguous ends: every number moves like a point. Another record's part and gaps have no position here.
+        Location::External(text, None) if !fuzzy_numbers(text).is_empty() => Location::External(map_fuzzy(text, point), None),
         Location::External(..) | Location::Gap(_) => loc.clone(),
     }
 }
@@ -82,6 +83,11 @@ pub fn after_delete(loc: &Location, start: i64, end: i64) -> Option<Location> {
         Location::Order(v) => collapse(children(v), Location::Order),
         Location::Bond(v) => non_empty(children(v)).map(Location::Bond),
         Location::OneOf(v) => non_empty(children(v)).map(Location::OneOf),
+        Location::External(text, None) if !fuzzy_numbers(text).is_empty() => {
+            let numbers = fuzzy_numbers(text);
+            let (lo, hi) = (numbers.iter().min().unwrap() - 1, *numbers.iter().max().unwrap());
+            if point(lo) >= point(hi) { None } else { Some(Location::External(map_fuzzy(text, point), None)) }
+        }
         Location::External(..) | Location::Gap(_) => Some(loc.clone()),
     }
 }
@@ -206,8 +212,83 @@ fn merged(parts: Vec<Location>, wrap: fn(Vec<Location>) -> Location) -> Location
     if out.len() == 1 { out.pop().unwrap() } else { wrap(out) }
 }
 
+/// `after_insert` for `n` bases typed at the origin of a feature that runs through it (`at` is 0, or the length of the
+/// sequence for bases typed after its last base): the part that starts at base 1 (or ends at the last base) grows
+/// instead of the other part moving away, so the new bases are inside the feature with no hole.
+pub fn after_insert_at_origin(loc: &Location, n: i64, at: i64) -> Location {
+    match loc {
+        Location::Range((0, before), (e, after)) if at == 0 => Location::Range((0, before.clone()), (e + n, after.clone())),
+        Location::Range((s, before), (e, after)) if at > 0 && *e == at => Location::Range((*s, before.clone()), (e + n, after.clone())),
+        Location::Complement(inner) => Location::Complement(Box::new(after_insert_at_origin(inner, n, at))),
+        Location::Join(v) => Location::Join(v.iter().map(|l| after_insert_at_origin(l, n, at)).collect()),
+        Location::Order(v) => Location::Order(v.iter().map(|l| after_insert_at_origin(l, n, at)).collect()),
+        other => after_insert(other, at, n),
+    }
+}
+
+/// True when the parts of `spans` (0-based, as `spans` gives them) run through the origin of a circle of `len` bases:
+/// one part ends at `len` and a different one starts at 0.
+pub fn through_origin(spans: &[(i64, i64)], len: i64) -> bool {
+    spans.len() > 1 && spans.iter().any(|&(_, b)| b == len) && spans.iter().any(|&(a, _)| a == 0)
+}
+
+/// The parts of a feature on a circle of `n` bases in UNWRAPPED coordinates: a part that starts before the one
+/// before it has gone past the origin, so it and the parts after it move up by `n`; parts that then touch merge. So
+/// `join(4800..4862,1..20)` on 4862 bases is `[(4799, 4882)]`. A position is read modulo `n`. Parts stay in increasing
+/// order and only the tail passes `n`. This is the ONE way the program holds a feature across the origin
+/// (the GenBank `join(...)` is only the file's way of writing it).
+pub fn unwrap_spans(spans: &[(i64, i64)], n: i64) -> Vec<(i64, i64)> {
+    let mut out: Vec<(i64, i64)> = Vec::with_capacity(spans.len());
+    let mut shift = 0;
+    let mut last_start = i64::MIN;
+    for &(a, b) in spans {
+        if a < last_start && n > 0 {
+            shift += n; // went round the origin
+        }
+        last_start = a;
+        let (a, b) = (a + shift, b + shift);
+        match out.last_mut() {
+            Some(prev) if prev.1 == a => prev.1 = b,
+            _ => out.push((a, b)),
+        }
+    }
+    out
+}
+
+/// The numbers of a location kept as text (`(10.20)..30`, `10..(20.30)`), 1-based, in that order; empty when `text`
+/// holds anything else (a remote accession, a word).
+fn fuzzy_numbers(text: &str) -> Vec<i64> {
+    let bare = text.replace("join", "").replace("order", "").replace("complement", "");
+    if !bare.chars().all(|c| c.is_ascii_digit() || "().<>^,".contains(c)) {
+        return Vec::new();
+    }
+    text.split(|c: char| !c.is_ascii_digit()).filter_map(|t| t.parse().ok()).collect()
+}
+
+/// `text` with every number mapped through `f` (a 0-based position of the number's base, the new one).
+fn map_fuzzy(text: &str, f: impl Fn(i64) -> i64) -> String {
+    let mut out = String::new();
+    let mut digits = String::new();
+    for c in text.chars().chain(std::iter::once(' ')) {
+        if c.is_ascii_digit() {
+            digits.push(c);
+            continue;
+        }
+        if !digits.is_empty() {
+            out += &(f(digits.parse::<i64>().unwrap() - 1) + 1).to_string();
+            digits.clear();
+        }
+        out.push(c);
+    }
+    out.pop();
+    out
+}
+
 /// Flatten a location into its base ranges, in order, plus the strand
 /// (+1 forward, -1 reverse). Used for drawing and overlap queries.
+///
+/// A location the reader keeps as text with ambiguous ends (`(10.20)..30`, `10..(20.30)`) has the WIDEST extent
+/// those numbers allow (10..30) as its one range; a part on another record has none.
 pub fn spans(loc: &Location) -> (Vec<(i64, i64)>, i8) {
     let mut out = Vec::new();
     let mut strand = 1;
@@ -230,6 +311,15 @@ fn collect(loc: &Location, reverse: bool, out: &mut Vec<(i64, i64)>, strand: &mu
         Location::Join(v) | Location::Order(v) | Location::Bond(v) | Location::OneOf(v) => {
             for l in v {
                 collect(l, reverse, out, strand);
+            }
+        }
+        Location::External(text, None) => {
+            let numbers = fuzzy_numbers(text);
+            if let (Some(lo), Some(hi)) = (numbers.iter().min(), numbers.iter().max()) {
+                out.push((lo - 1, *hi));
+                if reverse != text.contains("complement") {
+                    *strand = -1;
+                }
             }
         }
         Location::External(..) | Location::Gap(_) => {}
@@ -263,6 +353,26 @@ mod tests {
         let cj = Location::Complement(Box::new(Location::Join(vec![r(0, 5), r(10, 20)])));
         assert_eq!(spans(&cj), (vec![(0, 5), (10, 20)], -1));
         assert_eq!(spans(&r(3, 4)), (vec![(3, 4)], 1));
+    }
+
+    #[test]
+    fn unwrapped_spans_and_ambiguous_locations() {
+        assert_eq!(unwrap_spans(&[(4799, 4862), (0, 20)], 4862), vec![(4799, 4882)]);
+        assert_eq!(unwrap_spans(&[(4799, 4850), (0, 20)], 4862), vec![(4799, 4850), (4862, 4882)]);
+        assert_eq!(unwrap_spans(&[(1, 5), (10, 20)], 4862), vec![(1, 5), (10, 20)]);
+        assert!(through_origin(&[(93, 100), (0, 10)], 100) && !through_origin(&[(0, 100)], 100));
+        // `(10.20)..30` has its widest extent 10..30; edits move its numbers
+        let fuzzy = Location::from_gb_format("(10.20)..30").unwrap();
+        assert_eq!(spans(&fuzzy).0, vec![(9, 30)]);
+        assert_eq!(spans(&after_insert(&fuzzy, 0, 5)).0, vec![(14, 35)]);
+        assert_eq!(spans(&after_delete(&fuzzy, 0, 5).unwrap()).0, vec![(4, 25)]);
+        assert_eq!(after_delete(&fuzzy, 0, 40), None);
+        assert_eq!(after_insert(&fuzzy, 0, 5).to_gb_format(), "(15.25)..35");
+        // inside a join, and complement(...) of one, the same
+        let j = Location::from_gb_format("complement(join(1..5,(10.20)..(30.40)))").unwrap();
+        assert_eq!(spans(&j), (vec![(0, 40)], -1));
+        // another record has no extent here
+        assert!(spans(&Location::from_gb_format("J00194.1:100..202").unwrap()).0.is_empty());
     }
 
     #[test]

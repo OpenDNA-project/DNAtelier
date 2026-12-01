@@ -36,6 +36,7 @@ DATA = [
     (APP / "tools.toml", "."),                 # runner.py: recipes for external tools
     (APP / "sponsors.json", "."),              # sponsors.py: startup page
     (APP / "salis_forest.json.gz", "."),       # synthesis_salis.py: the Synthesis Success Calculator's trained forest
+    (APP / "codon_tables.json", "."),          # codon_usage.py: the built-in codon usage tables, counted from RefSeq genomes
     (ROOT / "demo" / "pBAD30_eilR.gb", "demo"),   # sponsors.py: DEMO, "Open the Demo Plasmid" on the startup page
     (APP / "vendor" / "3Dmol-min.js", "vendor"),   # structure.py: VENDOR, the protein viewer's library
     (APP / "vendor" / "3Dmol.LICENSE", "vendor"),  # BSD-3-Clause: must travel with the library

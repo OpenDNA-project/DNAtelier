@@ -61,14 +61,18 @@ def codons(doc, spans, strand, frame=0, table=1, exceptions=None, first_met=Fals
     `spans` (in that order; minus strand read backwards), starting `frame` bases in, read with NCBI genetic code `table`.
     `exceptions` {codon number: letter} replaces single codons (/transl_except); `first_met`: a first codon that is a
     start codon of the table is shown as M, as GenBank translates a CDS. Positions are on the sequence."""
+    n = doc.length
     positions = [p for s, e in spans for p in range(s, e)]
-    seq = "".join(doc.sequence(s, e) for s, e in spans).upper()
+    seq = "".join(units.bases(doc, s, e) for s, e in spans).upper()   # (parts past `n` carry on at the start of a circle)
     if strand < 0:
         positions.reverse()
         seq = reverse_complement(seq)
     code = genetic_code.codon_map(table)
-    out = [(positions[i + 1], code.get(seq[i:i + 3], "X"), min(positions[i:i + 3]), max(positions[i:i + 3]) + 1)
-           for i in range(frame, len(seq) - 2, 3)]
+
+    def place(ps):   # (first base read modulo n, last base + 1: it passes n for a codon across the origin)
+        lo = min(ps)
+        return lo % n, lo % n + max(ps) - lo + 1
+    out = [(positions[i + 1] % n, code.get(seq[i:i + 3], "X"), *place(positions[i:i + 3])) for i in range(frame, len(seq) - 2, 3)]
     if first_met and out and seq[frame:frame + 3] in genetic_code.TABLES[table].start_codons:
         out[0] = (out[0][0], "M", out[0][2], out[0][3])
     for k, aa in (exceptions or {}).items():
@@ -81,7 +85,7 @@ def cds_codons(doc, f):
     """The codons of CDS feature `f`, read the way its annotation says (/transl_table, /codon_start, /transl_except), or with
     the table chosen in Tools > Settings when it has no /transl_table."""
     plan = genetic_code.cds_plan(doc, f)
-    return codons(doc, f.spans, f.strand, plan.frame, plan.table, plan.exceptions, plan.first_met)
+    return codons(doc, units.spans(f, doc.length, doc.circular), f.strand, plan.frame, plan.table, plan.exceptions, plan.first_met)
 
 
 class WheelSteps:
@@ -173,7 +177,7 @@ class SequenceView(QAbstractScrollArea):
         self.anchor = None  # fixed end of the selection (set by click/drag/shift+arrows)
         self.row_h, self.rows = 1, 1
         self.rpc, self.copies = 1, 1  # rows per copy of the sequence; 3+ copies when looping
-        self.loop = False  # circular: endless scrolling, switched by clicking the red origin bar
+        self.loop = False  # circular: endless scrolling, switched by Ctrl+clicking the red origin bar
         self.special, self.cum = [], [0]  # rows taller than row_h, running sum of their extra height
         self.lane_counts = {}    # row -> number of feature lanes used in that row
         self.row_fwd, self.row_rev = {}, {}  # same for forward / reverse primer lanes
@@ -1387,7 +1391,7 @@ class SequenceView(QAbstractScrollArea):
         if feature is not None:
             self.editor.select_feature(feature)
             return
-        if self.origin_at(x, y):  # the red origin bar: endless scrolling on / off
+        if event.modifiers() & Qt.ControlModifier and self.origin_at(x, y):  # Ctrl+click the red origin bar: endless scrolling on / off
             self.toggle_loop()
             return
         grabbed = self.bracket_at(x, y)
@@ -1435,7 +1439,7 @@ class SequenceView(QAbstractScrollArea):
                 self._origin_tip = False
             if on_origin:
                 self.viewport().setCursor(Qt.PointingHandCursor)
-                QToolTip.showText(event.globalPosition().toPoint(), "Circular sequence: the origin.\nClick to "
+                QToolTip.showText(event.globalPosition().toPoint(), "Circular sequence: the origin.\nCtrl+click to "
                                   + ("stop" if self.loop else "enable") + " endless scrolling.", self.viewport(),
                                   QRect(int(x) - 6, int(y) - 6, 12, 12))
                 self._origin_tip = True

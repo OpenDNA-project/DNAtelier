@@ -601,7 +601,14 @@ def test_text_exports_and_the_project_file(tmp_path):
     # complement(20..34), and the bases at each GFF3 line are the CDS on its strand
     sid = exports.seq_id(built)
     body = [l for l in exports.gff3_text(built).splitlines() if not l.startswith("#")]
-    assert body == [f"{sid}\topenDNA\tCDS\t3\t17\t.\t+\t.\tID=f0;Name=fwd", f"{sid}\topenDNA\tCDS\t20\t34\t.\t-\t.\tID=f1;Name=rev"]
+    assert body == [f"{sid}\topenDNA\tCDS\t3\t17\t.\t+\t0\tID=f0;Name=fwd", f"{sid}\topenDNA\tCDS\t20\t34\t.\t-\t0\tID=f1;Name=rev"]
+    # the CDS phase of each part is counted from the bases of the parts read before it (the rightmost first on the minus strand), a CDS
+    # through the origin is read as one stretch: join(56..60,1..7) is 5 + 7 bases, so its second line starts one base into a codon
+    circle = Editor(Document.new_sequence("c", "ACGT" * 15, True), "c.gb")
+    circle.add_features([("CDS", "join(56..60,1..7)", [("label", "oc")]), ("CDS", "complement(join(3..10,20..26))", [("label", "m")]),
+                         ("CDS", "join(3..10,20..25)", [("label", "s"), ("codon_start", "2")])])
+    phases = [(l.split("\t")[3], l.split("\t")[4], l.split("\t")[7]) for l in exports.gff3_text(circle).splitlines() if "\tCDS\t" in l]
+    assert phases == [("56", "60", "0"), ("1", "7", "1"), ("3", "10", "2"), ("20", "26", "0"), ("3", "10", "1"), ("20", "25", "2")]
     assert exports.bed_text(built).splitlines() == [f"{sid}\t2\t17\tfwd\t0\t+", f"{sid}\t19\t34\trev\t0\t-"]
     whole = built.doc.sequence()
     for l in body:
@@ -848,3 +855,32 @@ def test_table_sort_key_puts_numbers_in_order_before_words():
     assert sort_key("1,200 bp") > sort_key("95 bp") > sort_key("10 bp")   # thousands commas are read
     assert sort_key("2013-09-26") < sort_key("2013-10-01")   # equal first number: the text decides, and an ISO date sorts as a date
     assert sort_key("-5 bp") < sort_key("3 bp")
+
+
+def test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole():
+    """units.spans / extent / contains / read_dna hold a feature across the origin as ONE stretch (end past the length, positions read
+    modulo it, bases read across); bases typed at either end of the sequence go inside it with no hole and into the `source` feature;
+    an overwrite across the origin is one undo step."""
+    import units
+    seq = "ACGT" * 25
+    doc = Document.new_sequence("c", seq, True)
+    doc.add_features([("gene", "complement(join(95..100,1..10))", [("label", "g")]), ("gene", "join(11..20,31..40)", [("label", "j")]),
+                      ("source", "1..100", [])])
+    g, j = doc.features()[:2]
+    assert units.spans(g, 100, True) == [(94, 110)] and units.extent(g, 100, True) == (94, 110) and g.strand == -1
+    assert units.spans(j, 100, True) == [(10, 20), (30, 40)] and units.extent(j, 100, True) == (10, 40)
+    assert units.spans(g, 100, False) == [(94, 100), (0, 10)] and units.extent(g, 100, False) == (0, 100), "a line has no origin to cross"
+    assert [units.contains(g, p, 100, True) for p in (93, 94, 99, 0, 9, 10, 104, 110)] == [False, True, True, True, True, False, True, False]
+    assert units.read_dna(doc, g) == seq[94:] + seq[:10] and units.read_dna(doc, j) == seq[10:20] + seq[30:40]
+    # bases typed at the origin and after the last base go into the feature through it and into the whole-sequence source
+    doc.insert(0, "TTT")
+    assert doc.features()[0].location == "complement(join(98..103,1..13))" and doc.features()[2].location == "1..103"
+    doc.insert(103, "GG")
+    assert doc.features()[0].location == "complement(join(98..105,1..13))" and doc.features()[2].location == "1..105"
+    assert units.read_dna(doc, doc.features()[0]) == doc.sequence(97, 105) + doc.sequence(0, 13)
+    # an overwrite across the origin is ONE undo step and moves no feature
+    before, steps = doc.sequence(), len(doc.history()[0])
+    doc.overwrite_across_origin(103, "NNNN")
+    assert doc.sequence() == "NN" + before[2:103] + "NN" and len(doc.history()[0]) == steps + 1
+    assert doc.features()[0].location == "complement(join(98..105,1..13))"
+    assert doc.undo() and doc.sequence() == before and len(doc.history()[0]) == steps

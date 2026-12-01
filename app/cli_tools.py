@@ -3,6 +3,7 @@ Each one calls the function the matching window calls and answers with one JSON:
 Read-only analyses (no `check`/`run` pair, nothing written): `sites`, `guides`, `repeats`, `search`, `align`, `msa` (`--out` writes one FASTA),
 `checkup`, `annotate` (`--add` writes a copy), `variants` (`--apply` writes a copy). Files: `export`, `order`. Network: `ncbi`.
 Two are batches with `check` then `run`, a table in and files out, like the ones in cli.py: `codon` and `gibson`."""
+from uikit import plural
 import json
 import re
 import sys
@@ -714,7 +715,7 @@ def cmd_hub(args):
     settings = {"hub": {"source": {"value": hub.source}, "genome": {"value": genome, "source": "command line" if args.genome else "the hub's only genome"},
                          "sends": {"value": "requests for the hub's own files, to its server" if remote else "nothing: a hub on this computer"}}}
     unread = [t for t in tracks if t.why]
-    caps = [f"{len(unread)} track(s) of a type openDNA does not read, listed but not copied: {', '.join(t.label for t in unread[:10])}"
+    caps = [f"{plural(len(unread), 'track')} of a type openDNA does not read, listed but not copied: {', '.join(t.label for t in unread[:10])}"
             + (" …" if len(unread) > 10 else "")] if unread else []
     listed = [{"name": t.name, "label": t.label, "group": t.group, "type": t.kind, "hidden": t.hidden, "color": t.color, "url": t.url,
                "read": not t.why, **({"why": t.why} if t.why else {})} for t in tracks]
@@ -855,7 +856,7 @@ def cmd_track_features(args):
     ed.doc.write_genbank(str(out), None)
     return answer({"track-features": {"type": {"value": kind, "source": "command line" if args.type else "from the track's name"},
                                       "name_in": {"value": args.name_in}}},
-                  caps=warnings + ([f"{skipped} item(s) already features of the sequence (same type, place and strand): not added again"] if skipped else []),
+                  caps=warnings + ([f"{plural(skipped, 'item')} already features of the sequence (same type, place and strand): not added again"] if skipped else []),
                   file=str(out), added=len(feats), skipped=skipped, features=len(ed.doc.features()))
 
 

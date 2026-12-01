@@ -6,6 +6,7 @@ from PySide6.QtCore import QEvent, QObject, QPoint, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 import theme
+import tool_settings
 import wip
 
 INDENT = 16   # px: left padding of an item: the same as its heading's, so each column lines up (the columns already group them)
@@ -56,7 +57,7 @@ class ViewPicker(QPushButton):
         # As wide as the longest view name it can show: picking "Plasmid Checkup" after "Map" no longer widens the button and
         # pushes the options and help buttons beside it along.
         names = [n for _, group in groups() for n in group if n]
-        widest = max((self.fontMetrics().horizontalAdvance(f"{n}  ▾") for n in names), default=0)
+        widest = max((self.fontMetrics().horizontalAdvance(f"{tool_settings.LABELS.get(n, n)}  ▾") for n in names), default=0)
         self.setFixedWidth(max(140, widest + 32))
         self.clicked.connect(self.open_popup)
 
@@ -65,7 +66,7 @@ class ViewPicker(QPushButton):
 
     def set_current(self, name):
         self.name = name
-        self.setText(f"{name}  ▾")
+        self.setText(f"{tool_settings.LABELS.get(name, name)}  ▾")   # (the saved name of a view can differ from the one shown)
 
     def open_popup(self, anchor=None):
         """Open the popup under the button, or under `anchor` (any widget: lets another button use this picker), a column
@@ -89,7 +90,7 @@ class ViewPicker(QPushButton):
                     box.addWidget(line)
                     box.addSpacing(4)
                     continue
-                item = self._item(name + ("   ›" if name in self.submenus else ""), name)
+                item = self._item(tool_settings.LABELS.get(name, name) + ("   ›" if name in self.submenus else ""), name)
                 item.setProperty("current", name == self.name)
                 item.setProperty("view", name)
                 item.installEventFilter(hover)

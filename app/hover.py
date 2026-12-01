@@ -8,8 +8,10 @@ from PySide6.QtCore import QEvent, QObject, QPoint, QSize, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QLabel, QToolTip
 
 import genetic_code
+import theme
 import tool_settings
 from tool_settings import Param
+from uikit import plural
 
 TOOL = "Display"
 tool_settings.register(TOOL, [
@@ -43,9 +45,9 @@ def describe_primer(editor, key):
     else:
         kind = "primer in this file"
     lines = [f"<b>{escape(site.label)}</b> &nbsp;<i>{kind}</i>",
-             f"5′-<span style='color:#bf360c'>{escape(tail.lower())}</span>{escape(core.upper())}-3′ &nbsp;·&nbsp; {len(site.sequence)} nt"
+             f"5′-<span style='color:{theme.hex('status_warn')}'>{escape(tail.lower())}</span>{escape(core.upper())}-3′ &nbsp;·&nbsp; {len(site.sequence)} nt"
              + (f" ({site.tail} nt tail)" if site.tail else ""),
-             f"binds {where}" + (f" with {site.mismatches} mismatch(es)" if site.mismatches else "") + (f" &nbsp;·&nbsp; Tm {t} °C" if t else "")]
+             f"binds {where}" + (f" with {plural(site.mismatches, 'mismatch', 'mismatches')}" if site.mismatches else "") + (f" &nbsp;·&nbsp; Tm {t} °C" if t else "")]
     if s:
         lines.append(f"hairpin ΔG {min(s['hairpin'], 0):.1f}, self-dimer ΔG {s['self']:.1f} kcal/mol" + (f" &nbsp;⚠ {escape('; '.join(s['warnings']))}" if s["warnings"] else ""))
     if site.temporary:

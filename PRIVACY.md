@@ -109,4 +109,4 @@ file (edits are saved as GenBank). Keep copies of your originals anyway: this is
 
 ## Questions
 
-Open an issue on GitHub (https://github.com/OpenDNA-project/openDNA/issues/new/choose), or write to `<project email>`.
+Open an issue on GitHub (https://github.com/OpenDNA-project/openDNA/issues/new/choose), or write to `opendnaproject@gmail.com`.

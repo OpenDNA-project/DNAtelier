@@ -1,7 +1,7 @@
 name: Ask a question
 description: You are not sure how something works in openDNA.
 title: "[Question]: "
-labels: ["type: question", "status: new"]
+labels: ["question", "needs-triage"]
 body:
   - type: markdown
     attributes:

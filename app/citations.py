@@ -24,12 +24,6 @@ PANELS = {
          "doi:10.1101/322297: the junctions of the 12- and 24-fragment lac cassettes). The paper's full ligation matrix is not "
          "included, so the one-base-apart warning is a rule of thumb, not a measured fidelity."),
     ],
-    "Assembly: Sidewinder": [
-        ("Robinson NE, Zhang W, Ghosh R, Gerber B, Zhang H, Sanfiorenzo C, Wang S, Di Carlo D, Wang K. Construction of complex "
-         "and diverse DNA sequences using DNA three-way junctions. Nature 651, 491-500 (2026).", "10.1038/s41586-025-10006-0",
-         "The Sidewinder method (three-way junctions from toeholds and barcodes), in a simplified form: check the strand "
-         "layout against the paper before ordering oligos."),
-    ],
     "Spacer Finder (Cas9 / Cas12a guides)": [
         ("Jinek M, Chylinski K, Fonfara I, Hauer M, Doudna JA, Charpentier E. A programmable dual-RNA-guided DNA endonuclease in "
          "adaptive bacterial immunity. Science 337, 816-821 (2012).", "10.1126/science.1225829",

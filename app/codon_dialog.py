@@ -257,15 +257,17 @@ class CodonPage(QWidget):
         for c, (_aa, _start, freq) in zip(codon_usage.CODONS, self.boxes):
             freq.blockSignals(True)
             freq.setText("" if t is None else f"{t.per_thousand[c]:.2f}")
-            freq.setEnabled(t is not None)
+            freq.setEnabled(t is not None and not codon_usage.is_builtin(t.name))   # a built-in table is read-only
             freq.blockSignals(False)
         if t is not None:
             self.source.setText(t.source if not t.note else (t.source + " " + t.note).strip())
         else:
             self.source.setText("")
-        self.source.setEnabled(t is not None)
+        self.source.setEnabled(t is not None and not codon_usage.is_builtin(t.name))
         for text in ("Duplicate", "Export…", "Delete", "Use"):
             button_style.set_ready(self.usage_buttons[text], t is not None, "There is no codon usage table yet: make or import one first")
+        if t is not None and codon_usage.is_builtin(t.name):
+            button_style.set_ready(self.usage_buttons["Delete"], False, "A built-in table cannot be deleted: Duplicate makes one you can edit")
         self.edited = False
         self._titles()
         self._sum()

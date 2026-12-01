@@ -4,7 +4,7 @@
 
 ## `warm_sites_keep_what_melts_high_enough`
 
-**Result:** ✅ passed · [line 546](../../core/src/primers.rs#L546) · **Area:** Primer Tm · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 468](../../core/src/primers.rs#L468) · **Area:** Primer Tm · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a primer site below the minimum Tm could still be drawn, saved, counted as mis-priming or found in the background genome, or a good site could be dropped, on either strand or across the origin.
 
@@ -17,7 +17,7 @@ warm_sites, the one filter every search for primer sites goes through (find_prim
 
 ## `site_tm_with_mismatches`
 
-**Result:** ✅ passed · [line 572](../../core/src/primers.rs#L572) · **Area:** Primer Tm · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 494](../../core/src/primers.rs#L494) · **Area:** Primer Tm · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a primer site with mismatches could be given the Tm of a perfect match, so the minimum Tm of a site and the Tm shown for each site would let poorly binding sites through.
 
@@ -194,7 +194,7 @@ site_tm(primer, target) is the Tm of the primer annealed where the sequence read
 
 ## `tm_and_tm_range_of_plain_and_degenerate_primers`
 
-**Result:** ✅ passed · [line 588](../../core/src/primers.rs#L588) · **Area:** Primer Tm · **Checked against:** property/invariant · **Strength:** 🔴 weak
+**Result:** ✅ passed · [line 510](../../core/src/primers.rs#L510) · **Area:** Primer Tm · **Checked against:** property/invariant · **Strength:** 🔴 weak
 
 **Why it matters:** Without it, the Rust Tm and the Tm range shown for degenerate primers could be implausible or not bracket the oligos they stand for.
 
@@ -228,7 +228,7 @@ Nearest-neighbour Tm is in a plausible range, rejects non-ACGT and too-short inp
 
 ## `a_degenerate_primer_binds_every_site_it_matches_on_either_strand`
 
-**Result:** ✅ passed · [line 641](../../core/src/primers.rs#L641) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 563](../../core/src/primers.rs#L563) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, a degenerate primer could miss sites it matches, or bind sites it does not, on either strand.
 
@@ -252,7 +252,7 @@ A 20-nt primer with R, N and Y binds three template variants each with zero mism
 
 ## `annealing_extends_across_a_lone_mismatch`
 
-**Result:** ✅ passed · [line 679](../../core/src/primers.rs#L679) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 601](../../core/src/primers.rs#L601) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A primer's displayed binding site could stop at a lone mismatch (showing too much tail) or run on past two mismatches, on either strand.
 
@@ -267,7 +267,7 @@ Binding-site extension past the 15-nt 3' seed crosses a lone mismatch when enoug
 
 ## `finds_sites_on_both_strands_with_tails_and_mismatches`
 
-**Result:** ✅ passed · [line 709](../../core/src/primers.rs#L709) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 631](../../core/src/primers.rs#L631) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Primers with 5' tails, reverse primers, or primers with mismatches could be shown binding wrongly, including a 3'-mismatched primer shown as binding. Or the exact 3' bases setting could be ignored.
 
@@ -281,9 +281,43 @@ A primer with a 5' tail binds only over its annealing part; reverse primers are 
 | 4 | last base -> 'A', max 2 | no site |
 | 5 | tailed primer with base 25 (5th from the 3' end) C->A, max 1; exact 3' = 3 / 5 | one site with 1 mismatch / no site |
 
+## `hairpin_and_dimer_energies_by_hand_from_the_primer3_tables`
+
+**Result:** ✅ passed · [line 660](../../core/src/primers.rs#L660) · **Area:** Primer hairpins and dimers · **Checked against:** hand-computed · **Strength:** 🟢 strong
+
+**Why it matters:** Without it, the hairpin and primer-dimer energies behind every primer check could be off by a wrong stack value, end term or salt correction without anyone noticing.
+
+Two energies computed by hand from the Primer3 tables (stacks, duplex initiation, symmetry, loop and terminal mismatch, salt correction) must equal the core's; plus the 3' end flag and the cases that give 0.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | GCGCGC against itself, default conditions | dG = (200 + 3*-9800 + 2*-10600 - 310.15*(-5.6 + 3*-24.4 + 2*-27.2 - 1.4 + 5*salt))/1000 for 'anywhere' and for the 3' end; Tm uses R ln(C), not R ln(C/4) |
+| 2 | hairpin GGGGAAAAACCCC | dG and Tm from 3 GG/CC stacks, the loop of 5 and the G.A/C.A closing mismatch (dG -2.5863, Tm 64.27); equal for both flags |
+| 3 | GGGGAAAAACCCCT | a little more stable (dangling end) but 3' dG is 0.0 |
+| 4 | AAAA dimer; ACGT and '' hairpins; '' with ACGT; a hairpin with N bases | (0,0) for the first four; the last is < 0 (no error) |
+
+## `thal_pinned_values_and_the_two_ends_of_the_contract`
+
+**Result:** ✅ passed · [line 690](../../core/src/primers.rs#L690) · **Area:** Primer hairpins and dimers · **Checked against:** regression value · **Strength:** 🟡 adequate
+
+**Why it matters:** Without it, a change to the thermodynamic model would shift every hairpin and dimer verdict without a failing test.
+
+Pins the port's energies on six self-structures and one pair, and checks the invariants of the contract: anywhere <= 3' end <= 0, the order of a pair does not matter, more salt is more stable, lower case reads like upper case.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | six oligos (mismatched stem, one-base bulge, stem with mismatches, clean primer, 3' palindrome, GC rich) | hairpin and self-dimer (any, 3' end) equal the pinned values within 0.002, e.g. GCGCTCAAAAGCGAGC hairpin (-2.985, -1.296) |
+| 2 | AGCGGATAACAATTTCACACAGGA with GTAAAACGACGGCCAGT, in both orders | equal; (-2.053, -1.173) |
+| 3 | clean primer self-dimer at Na 300 mM against the default | < -3.24 |
+| 4 | gcgctcaaaagcgagc | same as upper case |
+
+**Review notes:**
+
+- The values are the port's own output; the comparison with primer3-py (tolerances 0.1-1.6 kcal/mol, because the port follows Primer3's development branch, not release 2.6.1) is in tests/test_primer_design.py.
+
 ## `site_across_the_origin`
 
-**Result:** ✅ passed · [line 738](../../core/src/primers.rs#L738) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 725](../../core/src/primers.rs#L725) · **Area:** Primer binding · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A primer binding across the origin of a plasmid could be missed.
 

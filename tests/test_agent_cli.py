@@ -141,6 +141,33 @@ def test_hgvs_mutations_become_the_change_they_name():
     assert change(doc, "gy:c.9_10insCCC")[:3] == (412, 412, "GGG")
 
 
+def test_hgvs_changes_at_the_origin_wrap_and_every_cds_a_change_falls_in_is_reported():
+    """On a circle: c.-N wraps round the origin, a CDS through the origin is read across it and an insertion exactly at the origin of one
+    is coding; a change in two CDSs gives one effect per CDS (`effects`, joined by "; "), the single `effect` being the first."""
+    # a ring that holds the CDS across the origin: CDS[9:] (12 bases), 50 other bases, CDS[:9]; it starts at base 63 and runs through base 71
+    other = dna(50, 6)
+    seq = CDS[9:] + other + CDS[:9]
+    n = len(seq)
+    doc = Document.new_sequence("t", seq, True)
+    doc.add_features([("CDS", "join(63..71,1..12)", [("label", "oc")]), ("CDS", "join(63..71,1..12)", [("label", "twin")])])
+    # c.10 is the first base of codon 4 (AAA), which lies after the origin; hand-computed AAA -> GAA is Lys4Glu
+    r = mutation.resolve(doc, "oc:c.10A>G")
+    assert (r.start, r.end, r.text, r.hgvs_dna) == (0, 1, "G", "o.1A>G") and r.effect == "missense"
+    # the same change reaches both CDSs: one effect each, the first as `effect`
+    assert [e.feature for e in r.effects] == ["oc", "twin"] and r.hgvs_protein == "oc:p.(Lys4Glu); twin:p.(Lys4Glu)"
+    # an insertion between the last base before the origin and the first after it is inside the CDS: in frame, between codons 3 and 4
+    r = mutation.resolve(doc, "oc:c.9_10insCCC")
+    assert (r.start, r.end, r.text, r.effect, r.effects[0].hgvs_protein) == (n, n, "CCC", "in-frame insertion", "p.(Glu3_Lys4insPro)")
+    assert mutation.resolve(doc, "o.71_1insCCC").effect == "in-frame insertion"
+    # c.-N: a CDS that starts at base 3 has c.-3 on the last base of the plasmid (the plasmid is a circle)
+    ring = Document.new_sequence("t", "TT" + CDS + dna(30, 7), True)
+    ring.add_features([("CDS", "3..23", [("label", "gx")])])
+    last = ring.sequence(0, None).upper()[-1]
+    r = mutation.resolve(ring, f"gx:c.-3{last}>{'A' if last != 'A' else 'C'}")
+    assert (r.start, r.end) == (len(ring.sequence(0, None)) - 1, len(ring.sequence(0, None))) and r.effect == "non-coding"
+    assert mutation.resolve(ring, "gx:c.-2T>C").start == 0, "c.-2 is the first base of the plasmid"
+
+
 def test_hgvs_mistakes_say_what_to_fix_and_ambiguities_only_warn():
     doc, _ = plasmid()
     for spec, words in [("gx:c.4C>A", "not C"), ("gx:p.Lys2Thr", "is Ala (GCT), not Lys"), ("gx:p.Ala2Ala", "already"), ("o.600A>T", "outside the plasmid"),
@@ -782,13 +809,18 @@ def test_wsltools_command_says_what_is_missing_and_never_installs_wsl(capsys, mo
 def test_detect_features_calls_a_part_known_only_when_a_feature_covers_exactly_its_bases():
     import annotation
     s, e = 100, 160
-    having = lambda start, end, strand=1: SimpleNamespace(length=1000, visible_features=lambda a, b, overlays=True: [SimpleNamespace(kind="terminator", strand=strand, spans=[(start, end)])])
+    having = lambda start, end, strand=1, spans=None: SimpleNamespace(length=1000, circular=True, visible_features=lambda a, b, overlays=True: [
+        SimpleNamespace(kind="terminator", strand=strand, spans=spans or [(start, end)])])
+    # a feature through the origin, join(951..1000,1..20), is the hit 950..1020 (end past the length), annotated and turned the same way
+    across = having(0, 0, spans=[(950, 1000), (0, 20)])
+    assert annotation.already_there(across, "terminator", 950, 1020, 1) and not annotation.already_there(across, "terminator", 950, 1010, 1)
+    assert annotation.reversed_twin(having(0, 0, -1, [(950, 1000), (0, 20)]), "terminator", 950, 1020, 1) is not None
     assert annotation.already_there(having(s, e), "terminator", s, e, 1) and annotation.already_there(having(s, e, -1), "terminator", s, e, 1)   # (a terminator on either strand)
     assert not annotation.already_there(having(s + 5, e), "terminator", s, e, 1) and not annotation.already_there(having(s - 20, e + 20), "terminator", s, e, 1)   # overlapping is not the same bases
     assert annotation.already_there(having(s + 5, e), "terminator", s, e, 1, exact=False)    # (what the Plasmid Checkup still treats as covered)
     assert not annotation.already_there(having(s, e, -1), "CDS", s, e, 1)    # a CDS: its strand counts
     # the same type on the same bases in the other direction: found, so that Add can turn it round
-    twin = lambda kind, strand: SimpleNamespace(length=1000, visible_features=lambda a, b, overlays=True: [SimpleNamespace(kind=kind, strand=strand, spans=[(s, e)])])
+    twin = lambda kind, strand: SimpleNamespace(length=1000, circular=False, visible_features=lambda a, b, overlays=True: [SimpleNamespace(kind=kind, strand=strand, spans=[(s, e)])])
     assert annotation.reversed_twin(twin("promoter", -1), "promoter", s, e, 1) is not None
     assert annotation.reversed_twin(twin("promoter", 1), "promoter", s, e, 1) is None and annotation.reversed_twin(twin("terminator", -1), "promoter", s, e, 1) is None
     assert [annotation.turned(t) for t in ("101..160", "complement(101..160)", "join(complement(5..9),complement(1..3))")] == [
@@ -1178,7 +1210,7 @@ def test_a_limit_that_is_reached_is_always_a_warning(tmp_path, capsys, monkeypat
     assert any("Only the best 1 of the" in w for w in answer(capsys, "guides", gb, "--no-genome", "--top", 1)["warnings"])
     (tmp_path / "n").mkdir()
     holes, _ = planted(tmp_path / "n", (150, "NNNN"), n=400)   # (bases that are N: no guide over them)
-    assert any("4 base(s) are N" in w for w in answer(capsys, "guides", holes, "--no-genome")["warnings"])
+    assert any("4 bases are N" in w for w in answer(capsys, "guides", holes, "--no-genome")["warnings"])
     monkeypatch.setattr(search, "MAX_HITS", 1)
     assert any("stopped at" in w for w in answer(capsys, "search", gb, "GAATTC")["warnings"])
     monkeypatch.setattr(repeats, "MAX_REPEATS", 1)

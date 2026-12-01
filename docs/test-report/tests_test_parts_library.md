@@ -4,7 +4,7 @@
 
 ## `test_collections_sources_and_switches`
 
-**Result:** ✅ passed in 0.13 s · [line 60](../../tests/test_parts_library.py#L60) · **Area:** Features Database (parts library) · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.08 s · [line 60](../../tests/test_parts_library.py#L60) · **Area:** Features Database (parts library) · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the parts library could show parts from a source the user switched off, lose source/measurement metadata, let users delete shipped parts, or crash on one bad row.
 
@@ -44,3 +44,21 @@ Loads the real app/parts collections and checks each file parses to a titled non
 - A data-lint check on shipped files rather than a code test; it fails when data changes, not when code breaks. Still useful as a guard.
 - The rules (NEVER, FLOORS) come from scripts/build_parts.py, so a loosened rule there would pass silently.
 - Duplicate check is exact sequence only; reverse-complement duplicates or near-duplicates are not caught.
+
+## `test_importing_a_file_takes_a_part_through_the_origin_and_names_the_multi_part_features_it_leaves`
+
+**Result:** ✅ passed in 0.02 s · [line 169](../../tests/test_parts_library.py#L169) · **Area:** Parts library · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+
+**Why it matters:** Importing a plasmid could cut a part that crosses the origin into the wrong bases, or skip spliced features without telling the user.
+
+Import adds a feature across the origin of a circular file as the one stretch it is, and says which features of several parts it did not take, instead of skipping them silently.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | 200 bp random circle with promoter join(191..200,1..10) 'across', terminator 21..40 'plain', CDS join(51..60,81..90) 'spliced'; annotation.import_files([p.gb], rejected) | returns 2 |
+| 2 | the parts of the library | 'across' = bases[190:] + bases[:10] and 'plain' = bases[20:40], upper case |
+| 3 | the rejected list | only 'spliced', its reason naming p.gb and 'several parts' |
+
+**Review notes:**
+
+- One random file only; the part names come from the labels, not from other qualifiers.

@@ -164,3 +164,24 @@ def test_shipped_parts_meet_the_data_quality_rules(shipped):
                 raw.setdefault(seq, []).append(f"{row['name']} ({cid})")
     both = {s: who for s, who in raw.items() if len(who) > 1}
     assert not both, f"the same sequence is stored more than once: {list(both.values())[:5]}"
+
+
+def test_importing_a_file_takes_a_part_through_the_origin_and_names_the_multi_part_features_it_leaves(tmp_path):
+    """Import adds a feature across the origin of a circular file as the one stretch it is, and says which features of several
+    parts (introns and exons) it did not take, instead of skipping them without a word."""
+    import random
+    from opendna_core import Document
+    import annotation
+
+    rng = random.Random(4)
+    bases = "".join(rng.choice("ACGT") for _ in range(200))
+    doc = Document.new_sequence("p", bases, True)
+    doc.add_features([("promoter", "join(191..200,1..10)", [("label", "across")]), ("terminator", "21..40", [("label", "plain")]),
+                      ("CDS", "join(51..60,81..90)", [("label", "spliced")])])
+    path = tmp_path / "p.gb"
+    doc.write_genbank(str(path), None)
+    rejected = []
+    assert annotation.import_files([path], rejected) == 2
+    parts = {p.name: p for p in pl.load_parts()}
+    assert parts["across"].sequence == (bases[190:] + bases[:10]).upper() and parts["plain"].sequence == bases[20:40].upper()
+    assert [name for name, _ in rejected] == ["spliced"] and "p.gb" in rejected[0][1] and "several parts" in rejected[0][1]
