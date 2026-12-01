@@ -2231,15 +2231,15 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <h2>5. The genetic code</h2>
 <ul>
 <li><strong>Where</strong>: the second toolbar row, <strong>Genetic code:</strong> and a button such as <strong>Code 1</strong>. Click it for the list (<code>N – Name</code>, one checked), then your own codes, then <strong>Manage codon tables…</strong>.</li>
-<li><strong>It is a setting, not part of the file.</strong> It is kept in <strong>Tools &gt; Settings &gt; General &gt; Genetic code</strong>, with <strong>Allow alternative start codons</strong> (off) and <strong>Show the genetic code in the toolbar</strong> (on); the code is <code>1 – Standard</code> by default. A file carries only <code>/transl_table</code> for each CDS, which wins for that CDS. An <code>.oDNA</code> project carries the code in use.</li>
-<li><strong>Codes</strong>: every NCBI table (by default the list shows 1, 2, 3 and 11; tick <strong>All tables</strong> in the editor for the rest), plus:<ul>
+<li><strong>It is a setting, not part of the file.</strong> It is kept in <strong>Tools &gt; Settings &gt; General &gt; Genetic code</strong>, with <strong>Allow alternative start codons</strong> (off) and <strong>Show the genetic code in the toolbar</strong> (on); the code is <code>1 – Standard</code> by default, and every file opens with it (a new sequence too): the setting is global, so opening a second file puts the toolbar back on Code 1 for the first as well. An <code>.oDNA</code> project opens with the code it was saved with. A file carries only <code>/transl_table</code> for each CDS, which wins for that CDS. An <code>.oDNA</code> project carries the code in use.</li>
+<li><strong>Codes</strong>: every NCBI table (the toolbar, Settings, Recode CDS and the editor all list the same codes), plus:<ul>
 <li><strong>101 Syn61</strong> and <strong>102 Syn57</strong>: recoded <em>E. coli</em> (some codons removed, shown as <code>X</code>)</li>
 <li><strong>your own codes</strong>: numbers 110–254 (145 at most)</li>
 </ul>
 </li>
 <li><strong>Codon tables…</strong> (a window): a chart of the 64 codons, 16 rows by 4 columns.<ul>
 <li>Each cell: the codon, its amino acid (or <code>X</code> for unused, <code>*</code> for stop), a <strong>can start a protein</strong> check box, and its <strong>per thousand</strong> usage.</li>
-<li><strong>Genetic code</strong> row: list, <strong>All tables</strong>, name, <strong>Save</strong>, <strong>Duplicate</strong>, <strong>Delete</strong>. Changing a built-in code makes a copy <code>… (edited)</code>: NCBI and recoded codes never change.</li>
+<li><strong>Genetic code</strong> row: list, name, <strong>Save</strong>, <strong>Duplicate</strong>, <strong>Delete</strong>. Changing a built-in code makes a copy <code>… (edited)</code>: NCBI and recoded codes never change.</li>
 <li><strong>Codon usage</strong> row: list, source note, <strong>New</strong> (all codons equal), <strong>Duplicate</strong>, <strong>Import…</strong>, <strong>Export…</strong>, <strong>Delete</strong>, <strong>Use</strong> (score genes against it).</li>
 </ul>
 </li>
@@ -2298,7 +2298,6 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li><strong>1 · Genetic code</strong> and <strong>Codon usage table</strong> (the one in use is the default), then <strong>Method</strong>:<ul>
 <li><strong>Frequency matched</strong> (default): each codon is picked in proportion to the table, so no long run of the best codon.</li>
 <li><strong>Highest frequency</strong>: always the most used codon.</li>
-<li><strong>Keep codons (only change the genetic code)</strong>: the bases stay; only the code, and so the protein read from them, changes.</li>
 </ul>
 </li>
 <li>The codons are chosen under the target genetic code, so the protein stays the same (a TGA read as Trp under code 4 is written TGG for the standard code). A codon the target reads as a stop is never used inside the gene.</li>
@@ -2309,8 +2308,8 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li>☑ <strong>No internal ribosome binding site</strong> (<code>AGGAGG</code>)</li>
 </ul>
 </li>
-<li><strong>4 · The side panel</strong>: the DNA before and after, and the protein under both codes. It redraws on every change of an option.</li>
-<li><strong>5 · The report</strong>: <code>115 codons of 193 changed · GC 61.1 % → 53.5 % · the protein is identical.</code> Rules that could not be met are listed, up to 6. With <strong>Keep codons</strong>, a stop gained inside the gene (the gene would be cut short) is shown in red.</li>
+<li><strong>4 · The side panel</strong>: the DNA before and after, and the protein under both codes. It redraws on every change of an option (in the background: the report says Working… and Apply waits), up to a CDS of 30,000 bases; the window opens wide enough to show it without a horizontal scrollbar.</li>
+<li><strong>5 · The report</strong>: <code>115 codons of 193 changed · GC 61.1 % → 53.5 % · the protein is identical.</code> Rules that could not be met are listed, up to 6. A stop gained inside the gene (a codon that cannot change, read as a stop by the new code) (the gene would be cut short) is shown in red.</li>
 <li><strong>6 · Apply</strong>: writes the new bases over the CDS and sets its <code>/transl_table</code> (<code>Ctrl+Z</code> undoes it; the bases and the qualifier are two steps, and a CDS across the origin takes more).</li>
 <li><strong>It refuses</strong> a CDS that is not a whole number of codons, has bases other than <code>ACGT</code>, or is a <strong>join</strong>. A codon with a <code>/transl_except</code> is kept as written and reported.</li>
 <li>With no codon usage table yet, it says so and stops (see <a href="#c10-s5">section 5</a>).</li>

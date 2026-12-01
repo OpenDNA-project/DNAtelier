@@ -9,8 +9,7 @@ The letters and the start flags belong to the genetic code, the frequencies to t
 separately above the chart: one code is read with any organism's usage, and a table imported from a CSV or carried in a project stays
 usable with every code. Every table can be edited, a built-in one into a copy of itself: changing a letter or a start codon on an NCBI
 table or a recoded one renames it "… (edited)" and Save writes a code of your own, so the tables themselves never change and a file
-translates today to what it translated to yesterday. Only the usual NCBI tables are listed, with the recoded codes and yours; "All
-tables" brings back the other twenty (a CDS with /transl_table=N is read with table N whatever the list shows).
+translates today to what it translated to yesterday. Every table is listed, as in the toolbar switch, Settings and Recode CDS.
 
 Import and Export carry both at once: one CSV holds the frequencies and the code (its name in `# code:`, its letters in the `aa` column,
 its start codons in `start`). Importing one adds the table and, unless a code already here says the very same thing, the code too.
@@ -27,10 +26,6 @@ import genetic_code
 import tool_settings
 
 LETTERS = genetic_code.LETTERS   # the amino acids, the stop, and "X": the codon is not used any more
-# The NCBI tables the chart offers: the standard one, the two mitochondrial ones most asked for, and the bacterial table the recoded
-# codes are built from. The other twenty are a tick away ("Show all NCBI tables"), never gone: a file with /transl_table=5 is still
-# read with table 5 whatever this list shows.
-SHORT_CODES = (1, 2, 3, 11)
 PER_ROW = 4            # the chart: four columns, one per third base
 ROWS = 64 // PER_ROW
 
@@ -56,8 +51,6 @@ class CodonPage(QWidget):
         self.code.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)   # not as wide as the longest NCBI table name
         self.code.setMinimumContentsLength(24)
         self.code.currentIndexChanged.connect(lambda _i: self._show_code())
-        self.show_all = QCheckBox("All tables", toolTip="List every NCBI translation table, not just the ones most used")
-        self.show_all.toggled.connect(lambda _on: self._fill_codes(self.code.currentData()))
         self.name = QLineEdit(placeholderText="Name of the code")
         self.save_button = button_style.primary(QPushButton("Save", toolTip="Keep the changes to this code", clicked=self.save))
         self.duplicate_code = QPushButton("Duplicate", toolTip="A copy you can edit", clicked=self.duplicate)
@@ -95,7 +88,6 @@ class CodonPage(QWidget):
         code_row = QHBoxLayout()
         code_row.addWidget(QLabel("Genetic code"))
         code_row.addWidget(self.code, 1)
-        code_row.addWidget(self.show_all)
         code_row.addWidget(self.name, 1)
         for b in (self.save_button, self.duplicate_code, self.delete_code):
             code_row.addWidget(b)
@@ -136,21 +128,15 @@ class CodonPage(QWidget):
         return box
 
     # ---- the genetic code -------------------------------------------------------------------------------------------------
-    def _listed(self, select):
-        """The code ids the dropdown offers: the usual NCBI tables, the recoded ones, yours — and whatever is selected, so a code
-        chosen elsewhere is never silently swapped for another one."""
-        return sorted(t.id for t in genetic_code.TABLES.values()
-                      if self.show_all.isChecked() or t.id in SHORT_CODES or t.id >= genetic_code.FIRST_CUSTOM or t.id == select)
-
     def _fill_codes(self, select=None):
         want = genetic_code.table_id() if select is None else select
         self.code.blockSignals(True)
         self.code.clear()
         previous = None
-        for id in self._listed(want):
+        for id, label in genetic_code.listed():
             if previous is not None and previous < genetic_code.FIRST_CUSTOM <= id:
                 self.code.insertSeparator(self.code.count())   # the NCBI tables, then the recoded ones and yours
-            self.code.addItem(f"{id} – {genetic_code.TABLES[id].name}", id)
+            self.code.addItem(label, id)
             previous = id
         self.code.blockSignals(False)
         self.code.setCurrentIndex(max(0, self.code.findData(want)))

@@ -2783,6 +2783,31 @@
    "evidence": "Read only. Hand-written expected proteins for table/codon_start/transl_except/partial, refresh statuses and values, undo; exports.protein_of is built on sequence_view.cds_codons, so 'refresh == protein_of' does compare against what the views draw."
   },
   {
+   "area": "Genetic codes and translation",
+   "role": "Without it a new file would open under whatever code the last file left (Syn57 on a plain plasmid), and one dropdown could hide a code another offers.",
+   "purpose": "Checks that reset() puts the setting back to the standard code (and is harmless when it already is), that adopting a project's code after it sets that code, and that listed() is every table in id order, the same as the labels Settings uses.",
+   "cases": [
+    {
+     "input": "table set to 102, reset(), reset() again",
+     "expected": "table_id() is 1 both times"
+    },
+    {
+     "input": "adopt({'id': 102, 'name': 'Syn57 (recoded E. coli)'}) after the reset",
+     "expected": "a sentence naming 102; table_id() == 102"
+    },
+    {
+     "input": "listed()",
+     "expected": "ids equal to sorted(TABLES), containing 5 and 101, NCBI tables before the recoded ones; labels equal to LABELS"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "The call from opening a file (show_document) is not tested: nothing builds a window."
+   ],
+   "id": "tests/test_genetic_code.py::test_a_file_opens_with_the_standard_code_and_every_dropdown_lists_every_table"
+  },
+  {
    "id": "tests/test_repeats_msa.py::test_repeats_are_found_where_planted_and_not_in_random_dna",
    "area": "Repeat finder",
    "role": "Without it, the repeat finder could miss planted direct, inverted or tandem repeats, flood random DNA with chance hits, or hang on long low-complexity input.",
@@ -3637,24 +3662,24 @@
   },
   {
    "area": "Codon recoding",
-   "role": "Without it, choosing 'Keep codons' (only change the genetic code) could rewrite bases, or fail to warn that a TGA written for Mycoplasma becomes a stop and cuts the gene short in the standard code.",
-   "purpose": "Checks that the Keep method leaves the DNA untouched and reports the protein under both codes, that the summary warns in red when a stop is gained inside the gene, that nothing is written for bare DNA or when the code does not change, and that the side-panel HTML shows the DNA before and after and the target protein.",
+   "role": "Without it, recoding a gene into another genetic code could leave a codon that the new code reads as a stop inside the gene without any warning, cutting the protein short.",
+   "purpose": "Checks that a codon the source code removed (TAG in Syn61) stays as written, that the result reports the protein under both codes and the internal stop gained, that the summary warns in red, and that the side-panel HTML shows the DNA before and after and the target protein.",
    "cases": [
     {
-     "input": "ATG TGA GCT TAA, code 4 -> code 1, method KEEP",
-     "expected": "sequence unchanged, 0 changed, proteins MWA* and M*A*, gained == [2]"
+     "input": "ATG TAG GCT TAA, code 101 -> code 1",
+     "expected": "TAG kept at codon 2 (kept == [2]), proteins MXA* and M*A*, gained == [2]"
     },
     {
-     "input": "summary of that result for a CDS of table 4 with no feature index",
+     "input": "summary of that result for a CDS of table 101 with no feature index",
      "expected": "a note of level 'bad' containing 'cut short'"
     },
     {
-     "input": "would_change for bare DNA / for a CDS of table 4 with an index / for a CDS already of table 1",
-     "expected": "False / True / False"
+     "input": "would_change for a CDS of table 101 with an index",
+     "expected": "True (the /transl_table changes)"
     },
     {
      "input": "comparison_html of the result",
-     "expected": "contains 'DNA before', 'DNA after', 'Protein, code 1', the difference marker and 'TGA'"
+     "expected": "contains 'DNA before', 'DNA after', 'Protein, code 1', the difference marker and 'TAG'"
     }
    ],
    "oracle": "hand-computed",
@@ -3662,7 +3687,7 @@
    "issues": [
     "The HTML assertions are substring checks; the layout of the side panel is not tested (no widget tests)."
    ],
-   "id": "tests/test_codons.py::test_keep_codons_changes_only_the_genetic_code_and_warns_about_a_cut_gene"
+   "id": "tests/test_codons.py::test_recoding_warns_when_a_codon_that_cannot_change_is_a_stop_in_the_new_code"
   },
   {
    "area": "Codon recoding",

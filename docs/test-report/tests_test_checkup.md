@@ -56,7 +56,7 @@ Checks that a promoter without a terminator runs round a circle or to the end of
 
 ## `test_origins_and_prediction_thresholds`
 
-**Result:** ✅ passed in 0.13 s · [line 241](../../tests/test_checkup.py#L241) · **Area:** Replication origins and prediction noise · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.14 s · [line 241](../../tests/test_checkup.py#L241) · **Area:** Replication origins and prediction noise · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the Checkup could name the wrong origin family (or miss that a plasmid has none, or needs a pir host), and the motif predictors could flood a real plasmid with chance hits.
 
@@ -87,7 +87,7 @@ Checks that annotated rep_origin features are mapped to origin names, hosts and 
 
 ## `test_library_parts_on_a_real_plasmid`
 
-**Result:** ✅ passed in 0.06 s · [line 285](../../tests/test_checkup.py#L285) · **Area:** Plasmid checkup (parts library) · **Checked against:** smoke · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.07 s · [line 285](../../tests/test_checkup.py#L285) · **Area:** Plasmid checkup (parts library) · **Checked against:** smoke · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the built-in parts library could override a file's own annotations, or fail to supply the terminator a bare sequence needs, changing the verdicts on real plasmids.
 

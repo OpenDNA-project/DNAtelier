@@ -2,9 +2,9 @@
 
 It rewrites the codons of a selected CDS (or of a selected stretch of whole codons) for a target genetic code and codon usage table so
 that the protein stays exactly the same while the DNA suits the new host. The protein is read under the CDS's own (source) code, the codons
-are chosen under the target code. A third method, "Keep codons", leaves the DNA alone and only changes the genetic code: the side panel
-then shows the protein under both codes, and warns when the new code cuts the gene short (TGA is Trp, not a stop, in Mycoplasma and in
-mitochondria). Codons that cannot be recoded (a /transl_except, an internal stop that is read through) are kept as they are and reported.
+are chosen under the target code. The side panel shows the protein under both codes, and warns when the new code cuts the gene short (TGA
+is Trp, not a stop, in Mycoplasma and in mitochondria). Codons that cannot be recoded (a /transl_except, an internal stop that is read
+through) are kept as they are and reported.
 
 The recoding is plain Python (`recode`, `compare`): no GUI is needed to use it. The dialog writes the result back with `apply_recode`
 (`Editor.overwrite_bases`, one normal edit, then the CDS's /transl_table).
@@ -37,8 +37,7 @@ GC_WINDOW = 50          # the GC limits hold for every stretch of this many base
 CONTEXT = 12            # bases of the neighbours read too, so a site made across the CDS's edge is seen (longest site is 8)
 MAX_PASSES = 30         # rounds of repair before the remaining problems are reported as unmet
 MATCHED, HIGHEST = "Frequency matched", "Highest frequency"
-KEEP = "Keep codons (only change the genetic code)"   # the DNA stays; only the code (and so the protein read from it) changes
-PREVIEW_CAP = 3000      # a CDS longer than this (bases) gets no side panel: the repair loop is not meant for it
+PREVIEW_CAP = 30000     # a CDS longer than this (bases) gets no side panel (the preview runs in the background: a long one is slow, not refused)
 DELAY_MS = 300          # the side panel waits this long after the last change before it is redrawn
 BASES = set("ACGT")
 DEFAULT_GC = (35, 65)   # the Recode window's "Keep GC between" boxes
@@ -212,8 +211,6 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
     the protein before (under `code`) and after (under `target`) with `differ`, `gained`, `lost` as `compare` gives them. `left` and
     `right` are the neighbouring bases, used only to see problems across the CDS's edges.
 
-    method KEEP changes nothing in the DNA (only `a`/`b` and the warnings say what the new code does).
-
     method: MATCHED picks each codon at random in proportion to its frequency in `table` (no long run of the best codon, no
     depleted tRNA); HIGHEST always takes the most used synonym. A codon the table never uses is not chosen unless it is the
     only choice. The same `seed` gives the same result. The rules are then enforced by changing one codon at a time, always
@@ -223,10 +220,6 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
     target, keep = target or code, keep or {}
     old = [seq[i:i + 3] for i in range(0, len(seq), 3)]
     source = [code.get(o, "X") for o in old]
-    if method == KEEP:   # the DNA stays: only the proteins before and after are compared
-        a = "".join(keep.get(i, aa) for i, aa in enumerate(source))
-        b = "".join(keep.get(i, target.get(c, "X")) for i, c in enumerate(old))
-        return _compare(a, b, seq=seq, codons=len(old), changed=0, gc_before=gc(seq), gc_after=gc(seq), unmet=[], kept=[], dna_a=seq, dna_b=seq)
     rng = random.Random(seed)
     freq = table.per_thousand
     synonyms = {}
@@ -330,23 +323,18 @@ def comparison_html(res, name_a, name_b, per_line=None, block=None):
 
 
 # ---- what the window says about a result ----------------------------------------------------------------------------------------
-def summary(s, r, table, method):
+def summary(s, r, table):
     """[(sentence, level)] the window shows for the result `r` of recoding `s` under the genetic code id `table`: what changed, then the warnings
     (level "warn" or "bad", None for plain text): a gene cut short by the new code, a read-through, the codons kept as they were, the rules unmet."""
-    old, new = genetic_code.TABLES[s.table].name, genetic_code.TABLES[table].name
-    if method == KEEP:
-        out = [(f"The DNA is unchanged (GC {r.gc_before:.1f} %). Read under code {table} ({new}) instead of {s.table} ({old}), "
-                f"{plural(len(r.differ), 'residue')} differ.", None)]
-    else:
-        out = [(f"{plural(r.changed, 'codon')} of {r.codons:,} changed · GC {r.gc_before:.1f} % → {r.gc_after:.1f} % · "
-                + ("the protein is identical." if not r.differ else f"{plural(len(r.differ), 'residue')} read differently under code {table}."), None)]
+    out = [(f"{plural(r.changed, 'codon')} of {r.codons:,} changed · GC {r.gc_before:.1f} % → {r.gc_after:.1f} % · "
+            + ("the protein is identical." if not r.differ else f"{plural(len(r.differ), 'residue')} read differently under code {table}."), None)]
     if r.gained:
         out.append((f"Under code {table} the gene gains an internal stop at {plural(len(r.gained), 'codon')} "
                     f"({', '.join(map(str, r.gained[:8]))}): it would be cut short.", "bad"))
     if r.lost:
         out.append((f"Code {table} reads {plural(len(r.lost), 'internal stop')} of code {s.table} as an amino acid (read-through) "
                     f"({', '.join(map(str, r.lost[:8]))}).", "warn"))
-    if r.kept and method != KEEP:
+    if r.kept:
         out.append((f"{plural(len(r.kept), 'codon')} kept as written (a /transl_except or a stop read through): "
                     f"{', '.join(map(str, r.kept[:8]))}{', …' if len(r.kept) > 8 else ''}.", "warn"))
     if r.unmet:
@@ -382,8 +370,8 @@ class RecodeDialog(ToolDialog):
         self.timer = QTimer(self, singleShot=True, interval=DELAY_MS)
         self.timer.timeout.connect(self.refresh)
         self.code = QComboBox()
-        for t in genetic_code.TABLES.values():
-            self.code.addItem(f"{t.id} – {t.name}", t.id)
+        for id, label in genetic_code.listed():
+            self.code.addItem(label, id)
         self.code.setToolTip("The genetic code the recoded gene will be read with. Choosing a codon usage table sets it to that table's code.")
         self.usage = QComboBox()
         self.usage.addItems(list(self.tables))
@@ -392,10 +380,9 @@ class RecodeDialog(ToolDialog):
             self.usage.setCurrentText(active.name)
         self.code.setCurrentIndex(max(self.code.findData(s.table), 0))   # the CDS's own code; it follows the table only when the table is changed
         self.method = QComboBox()
-        self.method.addItems([MATCHED, HIGHEST, KEEP])
+        self.method.addItems([MATCHED, HIGHEST])
         self.method.setToolTip("Frequency matched picks each codon in proportion to the table: no long run of the best codon and "
-                               "no tRNA depletion. Highest frequency always takes the most used codon. Keep codons leaves the DNA as it is "
-                               "and only changes the genetic code: the panel shows what the protein becomes.")
+                               "no tRNA depletion. Highest frequency always takes the most used codon.")
         self.enzymes = QListWidget(maximumHeight=110)
         self.enzymes.setToolTip("Tick the restriction enzymes whose sites must not be in the recoded gene.")
         for e in COMMON:
@@ -425,10 +412,9 @@ class RecodeDialog(ToolDialog):
         form.addRow("", gc_row)
         form.addRow("No run of more than", self.run)
         form.addRow("", self.rbs)
-        self.rule_widgets = (self.enzymes, self.gc_on, self.gc_low, self.gc_high, self.window, self.run, self.rbs)
         self.report = QLabel(wordWrap=True, textFormat=Qt.RichText)
         self.report.setAlignment(Qt.AlignTop)
-        left = QWidget()
+        self.left_panel = left = QWidget()
         column = QVBoxLayout(left)
         column.setContentsMargins(0, 0, 0, 0)
         column.addLayout(form)
@@ -437,11 +423,12 @@ class RecodeDialog(ToolDialog):
         self.view = QTextBrowser()
         self.view.setFont(mono_font(10))
         self.view.setLineWrapMode(QTextBrowser.NoWrap)
-        split = QSplitter(Qt.Horizontal)
+        self.split = split = QSplitter(Qt.Horizontal)
         split.addWidget(left)
         split.addWidget(self.view)
         split.setSizes([520, 700])
         self.layout_.addWidget(split, 1)
+        self.fitted = False   # the first drawing sizes the window to its content (`_fit_width`)
         self.usage.currentIndexChanged.connect(self._follow_usage)   # (the code box follows the table, then everything below redraws)
         for w in (self.code, self.usage, self.method):
             w.currentIndexChanged.connect(self._changed)
@@ -481,8 +468,6 @@ class RecodeDialog(ToolDialog):
         """Something was set: the old preview is void until the quiet moment after the last change."""
         self.result = None
         self._job.cancel()   # (an answer for the old boxes must not arrive while the new ones wait for the timer)
-        for w in self.rule_widgets:
-            w.setEnabled(self.method.currentText() != KEEP)
         self.again.setVisible(self.method.currentText() == MATCHED)
         self._can_apply(False, "Waiting for the preview")
         self.timer.start()
@@ -545,16 +530,30 @@ class RecodeDialog(ToolDialog):
     def _take(self, answer):
         """The recoding for the boxes as they are (a change since would have cancelled this answer)."""
         r, why = answer
-        s, table, method = self.src, self.code.currentData(), self.method.currentText()
+        s, table = self.src, self.code.currentData()
         if r is None:
             button_style.set_status(self.report, why, "bad")
             self.view.setHtml("")
             return
         self.result = r
         self.view.setHtml(comparison_html(r, f"Protein, code {s.table}", f"Protein, code {table}"))
-        self.report.setText("<br>".join(button_style.status_html(t, lv) if lv else escape(t) for t, lv in summary(s, r, table, method)))
+        if not self.fitted:
+            self._fit_width()
+        self.report.setText("<br>".join(button_style.status_html(t, lv) if lv else escape(t) for t, lv in summary(s, r, table)))
         ok = would_change(s, r, table)
         self._can_apply(ok, "" if ok else "Nothing would change")
+
+    def _fit_width(self):
+        """Once, at the first drawing: the window as wide as the form plus the side panel's text, so that panel needs no horizontal
+        scrollbar (never wider than the screen)."""
+        self.fitted = True
+        v, doc = self.view, self.view.document()
+        panel = int(doc.idealWidth() + 2 * doc.documentMargin()) + 2 * v.frameWidth() + v.verticalScrollBar().sizeHint().width() + 4
+        left = max(self.left_panel.sizeHint().width(), 380)
+        margins = self.width() - self.split.width()
+        screen = self.screen().availableGeometry().width() if self.screen() else 1920
+        self.resize(min(left + panel + self.split.handleWidth() + margins, screen), self.height())
+        self.split.setSizes([left, panel])
 
     def apply(self):
         """Write the recoded bases (one edit, so one Undo restores them) and the CDS's /transl_table."""

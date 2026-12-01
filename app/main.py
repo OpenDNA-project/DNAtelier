@@ -1090,6 +1090,8 @@ class MainWindow(QMainWindow):
         sequence of the FASTA file `path` that `doc` holds. `layout`: the tabs to open with
         (an Open DNA Project's own); everything else opens with the standard ones. `display` False: the caller sets the display
         options itself (another record of the file keeps the file's: laying a genome out twice took most of the switch)."""
+        if display:
+            genetic_code.reset()   # a file opens with the standard code; a project then adopts its own (load)
         if display and reference_picker.current():   # a file opens with no background genome (pick one in the box)
             reference_picker.use(None)
         self.editor = ed = Editor(doc, path)
@@ -1354,6 +1356,7 @@ class MainWindow(QMainWindow):
                 multigb.save_document(ed.path, name, doc)
         ed.changed.emit()
         self._drop_autosave()
+        add_recent(ed.path)
         self.statusBar().showMessage(f"Saved {ed.fasta_record} in {ed.path}" + (f" · {refreshed}" if refreshed else ""), 3000)
         return True
 
@@ -1375,6 +1378,7 @@ class MainWindow(QMainWindow):
         ed.doc.modified = False
         ed.changed.emit()  # title: no longer modified
         self._drop_autosave()
+        add_recent(ed.path)
         self.statusBar().showMessage(f"Saved {ed.fasta_record} in {ed.path}", 3000)
         return True
 
@@ -1444,6 +1448,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Save Failed", f"{path}\n\n{e}")
             return False
         self._drop_autosave()
+        add_recent(path)
         note = other_records_note(self.editor, self.picker.count())
         if self.editor.fasta_record:  # now a GenBank document
             self.record_docs.clear()

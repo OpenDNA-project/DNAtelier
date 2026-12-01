@@ -8,9 +8,9 @@ Built by `scripts/test_report.py` on 2026-12-01 from `tests.json` and the last r
 
 | Suite | Tests | Passed | Failed / not run | Strong | Adequate | Weak | Not reviewed | With review notes |
 |---|---|---|---|---|---|---|---|---|
-| Python | 176 | 176 | 0 | 107 | 65 | 4 | 0 | 139 |
+| Python | 177 | 177 | 0 | 107 | 66 | 4 | 0 | 140 |
 | Rust | 88 | 88 | 0 | 53 | 34 | 1 | 0 | 59 |
-| **All** | 264 | 264 | 0 | 160 | 99 | 5 | 0 | 198 |
+| **All** | 265 | 265 | 0 | 160 | 100 | 5 | 0 | 199 |
 
 ## Weak or unreviewed tests
 
@@ -20,7 +20,7 @@ Built by `scripts/test_report.py` on 2026-12-01 from `tests.json` and the last r
 - `tests/test_synthesis_vendors.py::test_the_idt_login_and_screening_requests_have_the_shape_the_open_client_uses` (weak): The shape being checked is the one the open-source SBOL-utilities client is reported to use, not one read from IDT's documentation (behind a login) or seen on the live service: the first real call by someone with an IDT API account is the real test.
 - `core/src/primers.rs::tests::tm_and_tm_range_of_plain_and_degenerate_primers` (weak): (was tm_is_sane) 10 °C window only; exact values are checked in Python by tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython. The code comment in the test still points to tests/test_primers.py, which no longer exists.; (was tm_is_sane) Comment says 'more salt or more primer = higher Tm' but primer concentration is never varied; the self-complementary (symmetric) branch is untested.; (was tm_is_sane) Superseded by tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython (exact Biopython values, the same input checks, salt/Mg/dNTP/primer direction); it only remains as a fast Rust smoke test.; (was tm_range_of_a_plain_primer_is_its_tm_and_bad_letters_give_none) Duplicates the end of tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython (tm(degenerate) is None, tm_range(plain) == (tm, tm), tm_range('ACGTX') is None); the only extra is tm_range('A'), and tm_is_sane already checks tm('ACGTN') is None.; (was tm_range_is_exactly_the_lowest_and_highest_tm_of_the_expanded_oligos) For the two self-complementary primers only bracketing is checked, so an arbitrarily wide range would pass there.; (was tm_range_is_exactly_the_lowest_and_highest_tm_of_the_expanded_oligos) Overlaps tests/test_core_sequence.py::test_melting_temperature_matches_santalucia_and_biopython, which checks bracketing for 'AGCGGRTAACAATYTCACACNGGA' only; this Rust test is the stronger one (exact bounds, 4 primers).
 
-## Gaps and proposed tests (3 of 264 tests)
+## Gaps and proposed tests (3 of 265 tests)
 
 Tests that do not fully prove what they claim: what a bug could slip past, and a test that would catch it.
 
@@ -129,7 +129,7 @@ Tests that do not fully prove what they claim: what a bug could slip past, and a
 | `test_codon_choice_follows_the_table_and_the_edit_is_one_undo_step` | Without it, recoding could ignore the chosen usage table (defeating its purpose), be irreproducible between runs, or leave the document in a state undo cannot restore. | in-test reference model | strong | sound | The frequency-matched tolerance (+-0.04 on 3000 codons) is loose enough that a moderately skewed sampler would pass.<br>The random sequence is built without stop codons because the recoder now keeps an internal stop as written; that keeping is tested in the transl_except and genetic-code tests, not here. |
 | `test_comparing_a_cds_under_two_genetic_codes` | Without it, the comparison that tells a user a gene will be truncated in another host (TGA read as stop instead of Trp) could point at the wrong codon or miscount the final stop. | hand-computed | strong | sound | The HTML assertion is a weak substring check ('14' could match anything). |
 | `test_recoding_into_another_genetic_code_keeps_the_protein` | Without it, moving a gene to a host with another genetic code could change the protein (a TGA written for Trp left as a stop, or a target stop codon used inside the gene) and the user would only find out when the gene fails to express. | hand-computed | strong | not checked | The built-in tables are not used: an uneven synthetic table keeps the expected codons hand-checkable. |
-| `test_keep_codons_changes_only_the_genetic_code_and_warns_about_a_cut_gene` | Without it, choosing 'Keep codons' (only change the genetic code) could rewrite bases, or fail to warn that a TGA written for Mycoplasma becomes a stop and cuts the gene short in the standard code. | hand-computed | adequate | not checked | The HTML assertions are substring checks; the layout of the side panel is not tested (no widget tests). |
+| `test_recoding_warns_when_a_codon_that_cannot_change_is_a_stop_in_the_new_code` | Without it, recoding a gene into another genetic code could leave a codon that the new code reads as a stop inside the gene without any warning, cutting the protein short. | hand-computed | adequate | not checked | The HTML assertions are substring checks; the layout of the side panel is not tested (no widget tests). |
 | `test_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_table` | Without it, a selenocysteine codon (/transl_except) could be silently rewritten to a normal codon, or Apply could leave the CDS's /transl_table out of step with the bases. | hand-computed | adequate | not checked | Undo takes two steps: the qualifier edit and the base overwrite are separate history steps, so one Ctrl+Z leaves new bases under the old /transl_table. Arguably the two should be one step.<br>Only code 4 and one excepted codon are covered. |
 | `test_usage_tables_their_files_and_what_they_say_about_a_gene` | Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong. | round-trip/self-consistency | strong | sound | Far too large: CSV parsing, user-file storage, write failures, CAI maths, checkup notes and genetic-code management are six independent features in one test; a single failure stops the rest from running.<br>Mutates global state (active table, tool settings) and relies on try/finally to clean up.<br>The E. coli values are counted from NC_000913.3 by scripts/codon_table_build.py and pinned here: they confirm the shipped file, not the counting. |
 
@@ -222,12 +222,13 @@ Tests that do not fully prove what they claim: what a bug could slip past, and a
 | `test_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases` | Without it, a gene feature that duplicates its CDS could stay drawn (or a gene that is not a duplicate could vanish), and after editing the sequence a feature could end up covering bases it never covered. | hand-computed | strong | sound |  |
 | `test_history_texts` | Without it, the History panel - the user's only record of what an edit actually did - could describe an edit wrongly or lump several edits into one line, making a mistake impossible to trace back. | regression value | adequate | sound | Entirely string-literal assertions on UI wording: it pins the current text but a wrong-but-plausible message (e.g. an off-by-one position) is only caught where the position is spelled out.<br>One assertion builds its expected text from the history entry it is checking, so that part cannot fail. |
 
-### `tests/test_genetic_code.py` (2 tests)
+### `tests/test_genetic_code.py` (3 tests)
 
 | Test | Why it matters | Checked against | Strength | Proves its claim | Review notes |
 |---|---|---|---|---|---|
 | `test_translation_tables_match_biopython` | Without it, translations, protein search and ORFs for non-standard organisms (mitochondria, mycoplasma, bacteria with alternative starts) could use wrong codon assignments. | independent implementation | strong | sound | The line asserting str(Seq(codon).translate()) == aa only checks Biopython against itself.<br>The ORF table/start section partly overlaps test_core_sequence.py::test_orfs_match_a_brute_force_scan (that one covers table 1 only). |
 | `test_cds_translation_and_translation_refresh` | Without it, CDS amino acids shown in the views and exported, and the /translation qualifiers rewritten by the refresh command, could ignore /transl_table, /codon_start or /transl_except, or overwrite pseudo/partial genes. | hand-computed | strong | sound | Changes shared tool settings during the test (restored by the fixture). |
+| `test_a_file_opens_with_the_standard_code_and_every_dropdown_lists_every_table` | Without it a new file would open under whatever code the last file left (Syn57 on a plain plasmid), and one dropdown could hide a code another offers. | hand-computed | adequate | not checked | The call from opening a file (show_document) is not tested: nothing builds a window. |
 
 ### `tests/test_input_parsing.py` (1 test)
 

@@ -288,7 +288,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_WINDOW, max_run=MAX_RUN, rbs=True, left='', right='', seed=0, target=None, keep=None)` — Rewrite the codons of `seq` (a whole number of codons, A/C/G/T) for the codon usage `table`, keeping the protein that `code` (a codon → letter dict) reads in it, with codons the genetic code `target` reads (default: `code`). Returns SimpleNamespace(seq, codons, changed, gc_before, gc_after, unmet, kept, a, b, differ, gained, lost, dna_a, dna_b): `unmet` is a list of sentences for the rules that could not be met (empty when all were); `kept` the codon numbers (from 1) left as they were because they cannot be recoded: `keep` ({codon index from 0: letter}, a /transl_except), an internal stop (read through) and a codon `code` removed; `a`/`b` the protein before (under `code`) and after (under `target`) with `differ`, `gained`, `lost` as `compare` gives them. `left` and `right` are the neighbouring bases, used only to see problems across the CDS's edges.
 - `compare(seq, code_a, code_b)` — The protein of `seq` under two codes: SimpleNamespace(a, b, differ [codon numbers from 1], gained [..], lost [..]). `gained`: codons that are an internal stop only under `code_b` (the gene would be cut short there), `lost`: internal stops of `code_a` that `code_b` reads as an amino acid (read-through). The last codon is not internal: a final stop is expected.
 - `comparison_html(res, name_a, name_b, per_line=None, block=None)` — The proteins of `res` (from `compare` or `recode`) as rows of `per_line` letters in groups of `block`, numbered like the Protein view; a letter that differs is bold and coloured, a stop is drawn *. When `res` also carries the DNA before and after (`dna_a`, `dna_b`, as `recode` gives them) each codon is drawn as three bases with its amino acid under it, a base that changed coloured too, and the rows are: DNA before, DNA after, a marker row (▲ the protein differs, • only the DNA changed), the protein under `name_a`, under `name_b`. HTML for a monospace text browser.
-- `summary(s, r, table, method)` — [(sentence, level)] the window shows for the result `r` of recoding `s` under the genetic code id `table`: what changed, then the warnings (level "warn" or "bad", None for plain text): a gene cut short by the new code, a read-through, the codons kept as they were, the rules unmet.
+- `summary(s, r, table)` — [(sentence, level)] the window shows for the result `r` of recoding `s` under the genetic code id `table`: what changed, then the warnings (level "warn" or "bad", None for plain text): a gene cut short by the new code, a read-through, the codons kept as they were, the rules unmet.
 
 ## app/codon_usage.py
 
@@ -526,6 +526,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/genetic_code.py
 
+- `listed()` — The one list of codes every dropdown offers: [(id, label)] of every table in id order, the NCBI tables, then the recoded ones and yours (callers draw a separator where `is_custom` starts).
+- `reset()` — A file opens with the standard code unless it says otherwise (an Open DNA Project then `adopt`s its own): the setting goes back to 1.
 - `removed_codons(table)` — The codons the code `table` (an id) does not use any more, in TCAG order.
 - `is_custom(table)` — (no description)
 - `recoded(base, removed)` — (aas, starts) of NCBI table `base` with the `removed` codons not used any more.

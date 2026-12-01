@@ -77,7 +77,7 @@ Checks Document.gc_bins on uniform and mixed sequences, compares block-based and
 
 ## `test_orfs_match_a_brute_force_scan`
 
-**Result:** ✅ passed in 0.02 s · [line 283](../../tests/test_core_sequence.py#L283) · **Area:** ORF finder · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 283](../../tests/test_core_sequence.py#L283) · **Area:** ORF finder · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the ORF track could miss open reading frames, report nested duplicates, or place reverse-strand ORFs at wrong coordinates.
 
@@ -108,7 +108,7 @@ Checks Document.orfs on hand-made cases (minimum length, all three stops, strand
 
 ## `test_restriction_cuts_and_digests_match_biopython`
 
-**Result:** ✅ passed in 0.87 s · [line 376](../../tests/test_core_sequence.py#L376) · **Area:** Restriction digest · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.84 s · [line 376](../../tests/test_core_sequence.py#L376) · **Area:** Restriction digest · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, enzyme cut sites, overhangs and digest fragment sizes shown on the map could be wrong (strand, Type IIS offsets, origin-spanning sites, degenerate sites) and cloning plans built on them would fail.
 

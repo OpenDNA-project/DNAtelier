@@ -4,7 +4,7 @@
 
 ## `test_recoding_preserves_the_protein_and_obeys_the_constraints`
 
-**Result:** ✅ passed in 0.11 s · [line 81](../../tests/test_codons.py#L81) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.12 s · [line 81](../../tests/test_codons.py#L81) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, recoding a CDS could silently change the protein the user is cloning, or leave a forbidden restriction site, a bad GC window or a hidden RBS in the synthesised gene.
 
@@ -79,20 +79,20 @@ Checks that recoding under a target genetic code translates to the same protein:
 
 - The built-in tables are not used: an uneven synthetic table keeps the expected codons hand-checkable.
 
-## `test_keep_codons_changes_only_the_genetic_code_and_warns_about_a_cut_gene`
+## `test_recoding_warns_when_a_codon_that_cannot_change_is_a_stop_in_the_new_code`
 
 **Result:** ✅ passed in 0.00 s · [line 249](../../tests/test_codons.py#L249) · **Area:** Codon recoding · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
-**Why it matters:** Without it, choosing 'Keep codons' (only change the genetic code) could rewrite bases, or fail to warn that a TGA written for Mycoplasma becomes a stop and cuts the gene short in the standard code.
+**Why it matters:** Without it, recoding a gene into another genetic code could leave a codon that the new code reads as a stop inside the gene without any warning, cutting the protein short.
 
-Checks that the Keep method leaves the DNA untouched and reports the protein under both codes, that the summary warns in red when a stop is gained inside the gene, that nothing is written for bare DNA or when the code does not change, and that the side-panel HTML shows the DNA before and after and the target protein.
+Checks that a codon the source code removed (TAG in Syn61) stays as written, that the result reports the protein under both codes and the internal stop gained, that the summary warns in red, and that the side-panel HTML shows the DNA before and after and the target protein.
 
 | # | Input | Expected output |
 |---|---|---|
-| 1 | ATG TGA GCT TAA, code 4 -> code 1, method KEEP | sequence unchanged, 0 changed, proteins MWA* and M*A*, gained == [2] |
-| 2 | summary of that result for a CDS of table 4 with no feature index | a note of level 'bad' containing 'cut short' |
-| 3 | would_change for bare DNA / for a CDS of table 4 with an index / for a CDS already of table 1 | False / True / False |
-| 4 | comparison_html of the result | contains 'DNA before', 'DNA after', 'Protein, code 1', the difference marker and 'TGA' |
+| 1 | ATG TAG GCT TAA, code 101 -> code 1 | TAG kept at codon 2 (kept == [2]), proteins MXA* and M*A*, gained == [2] |
+| 2 | summary of that result for a CDS of table 101 with no feature index | a note of level 'bad' containing 'cut short' |
+| 3 | would_change for a CDS of table 101 with an index | True (the /transl_table changes) |
+| 4 | comparison_html of the result | contains 'DNA before', 'DNA after', 'Protein, code 1', the difference marker and 'TAG' |
 
 **Review notes:**
 
@@ -100,7 +100,7 @@ Checks that the Keep method leaves the DNA untouched and reports the protein und
 
 ## `test_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_table`
 
-**Result:** ✅ passed in 0.00 s · [line 265](../../tests/test_codons.py#L265) · **Area:** Codon recoding · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 264](../../tests/test_codons.py#L264) · **Area:** Codon recoding · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, a selenocysteine codon (/transl_except) could be silently rewritten to a normal codon, or Apply could leave the CDS's /transl_table out of step with the bases.
 
@@ -119,7 +119,7 @@ Checks that a CDS with /transl_except is refused unless the caller allows it, th
 
 ## `test_usage_tables_their_files_and_what_they_say_about_a_gene`
 
-**Result:** ✅ passed in 0.15 s · [line 290](../../tests/test_codons.py#L290) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.15 s · [line 289](../../tests/test_codons.py#L289) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.
 

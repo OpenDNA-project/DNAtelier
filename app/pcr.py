@@ -72,6 +72,7 @@ class PcrPage(ToolDialog):
         self.details = ReportView(16)
         self.details.anchorClicked.connect(self._toggle_check)
         self.open_checks = set()   # the collapsed rows that were opened (by their link)
+        self.saving = False        # Save Pair is writing the primers: that edit does not void the designs
         self.shown_checks = None   # what the details show: (checks of the forward and reverse primer, heterodimer), or None
         self.info = QLabel(wordWrap=True)
         self.open_button = QPushButton("Open Product", clicked=self.accept, enabled=False,
@@ -178,10 +179,11 @@ class PcrPage(ToolDialog):
         """Fill the lists: the file's own primers (not the database's), then the pair clicked in the table while there is one.
         The choice (`keep`: the keys of a pair, else what is chosen now) stays when it is still listed; signals are blocked."""
         keep = keep or self._selected()
-        sites = [s for s in self.editor.primer_sites if s.from_file and not s.temporary]
+        temp = [self.temp["fwd"], self.temp["rev"]] if self.temp else []
+        shown = {self._key(s) for s in temp}   # (a saved pair is both the designed one and the file's: listed once)
+        sites = [s for s in self.editor.primer_sites if s.from_file and not s.temporary and self._key(s) not in shown]
         listed = {self._key(s) for s in sites}
-        extra = [s for s in self.picked.values() if self._key(s) not in listed]
-        extra += [self.temp["fwd"], self.temp["rev"]] if self.temp else []
+        extra = [s for s in self.picked.values() if self._key(s) not in listed] + temp
         self.fwd_sites = [s for s in sites + extra if s.strand > 0]
         self.rev_sites = [s for s in sites + extra if s.strand < 0]
         for combo, found, i in ((self.fwd, self.fwd_sites, 0), (self.rev, self.rev_sites, 1)):
@@ -209,6 +211,8 @@ class PcrPage(ToolDialog):
 
     def _template_edited(self):
         """The template changed: the designed pairs and the primers clicked were for the sequence as it was."""
+        if self.saving:   # Save Pair adds its primers to the file: the designs are still for this sequence
+            return
         if self.pairs or self.picked:
             self.picked = {}
             self._clear_designs()
@@ -404,15 +408,22 @@ class PcrPage(ToolDialog):
         if problem or len(names[0]) > MAX_NAME:   # a tab in the name, or one too long for the database's name box
             QMessageBox.warning(self, "Save Pair", problem or f"The name is too long (at most {MAX_NAME - 2} characters).")
             return None
-        report = add_primers(self.editor, [(names[0], p["fwd"]["seq"]), (names[1], p["rev"]["seq"])], "Saved", in_file=True, atomic=True)
+        self.saving = True
+        try:
+            report = add_primers(self.editor, [(names[0], p["fwd"]["seq"]), (names[1], p["rev"]["seq"])], "Saved", in_file=True, atomic=True)
+        finally:
+            self.saving = False
         if report["conflict"] or report["invalid"]:   # neither primer was saved
             QMessageBox.warning(self, "Save Pair", "Neither primer was saved.\n" + "\n".join(
                 [f"{n}: a primer with that name and another sequence exists." for n in report["conflict"]]
                 + [f"{n}: {why}" for n, why in report["invalid"]]))
             return None
-        self._clear_designs()   # now regular primers, under their new names
-        self.shown_checks = None
-        self.details.setText(f"Saved {names[0]} and {names[1]} to the primer database.")
+        for site, name in zip((self.temp["fwd"], self.temp["rev"]), names):   # the chosen pair stays, now under its new names
+            site.label = name
+        self.editor.set_extra([])   # (they are the file's own primers now, drawn as such)
+        self._populate()
+        self._from_pair()
+        self.info.setText(f"{self.info.text()}<br>{escape(f'Saved {names[0]} and {names[1]} to the primer database.')}")
         return names
 
     def product(self):

@@ -4,7 +4,7 @@
 
 ## `test_collections_sources_and_switches`
 
-**Result:** ✅ passed in 0.09 s · [line 60](../../tests/test_parts_library.py#L60) · **Area:** Features Database (parts library) · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.10 s · [line 60](../../tests/test_parts_library.py#L60) · **Area:** Features Database (parts library) · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the parts library could show parts from a source the user switched off, lose source/measurement metadata, let users delete shipped parts, or crash on one bad row.
 
@@ -47,7 +47,7 @@ Loads the real app/parts collections and checks each file parses to a titled non
 
 ## `test_importing_a_file_takes_a_part_through_the_origin_and_names_the_multi_part_features_it_leaves`
 
-**Result:** ✅ passed in 0.03 s · [line 169](../../tests/test_parts_library.py#L169) · **Area:** Parts library · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.02 s · [line 169](../../tests/test_parts_library.py#L169) · **Area:** Parts library · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Importing a plasmid could cut a part that crosses the origin into the wrong bases, or skip spliced features without telling the user.
 

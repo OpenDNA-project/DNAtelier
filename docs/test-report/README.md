@@ -13,11 +13,11 @@ them well. **[AUDIT.md](AUDIT.md) lists every test on one page with why it matte
 - **Input / Expected output**: the concrete cases, in the order the test runs them. Many tests are *topical*: one test function holds several sections, each a row.
 - **Review notes**: what the reviewer found could be stronger. **Fixed by the audit**: what was changed.
 
-## Totals (264 tests: 176 Python, 88 Rust)
+## Totals (265 tests: 177 Python, 88 Rust)
 
-Last run: ✅ 264 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
+Last run: ✅ 265 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
 
-Review: 🟡 adequate: 99 · 🟢 strong: 160 · 🔴 weak: 5
+Review: 🟡 adequate: 100 · 🟢 strong: 160 · 🔴 weak: 5
 
 ## Test files
 
@@ -36,7 +36,7 @@ Review: 🟡 adequate: 99 · 🟢 strong: 160 · 🔴 weak: 5
 | [`tests/test_file_assoc.py`](tests_test_file_assoc.md) | 3 | 3 | 0 | 0 | 0 | 🟢 strong 3 |
 | [`tests/test_file_tabs.py`](tests_test_file_tabs.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |
 | [`tests/test_genes_and_history.py`](tests_test_genes_and_history.md) | 2 | 2 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 1 |
-| [`tests/test_genetic_code.py`](tests_test_genetic_code.md) | 2 | 2 | 0 | 0 | 0 | 🟢 strong 2 |
+| [`tests/test_genetic_code.py`](tests_test_genetic_code.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 2 |
 | [`tests/test_input_parsing.py`](tests_test_input_parsing.md) | 1 | 1 | 0 | 0 | 0 | 🟢 strong 1 |
 | [`tests/test_multi_record.py`](tests_test_multi_record.md) | 2 | 2 | 0 | 0 | 0 | 🟢 strong 2 |
 | [`tests/test_online.py`](tests_test_online.md) | 4 | 4 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 2 |

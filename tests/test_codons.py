@@ -246,20 +246,19 @@ def test_recoding_into_another_genetic_code_keeps_the_protein():
         ct.recode(trp, code1, uneven_table(), target={c: a for c, a in code1.items() if a != "W"})
 
 
-def test_keep_codons_changes_only_the_genetic_code_and_warns_about_a_cut_gene():
-    """Method "Keep codons" must leave the DNA alone and say what the new code does to the protein: a TGA written for Mycoplasma is a stop in the standard
-    code, so the gene would be cut short and the window warns in red; the final stop is no warning; the side panel draws DNA and protein rows."""
-    seq = "ATG" + "TGA" + "GCT" + "TAA"
-    code1, code4 = genetic_code.codon_map(1), genetic_code.codon_map(4)
-    r = ct.recode(seq, code4, uneven_table(), method=ct.KEEP, target=code1)
-    assert r.seq == seq and r.changed == 0 and (r.a, r.b) == ("MWA*", "M*A*") and r.gained == [2]
-    s = SimpleNamespace(table=4, index=None)
-    notes = ct.summary(s, r, 1, ct.KEEP)
+def test_recoding_warns_when_a_codon_that_cannot_change_is_a_stop_in_the_new_code():
+    """A codon the source code removed (X, TAG in Syn61) cannot be recoded, so it stays as written; if the target code reads it as a stop the gene
+    would be cut short and the window must say so in red (the final stop is no warning), while the other codons are still recoded for the target."""
+    seq = "ATG" + "TAG" + "GCT" + "TAA"
+    code61, code1 = genetic_code.codon_map(101), genetic_code.codon_map(1)
+    r = ct.recode(seq, code61, uneven_table(), target=code1)
+    assert r.seq[3:6] == "TAG" and r.kept == [2] and (r.a, r.b) == ("MXA*", "M*A*") and r.gained == [2]
+    s = SimpleNamespace(table=101, index=None)
+    notes = ct.summary(s, r, 1)
     assert any(level == "bad" and "cut short" in text for text, level in notes)
-    assert not ct.would_change(s, r, 1), "bare DNA: the DNA is the same, so there is nothing to write"
-    assert ct.would_change(SimpleNamespace(table=4, index=0), r, 1) and not ct.would_change(SimpleNamespace(table=1, index=0), r, 1)
-    html = ct.comparison_html(r, "Protein, code 4", "Protein, code 1")
-    assert "DNA before" in html and "DNA after" in html and "Protein, code 1" in html and "▲" in html and "TGA" in html
+    assert ct.would_change(SimpleNamespace(table=101, index=0), r, 1)
+    html = ct.comparison_html(r, "Protein, code 101", "Protein, code 1")
+    assert "DNA before" in html and "DNA after" in html and "Protein, code 1" in html and "▲" in html and "TAG" in html
 
 
 def test_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_table():
@@ -275,7 +274,7 @@ def test_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_t
     assert s.exceptions == {1: "U"} and s.index == ed.features[0].index
     r = ct.recode_source(s, uneven_table(), 4, method=ct.HIGHEST)
     assert r.kept == [2] and r.seq[3:6] == "TGA" and r.differ == []
-    assert any("kept as written" in text for text, _ in ct.summary(s, r, 4, ct.HIGHEST))
+    assert any("kept as written" in text for text, _ in ct.summary(s, r, 4))
     assert ct.apply_recode(ed, s, r, 4)
     assert ed.doc.sequence() == r.seq and dict(ed.features[0].qualifiers)["transl_table"] == "4"
     ed.undo()

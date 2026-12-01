@@ -6,7 +6,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Features**
-- Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS works without importing a table; Recode CDS can also change the genetic code (pick a code and a table, keep the protein or only change the code, /transl_table is updated); Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all if none are selected) as tab-separated text with the header row.
+- Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS works without importing a table; Recode CDS can also change the genetic code (pick a code and a table; the protein is kept and /transl_table is updated); Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all if none are selected) as tab-separated text with the header row.
 - Removed: Sidewinder assembly (to be written again later).
 - Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
 
@@ -44,8 +44,14 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Saving a primer batch that holds the same name twice with different sequences now stores none of them.
 - Importing a primer list uses a third column as the note only when the header names a note column (an IDT order sheet no longer gets "25nm" as a note), and a quoted note keeps its commas.
 - The right-click menu of a sequence field is built by the program (Undo, Redo, Cut, Copy, Paste, Delete, Select All) instead of editing Qt's own.
+- A file now opens with the standard genetic code unless it says otherwise (an .oDNA project keeps its own), instead of the code the last file used.
+- The genetic-code lists of the toolbar, Settings, Recode CDS and the codon editor now offer the same tables.
+- PCR "Save Pair to Primer Database" keeps the pair selected and its product and checks shown, instead of resetting the designs.
+- A file you save (Save, Save As, as a project) now appears in the recent files.
+- Recode CDS draws the before/after panel for a CDS up to 30,000 bases (it was 3,000).
 
 **UI/UX**
+- Recode CDS opens wide enough for its side panel to need no horizontal scrollbar, and the "Keep codons" method is gone (changing the genetic code already keeps the protein); the codon editor no longer has an "All tables" tick.
 - Import primer list and Export primer database from the menu now use the same dialogs as the Primer Database tab; the menu export no longer shows the busy box.
 - Recode CDS and Compare CDS are now one tool, "Recode CDS" (also in the right-click menu of a CDS): it shows the sequence before and after beside the settings and updates as you change them, warns when a new genetic code would cut a gene short, and keeps codons it cannot change (selenocysteine, stops read through).
 - The pane view list says "Detect Common Features", like the menu and Settings; the full changelog window is titled "openDNA Changelog".

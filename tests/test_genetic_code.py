@@ -269,3 +269,18 @@ def test_cds_translation_and_translation_refresh(code_setting):
     report = [(0, "updated", ""), (1, "updated", ""), (2, "updated", ""), (3, "pseudo", ""), (4, "unchanged", "")]
     assert genetic_code.summarize(report) == "Updated /translation of 3 CDSs, skipped 1 pseudo"
     assert genetic_code.summarize([(0, "updated", "")]) == "Updated /translation of 1 CDS"
+
+
+def test_a_file_opens_with_the_standard_code_and_every_dropdown_lists_every_table(code_setting):
+    """Without it a new file would open under whatever code the last file used (Syn57 on a plain E. coli plasmid), and a dropdown would hide a code another one
+    offers: reset() puts the setting back to the standard code, a project's own code is adopted after it, and listed() is every table in id order."""
+    choose(102)
+    assert genetic_code.table_id() == 102
+    genetic_code.reset()
+    assert genetic_code.table_id() == 1
+    genetic_code.reset()   # already standard: nothing to do
+    assert genetic_code.table_id() == 1
+    assert "102" in genetic_code.adopt({"id": 102, "name": "Syn57 (recoded E. coli)"}) and genetic_code.table_id() == 102
+    ids = [i for i, _ in genetic_code.listed()]
+    assert ids == sorted(genetic_code.TABLES) and 5 in ids and 101 in ids and ids.index(25) < ids.index(100 + 1)
+    assert [label for _, label in genetic_code.listed()] == genetic_code.LABELS
