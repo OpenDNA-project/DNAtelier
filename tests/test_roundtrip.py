@@ -19,6 +19,7 @@ from Bio import SeqIO
 from opendna_core import Document, Fasta
 
 import primer_db
+import units
 from editor import Editor, arrow, is_directional, primer_sequence
 from sample_files import GENOME as GENOME_DNA, PLASMID as PLASMID_GB, PLASMID2, DNA_FILE as PLASMID_DNA   # copies
 
@@ -26,6 +27,7 @@ from sample_files import GENOME as GENOME_DNA, PLASMID as PLASMID_GB, PLASMID2, 
 pytestmark = pytest.mark.filterwarnings("ignore::Bio.BiopythonParserWarning")
 
 DEMOS = sorted((ROOT / "demo").glob("demo_*.gb"))   # the made-up demo files, not the example plasmids and genome
+ACROSS_ORIGIN = {"plasmid_gb"}                       # the sources with a feature across the origin (pBAD30_eilR.gb: one primer site)
 
 
 @pytest.fixture(autouse=True)
@@ -48,8 +50,9 @@ def bio_read(path):
         return SeqIO.read(fh, "genbank")
 
 
-def our_parts(f):
-    return sorted((s, e, f.strand) for s, e in f.spans)
+def our_parts(f, doc):
+    """The parts as a file writes them: a feature across the origin (one range past the length in memory) cut at the origin."""
+    return sorted((s, e, f.strand) for s, e in units.pieces(f, doc.length, doc.circular))
 
 
 def bio_parts(f):
@@ -77,7 +80,7 @@ def assert_biopython_agrees(path, doc):
     assert len(rec.features) == len(feats)
     for ours, theirs in zip(feats, rec.features):
         assert theirs.type == ours.kind
-        assert bio_parts(theirs) == our_parts(ours), ours.location
+        assert bio_parts(theirs) == our_parts(ours, doc), ours.location
         assert bio_qualifiers(theirs) == our_qualifiers(ours), ours.location
 
 
@@ -145,6 +148,7 @@ def test_real_files_round_trip_and_agree_with_biopython(tmp_path):
         # genome too: about a second). Otherwise a reader that drops a qualifier on open saves, reloads and agrees with itself.
         if path.suffix == ".gb":
             assert_biopython_agrees(path, doc)
+            assert any(len(f.spans) == 1 and f.spans[0][1] > doc.length for f in doc.features()) == (pid in ACROSS_ORIGIN), pid
         if pid == "genome_dna":   # the 4.6 Mb E. coli genome, the largest file
             assert doc.length > 4_500_000 and doc.circular and len(doc.features()) > 4000
         first, second, third = tmp_path / "1.gb", tmp_path / "2.gb", tmp_path / "3.gb"
@@ -162,6 +166,10 @@ def test_real_files_round_trip_and_agree_with_biopython(tmp_path):
         # --- a file saved by us is read the same by Biopython (not the genome: Biopython is slow on it)
         if pid != "genome_dna":
             assert_biopython_agrees(first, doc)
+            # the location of every feature in the file we wrote = its location in the file we read, as Biopython reads both
+            # (the origin-crossing and the minus-strand joins too); the .dna file has no GenBank text to compare with
+            if path.suffix == ".gb":
+                assert [str(f.location) for f in bio_read(first).features] == [str(f.location) for f in bio_read(path).features], pid
 
     # --- the bundled example plasmids open with their sizes
     for path, length in ((PLASMID_GB, 5936), (PLASMID2, 3780)):
@@ -199,6 +207,33 @@ def test_real_files_round_trip_and_agree_with_biopython(tmp_path):
     bio = rec.features[target.index]
     assert (int(bio.location.start), int(bio.location.end)) == (start, end + 7)
     assert doc.undo() and doc.features()[target.index].spans == [(start, end)]
+
+
+def test_every_demo_file_keeps_each_feature_location_through_a_read_and_a_write(tmp_path):
+    """Every file of demo/ (GenBank and .dna; the two-chromosome file cannot be one document): read, write, read again gives the
+    same features (text, base ranges, strand, qualifiers); and for the GenBank ones Biopython finds the same location text for every
+    feature in the file we wrote as in the file we read, the ones across the origin of a circle (held as one range past the length)
+    and the minus-strand joins included. The set has both kinds: the origin ones are in the plasmids, the joins in the genome."""
+    across, joins, checked = 0, 0, 0
+    for path in sorted((ROOT / "demo").iterdir()):
+        if path.suffix not in (".gb", ".dna"):
+            continue
+        try:
+            doc = Document(path)
+        except OSError as e:
+            assert "GenBank records" in str(e), (path.name, e)   # vibrio_cholerae_N16961.gb: two chromosomes
+            continue
+        out = tmp_path / (path.stem + ".gb")
+        doc.write_genbank(out)
+        back = Document(out)
+        key = lambda d: [(f.kind, f.location, f.spans, f.strand, f.qualifiers) for f in d.features()]
+        assert key(back) == key(doc), path.name
+        across += sum(1 for f in doc.features() if doc.circular and f.spans[-1][1] > doc.length)
+        joins += sum(1 for f in doc.features() if f.strand < 0 and len(f.spans) > 1)
+        if path.suffix == ".gb":
+            assert [(f.type, str(f.location)) for f in bio_read(out).features] == [(f.type, str(f.location)) for f in bio_read(path).features], path.name
+        checked += 1
+    assert checked >= 7 and across >= 3 and joins >= 1, (checked, across, joins)
 
 
 # ---- made-up records ----------------------------------------------------------------------------------------------------------
@@ -245,7 +280,7 @@ def test_unusual_records_round_trip(tmp_path):
         assert (after.location, after.spans, after.strand) == (before.location, before.spans, before.strand), location
         assert after.location == location, location                       # written in the form it was given
         rec = bio_read(out)                                               # (a part's own strand is Biopython's only: a join can mix them)
-        assert sorted((a, b) for a, b, _ in bio_parts(rec.features[0])) == sorted(after.spans), location
+        assert sorted((a, b) for a, b, _ in bio_parts(rec.features[0])) == sorted(units.pieces(after, 400, True)), location
     # `20^21` is the gap between bases 20 and 21 (1-based): Biopython puts it at 0-based position 20
     doc = Document.new_sequence("gap", "ACGT" * 20, False)
     doc.add_features([("misc_feature", "20^21", [("label", "gap")])])

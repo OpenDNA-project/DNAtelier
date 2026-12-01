@@ -23,14 +23,12 @@ App (Python):
 
 ## 2. Circular origin not handled (a feature through the origin is treated as linear)
 
-Every reader now goes through `app/units.py` (one extent per feature, `opendna_core.unwrap_spans`); what is left:
+The core holds a feature across the origin as ONE range past the length (`locations::wrap_in` on reading, `unwrap_out` on writing: the
+file keeps the usual `join(...)`), and `app/units.py` is the way to read it (`spans`, `pieces`, `extent`, `read_dna`); what is left:
 
 - `app/mutation.py`: a protein change (`p.`) through the origin is refused with "crosses the origin"; only `c.` and `o.` changes are read there.
-- `core/src/document.rs` `clip_window` (copy across the origin, rotate): a location kept as text (`(10.20)..30`) is copied unshifted.
-- A location written `join(complement(a),complement(b))` in decreasing order is not recognised as crossing the origin; only the usual
-  `complement(join(...))` order is.
-- The core still stores a feature across the origin as GenBank `join(a..n,1..b)` and `units` presents it as one stretch; storing it as one
-  unwrapped span in the core was not done.
+- A location kept as text that crosses the origin (`(4800.4850)..20` on a circle) is not understood as crossing it: its extent is the
+  widest the numbers allow, as a line (it is never shifted wrongly any more, and a copy or a rotation moves its numbers).
 
 ## 3. Wrong or inconsistent results
 

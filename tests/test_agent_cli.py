@@ -812,9 +812,9 @@ def test_detect_features_calls_a_part_known_only_when_a_feature_covers_exactly_i
     having = lambda start, end, strand=1, spans=None: SimpleNamespace(length=1000, circular=True, visible_features=lambda a, b, overlays=True: [
         SimpleNamespace(kind="terminator", strand=strand, spans=spans or [(start, end)])])
     # a feature through the origin, join(951..1000,1..20), is the hit 950..1020 (end past the length), annotated and turned the same way
-    across = having(0, 0, spans=[(950, 1000), (0, 20)])
+    across = having(0, 0, spans=[(950, 1020)])
     assert annotation.already_there(across, "terminator", 950, 1020, 1) and not annotation.already_there(across, "terminator", 950, 1010, 1)
-    assert annotation.reversed_twin(having(0, 0, -1, [(950, 1000), (0, 20)]), "terminator", 950, 1020, 1) is not None
+    assert annotation.reversed_twin(having(0, 0, -1, [(950, 1020)]), "terminator", 950, 1020, 1) is not None
     assert annotation.already_there(having(s, e), "terminator", s, e, 1) and annotation.already_there(having(s, e, -1), "terminator", s, e, 1)   # (a terminator on either strand)
     assert not annotation.already_there(having(s + 5, e), "terminator", s, e, 1) and not annotation.already_there(having(s - 20, e + 20), "terminator", s, e, 1)   # overlapping is not the same bases
     assert annotation.already_there(having(s + 5, e), "terminator", s, e, 1, exact=False)    # (what the Plasmid Checkup still treats as covered)

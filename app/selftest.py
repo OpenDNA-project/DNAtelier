@@ -3,7 +3,9 @@ Help → Troubleshooting → Self-Test (and by pytest). Each check builds its ow
 so it never touches the user's files. Add one with @check("Area", "what it verifies"); it
 passes when it returns, fails when it raises AssertionError. Every test is described in docs/test-report/.
 """
+import os
 import random
+import tempfile
 import time
 
 from PySide6.QtCore import Qt
@@ -13,6 +15,7 @@ from PySide6.QtWidgets import QLabel, QPushButton, QTableWidget, QTableWidgetIte
 from opendna_core import Document
 
 import button_style
+import units
 from primer_panel import MARKS
 from uikit import fit_columns, right_aligned, run_busy
 
@@ -51,7 +54,7 @@ def revcomp(s):
 def covered(doc, label):
     """The bases a feature covers, in order."""
     f = next(f for f in doc.features() if f.label == label)
-    return "".join(doc.sequence(s, e) for s, e in f.spans)
+    return units.read_dna(doc, f)
 
 
 @check("Editing", "insert, delete and replace at the start, end and whole sequence match plain string edits")
@@ -142,7 +145,7 @@ class IdModel:
         self.ids = list(range(doc.length))
         self.circular = doc.circular
         self.next_id = doc.length
-        self.parts = [[self.ids[s:e] for s, e in f.spans] for f in doc.features()]
+        self.parts = [[self.ids[s:e] for s, e in units.pieces(f, doc.length, doc.circular)] for f in doc.features()]
         self.meta = [(f.kind, f.qualifiers, f.strand) for f in doc.features()]
 
     def fresh(self, count):
@@ -228,7 +231,7 @@ class IdModel:
             f"{where}: {len(features)} features, model has {len(self.parts)} "
             f"(document has {[f.label for f in features]})")
         for i, (f, want, meta) in enumerate(zip(features, self.parts, self.meta)):
-            got = [self.ids[s:e] for s, e in f.spans]
+            got = [self.ids[s:e] for s, e in units.pieces(f, doc.length, doc.circular)]   # the model cuts a feature at the origin
             if isinstance(want, tuple):  # pending: pasted, rotated or reverse-complemented
                 if want[0] == "set":
                     assert {x for p in got for x in p} == want[1], f"{where}: pasted feature #{i} covers the wrong bases"
@@ -245,6 +248,10 @@ class IdModel:
             kind, qualifiers, strand = meta
             assert (f.kind, f.qualifiers, f.strand) == (kind, qualifiers, strand), (
                 f"{where}: feature #{i} {f.label}: kind/qualifiers/strand changed")
+            if doc.circular:   # how the core holds a feature: parts in increasing order, the first inside the sequence, no more than a turn
+                starts, (low, high) = [s for s, _ in f.spans], units.extent(f, doc.length, True)
+                assert starts == sorted(starts) and low < doc.length and high - low <= doc.length, (
+                    f"{where}: feature #{i} {f.label} {f.location} is held as {f.spans}")
 
 
 # Feature shapes on a 300 bp sequence: simple, complement, join with a gap, complement(join),
@@ -253,7 +260,9 @@ SHAPES = [("gene", "21..60", "a"), ("gene", "complement(81..120)", "b"), ("CDS",
           ("CDS", "complement(join(201..220,231..250))", "d"), ("misc_feature", "<261..>280", "e"),
           ("misc_feature", "290..290", "one"), ("misc_feature", "1..300", "whole"), ("misc_feature", "41..100", "overlap"),
           ("CDS", "join(141..160,161..170)", "touch"), ("gene", "complement(<5..>15)", "fuzzy_c")]
-ORIGIN_SHAPES = [("rep_origin", "join(291..300,1..10)", "ori"), ("CDS", "complement(join(286..300,1..5))", "cori")]
+ORIGIN_SHAPES = [("rep_origin", "join(291..300,1..10)", "ori"), ("CDS", "complement(join(286..300,1..5))", "cori"),
+                 ("CDS", "join(271..285,1..20)", "gapped"), ("misc_feature", "complement(join(298..300,1..2))", "tiny"),
+                 ("misc_feature", "join(250..270,281..300,1..15)", "three")]
 
 
 def shape_doc(seed, circular):
@@ -272,7 +281,7 @@ def random_edit(rng, doc, model, string):
     """Make one random edit on `doc`, mirror it on `model` (an IdModel) and on `string` (a
     one-item list holding the plain bases). Returns a text saying what was done."""
     n = doc.length
-    edges = [0, n] + [x for f in doc.features() for sp in f.spans for x in sp]
+    edges = [0, n] + [x for f in doc.features() for sp in units.pieces(f, n, doc.circular) for x in sp]
 
     def pos():  # half of the time at or next to a feature boundary: that is where bugs live
         if rng.random() < 0.5:
@@ -399,6 +408,12 @@ def run_random_edits(seed, circular, steps):
         assert doc.redo(), f"seed {seed}: redo failed at step {depth}"
         assert snapshot(doc) == snaps[depth], f"seed {seed}: redo to step {depth} differs from the edited document"
     assert not doc.redo()
+    with tempfile.TemporaryDirectory() as folder:   # a save and a reload give the same features (the origin ones are written as join(...) and read back as one range)
+        path = os.path.join(folder, "t.gb")
+        doc.save_genbank(path)
+        back = Document(path)
+        assert [(f.location, f.spans, f.strand) for f in back.features()] == [(f.location, f.spans, f.strand) for f in doc.features()], (
+            f"seed {seed}: a save and a reload changed a feature")
     return top - base_depth
 
 

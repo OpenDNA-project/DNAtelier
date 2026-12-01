@@ -17,6 +17,7 @@ from opendna_core import Document
 import assembly as A
 import assembly_panel as P
 import overhangs as OH
+import units
 import recombineering as R
 
 rng = random.Random(1)
@@ -290,8 +291,7 @@ def three_orfs(seed=0, codons=(90, 110, 100), strands=(1, 1, 1)):
 def read_cds(doc, feature):
     """The bases a feature reads: its parts in order, reverse-complemented on the minus strand. Taken from the sequence and
     the base ranges, not from the location text, so it does not depend on how the location is written."""
-    seq = doc.sequence(0, None).upper()
-    bases = "".join(seq[s:e] for s, e in feature.spans)
+    bases = units.read_dna(doc, feature).upper()   # (a feature across the origin is one range past the length: read across it)
     return rc(bases) if feature.strand < 0 else bases
 
 
@@ -399,7 +399,7 @@ def test_the_product_carries_the_features_and_the_primers_of_its_fragments():
         assert {(x.label, P.primer_sequence(x)) for x in sites} == wanted, "each primer once, with its whole sequence in the note"
         assert all(sum(e - s for s, e in x.spans) == len(P.primer_sequence(x)) for x in sites), "the whole primer binds"
         assert {x.label: x.strand for x in sites} == {name: (1 if name.endswith("-F") else -1) for name, _ in wanted}
-    assert any(len(x.spans) == 2 for x in sites), "one of them runs across the origin of the circle"
+    assert any(x.spans[0][1] > doc.length for x in sites), "one of them runs across the origin of the circle"
     # The program draws them as primers: a view of the product looks for them by their bases.
     from editor import Editor
     ed = Editor(doc, "product")

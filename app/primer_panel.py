@@ -22,6 +22,7 @@ from opendna_core import dimer, hairpin, site_tm as duplex_tm, tm, tm_range
 
 import button_style
 import tool_settings
+import units
 from editor import MAX_SITES, dna_field, reverse_complement
 from file_tabs import page_of
 from value_filter import SortItem
@@ -154,7 +155,7 @@ def genome_label_text(g):
 
 def annealed(editor, f):
     """Bases a primer_bind feature covers, written as primer sequence."""
-    bases = "".join(editor.doc.sequence(s, e) for s, e in f.spans)
+    bases = units.read_dna(editor.doc, f)
     return reverse_complement(bases) if f.strand < 0 else bases
 
 

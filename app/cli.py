@@ -23,6 +23,7 @@ if os.name == "nt" and os.environ["QT_QPA_PLATFORM"].startswith("offscreen"):   
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the modules import each other by flat name
 
 import cli_tools
+import units
 from user_error import UserError   # a mistake the agent can fix: its message is printed as it is
 
 AGENT_DIR = Path(__file__).with_name("agent")   # the recipes; the PyInstaller spec bundles the folder next to the modules
@@ -89,10 +90,15 @@ def load(path):
 def feature_dna(doc, f):
     """The bases of a feature read in its own direction (a join: the parts in order), or None for a part that wraps the origin."""
     from mutation import reverse_complement
-    if any(s < 0 or e > doc.length for s, e in f.spans):
+    if outside(doc, f):
         return None
-    seq = "".join(doc.sequence(s, e) for s, e in f.spans)
+    seq = units.read_dna(doc, f)   # (a feature through the origin is read across it)
     return reverse_complement(seq) if f.strand < 0 else seq
+
+
+def outside(doc, f):
+    """A part of `f` lies outside the sequence (on a circle only the tail of a feature may pass its length, by less than a turn)."""
+    return any(s < 0 or e > (2 * doc.length if doc.circular else doc.length) for s, e in f.spans)
 
 
 def protein(doc, f):
@@ -101,7 +107,7 @@ def protein(doc, f):
     import genetic_code
     from sequence_view import cds_codons
     plan = genetic_code.cds_plan(doc, f)
-    if plan.why or any(s < 0 or e > doc.length for s, e in f.spans):
+    if plan.why or outside(doc, f):
         return {"note": plan.why or "a part lies outside the sequence: not translated"}
     aa = "".join(a for _, a, _, _ in cds_codons(doc, f))
     return {"frame": plan.frame + 1, "table": plan.table, "length": len(aa.rstrip("*")), "sequence": aa}
@@ -477,9 +483,10 @@ def rec_row(genome, row, args, folder, cassettes, out_dir):
     warnings = []
     covered = [(first - 1, min(last, genome.length))] + ([(0, last - genome.length)] if last > genome.length else [])   # (a region through the origin is two pieces)
     for f in genome.features():   # (by the parts of a feature: one that joins the two ends of the plasmid is not "all of it")
-        if f.kind == "source" or not any(s < b and a < e for s, e in f.spans for a, b in covered):
+        parts = units.pieces(f, genome.length, genome.circular)
+        if f.kind == "source" or not any(s < b and a < e for s, e in parts for a, b in covered):
             continue
-        if all(any(a <= s and e <= b for a, b in covered) for s, e in f.spans):
+        if all(any(a <= s and e <= b for a, b in covered) for s, e in parts):
             warnings.append(f"The region removes the {f.kind} {f.label!r} ({f.location}).")
         else:
             warnings.append(f"The region cuts the {f.kind} {f.label!r} ({f.location}): only part of it is replaced.")

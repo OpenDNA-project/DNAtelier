@@ -51,7 +51,9 @@ struct Feature {
 }
 
 impl Feature {
-    fn from_gb(index: usize, f: &gb_io::seq::Feature) -> Self {
+    /// `circle`: the length of the circular sequence the feature is on, 0 on a line (see `locations`): the text is the usual
+    /// GenBank location (a feature across the origin as `join(a..n,1..b)`), the spans are as held (one span that passes `n`).
+    fn from_gb(index: usize, f: &gb_io::seq::Feature, circle: i64) -> Self {
         let (spans, strand) = locations::spans(&f.location);
         // First available of these qualifiers names the feature; fall back to its type.
         let label = ["label", "gene", "locus_tag", "product", "note"]
@@ -63,7 +65,7 @@ impl Feature {
             index,
             kind: f.kind.to_string(),
             label,
-            location: f.location.to_gb_format(),
+            location: locations::unwrap_out(&f.location, circle).to_gb_format(),
             spans,
             strand,
             qualifiers: f.qualifiers.iter().map(|(k, v)| (k.to_string(), v.clone())).collect(),
@@ -218,13 +220,13 @@ impl Document {
     }
 
     fn features(&self) -> Vec<Feature> {
-        self.inner.record.features.iter().enumerate().map(|(i, f)| Feature::from_gb(i, f)).collect()
+        self.inner.record.features.iter().enumerate().map(|(i, f)| Feature::from_gb(i, f, self.inner.circle())).collect()
     }
 
     /// Features overlapping [start, end). On a circular sequence `end` may pass the length: the part past it is the start of the sequence.
     fn features_in(&self, start: i64, end: i64) -> Vec<Feature> {
         let all = &self.inner.record.features;
-        self.inner.features_in(start, end).into_iter().map(|i| Feature::from_gb(i, &all[i])).collect()
+        self.inner.features_in(start, end).into_iter().map(|i| Feature::from_gb(i, &all[i], self.inner.circle())).collect()
     }
 
     /// Primers from a .dna file as (name, sequence). Their binding sites are also
@@ -276,7 +278,7 @@ impl Document {
             let end = end.min(n);
             self.inner.features_between(start.min(end), end)
         };
-        found.iter().enumerate().map(|(i, f)| Feature::from_gb(i, f)).collect()
+        found.iter().enumerate().map(|(i, f)| Feature::from_gb(i, f, 0)).collect() // a copy is a line
     }
 
     /// `copy_features` for "Copy Reverse Complement": the same clipped features, flipped onto
@@ -289,7 +291,7 @@ impl Document {
             .features_between_reversed(start, end)
             .iter()
             .enumerate()
-            .map(|(i, f)| Feature::from_gb(i, f))
+            .map(|(i, f)| Feature::from_gb(i, f, 0))
             .collect()
     }
 
@@ -394,7 +396,7 @@ impl Document {
             .features
             .get(index)
             .ok_or_else(|| pyo3::exceptions::PyIndexError::new_err(format!("no feature #{index}")))?;
-        Ok(match code::plan_cds(f, self.inner.record.seq.len(), default_table) {
+        Ok(match code::plan_cds_on(f, self.inner.record.seq.len(), self.circular(), default_table) {
             Ok(p) => (
                 p.table.id,
                 p.frame,
@@ -1115,20 +1117,12 @@ fn multiple_alignment(py: Python<'_>, seqs: Vec<String>, circular: Vec<bool>, re
     Ok((rows, pack(a.positions), pack(a.block_of), blocks, a.notes))
 }
 
-/// `[(a, b)]` parts of a feature on a circle of `n` bases in unwrapped coordinates (a part across the origin is one span that
-/// ends past `n`; see `locations::unwrap_spans`).
-#[pyfunction]
-fn unwrap_spans(spans: Vec<(i64, i64)>, n: i64) -> Vec<(i64, i64)> {
-    locations::unwrap_spans(&spans, n)
-}
-
 /// The module itself: `import opendna_core`. The function name must match the module name.
 #[pymodule]
 fn opendna_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // The primer-binding defaults, declared here only: the Settings page reads them.
     m.add("BINDING_SEED", primers::SEED)?;
     m.add("EXACT_3P", primers::EXACT_3P)?;
-    m.add_function(wrap_pyfunction!(unwrap_spans, m)?)?;
     m.add_function(wrap_pyfunction!(tm, m)?)?;
     m.add_function(wrap_pyfunction!(tm_range, m)?)?;
     m.add_function(wrap_pyfunction!(site_tm, m)?)?;

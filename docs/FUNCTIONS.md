@@ -191,6 +191,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `said(doc, path)` — `doc`, after a WARNING line on stderr for each thing the file held that was not read (doc.notes).
 - `load(path)` — The Document of a file. A file of several records (multi-FASTA, multi-record GenBank) is read one record at a time: `FILE#NAME` (the file need not be split); a bare file name is accepted when it holds exactly one record.
 - `feature_dna(doc, f)` — The bases of a feature read in its own direction (a join: the parts in order), or None for a part that wraps the origin.
+- `outside(doc, f)` — A part of `f` lies outside the sequence (on a circle only the tail of a feature may pass its length, by less than a turn).
 - `protein(doc, f)` — {frame, table, length, sequence} of a CDS, read as the sequence view reads it (sequence_view.cds_codons: /transl_except and a start codon read as Met included), or {"note": why none} when it cannot be translated as annotated.
 - `cmd_inspect(args)` — (no description)
 - `cmd_feature(args)` — (no description)
@@ -380,7 +381,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `site_location(start, end, strand, length)` — GenBank location text for a binding site (end may pass the origin).
 - `split_at_origin(start, end, length)` — [(start, end)] of bases start..end on a sequence of `length` bases: two parts when `end` passes the origin (a circle).
 - `primer_extent(f, tail, length=None)` — Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence, whose tail goes on past the origin to the other end (a linear one is cut at its start).
-- `pack_lanes(features)` — Greedy packing: each feature gets the first lane where none of its spans overlap another feature. Returns ({feature index: lane}, number of lanes).
+- `pack_lanes(features, n=0)` — Greedy packing: each feature gets the first lane where none of its spans overlap another feature. `n`: the length of a circular sequence (a feature across its origin takes room at both ends), else 0. Returns ({feature index: lane}, number of lanes).
 - `dna_field(field)` — Let a text field take only DNA letters (IUPAC codes, either case, spaces): other keys do nothing, and a paste with anything else is refused (a pasted FASTA record is cleaned first).
 - `clean_pasted_protein(text)` — Amino acids from pasted text: drops a FASTA header line, spaces, line breaks and digits. Raises ValueError for other characters.
 - `protein_field(field)` — Same for amino acids (the 20, X for any, * for stop).
@@ -678,7 +679,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `hull(f, n, circular)` — (first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin).
 - `find_feature(doc, name)` — The one feature called `name` (its label, case ignored, or #INDEX). A gene and its CDS share a label: the CDS is the one meant.
-- `coding_positions(f)` — Plasmid index (0-based) of every base of a feature, in the direction of the feature.
+- `coding_positions(f, n=0)` — Plasmid index (0-based) of every base of a feature, in the direction of the feature. `n`: the length of a circular plasmid (a feature through the origin runs on past it: those positions are read modulo `n`).
 - `parse(spec)` — (feature name or None, scope 'c' | 'o' | 'p', kind, groups) of one mutation text.
 - `one(a)` — One-letter amino acid from a one- or three-letter one.
 - `letters(text)` — (no description)
@@ -1217,7 +1218,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `tu_qualifier(tss, ending, stopped, exact=False)` — (no description)
 - `tu_of(feature)` — SimpleNamespace(tss, ending, stopped) of a feature saved as a unit, or None.
 - `is_tu(feature)` — (no description)
-- `spans(f, n, circular)` — [(start, end)] of the parts of `f` (0-based, end excluded) in reading order. On a circle, parts that went round the origin continue past `n` (only the tail passes it, parts touching at the origin are one: join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n.
+- `spans(f, n, circular)` — [(start, end)] of the parts of `f` (0-based, end excluded) in reading order, as the core holds them: on a circle a part that goes round the origin continues past `n` (join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n.
+- `pieces(f, n, circular)` — `spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what slices the sequence or draws one line from 0 to n.
 - `extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)).
 - `contains(f, pos, n, circular)` — Base `pos` (read modulo `n` on a circle) is in one of the parts of `f`.
 - `overlaps(a, b, start, end, n, circular)` — [a, b) and [start, end) share a base; on a circle either may pass `n` (positions read modulo n).
@@ -1313,6 +1315,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## opendna_core (the Rust core)
 
+- `from_gb(index, f, circle)` — `circle`: the length of the circular sequence the feature is on, 0 on a line (see `locations`): the text is the usual GenBank location (a feature across the origin as `join(a..n,1..b)`), the spans are as held (one span that passes `n`).
 - `new_sequence(name, bases, circular)` — `Document.from_fasta(path, name)`: one sequence of a (multi-)FASTA file. File → New: `Document.new_sequence("pMine", "ACGT...", circular=True)`, unsaved.
 - `from_fasta(path, name)` — `#[staticmethod]` = called on the class, like Python's @staticmethod.
 - `gc_bins(start, end, bins)` — GC fraction per bin over [start, end) (NaN = empty bin). On a circular sequence `end` may pass the length (up to one lap): the bases past it are the start of the sequence; on a linear one that part is clipped.
@@ -1397,5 +1400,4 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `salis_repeats(seq, k_low)` — `opendna_core.salis_repeats(seq, k_low)`: the Synthesis Success Calculator's maximal repeats as (length, found_as_inverted, sorted 0-based starts). `seq` must be upper-case A/C/G/T.
 - `salis_hairpin_gc(seq)` — `opendna_core.salis_hairpin_gc(seq)`: (highest stem GC fraction among the calculator's rule-based hairpins, 0.0 if none; (start, end) of that hairpin's stem-loop-stem, or None). `seq` must be upper-case A/C/G/T.
 - `multiple_alignment(seqs, circular, reference)` — `msa(seqs, circular, reference=0)`: (rows, positions, block_of, blocks, notes), the alignment of `seqs` anchored on `seqs[reference]`: per row its aligned text, per column (packed i32 bytes) the 0-based position of its base (-1: gap) and its block (-1: none), the row's blocks and its notes. See msa.rs.
-- `unwrap_spans(spans, i64)` — `[(a, b)]` parts of a feature on a circle of `n` bases in unwrapped coordinates (a part across the origin is one span that ends past `n`; see `locations::unwrap_spans`).
 - `opendna_core(m, PyModule>)` — The module itself: `import opendna_core`. The function name must match the module name.

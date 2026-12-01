@@ -42,6 +42,7 @@ from sourcefiles import OPEN_FILTER, add_recent, read_document, recent_files
 from uikit import fit_columns, plural, right_aligned, run_busy
 import button_style
 import theme
+import units
 import wip
 
 MAX_FRAGMENTS = 12
@@ -117,7 +118,7 @@ class AssemblyMap(QWidget):
         overlap go in the next lane (2 lanes, 300 features)."""
         length, lanes, out = max(len(f.seq), 1), [], []
         for ft in sorted(f.doc.features(), key=lambda x: x.spans[0][0])[:300]:
-            parts = [(s / length, e / length) for s, e in ft.spans]
+            parts = [(s / length, e / length) for s, e in units.pieces(ft, f.doc.length, f.doc.circular)]
             first, last = min(a for a, _ in parts), max(b for _, b in parts)
             lane = next((k for k, end in enumerate(lanes) if end <= first), len(lanes))
             if lane >= self.LANES:
@@ -934,7 +935,7 @@ class AssemblyPanel(QWidget):
         file_primers = []   # the primers stored in the file are looked for too, like any primer of the database
         for f in doc.features():
             if f.kind == "primer_bind":
-                bases = "".join(doc.sequence(s, e) for s, e in f.spans)
+                bases = units.read_dna(doc, f)
                 file_primers.append((f.label, primer_sequence(f) or (rc(bases) if f.strand < 0 else bases)))
         editor.set_extra(file_primers)
         self.sources[i] = SimpleNamespace(doc=doc, label=label, path=path, editor=editor, view=view, file_primers=file_primers)

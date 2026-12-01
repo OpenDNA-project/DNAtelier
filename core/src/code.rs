@@ -244,6 +244,12 @@ fn parse_exception(text: &str) -> Result<(i64, bool, u8), String> {
 /// /transl_table. `Err` explains why the feature cannot be translated from its own bases (bad table number,
 /// bad /codon_start, a location we do not handle, a /transl_except we cannot reproduce).
 pub fn plan_cds(f: &Feature, n: usize, default_table: u8) -> Result<CdsPlan, String> {
+    plan_cds_on(f, n, false, default_table)
+}
+
+/// `plan_cds` for a record that may be circular: a CDS across the origin is one range that passes `n` (see `locations`), its
+/// positions are read modulo `n`.
+pub fn plan_cds_on(f: &Feature, n: usize, circular: bool, default_table: u8) -> Result<CdsPlan, String> {
     // /transl_table=N overrides the setting for this feature.
     let table_id = match f.qualifier_values("transl_table").next() {
         Some(v) => v.trim().parse::<u8>().map_err(|_| format!("bad /transl_table \"{v}\""))?,
@@ -260,11 +266,11 @@ pub fn plan_cds(f: &Feature, n: usize, default_table: u8) -> Result<CdsPlan, Str
         None => (false, 0),
     };
     let (ranges, reverse, partial5, partial3) = plain_location(&f.location).ok_or("unusual location")?;
-    if ranges.iter().any(|&(s, e)| s < 0 || e < s || e as usize > n) {
+    if ranges.iter().any(|&(s, e)| s < 0 || e < s || e as usize > if circular { 2 * n } else { n }) {
         return Err("location outside the sequence".into());
     }
     // Base positions in reading order: the ranges as written, backwards as a whole on the bottom strand.
-    let mut positions: Vec<usize> = ranges.iter().flat_map(|&(s, e)| s as usize..e as usize).collect();
+    let mut positions: Vec<usize> = ranges.iter().flat_map(|&(s, e)| (s as usize..e as usize).map(|p| p % n.max(1))).collect();
     if reverse {
         positions.reverse();
     }
@@ -298,10 +304,15 @@ pub enum Skip {
 /// /transl_except we cannot reproduce, a stop codon inside the protein, a length that is not a multiple of 3, a CDS
 /// that is not even one whole codon.
 pub fn cds_protein(seq: &[u8], f: &Feature, default_table: u8) -> Result<String, (Skip, String)> {
+    cds_protein_on(seq, f, false, default_table)
+}
+
+/// `cds_protein` for a record that may be circular (see `plan_cds_on`).
+pub fn cds_protein_on(seq: &[u8], f: &Feature, circular: bool, default_table: u8) -> Result<String, (Skip, String)> {
     if f.qualifiers.iter().any(|(k, _)| k == "pseudo" || k == "pseudogene") {
         return Err((Skip::Pseudo, "pseudogene".into()));
     }
-    let plan = plan_cds(f, seq.len(), default_table).map_err(|e| (Skip::Other, e))?;
+    let plan = plan_cds_on(f, seq.len(), circular, default_table).map_err(|e| (Skip::Other, e))?;
     if plan.partial5 && !plan.has_codon_start {
         return Err((Skip::Partial, "partial 5' end without /codon_start: the reading frame is undefined".into()));
     }

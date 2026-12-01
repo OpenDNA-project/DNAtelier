@@ -362,7 +362,7 @@ class SequenceView(QAbstractScrollArea):
         by_lane = {}
         for f in ed.shown:
             rows_of = by_lane.setdefault(ed.lanes[f.index], [])
-            for s, e in f.spans:
+            for s, e in units.pieces(f, ed.length, ed.circular):
                 rows_of.append((s // bpl, (max(e, s + 1) - 1) // bpl))
         diff = [0] * (rows + 1)
         for ranges in by_lane.values():
@@ -564,7 +564,7 @@ class SequenceView(QAbstractScrollArea):
             feats = self.editor.visible_features(a, b)
         lanes = self.editor.lanes
         return sorted({lanes[f.index] for f in feats if f.index in lanes
-                       and any(s < b and max(e, s + 1) > a for s, e in f.spans)})
+                       and any(s < b and max(e, s + 1) > a for s, e in units.pieces(f, self.editor.length, self.editor.circular))})
 
     def offset(self, row):
         """y of the top of `row`; offset(row count) = total height."""
@@ -896,7 +896,7 @@ class SequenceView(QAbstractScrollArea):
         # The primer's own bases where they do not pair (mismatches, on its line) or hang off
         # the template (5' tail, on the tail line), in orange: what the primer brings in.
         primer = f.sequence
-        positions = [q for s, e in f.spans for q in range(s, e)]
+        positions = [q for s, e in f.spans for q in range(s, e)]   # (a primer site: its spans are cut at the origin)
         annealed = primer[len(primer) - len(positions):]
         facing = annealed if fwd else annealed[::-1]  # primer base at each template base, left to right
         wrong = set(f.mismatch_at)
@@ -1237,14 +1237,15 @@ class SequenceView(QAbstractScrollArea):
                 return self._draw_cas9(p, f, layout, base0, n, y)
         color = self.editor.colors[f.index]
         h = self.lane_h
-        for i, (fs, fe) in enumerate(f.spans):
+        parts = units.pieces(f, self.editor.length, self.editor.circular)   # (cut at the origin: a row lies inside the sequence)
+        for i, (fs, fe) in enumerate(parts):
             a, b = max(fs, base0), min(fe, base0 + n)
             if a >= b:
                 continue
             x0, x1 = self.left + (a - base0) * self.cw, self.left + (b - base0) * self.cw
             # Arrow head on the end of the feature that lies in this row.
             tip, way = min(h / 2, x1 - x0), arrow(f)
-            if way > 0 and i == len(f.spans) - 1 and fe <= base0 + n:
+            if way > 0 and i == len(parts) - 1 and fe <= base0 + n:
                 pts = [(x0, y), (x1 - tip, y), (x1, y + h / 2), (x1 - tip, y + h), (x0, y + h)]
             elif way < 0 and i == 0 and fs >= base0:
                 pts = [(x0 + tip, y), (x1, y), (x1, y + h), (x0 + tip, y + h), (x0, y + h / 2)]

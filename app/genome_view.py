@@ -663,16 +663,17 @@ class GenomeCanvas(QWidget):
             top, h = row
             lh = self.lane_h("Features")
             labels = lh >= 11 * self.scale()  # condensed: thin lanes, no labels
-            feats = [f for f in ed.shown if any(s < ve and e > vs for s, e in f.spans)]
+            parts = {f.index: units.pieces(f, ed.length, ed.circular) for f in ed.shown}   # (cut at the origin: the view is a line)
+            feats = [f for f in ed.shown if any(s < ve and e > vs for s, e in parts[f.index])]
             if len(feats) > DENSE:
                 self.need.pop("Features", None)
-                self._density(p, [(s, e) for f in feats for s, e in f.spans], top, h, QColor("#90a4ae"))
+                self._density(p, [(s, e) for f in feats for s, e in parts[f.index]], top, h, QColor("#90a4ae"))
             else:
                 boxes = [(self.x(a), self.x(b), f) for f in feats for a, b in [units.extent(f, ed.length, ed.circular)]]
                 for lane, x0, x1, f in self.pack_row("Features", boxes, h):
                     y = top + lane * lh
                     color = ed.colors[f.index]
-                    for s, e in f.spans:
+                    for s, e in parts[f.index]:
                         if s < ve and e > vs:
                             r = QRectF(max(left, self.x(s)), y,
                                        max(1.5, min(left + W, self.x(e)) - max(left, self.x(s))), lh - 2)

@@ -1,7 +1,9 @@
-"""How the program reads where a feature is, on a line or a circle (`spans`, `extent`, `contains`, `bases`, `read_dna`), then
-transcription units as features. The accessors are THE way to read a feature's place: a feature across the origin of a circle is ONE
-stretch in unwrapped coordinates (join(4800..4862,1..20) on 4862 bases is (4799, 4882)), a position is always read modulo the length,
-and the GenBank `join(...)` form is only how the file writes it. Never take min/max of `f.spans` anywhere else (a test enforces it).
+"""How the program reads where a feature is, on a line or a circle (`spans`, `pieces`, `extent`, `contains`, `bases`, `read_dna`), then
+transcription units as features. The core holds a feature across the origin of a circle as ONE stretch in unwrapped coordinates
+(join(4800..4862,1..20) on 4862 bases is `f.spans == [(4799, 4882)]`; only the tail of a feature of several parts passes the length),
+a position is always read modulo the length, and the GenBank `join(...)` form is only how a file writes it. So `f.spans` is the
+truth and these are the few ways to read it: `pieces` when the parts must lie inside the sequence (slicing, drawing a line),
+`extent` for the hull. Never take min/max of `f.spans` anywhere else (a test enforces it).
 
 Transcription units as features: an mRNA feature from a promoter to the end of its terminator, with a program-specific
 qualifier (like the Cas9 guides' OpenDNA_cas9) that tells the views to draw it as a unit rather than an arrow:
@@ -17,8 +19,6 @@ when +1 is known to the base (an annotated TSS, a T7 / T3 / SP6 promoter): only 
 here.
 """
 from types import SimpleNamespace
-
-from opendna_core import unwrap_spans
 
 TU_KEY = "OpenDNA_tu"
 TU_KEYS = (TU_KEY, "OpenGenEdit_tu")   # read both: files saved before the rename to openDNA carry the old key
@@ -49,10 +49,26 @@ def is_tu(feature):
 
 
 def spans(f, n, circular):
-    """[(start, end)] of the parts of `f` (0-based, end excluded) in reading order. On a circle, parts that went round the origin continue
-    past `n` (only the tail passes it, parts touching at the origin are one: join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n."""
-    parts = list(f.spans)
-    return unwrap_spans(parts, n) if circular and n and len(parts) > 1 else parts
+    """[(start, end)] of the parts of `f` (0-based, end excluded) in reading order, as the core holds them: on a circle a part that
+    goes round the origin continues past `n` (join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n."""
+    return list(f.spans)
+
+
+def pieces(f, n, circular):
+    """`spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what
+    slices the sequence or draws one line from 0 to n."""
+    out = []
+    for a, b in f.spans:
+        if not (circular and n) or b <= n:
+            out.append((a, b))
+        elif a == b:
+            out.append((a % n, a % n))
+        while circular and n and a < b and b > n:   # one piece per turn of the circle
+            turn = a // n * n
+            end = min(b, turn + n)
+            out.append((a - turn, end - turn))
+            a = end
+    return out
 
 
 def extent(f, n, circular):
@@ -106,12 +122,12 @@ def geometry(f, n, circular):
         d = (x - start) % n if strand > 0 else (end - 1 - x) % n
         return d >= tss
 
-    pieces = []
-    for a, b in f.spans:
+    drawn = []
+    for a, b in pieces(f, n, circular):
         if a < q < b:
-            pieces += [(a, q, strand < 0), (q, b, strand > 0)]   # thick on the side +1 reads into
+            drawn += [(a, q, strand < 0), (q, b, strand > 0)]   # thick on the side +1 reads into
         elif b > a:
-            pieces.append((a, b, downstream(a)))
+            drawn.append((a, b, downstream(a)))
     three = (end % n or n) if strand > 0 else start % n
-    return SimpleNamespace(pieces=pieces, tss=q, end=three, stopped=tu.stopped, strand=strand, ending=tu.ending,
+    return SimpleNamespace(pieces=drawn, tss=q, end=three, stopped=tu.stopped, strand=strand, ending=tu.ending,
                            exact=tu.exact)

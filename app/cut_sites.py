@@ -20,6 +20,7 @@ the bases under the feature (read along the feature's strand), so editing the se
 from collections import namedtuple
 from types import SimpleNamespace
 
+import units
 from editor import reverse_complement
 from enzymes import COMMON, find_cuts, notation, site_spans
 
@@ -96,7 +97,7 @@ def runs(cells):
 
 def site_cells(feature, length):
     """The bases of a feature in top-strand order, left to right (a site across the origin of a circle: the end, then the start)."""
-    spans = list(feature.spans)
+    spans = units.pieces(feature, length, True)   # (a site across the origin is one range in memory)
     if [s for s, _ in spans] != sorted(s for s, _ in spans) and len(spans) == 2:
         spans.sort(key=lambda span: -span[0])
     return [c for s, e in spans for c in range(s, e)]

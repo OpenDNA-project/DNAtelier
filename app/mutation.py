@@ -67,9 +67,10 @@ def find_feature(doc, name):
     return found[0]
 
 
-def coding_positions(f):
-    """Plasmid index (0-based) of every base of a feature, in the direction of the feature."""
-    idx = [i for s, e in f.spans for i in range(s, e)]
+def coding_positions(f, n=0):
+    """Plasmid index (0-based) of every base of a feature, in the direction of the feature. `n`: the length of a circular plasmid
+    (a feature through the origin runs on past it: those positions are read modulo `n`)."""
+    idx = [i % n if n else i for s, e in f.spans for i in range(s, e)]
     return idx[::-1] if f.strand < 0 else idx
 
 
@@ -158,7 +159,7 @@ def resolve(doc, spec, usage=None):
 def _map(f, pos, spec, n=None):
     """Plasmid index of c.`pos` (1 = first base of the feature, -1 = the one before it); `n`: the length of a circular plasmid, where an
     upstream position past the origin carries on at the other end (c.-N on a feature that starts near it)."""
-    idx = coding_positions(f)
+    idx = coding_positions(f, n or 0)
     if pos == 0:
         raise UserError(f"{spec!r}: there is no position 0 (c.1 is the first base, c.-1 the one before it).")
     if pos > 0:
@@ -218,7 +219,7 @@ def _codons(doc, f, spec):
         raise UserError(f"{spec!r}: {f.label!r} has an annotation openDNA cannot follow ({plan.why or '/transl_except'}): use c. or o. positions.")
     if plan.frame:
         raise UserError(f"{spec!r}: {f.label!r} has /codon_start={plan.frame + 1}: use c. or o. positions.")
-    idx = coding_positions(f)
+    idx = coding_positions(f, doc.length if doc.circular else 0)
     code = genetic_code.codon_map(plan.table)
     seq = doc.sequence(0, doc.length).upper()
     cod = [("".join(seq[i] for i in idx[k:k + 3])) for k in range(0, len(idx) - 2, 3)]

@@ -10,7 +10,7 @@ use std::io::{self, BufWriter, Write};
 use std::path::Path;
 use std::sync::OnceLock;
 
-use gb_io::seq::{Feature, Location, Seq};
+use gb_io::seq::{After, Before, Feature, Location, Seq};
 
 use crate::locations;
 use crate::dna_file::{self, Primer};
@@ -352,6 +352,10 @@ impl Document {
             f.kind = PRIMER_KIND.into();
         }
         record.len = Some(record.seq.len()); // gb-io's revcomp() needs the length set
+        if record.topology == gb_io::seq::Topology::Circular {
+            let n = record.seq.len() as i64;
+            record.features.iter_mut().for_each(|f| f.location = locations::wrap_in(&f.location, n));
+        }
         Document {
             record,
             primers,
@@ -484,11 +488,18 @@ impl Document {
         if let Some(primers) = primers {
             copy.features.retain(|f| f.kind != PRIMER_KIND);
             for mut f in primers {
-                check_feature(&mut f, self.len() as i64)?;
+                check_feature(&mut f, self.len() as i64, self.circle())?;
                 copy.features.push(f);
             }
         }
+        // A feature across the origin is one range in memory; the file has the usual join(...) of its two pieces.
+        copy.features.iter_mut().for_each(|f| f.location = locations::unwrap_out(&f.location, self.circle()));
         Ok(copy)
+    }
+
+    /// The length locations wrap at: the sequence length on a circle, 0 on a line (see `locations`).
+    pub fn circle(&self) -> i64 {
+        if self.record.topology == gb_io::seq::Topology::Circular { self.len() as i64 } else { 0 }
     }
 
     /// Open one sequence of a FASTA file (through its .fai index); its topology is `IndexedFasta::circular`'s.
@@ -671,6 +682,9 @@ impl Document {
         let topology = if circular { gb_io::seq::Topology::Circular } else { gb_io::seq::Topology::Linear };
         if self.record.topology != topology {
             self.record.topology = topology;
+            let n = self.circle();
+            let features = std::mem::take(&mut self.record.features);
+            self.record.features = if circular { rewrap(features, n) } else { unwrap_all(features, self.len() as i64) };
             self.set_modified(true);
         }
     }
@@ -696,11 +710,12 @@ impl Document {
     pub fn paste(&mut self, start: usize, end: usize, bases: &[u8], features: Vec<Feature>) -> io::Result<()> {
         self.check_edit(start, end, bases)?;
         let mut after = self.record.features.clone();
-        move_features(&mut after, start as i64, end as i64, bases.len() as i64, self.len() as i64, self.record.topology == gb_io::seq::Topology::Circular);
+        move_features(&mut after, start as i64, end as i64, bases.len() as i64, self.len() as i64, self.circle());
+        let n_after = if self.circle() > 0 { (self.len() - (end - start) + bases.len()) as i64 } else { 0 };
         for mut f in features {
-            check_feature(&mut f, bases.len() as i64)?;
-            // Inserting `start` bases at position 0 = shifting the location right by `start`.
-            f.location = locations::after_insert(&f.location, 0, start as i64);
+            check_feature(&mut f, bases.len() as i64, 0)?;
+            // The pasted features are located from the start of the pasted bases: move them to where those bases land.
+            f.location = locations::wrap_in(&locations::shift(&f.location, start as i64), n_after);
             after.push(f);
         }
         self.push(Edit {
@@ -715,42 +730,33 @@ impl Document {
 
     /// The features overlapping `[start, end)`, clipped to it, with locations relative
     /// to `start` (what Copy puts on the clipboard). The whole-record `source` is skipped.
+    ///
+    /// On a circular record `end` may pass the origin (`end` > length, up to one turn): a feature crossing the origin stays ONE
+    /// feature, its parts in reading order (see `locations::clip_window`). The copy is a line, so a feature that passes either
+    /// end of it is written as the usual join of its pieces.
     pub fn features_between(&self, start: usize, end: usize) -> Vec<Feature> {
-        let (s, e, len) = (start as i64, end as i64, self.len() as i64);
-        self.record
-            .features
-            .iter()
-            .filter(|f| f.kind != "source")
-            .filter_map(|f| {
-                // Clip = delete everything after the range, then everything before it.
-                // A feature entirely outside vanishes (`?` returns None).
-                let mut loc = f.location.clone();
-                if e < len {
-                    loc = locations::after_delete(&loc, e, len)?;
-                }
-                if s > 0 {
-                    loc = locations::after_delete(&loc, 0, s)?;
-                }
-                Some(Feature { location: loc, ..f.clone() })
-            })
-            .collect()
+        let width = (end - start) as i64;
+        let mut features = self.clip_features(start, end);
+        features.iter_mut().for_each(|f| f.location = locations::unwrap_out(&f.location, width));
+        features
     }
 
-    /// `features_between` for a range that may pass the origin (`end` > length, circular
-    /// records): the part before the origin, then the part after it. A feature crossing
-    /// the origin stays ONE feature, its parts still in reading order (see
-    /// `locations::clip_window`).
+    /// `features_between` under its other name (the window passes the origin).
     pub fn features_across(&self, start: usize, end: usize) -> Vec<Feature> {
-        let n = self.len();
-        if end <= n {
-            return self.features_between(start, end);
-        }
+        self.features_between(start, end)
+    }
+
+    /// The features of the window `[start, end)` (end may pass the origin of a circle), as a circle of its own width: located from
+    /// `start`, a feature that goes past the window's end is one range that passes `width` (what Rotate keeps).
+    fn clip_features(&self, start: usize, end: usize) -> Vec<Feature> {
+        let n = self.circle();
         self.record
             .features
             .iter()
             .filter(|f| f.kind != "source")
             .filter_map(|f| {
-                let loc = locations::clip_window(&f.location, start as i64, (end - start) as i64, n as i64)?;
+                // A feature entirely outside vanishes (`?` returns None).
+                let loc = locations::clip_window(&f.location, start as i64, (end - start) as i64, n)?;
                 Some(Feature { location: loc, ..f.clone() })
             })
             .collect()
@@ -894,7 +900,7 @@ impl Document {
         for (a, b) in pieces {
             let offset = seq.len() as i64; // where this piece starts in the product
             for mut f in self.features_between(a, b) {
-                f.location = locations::after_insert(&f.location, 0, offset);
+                f.location = locations::shift(&f.location, offset);
                 features.push(f);
             }
             seq.extend_from_slice(&self.record.seq[a..b]);
@@ -920,7 +926,7 @@ impl Document {
         let first = self.record.features.len();
         let mut after = self.record.features.clone();
         for mut f in features {
-            check_feature(&mut f, self.len() as i64)?;
+            check_feature(&mut f, self.len() as i64, self.circle())?;
             after.push(f);
         }
         self.push_features(after);
@@ -948,7 +954,7 @@ impl Document {
     /// Returns the feature's index. Validated here: this is called with user input.
     pub fn set_feature(&mut self, index: Option<usize>, mut feature: Feature) -> io::Result<usize> {
         let bad = |msg: String| io::Error::new(io::ErrorKind::InvalidInput, msg);
-        check_feature(&mut feature, self.len() as i64)?;
+        check_feature(&mut feature, self.len() as i64, self.circle())?;
         let mut after = self.record.features.clone();
         let index = match index {
             Some(i) if i < after.len() => {
@@ -989,7 +995,7 @@ impl Document {
         for (index, feature) in changes {
             let feature = match feature {
                 Some(mut f) => {
-                    check_feature(&mut f, self.len() as i64)?;
+                    check_feature(&mut f, self.len() as i64, self.circle())?;
                     Some(f)
                 }
                 None => None,
@@ -1024,7 +1030,7 @@ impl Document {
             }
             // Position of the /translation qualifier (the first one, if somehow there are several).
             let Some(q) = f.qualifiers.iter().position(|(k, _)| k == "translation") else { continue };
-            match crate::code::cds_protein(&self.record.seq, f, default_table) {
+            match crate::code::cds_protein_on(&self.record.seq, f, self.circle() > 0, default_table) {
                 Err((kind, why)) => report.push((i, Refresh::Skipped(kind, why))),
                 Ok(protein) => {
                     // GenBank wraps long values over lines; compare without any white space.
@@ -1047,10 +1053,12 @@ impl Document {
 
     /// Flip the whole record to the other strand: sequence and every feature location.
     pub fn reverse_complement(&mut self) {
-        // gb-io does the work. It merges touching join parts (join(1..5,6) -> 1..6, same
-        // bases) and would drop a feature whose location it cannot flip (none seen in
-        // practice; undo brings it back).
-        let flipped = self.record.revcomp();
+        // gb-io does the work, on the usual join(...) form of a feature across the origin (it knows nothing of the one-range form).
+        // It merges touching join parts (join(1..5,6) -> 1..6, same bases) and would drop a feature whose location it cannot flip
+        // (none seen in practice; undo brings it back).
+        let n = self.circle();
+        let mut flipped = Seq { features: unwrap_all(self.record.features.clone(), n), ..self.record.clone() }.revcomp();
+        flipped.features = rewrap(std::mem::take(&mut flipped.features), n);
         self.push(Edit {
             removed: self.record.seq.clone(),
             inserted: flipped.seq,
@@ -1080,7 +1088,9 @@ impl Document {
         let mut edit = if k == 0 {
             self.topology_edit(false)
         } else {
-            self.rotation(k)?
+            let mut edit = self.rotation(k)?;
+            edit.features_after = edit.features_after.map(|fs| unwrap_all(fs, self.len() as i64)); // a line has no origin to pass
+            edit
         };
         edit.topology = Some((gb_io::seq::Topology::Circular, gb_io::seq::Topology::Linear));
         edit.note = "made linear";
@@ -1099,10 +1109,13 @@ impl Document {
     fn topology_edit(&self, circular: bool) -> Edit {
         use gb_io::seq::Topology::{Circular, Linear};
         let (before, after) = if circular { (Linear, Circular) } else { (Circular, Linear) };
+        let features = self.record.features.clone();
         Edit {
             note: if circular { "made circular" } else { "made linear" },
             topology: Some((before, after)),
-            ..Edit::bare(self.record.features.clone())
+            // a feature that went round the origin is written as its two pieces on a line, and read as one again on a circle
+            features_after: Some(if circular { rewrap(features.clone(), self.len() as i64) } else { unwrap_all(features.clone(), self.len() as i64) }),
+            ..Edit::bare(features)
         }
     }
 
@@ -1119,7 +1132,7 @@ impl Document {
             .filter(|f| f.kind == "source")
             .map(|f| Feature { location: Location::simple_range(0, n as i64), ..f.clone() })
             .collect();
-        features.extend(self.features_across(k, k + n));
+        features.extend(self.clip_features(k, k + n));
         let mut seq = self.record.seq[k..].to_vec();
         seq.extend_from_slice(&self.record.seq[..k]);
         Ok(Edit {
@@ -1216,8 +1229,8 @@ impl Document {
         }
 
         let len_before = (self.record.seq.len() + (end - start) - edit.inserted.len()) as i64;
-        let circular = self.record.topology == gb_io::seq::Topology::Circular;
-        move_features(&mut self.record.features, start as i64, end as i64, edit.inserted.len() as i64, len_before, circular);
+        let circle = if self.record.topology == gb_io::seq::Topology::Circular { len_before } else { 0 };
+        move_features(&mut self.record.features, start as i64, end as i64, edit.inserted.len() as i64, len_before, circle);
     }
 
     /// Indices of features overlapping `[start, end)`. On a circular sequence the window may pass the end: the part past
@@ -1226,15 +1239,14 @@ impl Document {
     /// shortcut: linear scan, ~microseconds for 10k features; switch to an interval tree
     /// when loading tracks with millions of entries (GFF/BAM, Phase 4).
     pub fn features_in(&self, start: i64, end: i64) -> Vec<usize> {
-        let n = self.len() as i64;
-        let wraps = self.record.topology == gb_io::seq::Topology::Circular && end > n;
+        let n = self.circle();
+        // On a circle a range and the window are read modulo the length: the range, or the window, moved a turn up or down.
+        let turns = if n > 0 { vec![0, n, -n] } else { vec![0] };
         self.record
             .features
             .iter()
             .enumerate() // yields (index, feature) pairs, like Python's enumerate()
-            .filter(|(_, f)| {
-                locations::spans(&f.location).0.iter().any(|&(a, b)| (a < end && b > start) || (wraps && a < end - n && b > start - n))
-            })
+            .filter(|(_, f)| locations::spans(&f.location).0.iter().any(|&(a, b)| turns.iter().any(|k| a + k < end && b + k > start)))
             .map(|(i, _)| i)
             .collect()
     }
@@ -1251,21 +1263,22 @@ fn external_name(loc: &Location) -> Option<String> {
 }
 
 /// Move feature locations for "bases [s, e) replaced by n new bases" in a sequence that had `len` bases.
-/// Two things are decided here because they need the length: bases typed at the origin of a circle (`s == e == 0`) go
-/// INTO a feature that runs through it (no hole), and the `source` feature takes bases typed at either end of the
-/// sequence (an insert at base 1 goes to the first `source` that starts at 1, an append to the first one that ends at the
+/// `circle` is `len` on a circular sequence and 0 on a line (see `locations`: bases typed at the origin go INTO a feature that
+/// runs through it). One thing is decided here because it needs the length: the `source` feature takes bases typed at either end
+/// of the sequence (an insert at base 1 goes to the first `source` that starts at 1, an append to the first one that ends at the
 /// last base), so a whole-sequence `source` keeps covering it.
-fn move_features(features: &mut Vec<Feature>, s: i64, e: i64, n: i64, len: i64, circular: bool) {
+fn move_features(features: &mut Vec<Feature>, s: i64, e: i64, n: i64, len: i64, circle: i64) {
     let (mut grew_start, mut grew_end) = (false, false);
     // `retain_mut` walks the features, edits each in place, and drops the ones whose
     // closure returns false (fully deleted features).
     features.retain_mut(|f| {
         if e > s {
-            match locations::after_delete(&f.location, s, e) {
+            match locations::after_delete(&f.location, s, e, circle) {
                 Some(l) => f.location = l,
                 None => return false,
             }
         }
+        let circle = if circle > 0 { circle - (e - s) } else { 0 }; // the length the insertion below meets
         if n > 0 {
             let pure = e == s;
             if pure && &*f.kind == "source" && matches!(f.location, Location::Range(..)) {
@@ -1273,15 +1286,11 @@ fn move_features(features: &mut Vec<Feature>, s: i64, e: i64, n: i64, len: i64, 
                 let grows = if s == 0 && a == 0 && !grew_start { grew_start = true; true }
                     else if s == len && b == len && !grew_end { grew_end = true; true } else { false };
                 if grows {
-                    f.location = locations::after_insert_at_origin(&f.location, n, s);
+                    f.location = Location::Range((a, Before(false)), (b + n, After(false)));
                     return true;
                 }
             }
-            f.location = if pure && circular && (s == 0 || s == len) && locations::through_origin(&locations::spans(&f.location).0, len) {
-                locations::after_insert_at_origin(&f.location, n, s)
-            } else {
-                locations::after_insert(&f.location, s, n)
-            };
+            f.location = locations::after_insert(&f.location, s, n, circle, pure);
         }
         true
     });
@@ -1289,17 +1298,35 @@ fn move_features(features: &mut Vec<Feature>, s: i64, e: i64, n: i64, len: i64, 
 
 /// Validate a feature coming from the user (type is one word, location inside a
 /// sequence of `len` bases) and canonicalize its qualifier text.
-fn check_feature(feature: &mut Feature, len: i64) -> io::Result<()> {
+/// `circle` is `len` for a circular sequence (the location, as GenBank text gives it, is read into the one-range form across the
+/// origin: a range may then end up to a turn past `len`) and 0 for a line.
+fn check_feature(feature: &mut Feature, len: i64, circle: i64) -> io::Result<()> {
     let bad = |msg: String| io::Error::new(io::ErrorKind::InvalidInput, msg);
     if feature.kind.is_empty() || feature.kind.contains(char::is_whitespace) {
         return Err(bad(format!("feature type '{}' must be one word", feature.kind)));
     }
+    let text = feature.location.to_gb_format();
+    feature.location = locations::wrap_in(&feature.location, circle);
     let (spans, _) = locations::spans(&feature.location);
-    if spans.is_empty() || spans.iter().any(|&(s, e)| s < 0 || e < s || e > len) {
-        return Err(bad(format!("location {} is outside the {len} bp sequence", feature.location)));
+    // On a circle a feature may go past the end (across the origin) but not round more than one turn.
+    let too_long = |spans: &[(i64, i64)]| circle > 0 && (spans[0].0 >= len || spans.iter().map(|s| s.1).max().unwrap_or(0) - spans[0].0 > len);
+    if spans.is_empty() || spans.iter().any(|&(s, e)| s < 0 || e < s || (circle == 0 && e > len)) || too_long(&spans) {
+        return Err(bad(format!("location {text} is outside the {len} bp sequence")));
     }
     canonical_qualifiers(feature);
     Ok(())
+}
+
+/// The features as a line holds them: every one across the origin of a circle of `n` bases split into its pieces (`n` = 0: as they are).
+fn unwrap_all(mut features: Vec<Feature>, n: i64) -> Vec<Feature> {
+    features.iter_mut().for_each(|f| f.location = locations::unwrap_out(&f.location, n));
+    features
+}
+
+/// The features of a circle of `n` bases (`n` = 0: a line) as `locations::wrap_in` reads them.
+fn rewrap(mut features: Vec<Feature>, n: i64) -> Vec<Feature> {
+    features.iter_mut().for_each(|f| f.location = locations::wrap_in(&f.location, n));
+    features
 }
 
 /// GenBank wraps long values over several lines, and gb-io keeps those line breaks inside
@@ -2216,11 +2243,11 @@ ORIGIN
         // --- bases typed at the origin go INTO a feature through it (no hole) ---
         let mut doc = doc_with(&seq, true, vec![feat("gene", "complement(join(94..100,1..10))", "g"), feat("gene", "5..20", "plain")]);
         doc.replace(0, 0, b"TTT").unwrap();
-        assert_eq!(spans_of(&doc, "g"), vec![(96, 103), (0, 13)], "the part at base 1 grew, nothing in between");
+        assert_eq!(spans_of(&doc, "g"), vec![(96, 116)], "the part at base 1 grew, nothing in between (one range through the origin)");
         assert_eq!(strand_of(&doc, "g"), -1);
         assert_eq!(spans_of(&doc, "plain"), vec![(7, 23)], "a feature not through the origin just moves");
         assert!(doc.undo());
-        assert_eq!(spans_of(&doc, "g"), vec![(93, 100), (0, 10)]);
+        assert_eq!(spans_of(&doc, "g"), vec![(93, 110)]);
         // --- the source feature takes bases typed at either end; with two, each end goes to its own ---
         let mut doc = doc_with(&seq, false, vec![feat("source", "1..100", "s")]);
         doc.replace(0, 0, b"TT").unwrap();
@@ -2240,7 +2267,7 @@ ORIGIN
         want[96..].copy_from_slice(b"NNNN");
         want[..2].copy_from_slice(b"NN");
         assert_eq!(doc.record.seq, want);
-        assert_eq!(spans_of(&doc, "o"), vec![(94, 100), (0, 5)]);
+        assert_eq!(spans_of(&doc, "o"), vec![(94, 105)]); // one range through the origin
         assert_eq!(doc.edited_ranges(), vec![(0, 2), (96, 100)]);
         assert!(doc.undo());
         assert_eq!(doc.record, before);
@@ -2430,7 +2457,7 @@ ORIGIN
     /// document has no undo history and is not "modified".
     fn doc_with(seq: &[u8], circular: bool, features: Vec<Feature>) -> Document {
         let mut doc = Document::new_sequence("t", seq, circular).unwrap();
-        doc.record.features = features;
+        doc.record.features = rewrap(features, doc.circle()); // what the reader does with the text of a file
         doc.set_modified(false);
         doc
     }
@@ -2471,10 +2498,8 @@ ORIGIN
 
     /// The top-strand bases a feature covers, part after part in location order.
     fn covered(doc: &Document, label: &str) -> Vec<u8> {
-        spans_of(doc, label)
-            .iter()
-            .flat_map(|&(a, b)| doc.record.seq[a as usize..b as usize].iter().copied())
-            .collect()
+        let n = doc.record.seq.len() as i64;
+        spans_of(doc, label).iter().flat_map(|&(a, b)| (a..b).map(move |p| doc.record.seq[(p % n) as usize])).collect() // a position is read modulo the length
     }
 
     /// The feature's own sequence (reverse-complemented when it is on the bottom strand).

@@ -859,7 +859,7 @@ def test_table_sort_key_puts_numbers_in_order_before_words():
 
 def test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole():
     """units.spans / extent / contains / read_dna hold a feature across the origin as ONE stretch (end past the length, positions read
-    modulo it, bases read across); bases typed at either end of the sequence go inside it with no hole and into the `source` feature;
+    modulo it, bases read across; `pieces` cuts it at the origin for what slices or draws); bases typed at either end of the sequence go inside it with no hole and into the `source` feature;
     an overwrite across the origin is one undo step."""
     import units
     seq = "ACGT" * 25
@@ -869,7 +869,8 @@ def test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_
     g, j = doc.features()[:2]
     assert units.spans(g, 100, True) == [(94, 110)] and units.extent(g, 100, True) == (94, 110) and g.strand == -1
     assert units.spans(j, 100, True) == [(10, 20), (30, 40)] and units.extent(j, 100, True) == (10, 40)
-    assert units.spans(g, 100, False) == [(94, 100), (0, 10)] and units.extent(g, 100, False) == (0, 100), "a line has no origin to cross"
+    assert units.pieces(g, 100, True) == [(94, 100), (0, 10)] and units.pieces(j, 100, True) == [(10, 20), (30, 40)], "cut at the origin"
+    assert g.location == "complement(join(95..100,1..10))", "the text is the usual GenBank join; only the memory holds one range"
     assert [units.contains(g, p, 100, True) for p in (93, 94, 99, 0, 9, 10, 104, 110)] == [False, True, True, True, True, False, True, False]
     assert units.read_dna(doc, g) == seq[94:] + seq[:10] and units.read_dna(doc, j) == seq[10:20] + seq[30:40]
     # bases typed at the origin and after the last base go into the feature through it and into the whole-sequence source

@@ -285,11 +285,11 @@ class MapView(QWidget):
             lo, hi = 0, min(len(big), budget)   # the most of the largest features that fit `most` lanes (binary search)
             while lo < hi:
                 k = (lo + hi + 1) // 2
-                if pack_lanes(big[:k])[1] <= most:
+                if pack_lanes(big[:k], ed.length if circular else 0)[1] <= most:
                     lo = k
                 else:
                     hi = k - 1
-            lanes, count = pack_lanes(big[:lo])
+            lanes, count = pack_lanes(big[:lo], ed.length if circular else 0)
             layout = ([f for f in features if f.index in lanes], lanes, count, len(features) - lo)
         self.layout_cache = (key, ed.shown, layout)
         return layout

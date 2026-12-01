@@ -80,10 +80,7 @@ def gff3_text(editor):
 def gff_pieces(f, n, circular):
     """The lines a feature takes in a GFF3 file, [(start, end)] in sequence order: its parts, a part through the origin of a circle cut at the end
     (GFF3 has no coordinate past the length)."""
-    out = []
-    for a, b in units.spans(f, n, circular):
-        out += [(a - n, b - n)] if a >= n else [(a, n), (0, b - n)] if b > n else [(a, b)]
-    return out
+    return units.pieces(f, n, circular)
 
 
 def cds_phases(pieces, strand, qualifiers):
@@ -104,7 +101,7 @@ def bed_text(editor):
     out = []
     for f in editor.features:
         strand = "+" if f.strand > 0 else "-" if f.strand < 0 else "."
-        for s, e in f.spans:
+        for s, e in gff_pieces(f, editor.length, editor.circular):
             out.append("\t".join([sid, str(s), str(e), f.label.replace("\t", " ").replace(" ", "_"), "0", strand]))
     return "\n".join(out) + ("\n" if out else "")
 
@@ -118,7 +115,8 @@ def tbl_text(editor):
     lines = [f">Feature {seq_id(editor)}"]
     for f in editor.features:
         minus = f.strand < 0
-        parts = [(e, s + 1) for s, e in reversed(f.spans)] if minus else [(s + 1, e) for s, e in f.spans]
+        pieces = gff_pieces(f, editor.length, editor.circular)
+        parts = [(e, s + 1) for s, e in reversed(pieces)] if minus else [(s + 1, e) for s, e in pieces]
         low_partial, high_partial = "<" in f.location, ">" in f.location
         # GenBank marks the low / high coordinate; the table marks the 5' (<) and 3' (>) ends.
         five, three = (high_partial, low_partial) if minus else (low_partial, high_partial)

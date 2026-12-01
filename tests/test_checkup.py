@@ -206,7 +206,7 @@ def test_how_far_a_unit_runs_and_how_it_ends():
     assert C.unit_extent(u, ed.length)[1] > ed.length, "the unit passes the origin"
     ed.add_features([C.unit_feature(u, ed.length)])
     mrna = [f for f in ed.features if f.kind == "mRNA"]
-    assert len(mrna) == 1 and len(mrna[0].spans) == 2
+    assert len(mrna) == 1 and len(mrna[0].spans) == 1 and mrna[0].spans[0][1] > ed.length, "one range through the origin"
 
     # --- exact +1 only: an annotated TSS or a T7 promoter; a promoter's 3' end or a predicted -10 box is an estimate ---
     t7 = "TAATACGACTCACTATAGGG"
@@ -338,7 +338,7 @@ def test_unit_features_keep_their_geometry_and_survive_a_file_round_trip(tmp_pat
     thick = [(a, b) for a, b, heavy in g.pieces if heavy]
     thin = [(a, b) for a, b, heavy in g.pieces if not heavy]
     assert thin == [(p_end, p_end + len(PROMOTER))] and sum(b - a for a, b in thick) == ed.length - len(PROMOTER)
-    assert len(rev.spans) == 2, "a full turn starting inside the sequence crosses the origin"
+    assert rev.spans == [(472, 472 + ed.length)], "a full turn starting inside the sequence is one range that crosses the origin"
     plain = next(f for f in ed.features if f.label == "gfp")
     assert units.geometry(plain, ed.length, True) is None and units.tu_of(plain) is None, "a plain feature is not a unit"
 

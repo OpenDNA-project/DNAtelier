@@ -187,7 +187,7 @@ def split_at_origin(start, end, length):
 def primer_extent(f, tail, length=None):
     """Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence,
     whose tail goes on past the origin to the other end (a linear one is cut at its start)."""
-    spans = list(f.spans)
+    spans = units.pieces(f, length, True) if length else list(f.spans)   # (a feature across the origin is one range in memory)
     if f.strand > 0:  # 5' end on the left of the first part
         s, e = spans[0]
         spans[0] = (max(0, s - tail), e)
@@ -202,9 +202,10 @@ def primer_extent(f, tail, length=None):
     return spans
 
 
-def pack_lanes(features):
+def pack_lanes(features, n=0):
     """Greedy packing: each feature gets the first lane where none of its spans overlap
-    another feature. Returns ({feature index: lane}, number of lanes)."""
+    another feature. `n`: the length of a circular sequence (a feature across its origin takes room at both ends), else 0.
+    Returns ({feature index: lane}, number of lanes)."""
     lanes = []  # per lane: sorted, non-overlapping (start, end) intervals
     result = {}
 
@@ -213,7 +214,7 @@ def pack_lanes(features):
         return (j == 0 or occupied[j - 1][1] <= s) and (j == len(occupied) or occupied[j][0] >= e)
 
     for f in sorted(features, key=lambda f: sorted(f.spans)[0][0]):
-        spans = [(s, max(e, s + 1)) for s, e in f.spans]
+        spans = [(s, max(e, s + 1)) for s, e in units.pieces(f, n, bool(n))]
         lane = next((i for i, occ in enumerate(lanes) if all(free(occ, s, e) for s, e in spans)), None)
         if lane is None:
             lanes.append([])
@@ -471,7 +472,7 @@ class Editor(QObject):
         # Typing/deleting bases never makes two features overlap that did not before, so
         # the packing stays valid while the features are the same ones (same count).
         if not (keep_lanes and len(self.lanes) == len(self.shown)):
-            self.lanes, self.lane_count = pack_lanes(self.shown)
+            self.lanes, self.lane_count = pack_lanes(self.shown, self.length if self.circular else 0)
             self.colors = {f.index: feature_color(f) for f in self.features + self.overlay_features}
 
     # ---- primers (from the database, matched on the current sequence) -----------------
@@ -495,7 +496,7 @@ class Editor(QObject):
         """A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's)."""
         seq = primer_sequence(f)
         if seq is None:
-            bases = "".join(self.doc.sequence(a, b) for a, b in f.spans)
+            bases = units.read_dna(self.doc, f)
             seq = reverse_complement(bases) if f.strand < 0 else bases
         return seq
 
@@ -721,7 +722,7 @@ class Editor(QObject):
         for strand in (1, -1):
             group = [SimpleNamespace(index=s.key, spans=s.extent) for s in self.primer_sites
                      if s.strand == strand and self.site_drawn(s, best_only)]
-            self.primer_lanes.update(pack_lanes(group)[0])
+            self.primer_lanes.update(pack_lanes(group, self.length if self.circular else 0)[0])
 
     def set_primer_hidden(self, name, hidden):
         """Hide in This File / Show in This File: the primer stays in the database; only this file stops drawing it."""

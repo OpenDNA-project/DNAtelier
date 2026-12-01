@@ -1,10 +1,17 @@
-//! How feature locations move when bases are inserted or deleted.
+//! How feature locations are held, and how they move when bases are inserted or deleted.
 //!
 //! Locations use gb-io's `Location` type (the GenBank location grammar as a tree:
 //! `complement(join(1..10,20..30))` = Complement(Join([Range, Range]))).
 //! Coordinates are 0-based, end-exclusive: GenBank `1..10` is `Range(0, 10)`.
 //!
-//! Rules (same behaviour as .dna files):
+//! ONE way to hold a feature across the origin of a circular sequence of `n` bases: UNWRAPPED. In memory it is one range whose end
+//! passes `n` (`join(4800..4862,1..20)` on 4862 bases is `Range(4799, 4882)`, `complement(join(4800..4862,1..20))` is its complement);
+//! a position is always read modulo `n`. A feature of several parts (exons) keeps them in increasing unwrapped order and only the tail
+//! may pass `n` (`join(4800..4850,1..20)` is `Join[(4799,4850),(4862,4882)]`). `wrap_in` turns the GenBank text (what a file or Python
+//! gives) into this form, `unwrap_out` splits it back into the usual `join(...)` for a file; both leave alone what they do not understand
+//! (a location kept as text, a remote part, a bond), so it round-trips unchanged. A linear sequence (`n` = 0) never has either.
+//!
+//! The edit rules (a point at the origin is `pos` and also `pos + n`, `pos + 2n`...: the circle is the line repeated):
 //! - insert strictly inside a range      -> the range grows
 //! - insert at or before a range's start -> the range moves right
 //! - insert at or after a range's end    -> the range is unchanged
@@ -13,11 +20,11 @@
 
 use gb_io::seq::{After, Before, Location};
 
-/// New location after inserting `n` bases at position `pos`.
+/// One point of an insertion: new location after inserting `n` bases at `pos` on the (unwrapped) line.
 ///
 /// `match` is Rust's switch statement on steroids: each arm unpacks one variant of the
 /// `Location` enum and binds its inner values to names (`s`, `e`, `before`, ...).
-pub fn after_insert(loc: &Location, pos: i64, n: i64) -> Location {
+fn insert_at(loc: &Location, pos: i64, n: i64) -> Location {
     // Small helper closure: a point at or after `pos` moves right by `n`.
     let point = |x: i64| if x >= pos { x + n } else { x };
     match loc {
@@ -34,22 +41,66 @@ pub fn after_insert(loc: &Location, pos: i64, n: i64) -> Location {
             Location::Range((s2, before.clone()), (e2, after.clone()))
         }
         Location::Between(a, b) => Location::Between(point(*a), point(*b)),
-        Location::Complement(inner) => Location::Complement(Box::new(after_insert(inner, pos, n))),
+        Location::Complement(inner) => Location::Complement(Box::new(insert_at(inner, pos, n))),
         // `.iter().map(...).collect()` builds a new Vec from the transformed children.
-        Location::Join(v) => Location::Join(v.iter().map(|l| after_insert(l, pos, n)).collect()),
-        Location::Order(v) => Location::Order(v.iter().map(|l| after_insert(l, pos, n)).collect()),
-        Location::Bond(v) => Location::Bond(v.iter().map(|l| after_insert(l, pos, n)).collect()),
-        Location::OneOf(v) => Location::OneOf(v.iter().map(|l| after_insert(l, pos, n)).collect()),
+        Location::Join(v) => Location::Join(v.iter().map(|l| insert_at(l, pos, n)).collect()),
+        Location::Order(v) => Location::Order(v.iter().map(|l| insert_at(l, pos, n)).collect()),
+        Location::Bond(v) => Location::Bond(v.iter().map(|l| insert_at(l, pos, n)).collect()),
+        Location::OneOf(v) => Location::OneOf(v.iter().map(|l| insert_at(l, pos, n)).collect()),
         // Text with ambiguous ends: every number moves like a point. Another record's part and gaps have no position here.
         Location::External(text, None) if !fuzzy_numbers(text).is_empty() => Location::External(map_fuzzy(text, point), None),
         Location::External(..) | Location::Gap(_) => loc.clone(),
     }
 }
 
-/// New location after deleting bases `[start, end)`, or `None` if nothing is left.
+/// New location after inserting `ins` bases at `pos` of a sequence of `n` bases (`n` = 0: a linear sequence).
+///
+/// On a circle the insertion also happens at `pos + n`, `pos + n + ins`... (the line repeated, each lap one turn longer than
+/// the one before), as far as the feature reaches. That is all it takes for the two cases that used to be special: bases typed at
+/// the origin of a feature that runs through it go INTO the feature (the part after the origin grows, no hole), and bases
+/// typed at the end of the sequence grow the part before it. That holds for bases typed (`typed`); bases that replace others
+/// are not typed in: at the origin they stay out of a feature through it, which is then in two parts with the new bases between.
+pub fn after_insert(loc: &Location, pos: i64, ins: i64, n: i64, typed: bool) -> Location {
+    let loc = if n > 0 && !typed && (pos == 0 || pos == n) { &split_at_origin(loc, n) } else { loc };
+    let mut out = insert_at(loc, pos, ins);
+    if n > 0 {
+        let mut k = 1;
+        while max_end(&out) > pos + k * (n + ins) {
+            out = insert_at(&out, pos + k * (n + ins), ins);
+            k += 1;
+        }
+        out = normalize(out, n + ins);
+    }
+    out
+}
+
+/// `loc` with every range that goes through the origin (starts before `n`, ends after it) cut into its two parts there.
+fn split_at_origin(loc: &Location, n: i64) -> Location {
+    let cut = |l: &Location| -> Vec<Location> {
+        match l {
+            Location::Range((s, b), (e, a)) if *s < n && *e > n => {
+                vec![Location::Range((*s, b.clone()), (n, After(false))), Location::Range((n, Before(false)), (*e, a.clone()))]
+            }
+            Location::Range(..) => vec![l.clone()],
+            other => vec![split_at_origin(other, n)],
+        }
+    };
+    match loc {
+        Location::Range(..) => {
+            let mut parts = cut(loc);
+            if parts.len() == 1 { parts.pop().unwrap() } else { Location::Join(parts) }
+        }
+        Location::Complement(inner) => Location::Complement(Box::new(split_at_origin(inner, n))),
+        Location::Join(v) => Location::Join(v.iter().flat_map(cut).collect()),
+        Location::Order(v) => Location::Order(v.iter().flat_map(cut).collect()),
+        other => other.clone(),
+    }
+}
+
+/// One point of a deletion: the location after deleting bases `[start, end)` of the (unwrapped) line, or `None` if nothing is left.
 ///
 /// `Option<Location>` is how Rust says "maybe a location": `Some(loc)` or `None`.
-pub fn after_delete(loc: &Location, start: i64, end: i64) -> Option<Location> {
+fn delete_at(loc: &Location, start: i64, end: i64) -> Option<Location> {
     let len = end - start;
     // Where a coordinate lands after the deletion: before it -> same; after it -> shifted
     // left; inside it -> collapses onto `start`.
@@ -64,9 +115,7 @@ pub fn after_delete(loc: &Location, start: i64, end: i64) -> Option<Location> {
     };
     // Shared logic for the list variants: transform each child, drop deleted ones.
     // `filter_map` = map + drop the `None`s in one pass.
-    let children = |v: &Vec<Location>| -> Vec<Location> {
-        v.iter().filter_map(|l| after_delete(l, start, end)).collect()
-    };
+    let children = |v: &Vec<Location>| -> Vec<Location> { v.iter().filter_map(|l| delete_at(l, start, end)).collect() };
     match loc {
         Location::Range((s, before), (e, after)) => {
             let (s2, e2) = (point(*s), point(*e));
@@ -78,7 +127,7 @@ pub fn after_delete(loc: &Location, start: i64, end: i64) -> Option<Location> {
         }
         Location::Between(a, b) => Some(Location::Between(point(*a), point(*b))),
         // `?` on an Option: if the inner location vanished, the complement vanishes too.
-        Location::Complement(inner) => Some(Location::Complement(Box::new(after_delete(inner, start, end)?))),
+        Location::Complement(inner) => Some(Location::Complement(Box::new(delete_at(inner, start, end)?))),
         Location::Join(v) => collapse(children(v), Location::Join),
         Location::Order(v) => collapse(children(v), Location::Order),
         Location::Bond(v) => non_empty(children(v)).map(Location::Bond),
@@ -90,6 +139,22 @@ pub fn after_delete(loc: &Location, start: i64, end: i64) -> Option<Location> {
         }
         Location::External(..) | Location::Gap(_) => Some(loc.clone()),
     }
+}
+
+/// New location after deleting bases `[start, end)` of a sequence of `n` bases (`n` = 0: linear), or `None` if nothing is left.
+/// On a circle the same bases are deleted from every lap the feature reaches (the second lap is `n - (end - start)` further on).
+pub fn after_delete(loc: &Location, start: i64, end: i64, n: i64) -> Option<Location> {
+    let mut out = delete_at(loc, start, end)?;
+    let n2 = n - (end - start);
+    if n > 0 && n2 > 0 {
+        let mut k = 1;
+        while max_end(&out) > start + k * n2 {
+            out = delete_at(&out, start + k * n2, end + k * n2)?;
+            k += 1;
+        }
+        out = normalize(out, n2);
+    }
+    Some(out)
 }
 
 /// A join with no parts left disappears; a join with a single part becomes that part
@@ -109,17 +174,166 @@ fn non_empty(parts: Vec<Location>) -> Option<Vec<Location>> {
     if parts.is_empty() { None } else { Some(parts) }
 }
 
-/// The part of `loc` inside a window of `len` bases that starts at `start` on a circle of
-/// `n` bases (the window may pass the origin: `start + len > n`), as a location relative
-/// to the window start; `None` when nothing of it is inside. This is what Copy across the
-/// origin and Rotate use.
+/// The last base (end, excluded) a location reaches.
+fn max_end(loc: &Location) -> i64 {
+    spans(loc).0.iter().map(|s| s.1).max().unwrap_or(0)
+}
+
+/// `loc` moved `by` bases (every position, the numbers of a location kept as text too).
+pub fn shift(loc: &Location, by: i64) -> Location {
+    let point = |x: i64| x + by;
+    match loc {
+        Location::Range((s, before), (e, after)) => Location::Range((s + by, before.clone()), (e + by, after.clone())),
+        Location::Between(a, b) => Location::Between(a + by, b + by),
+        Location::Complement(inner) => Location::Complement(Box::new(shift(inner, by))),
+        Location::Join(v) => Location::Join(v.iter().map(|l| shift(l, by)).collect()),
+        Location::Order(v) => Location::Order(v.iter().map(|l| shift(l, by)).collect()),
+        Location::Bond(v) => Location::Bond(v.iter().map(|l| shift(l, by)).collect()),
+        Location::OneOf(v) => Location::OneOf(v.iter().map(|l| shift(l, by)).collect()),
+        Location::External(text, None) if !fuzzy_numbers(text).is_empty() => Location::External(map_fuzzy(text, point), None),
+        Location::External(..) | Location::Gap(_) => loc.clone(),
+    }
+}
+
+/// The unwrapped form of a feature on a circle of `n` bases after an edit: its first part starts inside the sequence (a part
+/// that started in the second lap and lost its predecessors comes back by whole turns), and parts that touch at the origin are one.
+fn normalize(loc: Location, n: i64) -> Location {
+    let loc = match spans(&loc).0.first() {
+        Some(&(s, _)) if s >= n => shift(&loc, -(s / n) * n),
+        _ => loc,
+    };
+    merge_at_origin(&loc, n)
+}
+
+/// Parts of a join that meet exactly at the origin (one ends at a multiple of `n`, the next starts there) are one range.
+/// A join with a single part is left alone unless it was a merge that made it single.
+fn merge_at_origin(loc: &Location, n: i64) -> Location {
+    let list = |v: &Vec<Location>, wrap: fn(Vec<Location>) -> Location| {
+        let mut out: Vec<Location> = Vec::with_capacity(v.len());
+        for l in v {
+            let l = merge_at_origin(l, n);
+            let touching = matches!((out.last(), &l), (Some(Location::Range(_, (e, _))), Location::Range((s, _), _)) if e == s && *e > 0 && *e % n == 0);
+            if touching {
+                if let (Some(Location::Range(_, end)), Location::Range(_, end2)) = (out.last_mut(), l) {
+                    *end = end2;
+                }
+            } else {
+                out.push(l);
+            }
+        }
+        if out.len() == 1 && v.len() > 1 { out.pop().unwrap() } else { wrap(out) }
+    };
+    match loc {
+        Location::Join(v) => list(v, Location::Join),
+        Location::Order(v) => list(v, Location::Order),
+        Location::Complement(inner) => Location::Complement(Box::new(merge_at_origin(inner, n))),
+        other => other.clone(),
+    }
+}
+
+/// Reading `loc` in order, a range that starts before the one read before it has gone round the origin: it and all after it move
+/// up by `n`. This is the state of that walk.
+struct Unroll {
+    n: i64,
+    shift: i64,
+    last: i64,
+}
+
+impl Unroll {
+    fn map(&mut self, loc: &Location) -> Location {
+        match loc {
+            Location::Range((s, before), (e, after)) => {
+                if *s < self.last {
+                    self.shift += self.n;
+                }
+                self.last = *s;
+                Location::Range((s + self.shift, before.clone()), (e + self.shift, after.clone()))
+            }
+            Location::Complement(inner) => Location::Complement(Box::new(self.map(inner))),
+            Location::Join(v) => Location::Join(v.iter().map(|l| self.map(l)).collect()),
+            Location::Order(v) => Location::Order(v.iter().map(|l| self.map(l)).collect()),
+            other => other.clone(),
+        }
+    }
+}
+
+/// File -> memory: the unwrapped form of a GenBank location on a circle of `n` bases (see the module text). The usual
+/// `complement(join(4800..4862,1..20))` and the decreasing `join(complement(1..20),complement(4800..4862))` (parts in the order the
+/// bottom strand reads them) both become the complement of one unwrapped range. A location already unwrapped is returned as it is.
+pub fn wrap_in(loc: &Location, n: i64) -> Location {
+    if n <= 0 {
+        return loc.clone();
+    }
+    if let Location::Join(v) | Location::Order(v) = loc {
+        // parts that are all `complement(a..b)`: the top strand reads them in the opposite order
+        let plain: Option<Vec<Location>> = v
+            .iter()
+            .rev()
+            .map(|l| match l {
+                Location::Complement(inner) if matches!(**inner, Location::Range(..)) => Some((**inner).clone()),
+                _ => None,
+            })
+            .collect();
+        if let Some(plain) = plain.filter(|p| p.len() > 1) {
+            let mut walk = Unroll { n, shift: 0, last: i64::MIN };
+            let mapped: Vec<Location> = plain.iter().map(|l| walk.map(l)).collect();
+            return if walk.shift > 0 { normalize(Location::Complement(Box::new(Location::Join(mapped))), n) } else { loc.clone() };
+        }
+    }
+    normalize(Unroll { n, shift: 0, last: i64::MIN }.map(loc), n)
+}
+
+/// A range as the pieces the file writes: one per turn of the circle it covers (`4800..4862` and `1..20`). The `<` stays on the first,
+/// the `>` on the last.
+fn split_range(s: i64, before: &Before, e: i64, after: &After, n: i64) -> Vec<Location> {
+    if s < 0 || e <= s || e <= n {
+        return vec![Location::Range((s, before.clone()), (e, after.clone()))];
+    }
+    let mut out = Vec::new();
+    let mut k = s / n;
+    while k * n < e {
+        let (lo, hi) = (s.max(k * n) - k * n, e.min((k + 1) * n) - k * n);
+        out.push(Location::Range((lo, Before(before.0 && out.is_empty())), (hi, After(after.0 && (k + 1) * n >= e))));
+        k += 1;
+    }
+    out
+}
+
+/// Memory -> file: the standard GenBank form of `loc` on a circle of `n` bases: a range that passes `n` is split at the origin
+/// (`join(4800..4862,1..20)`, `complement(join(4800..4862,1..20))`). The inverse of `wrap_in`; what does not pass `n` is unchanged.
+pub fn unwrap_out(loc: &Location, n: i64) -> Location {
+    if n <= 0 {
+        return loc.clone();
+    }
+    let list = |v: &Vec<Location>| -> Vec<Location> {
+        v.iter()
+            .flat_map(|l| match l {
+                Location::Range((s, b), (e, a)) => split_range(*s, b, *e, a, n),
+                other => vec![unwrap_out(other, n)],
+            })
+            .collect()
+    };
+    match loc {
+        Location::Range((s, b), (e, a)) => {
+            let mut parts = split_range(*s, b, *e, a, n);
+            if parts.len() == 1 { parts.pop().unwrap() } else { Location::Join(parts) }
+        }
+        Location::Complement(inner) => Location::Complement(Box::new(unwrap_out(inner, n))),
+        Location::Join(v) => Location::Join(list(v)),
+        Location::Order(v) => Location::Order(list(v)),
+        other => other.clone(),
+    }
+}
+
+/// The part of `loc` inside a window of `len` bases that starts at `start` on a circle of `n` bases (`n` = 0: a linear sequence; the
+/// window may pass the origin: `start + len > n`), as a location relative to the window start, unwrapped on a circle of `len`
+/// bases (so a feature cut by the window start passes `len`); `None` when nothing of it is inside. This is what Copy (across
+/// the origin or not) and Rotate use.
 ///
-/// Each part of a join is cut and moved on its own, so the parts stay in their original
-/// order (a feature's own sequence is read part after part). A part that straddles the
-/// cut splits into two parts, the piece before the cut first. Neighbouring parts that
-/// end up touching are merged (`join(1..5,6..10)` reads the same as `1..10`).
+/// Each part of a join is cut and moved on its own, so the parts stay in their original order (a feature's own sequence is read
+/// part after part). Neighbouring parts that end up touching are merged (`join(1..5,6..10)` reads the same as `1..10`).
 pub fn clip_window(loc: &Location, start: i64, len: i64, n: i64) -> Option<Location> {
-    let w = Window { start, end: start + len, n };
+    let mut w = Window { start, len, n, shift: 0, last: i64::MIN };
     let parts = w.parts(loc);
     if parts.is_empty() {
         return None;
@@ -127,54 +341,52 @@ pub fn clip_window(loc: &Location, start: i64, len: i64, n: i64) -> Option<Locat
     Some(merged(parts, if matches!(loc, Location::Order(_)) { Location::Order } else { Location::Join }))
 }
 
-/// The window of `clip_window`: bases `[start, end)` of the circle unrolled (end <= start + n).
+/// The window of `clip_window`: bases `[start, start + len)` of the circle repeated (lap `k` starts at `start + k * n`).
 struct Window {
     start: i64,
-    end: i64,
+    len: i64,
     n: i64,
+    shift: i64,
+    last: i64,
 }
 
 impl Window {
-    /// A range `[s, e)` as 0-2 pieces `(new start, new end, start was cut, end was cut)`:
-    /// first the bases before `end - n` (they come after the origin, so they land at the end
-    /// of the window), then the bases from `start` up (they land at its start). That is
-    /// also the order along the range, so a range keeps reading in the same direction.
-    fn pieces(&self, s: i64, e: i64) -> Vec<(i64, i64, bool, bool)> {
+    /// The laps of the window that can meet the stretch `[lo, hi)`.
+    fn laps(&self, lo: i64, hi: i64) -> Vec<i64> {
+        if self.n > 0 { ((lo - self.start - self.len).div_euclid(self.n)..=(hi - self.start).div_euclid(self.n)).collect() } else { vec![0] }
+    }
+
+    /// A range `[s, e)` as 0 or more pieces `(new start, new end, start was cut, end was cut)`, lowest bases first (one per lap
+    /// of the window it meets). A piece that starts before the one read before it has gone round the window's own origin, so
+    /// it moves up by `len`: the pieces stay in the unwrapped form.
+    fn pieces(&mut self, s: i64, e: i64) -> Vec<(i64, i64, bool, bool)> {
         let mut out = Vec::new();
-        if self.end > self.n {
-            let hi = e.min(self.end - self.n);
-            if s < hi {
-                out.push((s + self.n - self.start, hi + self.n - self.start, false, hi != e));
+        for k in self.laps(s, e) {
+            let base = self.start + k * self.n;
+            let (lo, hi) = (s.max(base), e.min(base + self.len));
+            if lo < hi {
+                if lo - base < self.last {
+                    self.shift += self.len;
+                }
+                self.last = lo - base;
+                out.push((lo - base + self.shift, hi - base + self.shift, lo != s, hi != e));
             }
-        }
-        let (lo, hi) = (s.max(self.start), e.min(self.end.min(self.n)));
-        if lo < hi {
-            out.push((lo - self.start, hi - self.start, lo != s, hi != e));
         }
         out
     }
 
     /// The flat list of pieces of `loc`, in order.
-    fn parts(&self, loc: &Location) -> Vec<Location> {
+    fn parts(&mut self, loc: &Location) -> Vec<Location> {
         match loc {
             Location::Range((s, before), (e, after)) => self
                 .pieces(*s, *e)
                 .into_iter()
                 // A "<" / ">" marker stays only on an end that was not cut.
-                .map(|(a, b, cut_a, cut_b)| {
-                    Location::Range((a, Before(before.0 && !cut_a)), (b, After(after.0 && !cut_b)))
-                })
+                .map(|(a, b, cut_a, cut_b)| Location::Range((a, Before(before.0 && !cut_a)), (b, After(after.0 && !cut_b))))
                 .collect(),
             Location::Between(a, b) => {
-                let inside = *a >= self.start && *a <= self.end.min(self.n);
-                let after_origin = self.end > self.n && *a < self.end - self.n;
-                if after_origin {
-                    vec![Location::Between(a + self.n - self.start, b + self.n - self.start)]
-                } else if inside {
-                    vec![Location::Between(a - self.start, b - self.start)]
-                } else {
-                    Vec::new()
-                }
+                let k = self.laps(*a, *a).into_iter().find(|k| *a >= self.start + k * self.n && *a <= self.start + k * self.n + self.len);
+                k.map(|k| Location::Between(a - self.start - k * self.n, b - self.start - k * self.n)).into_iter().collect()
             }
             Location::Complement(inner) => {
                 let parts = self.parts(inner);
@@ -187,6 +399,18 @@ impl Window {
             Location::Join(v) | Location::Order(v) => v.iter().flat_map(|l| self.parts(l)).collect(),
             Location::Bond(v) => non_empty(v.iter().flat_map(|l| self.parts(l)).collect()).map(Location::Bond).into_iter().collect(),
             Location::OneOf(v) => non_empty(v.iter().flat_map(|l| self.parts(l)).collect()).map(Location::OneOf).into_iter().collect(),
+            // Text with ambiguous ends: the numbers are cut to the window like the ends of a range and shifted with it.
+            Location::External(text, None) if !fuzzy_numbers(text).is_empty() => {
+                let numbers = fuzzy_numbers(text);
+                let (lo, hi) = (numbers.iter().min().unwrap() - 1, *numbers.iter().max().unwrap());
+                let lap = self.laps(lo, hi).into_iter().find(|k| lo < self.start + k * self.n + self.len && hi > self.start + k * self.n);
+                lap.map(|k| {
+                    let base = self.start + k * self.n;
+                    Location::External(map_fuzzy(text, |p| p.clamp(base, base + self.len) - base), None)
+                })
+                .into_iter()
+                .collect()
+            }
             Location::External(..) | Location::Gap(_) => vec![loc.clone()],
         }
     }
@@ -210,49 +434,6 @@ fn merged(parts: Vec<Location>, wrap: fn(Vec<Location>) -> Location) -> Location
         }
     }
     if out.len() == 1 { out.pop().unwrap() } else { wrap(out) }
-}
-
-/// `after_insert` for `n` bases typed at the origin of a feature that runs through it (`at` is 0, or the length of the
-/// sequence for bases typed after its last base): the part that starts at base 1 (or ends at the last base) grows
-/// instead of the other part moving away, so the new bases are inside the feature with no hole.
-pub fn after_insert_at_origin(loc: &Location, n: i64, at: i64) -> Location {
-    match loc {
-        Location::Range((0, before), (e, after)) if at == 0 => Location::Range((0, before.clone()), (e + n, after.clone())),
-        Location::Range((s, before), (e, after)) if at > 0 && *e == at => Location::Range((*s, before.clone()), (e + n, after.clone())),
-        Location::Complement(inner) => Location::Complement(Box::new(after_insert_at_origin(inner, n, at))),
-        Location::Join(v) => Location::Join(v.iter().map(|l| after_insert_at_origin(l, n, at)).collect()),
-        Location::Order(v) => Location::Order(v.iter().map(|l| after_insert_at_origin(l, n, at)).collect()),
-        other => after_insert(other, at, n),
-    }
-}
-
-/// True when the parts of `spans` (0-based, as `spans` gives them) run through the origin of a circle of `len` bases:
-/// one part ends at `len` and a different one starts at 0.
-pub fn through_origin(spans: &[(i64, i64)], len: i64) -> bool {
-    spans.len() > 1 && spans.iter().any(|&(_, b)| b == len) && spans.iter().any(|&(a, _)| a == 0)
-}
-
-/// The parts of a feature on a circle of `n` bases in UNWRAPPED coordinates: a part that starts before the one
-/// before it has gone past the origin, so it and the parts after it move up by `n`; parts that then touch merge. So
-/// `join(4800..4862,1..20)` on 4862 bases is `[(4799, 4882)]`. A position is read modulo `n`. Parts stay in increasing
-/// order and only the tail passes `n`. This is the ONE way the program holds a feature across the origin
-/// (the GenBank `join(...)` is only the file's way of writing it).
-pub fn unwrap_spans(spans: &[(i64, i64)], n: i64) -> Vec<(i64, i64)> {
-    let mut out: Vec<(i64, i64)> = Vec::with_capacity(spans.len());
-    let mut shift = 0;
-    let mut last_start = i64::MIN;
-    for &(a, b) in spans {
-        if a < last_start && n > 0 {
-            shift += n; // went round the origin
-        }
-        last_start = a;
-        let (a, b) = (a + shift, b + shift);
-        match out.last_mut() {
-            Some(prev) if prev.1 == a => prev.1 = b,
-            _ => out.push((a, b)),
-        }
-    }
-    out
 }
 
 /// The numbers of a location kept as text (`(10.20)..30`, `10..(20.30)`), 1-based, in that order; empty when `text`
@@ -285,7 +466,8 @@ fn map_fuzzy(text: &str, f: impl Fn(i64) -> i64) -> String {
 }
 
 /// Flatten a location into its base ranges, in order, plus the strand
-/// (+1 forward, -1 reverse). Used for drawing and overlap queries.
+/// (+1 forward, -1 reverse). Used for drawing and overlap queries. A feature across the origin of a circle is as
+/// it is held (see the module text): one range that passes the length of the sequence.
 ///
 /// A location the reader keeps as text with ambiguous ends (`(10.20)..30`, `10..(20.30)`) has the WIDEST extent
 /// those numbers allow (10..30) as its one range; a part on another record has none.
@@ -334,18 +516,19 @@ mod tests {
         Location::simple_range(s, e)
     }
 
+    fn gb(text: &str) -> Location {
+        Location::from_gb_format(text).unwrap()
+    }
+
     #[test]
     fn delete_rules() {
-        assert_eq!(after_delete(&r(10, 20), 0, 5), Some(r(5, 15))); // before: shift
-        assert_eq!(after_delete(&r(10, 20), 5, 15), Some(r(5, 10))); // overlaps start: trim
-        assert_eq!(after_delete(&r(10, 20), 12, 14), Some(r(10, 18))); // inside: shrink
-        assert_eq!(after_delete(&r(10, 20), 10, 20), None); // exactly covered: removed
+        assert_eq!(after_delete(&r(10, 20), 0, 5, 0), Some(r(5, 15))); // before: shift
+        assert_eq!(after_delete(&r(10, 20), 5, 15, 0), Some(r(5, 10))); // overlaps start: trim
+        assert_eq!(after_delete(&r(10, 20), 12, 14, 0), Some(r(10, 18))); // inside: shrink
+        assert_eq!(after_delete(&r(10, 20), 10, 20, 0), None); // exactly covered: removed
         // complement(join(a,b)) losing one part collapses to complement(b)
         let cj = Location::Complement(Box::new(Location::Join(vec![r(0, 5), r(10, 20)])));
-        assert_eq!(
-            after_delete(&cj, 0, 5),
-            Some(Location::Complement(Box::new(r(5, 15))))
-        );
+        assert_eq!(after_delete(&cj, 0, 5, 0), Some(Location::Complement(Box::new(r(5, 15)))));
     }
 
     #[test]
@@ -356,46 +539,109 @@ mod tests {
     }
 
     #[test]
-    fn unwrapped_spans_and_ambiguous_locations() {
-        assert_eq!(unwrap_spans(&[(4799, 4862), (0, 20)], 4862), vec![(4799, 4882)]);
-        assert_eq!(unwrap_spans(&[(4799, 4850), (0, 20)], 4862), vec![(4799, 4850), (4862, 4882)]);
-        assert_eq!(unwrap_spans(&[(1, 5), (10, 20)], 4862), vec![(1, 5), (10, 20)]);
-        assert!(through_origin(&[(93, 100), (0, 10)], 100) && !through_origin(&[(0, 100)], 100));
+    fn the_file_form_and_the_memory_form_of_a_feature_across_the_origin() {
+        // join(4800..4862,1..20) on 4862 bases is one range in memory and splits back to the same text
+        let n = 4862;
+        let j = gb("join(4800..4862,1..20)");
+        assert_eq!(wrap_in(&j, n), r(4799, 4882));
+        assert_eq!(unwrap_out(&r(4799, 4882), n).to_gb_format(), "join(4800..4862,1..20)");
+        assert_eq!(unwrap_out(&wrap_in(&gb("complement(join(4800..4862,1..20))"), n), n).to_gb_format(), "complement(join(4800..4862,1..20))");
+        // the bottom strand's own reading order is understood too (then written in the usual order)
+        let dec = gb("join(complement(1..20),complement(4800..4862))");
+        assert_eq!(wrap_in(&dec, n), Location::Complement(Box::new(r(4799, 4882))));
+        // a gap between the parts keeps them apart; only the tail passes n
+        assert_eq!(spans(&wrap_in(&gb("join(4800..4850,1..20)"), n)).0, vec![(4799, 4850), (4862, 4882)]);
+        assert_eq!(unwrap_out(&wrap_in(&gb("join(4800..4850,1..20)"), n), n).to_gb_format(), "join(4800..4850,1..20)");
+        // what does not cross the origin, and what is not understood, is untouched in both directions
+        for text in ["1..20", "join(1..5,6..10)", "complement(join(10..20,30..40))", "(10.20)..30",
+                     "J00194.1:100..202", "<4800..>4862", "join(complement(30..40),complement(10..20))", "join(5..10)"] {
+            let l = gb(text);
+            assert_eq!(wrap_in(&l, n).to_gb_format(), text, "{text}");
+            assert_eq!(unwrap_out(&l, n).to_gb_format(), text, "{text}");
+        }
+        // markers stay on the outer ends
+        assert_eq!(unwrap_out(&wrap_in(&gb("join(<4800..4862,1..>20)"), n), n).to_gb_format(), "join(<4800..4862,1..>20)");
+        // a linear sequence is never wrapped
+        assert_eq!(wrap_in(&j, 0), j);
+    }
+
+    #[test]
+    fn inserting_and_deleting_on_a_circle_keep_the_one_range() {
+        let n = 4862;
+        let thru = r(4799, 4882); // 4800..4862 + 1..20
+        // inside the part after the origin: the range grows, the part before it moves
+        assert_eq!(after_insert(&thru, 10, 5, n, true), r(4804, 4892));
+        // exactly at the origin: the new bases are INSIDE the feature (part after the origin grows)
+        assert_eq!(after_insert(&thru, 0, 5, n, true), r(4804, 4892));
+        // at the end of the sequence: the part before it grows
+        assert_eq!(after_insert(&thru, n, 5, n, true), r(4799, 4887));
+        // before it, and after it
+        assert_eq!(after_insert(&thru, 100, 5, n, true), r(4804, 4887));
+        assert_eq!(after_insert(&thru, 20, 5, n, true), r(4804, 4887)); // at its end past the origin: moves, as a range at 20 would
+        // bases that replace others (not typed) stay out at the origin: two parts with the new bases between, or after
+        assert_eq!(spans(&after_insert(&thru, 0, 5, n, false)).0, vec![(4804, 4867), (4872, 4892)]);
+        assert_eq!(spans(&after_insert(&thru, n, 5, n, false)).0, vec![(4799, 4862), (4867, 4887)]);
+        // an exon that stops short of the origin: bases at the origin do NOT go in
+        let split = Location::Join(vec![r(4799, 4850), r(4862, 4882)]);
+        assert_eq!(spans(&after_insert(&split, 0, 5, n, true)).0, vec![(4804, 4855), (4872, 4892)]);
+        // deleting: from the part after the origin, from the part before, all of the tail
+        assert_eq!(after_delete(&thru, 5, 10, n), Some(r(4794, 4872)));
+        assert_eq!(after_delete(&thru, 4800, 4810, n), Some(r(4799, 4872)));
+        assert_eq!(after_delete(&thru, 0, 20, n), Some(r(4779, 4842)));
+        // the first part gone: the rest comes back inside the sequence
+        assert_eq!(after_delete(&split, 4799, 4850, n), Some(r(0, 20)));
+        // the tail in the deleted part: it vanishes, the rest stays
+        assert_eq!(after_delete(&split, 0, 30, n), Some(r(4769, 4820)));
+        // no origin involved: the same as on a line
+        assert_eq!(after_insert(&r(10, 20), 15, 3, n, true), r(10, 23));
+        assert_eq!(after_insert(&r(10, 20), 15, 3, 0, true), r(10, 23));
+    }
+
+    #[test]
+    fn ambiguous_locations_move_and_have_a_widest_extent() {
         // `(10.20)..30` has its widest extent 10..30; edits move its numbers
-        let fuzzy = Location::from_gb_format("(10.20)..30").unwrap();
+        let fuzzy = gb("(10.20)..30");
         assert_eq!(spans(&fuzzy).0, vec![(9, 30)]);
-        assert_eq!(spans(&after_insert(&fuzzy, 0, 5)).0, vec![(14, 35)]);
-        assert_eq!(spans(&after_delete(&fuzzy, 0, 5).unwrap()).0, vec![(4, 25)]);
-        assert_eq!(after_delete(&fuzzy, 0, 40), None);
-        assert_eq!(after_insert(&fuzzy, 0, 5).to_gb_format(), "(15.25)..35");
+        assert_eq!(spans(&after_insert(&fuzzy, 0, 5, 0, true)).0, vec![(14, 35)]);
+        assert_eq!(spans(&after_delete(&fuzzy, 0, 5, 0).unwrap()).0, vec![(4, 25)]);
+        assert_eq!(after_delete(&fuzzy, 0, 40, 0), None);
+        assert_eq!(after_insert(&fuzzy, 0, 5, 0, true).to_gb_format(), "(15.25)..35");
         // inside a join, and complement(...) of one, the same
-        let j = Location::from_gb_format("complement(join(1..5,(10.20)..(30.40)))").unwrap();
+        let j = gb("complement(join(1..5,(10.20)..(30.40)))");
         assert_eq!(spans(&j), (vec![(0, 40)], -1));
         // another record has no extent here
-        assert!(spans(&Location::from_gb_format("J00194.1:100..202").unwrap()).0.is_empty());
+        assert!(spans(&gb("J00194.1:100..202")).0.is_empty());
+        // a window cuts the numbers like the ends of a range and moves them
+        assert_eq!(clip_window(&fuzzy, 5, 20, 100).unwrap().to_gb_format(), "(5.15)..21");
+        assert_eq!(clip_window(&fuzzy, 50, 20, 100), None);
     }
 
     #[test]
     fn clip_window_keeps_parts_in_reading_order() {
-        // join(191..200,1..10) on a 200-base circle, cut so the window starts at base 6:
-        // old 190..199 -> 185..194 then old 0..4 -> 195..199 (touching: merged), then
-        // old 5..9 -> 0..4. The old code put 0..4 before 195..199, scrambling the feature.
-        let j = Location::Join(vec![r(190, 200), r(0, 10)]);
+        // join(191..200,1..10) on a 200-base circle (one range in memory), cut so the window starts at base 6: old 190..199 -> 185..194,
+        // old 0..4 -> 195..199 (touching: merged), old 5..9 -> 0..4 passing the end of the window: ONE range
+        let j = r(190, 210);
         let got = clip_window(&j, 5, 200, 200).unwrap();
-        assert_eq!(spans(&got).0, vec![(185, 200), (0, 5)]);
+        assert_eq!(spans(&got).0, vec![(185, 205)]);
+        assert_eq!(unwrap_out(&got, 200).to_gb_format(), "join(186..200,1..5)");
         // A window that does not cut anything: just a shift.
         assert_eq!(clip_window(&r(10, 20), 5, 50, 200), Some(r(5, 15)));
+        assert_eq!(clip_window(&r(10, 20), 5, 50, 0), Some(r(5, 15)));
         // Outside the window: gone. Partly inside: clipped.
         assert_eq!(clip_window(&r(100, 120), 5, 50, 200), None);
         assert_eq!(clip_window(&r(0, 20), 10, 50, 200), Some(r(0, 10)));
+        // The part after the origin of a feature through it is found a lap further on.
+        assert_eq!(clip_window(&r(4799, 4882), 0, 100, 4862), Some(r(0, 20)));
+        assert_eq!(clip_window(&r(4799, 4882), 4800, 100, 4862), Some(r(0, 82)));
         // A complement keeps its strand and its parts' order.
-        let c = Location::Complement(Box::new(Location::Join(vec![r(17, 20), r(0, 3)])));
+        let c = Location::Complement(Box::new(r(17, 23)));
         let got = clip_window(&c, 15, 10, 20).unwrap();
         assert_eq!(spans(&got), (vec![(2, 8)], -1));
-        // A range split by the window start becomes two parts, the lower bases first.
-        let got = clip_window(&r(8, 14), 10, 20, 20).unwrap();
-        assert_eq!(spans(&got).0, vec![(18, 20), (0, 4)]);
-        let got = clip_window(&r(8, 14), 12, 20, 20).unwrap();
-        assert_eq!(spans(&got).0, vec![(16, 20), (0, 2)]);
+        // A range split by the window start is one range that passes the window's length.
+        assert_eq!(clip_window(&r(8, 14), 10, 20, 20), Some(r(18, 24)));
+        assert_eq!(clip_window(&r(8, 14), 12, 20, 20), Some(r(16, 22)));
+        // A window shorter than the circle that a feature wraps round: two parts in reading order.
+        assert_eq!(spans(&clip_window(&r(12, 32), 10, 5, 20).unwrap()).0, vec![(2, 7)]);
+        assert_eq!(unwrap_out(&clip_window(&r(12, 32), 10, 5, 20).unwrap(), 5).to_gb_format(), "join(3..5,1..2)");
     }
 }

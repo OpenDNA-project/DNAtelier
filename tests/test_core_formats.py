@@ -640,13 +640,20 @@ LOCATION_FORMS = [
     ("order(1..5,10..20)", "order(1..5,10..20)", [(0, 5), (9, 20)], 1),
     ("complement(join(1..5,10..20))", "complement(join(1..5,10..20))", [(0, 5), (9, 20)], -1),
     ("complement(order(1..5,10..20))", "complement(order(1..5,10..20))", [(0, 5), (9, 20)], -1),
-    ("join(complement(1..5),complement(10..20))", "join(complement(1..5),complement(10..20))", [(0, 5), (9, 20)], -1),
+    ("join(complement(10..20),complement(1..5))", "join(complement(10..20),complement(1..5))", [(9, 20), (0, 5)], -1),   # the bottom strand's reading order, no origin
     ("<10..20", "<10..20", [(9, 20)], 1),
     ("10..>20", "10..>20", [(9, 20)], 1),
     ("<1..>20", "<1..>20", [(0, 20)], 1),
     ("complement(<10..20)", "complement(<10..20)", [(9, 20)], -1),
     ("10^11", "10^11", [(10, 10)], 1),                                                     # the gap is where base 11 starts
     ("200^1", "200^1", [(0, 0)], 1),                                                       # across the origin of the 200 bp circle
+    # across the origin of the 200 bp circle: ONE range past the length in memory, the usual join(...) in the text
+    ("join(190..200,1..20)", "join(190..200,1..20)", [(189, 220)], 1),
+    ("complement(join(190..200,1..20))", "complement(join(190..200,1..20))", [(189, 220)], -1),
+    ("join(complement(1..20),complement(190..200))", "complement(join(190..200,1..20))", [(189, 220)], -1),   # the bottom strand's own order
+    ("join(190..195,1..20)", "join(190..195,1..20)", [(189, 195), (200, 220)], 1),                 # a gap before the origin: two parts, only the tail passes it
+    ("join(<190..200,1..>20)", "join(<190..200,1..>20)", [(189, 220)], 1),
+    ("190..220", "join(190..200,1..20)", [(189, 220)], 1),                                         # already unwrapped text is understood too
     ("one-of(5,8)", "one-of(5,8)", [(4, 5), (7, 8)], 1),
     ("bond(1..5,10..20)", "bond(1..5,10..20)", [(0, 5), (9, 20)], 1),
     ("join(1..5,J00194.1:100..202)", "join(1..5,J00194.1:100..202)", [(0, 5)], 1),          # a part on another record
@@ -719,7 +726,7 @@ def test_feature_locations_round_trip(tmp_path):
     # A location that spans two sides of the origin on a circle: join(190..200,1..10), with its strand
     doc.add_features([("misc_feature", "complement(join(190..200,1..10))", [])])
     f = doc.features()[-1]
-    assert f.spans == [(189, 200), (0, 10)] and f.strand == -1
+    assert f.spans == [(189, 210)] and f.strand == -1   # ONE range past the length in memory, the two sides in the text
     # --- an EMBL file cut short (no // after the last record) is read and says so; a whole one has no notes ---
     embl = "ID   X1; SV 1; linear; genomic DNA; STD; UNC; 12 BP.\nSQ   Sequence 12 BP;\n     acgtacgtac gt        12\n"
     src = tmp_path / "cut.embl"

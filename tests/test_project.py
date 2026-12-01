@@ -215,9 +215,18 @@ def _labels(source):
 
 
 def test_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units():
-    """Where a feature is, on a line or across the origin of a circle, is read in ONE place (app/units.py: spans, extent, contains, read_dna).
-    A min / max over `f.spans` anywhere else is the hull that was linear for a feature through the origin (and made each tool handle that
-    case by itself), so it fails here: use units.extent."""
+    """The core holds a feature across the origin of a circle as ONE range that ends past the length (join(4800..4862,1..20) is
+    (4799, 4882)); a position is read modulo the length. So `f.spans` is not a list of places inside the sequence, and the way to
+    read what a feature covers is app/units.py: `read_dna` for its bases, `pieces` for ranges cut at the origin (to slice or draw),
+    `extent` for the hull. Slicing the sequence or counting positions straight from `.spans` (it silently stops at the end of the
+    sequence, which drops the part after the origin) fails here. The primer sites the editor builds are the exception: their spans
+    are cut at the origin already (the line says "primer site"), and `mutation.coding_positions` reads its positions modulo the length."""
+    reads = re.compile(r"(?:\.sequence\(|\brange\(|\[s:e\]|\[a:b\]).*\.spans\b|\.spans\b.*(?:\.sequence\(|\brange\()")
+    found = [f"{path.name}:{n}: {line.strip()}" for path in sorted((ROOT / "app").glob("*.py")) if path.name != "units.py"
+             for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
+             if reads.search(line) and not any(ok in line for ok in ("site.spans", "primer site", "% n"))]
+    assert not found, "\n".join(found)
+    # a hull taken by hand from the ranges is the same mistake from the other side: use units.extent
     hull = re.compile(r"\b(?:min|max)\([^()]*\bfor\b[^()]*\bin [\w.]*\.spans\b")
     found = [f"{path.name}:{n}: {line.strip()}" for path in sorted((ROOT / "app").glob("*.py")) if path.name != "units.py"
              for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1) if hull.search(line)]
