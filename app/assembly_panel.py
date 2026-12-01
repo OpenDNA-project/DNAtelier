@@ -1420,7 +1420,7 @@ class AssemblyPanel(QWidget):
         d = self.design
         if not d:
             return
-        report = add_primers(getattr(self.win, "editor", None), [(name, seq) for name, seq, _, _ in d.rows], "Saved")   # one undo step
+        report = add_primers(getattr(self.win, "editor", None), [(name, seq, kind) for name, seq, _, kind in d.rows], "Saved")   # one undo step
         button_style.set_status(self.status, f"Database: {report['added']} added, {report['exists']} already there, "
                                 f"{len(report['conflict'])} skipped (name taken by another sequence)"
                                 + (f", {len(report['invalid'])} refused (not a valid primer: a name or bases the database cannot take)"

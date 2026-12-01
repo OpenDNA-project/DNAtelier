@@ -98,5 +98,6 @@ def test_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path):
     assert db().add("tab\there", "ACGTACGTACGT") == "invalid" and db().add("ok_name", "ACGTXX") == "invalid"
     report = db().add_many([("fine_one", "ACGTACGTACGT"), ("bad\tone", "ACGTACGTACGT"), ("toolong", "A" * 500)])
     assert report["added"] == 1 and [n for n, _ in report["invalid"]] == ["bad\tone", "toolong"]
+    assert db().add_many([("noted", "ACGTACGTACGT", "forward")])["added"] == 1 and db().find("noted")["note"] == "forward"   # a third item is the note
     with pytest.raises(ValueError):
         db().update("fine_one", "fine_one", "NOT DNA AT ALL", "")

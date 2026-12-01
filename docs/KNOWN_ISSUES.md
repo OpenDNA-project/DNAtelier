@@ -42,7 +42,6 @@ Every reader now goes through `app/units.py` (one extent per feature, `opendna_c
   with a tolerance per case, so it catches gross errors only.
 - `core/src/document.rs`: feature lookup is a linear scan (a `shortcut:` comment says to switch to an interval tree for very large files).
 - `app/idt.py` is not verified against the live IDT service (its header says so): endpoints, scope, error bodies and terms of use are as published by third parties.
-- Saving primers to the database from the Assembly panel no longer stores the oligo's kind label (the shared save path takes name and sequence only).
 
 ## 4. Interface (found by the 2026 UI passes, still present)
 

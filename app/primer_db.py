@@ -221,10 +221,11 @@ class PrimerDB:
         return "added"
 
     def add_many(self, primers):
-        """[(name, sequence)] -> {"added": n, "exists": n, "conflict": [names], "invalid": [(name, why)]}; one save."""
+        """[(name, sequence)] or [(name, sequence, note)] -> {"added": n, "exists": n, "conflict": [names], "invalid": [(name, why)]};
+        one save."""
         report = {"added": 0, "exists": 0, "conflict": [], "invalid": []}
-        for name, sequence in primers:
-            result = self._add(name, sequence)
+        for name, sequence, *note in primers:
+            result = self._add(name, sequence, *note)
             if result == "conflict":
                 report["conflict"].append(name)
             elif result == "invalid":
@@ -392,7 +393,7 @@ def add_primers(editor, primers, what="Added", in_file=False):
     """db().add_many, as one history step. Returns its report. `in_file`: the primers belong to this document too (designed
     for its sequence), not only to the database."""
     before = {r["name"] for r in db().rows}
-    taken = [n for n, s in primers if name_taken(editor, n.strip(), s)]   # (a primer of the file has the name)
+    taken = [n for n, s, *_ in primers if name_taken(editor, n.strip(), s)]   # (a primer of the file has the name)
     report = db().add_many([p for p in primers if p[0] not in taken])
     report["conflict"] += taken
     if report["added"] and editor is not None:

@@ -4,7 +4,7 @@
 
 ## `test_typed_or_imported_text_is_parsed_or_refused_with_a_reason`
 
-**Result:** ✅ passed in 0.01 s · [line 22](../../tests/test_input_parsing.py#L22) · **Area:** Input checking: typed and imported text · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.02 s · [line 22](../../tests/test_input_parsing.py#L22) · **Area:** Input checking: typed and imported text · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it the range box could select the wrong bases, pasted protein text could keep junk characters, and bad names, NCBI keys or primer lists could end up stored in the primer database.
 
@@ -24,7 +24,7 @@ Checks the range box parser on common notations and refusals, cleaning of pasted
 | 10 | TSV list: good1, words, short, one-column line, no name, uracil, blank + comment, comma-separated good2 | good1 and good2 imported; rejected lines [3,4,5,6,7] with reasons not DNA / at least 8 / No tab, comma or semicolon / name / U; report says '5 lines not imported' and 'line 3'; rejected names absent from db |
 | 11 | FASTA list: fa1 over two lines, fa2 'ACGT-XYZ-ACGT', an unnamed record | [('fa1','ACGTACGTACGTAC')]; rejected lines [4, 6], first 'not DNA' |
 | 12 | TSV containing a NUL byte | ValueError 'not a text file' |
-| 13 | db().add with tab in name / 'ACGTXX'; add_many with one good, one tab name, one 500-base; update to 'NOT DNA AT ALL' | 'invalid' twice; added 1, invalid ['bad\tone','toolong']; ValueError |
+| 13 | db().add with tab in name / 'ACGTXX'; add_many with one good, one tab name, one 500-base; update to 'NOT DNA AT ALL'; add_many with a third item, the note | 'invalid' twice; added 1, invalid ['bad\tone','toolong']; ValueError; the note stored |
 
 **Review notes:**
 

@@ -6304,8 +6304,8 @@
      "expected": "ValueError 'not a text file'"
     },
     {
-     "input": "db().add with tab in name / 'ACGTXX'; add_many with one good, one tab name, one 500-base; update to 'NOT DNA AT ALL'",
-     "expected": "'invalid' twice; added 1, invalid ['bad\\tone','toolong']; ValueError"
+     "input": "db().add with tab in name / 'ACGTXX'; add_many with one good, one tab name, one 500-base; update to 'NOT DNA AT ALL'; add_many with a third item, the note",
+     "expected": "'invalid' twice; added 1, invalid ['bad\\tone','toolong']; ValueError; the note stored"
     }
    ],
    "oracle": "hand-computed",
