@@ -55,6 +55,7 @@ import runner
 import wip
 import db_tabs
 import reference_picker
+from reference import is_fasta_file
 import theme
 import track_check
 import track_files
@@ -85,24 +86,12 @@ from uikit import ask, background_jobs, in_background, limit_tall_boxes, plural,
 
 tool_settings.register_page(genetic_code.TOOL, codon_dialog.UsageBox)   # the codon usage line of the Genetic code page
 
-FASTA_EXT = {".fa", ".fasta", ".fna", ".fas", ".ffn", ".frn", ".mfa"}
 OPEN_FILTER = ("Sequence files (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *.fa *.fasta *.fna *.fas *.oDNA *.odp);;"
                "Open DNA Project (*.oDNA *.odp);;All files (*)")
 TRACK_FILTER = ("Tracks (*.gff *.gff3 *.gtf *.bed *.bb *.bigbed *.bw *.bigwig *.bedgraph *.bg *.bdg *.wig *.vcf *.vcf.gz *.bam);;"
                 "Alignments (*.bam);;Variants (*.vcf *.vcf.gz);;All files (*)")
 AUTOSAVE_MS = 60_000
 TIP_MS = 300_000   # the status bar shows another tip every 5 minutes
-
-
-def is_fasta(path):
-    path = Path(path)
-    if path.suffix.lower() in FASTA_EXT:
-        return True
-    try:
-        with open(path, "rb") as fh:
-            return fh.read(64).lstrip()[:1] == b">"
-    except OSError:
-        return False
 
 
 def parse_range(text, length, circular):
@@ -796,7 +785,7 @@ class MainWindow(QMainWindow):
             if same_file and not reread and record in dict(old.fasta_records):
                 lengths = list(old.fasta_records)
                 names, gb_record = [n for n, _ in lengths], old.multi_genbank
-            elif is_fasta(path):
+            elif is_fasta_file(path):
                 fasta = run_busy(self, f"Indexing {Path(path).name}…", lambda: Fasta(str(path)))
                 lengths = [(n, int(l)) for n, l in fasta.sequences()]   # in file order (the map's list can reorder the file)
                 names = [n for n, _ in lengths]

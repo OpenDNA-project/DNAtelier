@@ -20,7 +20,8 @@ the bases under the feature (read along the feature's strand), so editing the se
 from collections import namedtuple
 from types import SimpleNamespace
 
-from enzymes import COMMON, find_cuts, notation, revcomp_site, site_spans
+from editor import reverse_complement
+from enzymes import COMMON, find_cuts, notation, site_spans
 
 # ---- Cas nucleases ----------------------------------------------------------------------------------------------------
 
@@ -146,8 +147,7 @@ def cas9_tip(layout, fetch, length, label=None):
     read = lambda cells: "".join(fetch(a, b) for a, b in runs(cells))
     guide, pam = read(layout.proto_cells), read(layout.pam_cells)
     if layout.strand < 0:   # the guide reads along the bottom strand
-        comp = str.maketrans("ACGTURYSWKMBDHVNacgturyswkmbdhvn", "TGCAAYRSWMKVHDBNtgcaayrswmkvhdbn")
-        guide, pam = guide.translate(comp)[::-1], pam.translate(comp)[::-1]
+        guide, pam = reverse_complement(guide), reverse_complement(pam)
     first, last = layout.cells[0] % length + 1, layout.cells[-1] % length + 1
     lines = [f"<b>{label}</b> &nbsp;<i>{nuc.name} guide site</i>" if label else f"<b>{nuc.name} guide site</b>",
              f"Guide (protospacer) 5′-{guide}-3′, {len(guide)} nt; PAM {pam} ({nuc.pam})",
@@ -207,7 +207,7 @@ def enzyme_tip(enzyme, seq, circular, top, bottom):
     if found:
         s, e, strand, ut, ub = found
         where = f"bases {s % n + 1:,}–{(e - 1) % n + 1:,}, " + ("top strand" if strand > 0 else f"on the bottom strand, where it reads {enzyme.site}; "
-                                                               f"{revcomp_site(enzyme.site)} on the top strand")
+                                                               f"{reverse_complement(enzyme.site)} on the top strand")
         lines.append(f"Recognition site {notation(enzyme)} ({where})")
     else:
         ut, ub, s, e = top, bottom, None, None

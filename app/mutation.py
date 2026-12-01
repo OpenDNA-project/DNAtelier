@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import genetic_code
 from editor import complement, reverse_complement
+from genetic_code import translate
 from user_error import UserError
 
 THREE = {"Ala": "A", "Arg": "R", "Asn": "N", "Asp": "D", "Cys": "C", "Gln": "Q", "Glu": "E", "Gly": "G", "His": "H", "Ile": "I",
@@ -310,10 +311,6 @@ def describe(seq, start, end, text, shift=0):
     if len(old) == len(text) == 1:
         return f"o.{first}{old}>{text}"
     return f"o.{span}delins{text}"
-
-
-def translate(dna, code):
-    return "".join(code.get(dna[i:i + 3], "X") for i in range(0, len(dna) - len(dna) % 3, 3))
 
 
 def t3(aa):

@@ -145,7 +145,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `to_genomic(a, b, strand, n)` — (no description)
 - `element(kind, start, end, strand, label, origin, detail='', feature=None, score=None)` — (no description)
 - `feature_kind(f)` — PROMOTER / TERMINATOR / RBS / POLYA for a feature that is one, else None.
-- `feature_extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps.
 - `annotated_elements(editor)` — (no description)
 - `library_elements(editor)` — (no description)
 - `matches(a, b)` — (no description)
@@ -193,7 +192,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `said(doc, path)` — `doc`, after a WARNING line on stderr for each thing the file held that was not read (doc.notes).
 - `load(path)` — The Document of a file. A file of several records (multi-FASTA, multi-record GenBank) is read one record at a time: `FILE#NAME` (the file need not be split); a bare file name is accepted when it holds exactly one record.
 - `feature_dna(doc, f)` — The bases of a feature read in its own direction (a join: the parts in order), or None for a part that wraps the origin.
-- `protein(doc, f)` — {frame, table, length, sequence} of a CDS, or {"note": why none}.
+- `protein(doc, f)` — {frame, table, length, sequence} of a CDS, read as the sequence view reads it (sequence_view.cds_codons: /transl_except and a start codon read as Met included), or {"note": why none} when it cannot be translated as annotated.
 - `cmd_inspect(args)` — (no description)
 - `cmd_feature(args)` — (no description)
 - `cmd_region(args)` — (no description)
@@ -238,7 +237,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `new_path(path)` — `path` as a Path, refused when it exists: nothing is overwritten.
 - `records_of(files)` — [(label, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one.
 - `cmd_msa(args)` — (no description)
-- `file_stem(name, taken)` — A file name (no extension) for a record name: safe characters, and not one of `taken` (letter case ignored, as a Windows disk does).
+- `file_stem(name, taken, default='sequence')` — A file name (no extension) for a record name or a row's id: letters, digits, . _ - (no dot at either end, never a name Windows keeps for itself), and not one of `taken` (letter case ignored, as a Windows or macOS disk does); `taken` gets it.
 - `write_records(path, records, fasta)` — A new file `path` with [(name, Document)] as records: GenBank (features and topology kept) or FASTA (only the bases).
 - `cmd_split(args)` — (no description)
 - `cmd_merge(args)` — (no description)
@@ -280,8 +279,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `feature_source(doc, f)` — `cds_source` for the CDS feature `f` of `doc`, read as annotated (its table, /codon_start). One that runs through the origin of a circular sequence is read as the stretch from its start round to its end (`end` above the length); any other join is refused.
 - `circular_bases(doc, a, b)` — The bases a..b (0-based, end exclusive) of `doc`; on a circular sequence a or b may lie outside it (the bases wrap round the origin).
 - `stretch_source(doc, start, end, strand, label, table, frame)` — The CDS source for the bases start..end (0-based; on a circular sequence `end` may pass the length: the stretch runs through the origin).
-- `translate(seq, code)` — The protein of `seq` under `code` (a codon → letter dict): * for a stop, X for what the code does not know.
-- `gc(seq)` — (no description)
 - `problems(text, lo, hi, avoid, max_run, rbs, gc_range, window)` — What is wrong in the part [lo, hi) of `text` (the rest of `text` is only the neighbours, read so that a site across the edge is seen): [(what, start, end)] with positions in `text`. `avoid` are Enzyme tuples, `gc_range` (low, high) per cent or None.
 - `recode_source(s, usage, **rules)` — `recode` of the CDS `s` (from `cds_source` / `feature_source`) for the codon usage `usage`; `rules` as `recode` takes them (and `seed`).
 - `recode_tries(s, usage, tries=1, seed=1, **rules)` — `recode_source` with the seeds `seed` .. `seed + tries - 1`: the result with the fewest rules not met (the first one on a tie; it stops at the first with none), with `.seed` = the seed that gave it. One try is what the window's first preview gives.
@@ -398,7 +395,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `is_palindromic(enzyme)` — (no description)
 - `is_type_iis(enzyme)` — Cuts outside its recognition site (BsaI, BbsI...).
 - `wanted(f, enzyme, count, owned=False)` — Does the display filter `f` (an EnzymeFilter) draw the sites of `enzyme`, which cuts `count` times here? `owned`: the enzyme is in the user's inventory.
-- `revcomp_site(site)` — The recognition site as it reads on the other strand (degenerate letters complemented too).
 - `notation(e)` — The site with its cuts marked the way suppliers write them: G^AATTC for EcoRI, GGTCTC(1/5) for a Type IIS enzyme (the two numbers are the bases between the site and the cut on each strand). An enzyme that also cuts upstream (BcgI) stays plain.
 - `describe(e)` — One line on an enzyme: where it cuts and the ends it leaves ("GAATTC: G^AATTC, 5' overhang 4 nt"). An enzyme that cuts outside its site (Type IIS: BsaI, BbsI...) is written the way suppliers do, GGTCTC(1/5), so the overhang's sequence is whatever you put there.
 - `find_cuts(seq, circular, enzymes=None)` — {enzyme name: sorted [(top cut, bottom cut)]} for every enzyme of `enzymes` (default: COMMON) that cuts: where it cuts each strand, as the position of the gap between two bases on the top strand's numbering (the cut falls before the base at that index). The two differ for sticky ends: EcoRI G^AATTC cuts the top strand after base 1 of its site and the bottom strand after base 5, so (site + 1, site + 5). A blunt cutter has the same number twice; an enzyme that cuts on both sides of its site has two pairs. Searches both strands (an enzyme that is not its own reverse complement is looked for in both orientations, the cuts mirrored); on circular sequences also finds sites spanning the origin.
@@ -534,6 +530,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `table_id()` — NCBI id of the table chosen in the settings (1 = standard).
 - `alt_starts()` — (no description)
 - `codon_map(table=None)` — codon -> amino acid ('*' = stop) of `table` (default: the setting). Unknown ids give the standard table.
+- `translate(seq, code)` — The protein of `seq` under `code` (a codon → letter dict): * for a stop, X for what the code does not know.
 - `name_of(table)` — (no description)
 - `table_note(table=None)` — ' · Table 11' for the headers when the table is not the standard one, else ''.
 - `cds_plan(doc, f)` — How CDS feature `f` is translated: SimpleNamespace(table, frame, first_met, exceptions {codon number: letter}, why). `why` is '' normally; otherwise the reason the annotation could not be followed in full (an unusual location, a /transl_except we cannot reproduce): the translation is then drawn plainly, from /codon_start and the table only.
@@ -625,7 +622,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/main.py
 
-- `is_fasta(path)` — (no description)
 - `parse_range(text, length, circular)` — '101..200', '101-200', '101 to 200', '1,000..2,000' (1-based, both ends included) -> (start, end) for Editor.select; on a circular sequence an end below the start runs through the origin; one number N -> the cursor after base N. Raises ValueError with a sentence to show.
 - `selection_range(start, end, length)` — What the From / To boxes show for the selection [start, end): (first base, last base), 1-based and included; a selection through the origin of a circular sequence (end > length) has a last base below the first. (None, None): nothing selected.
 - `other_records_note(editor, picker_count)` — ' (only chr3: the other 23 sequences of genome.fa are not included)' when a one-sequence copy leaves records behind.
@@ -662,7 +658,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/multigb.py
 
 - `is_multi_genbank(path)` — True for a text GenBank file with more than one LOCUS line (the file is streamed, and stops at the second).
-- `records(path)` — [(name, length, circular)] of the records, in file order.
 - `read_record(path, name)` — The Document of record `name` of the file.
 - `sibling_editors(editor)` — [(name, Editor)] for the other records of the open editor's file: each is an ordinary Editor of its record, so every tool that works on "the open sequence" can be run on them one after the other (Detect Features, ...). Kept on `editor` (reading a chromosome takes a moment); `forget_siblings` drops them when the file changes.
 - `forget_siblings(editor)` — (no description)
@@ -688,7 +683,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `resolve(doc, spec, usage=None)` — The mutation `spec` on `doc`: SimpleNamespace(spec, feature, start, end, text, warnings, hgvs_dna, hgvs_protein, effect), the change being doc[start:end] -> text (0-based, forward strand; for a change through the origin `shift` is not 0 and start/end are in the plasmid turned by `shift`: doc.rotate(shift)). `usage` is a codon usage table (`.per_thousand`) or None.
 - `sliding(seq, start, end, text)` — How many bases a deletion or insertion can move right and give the same plasmid (0 when it cannot).
 - `describe(seq, start, end, text, shift=0)` — The change as HGVS on the plasmid: o.1234G>C, o.1234_1240del, o.1234_1235insATG, o.1234_1240delinsATG. `shift`: the plasmid `seq` is turned by that many bases (a change through the origin): the numbers are those of the file.
-- `translate(dna, code)` — (no description)
 - `t3(aa)` — (no description)
 - `to_stop(protein)` — `protein` up to and including its first stop.
 - `residues(aas, first)` — HGVS text of the amino acids `aas` that start at residue number `first`: Lys12, or Lys12_Gly14.
@@ -719,7 +713,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/overhangs.py
 
-- `rc(seq)` — (no description)
 - `is_weak(o)` — All one base, all G/C or all A/T.
 - `mismatches(a, b)` — (count, wobble count) of the bases where overhang `a` differs from `b`. A mismatch is wobble-capable when it is a transition (A<->G, C<->T): the two then pair as G:T.
 - `pair_risk(a, b)` — How likely overhangs a and b are to be joined to each other by mistake: 'bad' (equal or reverse complements: certain), 'warn' (one base apart) or None. Compared as written and as reverse complement (b could also pair with a's complement). Two overhangs from VALIDATED are exempt from the one-base rule: the paper built one assembly from all 25 of them.

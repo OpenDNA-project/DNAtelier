@@ -228,6 +228,11 @@ def codon_map(table=None):
     return TABLES.get(table or table_id(), TABLES[1]).codons
 
 
+def translate(seq, code):
+    """The protein of `seq` under `code` (a codon → letter dict): * for a stop, X for what the code does not know."""
+    return "".join(code.get(seq[i:i + 3], "X") for i in range(0, len(seq) - len(seq) % 3, 3))
+
+
 def name_of(table):
     t = TABLES.get(table, TABLES[1])
     return f"Table {t.id}"

@@ -12,7 +12,7 @@ from PySide6.QtGui import QColor
 from opendna_core import Document, find_primers
 
 import overhangs as OH
-from editor import gc_percent, reverse_complement as rc, site_location
+from editor import complement, gc_percent, reverse_complement as rc, site_location
 from enzymes import COMMON, find_cuts, find_sites, site_spans
 from primer_panel import MARKS, band, hairpin_level, intrinsic_checks, melting_temp, specificity_checks, structure, worst
 import theme
@@ -249,9 +249,6 @@ def joint_line(jt):
 TAIL_BG, TAIL_FG = "#fff3e0", "#bf360c"   # bases a primer tail adds: lowercase, orange on cream
 
 
-COMP = str.maketrans("ACGTacgt", "TGCAtgca")
-
-
 def sketch_html(d, j):
     """A junction the way it is drawn in the manual: the left fragment's top strand running into the
     joining bases, and under them their complement running into the right fragment."""
@@ -260,7 +257,7 @@ def sketch_html(d, j):
     pad = "&nbsp;" * len(left)
     top = f"<b>{escape(left)}</b><span style='font-weight:600;text-decoration:underline'>{escape(jt.seq)}</span>"
     pipes = pad + "|" * len(jt.seq)
-    bottom = pad + escape(jt.seq.translate(COMP)) + f"<b>{escape(right)}</b>"
+    bottom = pad + escape(complement(jt.seq)) + f"<b>{escape(right)}</b>"
     return f"<tt>{top}<br>{pipes}<br>{bottom}</tt>"
 
 
@@ -1151,7 +1148,7 @@ def junction_cards(d):
             # Gibson joins by homology only, so the word adds nothing there; the other methods say what they join by.
             brief = (word if not L else f"{L} {unit}" + ("" if word == "homology" else f" {word}"),
                      "" if not L else f"{t:.0f} °C · {gc:.0f} %" if t is not None else f"GC {gc:.0f} %")
-            lines = [jt.seq, "|" * L, jt.seq.translate(COMP)]
+            lines = [jt.seq, "|" * L, complement(jt.seq)]
             if j < len(d.cuts) and d.cuts[j]:
                 lines = list(d.cuts[j]) if jt.kind in ("overhang", "blunt end") else lines + list(d.cuts[j])
         tip = "\n".join(f"{MARKS[level][0]} {name}: {text}" for name, level, text in chips)

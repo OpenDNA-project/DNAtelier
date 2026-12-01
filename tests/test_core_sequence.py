@@ -407,7 +407,7 @@ def test_restriction_cuts_and_digests_match_biopython():
         L = len(e.site)
         site = "".join(enzymes._IUPAC[c][0] for c in e.site)   # a degenerate site (GGYRCC, CCANNNNNTGG) planted as one of its readings
         assert enzymes.find_cuts(pad + site + pad, False, [e])[e.name] == sorted((80 + top, 80 + bottom) for top, bottom in e.cuts), e.name
-        if enzymes.revcomp_site(e.site) != e.site:
+        if not enzymes.is_palindromic(e):
             assert enzymes.find_cuts(pad + rc(site) + pad, False, [e])[e.name] == sorted((80 + L - bottom, 80 + L - top) for top, bottom in e.cuts), e.name
     # --- both strands and sites across the origin ---
     bsai = next(e for e in enzymes.COMMON if e.name == "BsaI")

@@ -5024,7 +5024,7 @@
    "id": "tests/test_multi_record.py::test_records_are_added_reordered_and_removed_byte_for_byte",
    "area": "Multi-record files",
    "role": "Without it, reordering, removing or adding records in a GenBank or FASTA file could alter untouched records, break CRLF/BOM files, reuse a stale index, or create duplicate record names.",
-   "purpose": "Checks reorder/remove of GenBank and FASTA records keeps each record byte-identical and refuses bad orders; free-name generation; appending a plasmid (and a .dna with primers) to a GenBank file keeps the original bytes; appending FASTA records uses the file's line endings, ends the old last line and rebuilds the index.",
+   "purpose": "Checks reorder/remove of GenBank and FASTA records keeps each record byte-identical and refuses bad orders; free-name generation; appending a plasmid (and a .dna with primers) to a GenBank file keeps the original bytes; appending FASTA records uses the file's line endings, ends the old last line and rebuilds the index. A file naming one sequence three times gets three different names when added.",
    "cases": [
     {
      "input": "three.gb rewritten as [c,a,b], then [c,b]",
@@ -5057,6 +5057,10 @@
     {
      "input": "CRLF genome.fa (chrA 120, chrB 40, no final newline, stale .fai) + p1 and chrA from more.fasta (p2 unticked)",
      "expected": "{chrA:120, chrB:40, p1:70, chrA_2:8}; only CRLF endings; p1 wrapped 60+10; chrB still 'GGCC'*10 (last line ended, not joined)"
+    },
+    {
+     "input": "files_records of dup.fa: '>x' three times",
+     "expected": "names ['x', 'x (dup)', 'x (dup) 2'] (it once looped for ever)"
     }
    ],
    "oracle": "property/invariant",
@@ -7444,7 +7448,7 @@
    "id": "tests/test_agent_cli.py::test_agent_reads_the_plasmid",
    "area": "Command line for agents",
    "role": "An agent would plan 200 edits from wrong positions, strands or amino acids, and every one of them would be wrong.",
-   "purpose": "inspect, feature and region give what the GenBank file says: length, topology, feature count, a reverse-strand CDS read from its own start codon, its protein, and 1-based inclusive regions.",
+   "purpose": "inspect, feature and region give what the GenBank file says: length, topology, feature count, a reverse-strand CDS read from its own start codon, its protein, a GTG start read as Met as the sequence view reads it, and 1-based inclusive regions.",
    "cases": [
     {
      "input": "inspect demo/pBAD30_eilR.gb",
@@ -7453,6 +7457,10 @@
     {
      "input": "feature araC (3655..4533, strand -1)",
      "expected": "sequence = reverse complement of bases 3655..4533, starts ATG; protein starts M, ends *, 292 aa"
+    },
+    {
+     "input": "feature gtgCDS: GTGAAATTTTAA, /transl_table=11",
+     "expected": "protein 'MKF*' (the window's translation; the command line once gave 'VKF*')"
     },
     {
      "input": "region 1 12",

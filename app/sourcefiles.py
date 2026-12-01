@@ -9,7 +9,7 @@ from opendna_core import Document, Fasta
 from primer_db import data_dir
 
 KEY, PIN_KEY, MAX_RECENT = "files/recent", "files/pinned", 12
-FASTA_EXT = {".fa", ".fasta", ".fna", ".fas", ".ffn", ".frn", ".mfa"}
+from reference import FASTA_EXT
 OPEN_FILTER = "Sequences (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *.fa *.fasta *.fna *.fas);;All files (*)"
 
 

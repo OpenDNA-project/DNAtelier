@@ -21,7 +21,7 @@ from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication, QPainter, QPen,
 
 import theme
 from cut_sites import _after, _distance, locate_site
-from editor import mono_font
+from editor import complement, mono_font
 from enzymes import notation
 
 # One column of the picture: the base on the top strand and its complement, the piece (0 = left of the cut, 1 = right) each
@@ -30,7 +30,6 @@ from enzymes import notation
 # linear sequence).
 Column = namedtuple("Column", "top bottom tpiece bpiece site paired real")
 
-_COMP = str.maketrans("ACGTURYSWKMBDHVN", "TGCAAYRSWMKVHDBN")
 FLANK_GAP = 2      # at most this many hidden bases are written out; more are replaced by a "…" (Type IIS: site far from its cut)
 DPR = 2            # the picture is drawn at least at this many pixels per logical pixel (more on a denser screen: see density)
 _cache = {}
@@ -66,7 +65,7 @@ def pill_layout(enzyme, seq, circular, top, bottom):
         tp, bp = int(i >= ut), int(i >= ub)
         if c is None:
             return Column(" ", " ", tp, bp, in_site, False, False)
-        return Column(c, c.translate(_COMP), tp, bp, in_site, tp == bp, True)
+        return Column(c, complement(c), tp, bp, in_site, tp == bp, True)
 
     def marker(i):   # a "…" standing for the bases around index i
         return Column("…", "…", int(i >= ut), int(i >= ub), False, False, False)

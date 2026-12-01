@@ -39,7 +39,6 @@ ENZYMES = [
     ("AluI", "AGCT", 2, 2), ("HaeIII", "GGCC", 2, 2), ("MspI", "CCGG", 1, 3), ("RsaI", "GTAC", 2, 2),
     ("Sau3AI", "GATC", 0, 4), ("TaqI", "TCGA", 1, 3),
 ]
-_IUPAC_COMPLEMENT = str.maketrans("ACGTRYSWKMBDHVN", "TGCAYRSWMKVHDBN")
 _IUPAC = {"A": "A", "C": "C", "G": "G", "T": "T", "R": "AG", "Y": "CT", "S": "CG", "W": "AT", "K": "GT", "M": "AC", "B": "CGT",
           "D": "AGT", "H": "ACT", "V": "ACG", "N": "ACGT"}
 # Above this many cuts to draw (the Digest's ticked enzymes, or the sites the Display filter shows), drawing them froze openDNA (AciI on a
@@ -86,7 +85,8 @@ def is_owned(enzyme, mine):
 
 
 def is_palindromic(enzyme):
-    return enzyme.site == revcomp_site(enzyme.site)
+    from editor import reverse_complement   # here: editor imports this module
+    return enzyme.site == reverse_complement(enzyme.site)
 
 
 def is_type_iis(enzyme):
@@ -125,11 +125,6 @@ def wanted(f, enzyme, count, owned=False):
         if f.ends != ("blunt" if top == bottom else "5" if top < bottom else "3"):
             return False
     return True
-
-
-def revcomp_site(site):
-    """The recognition site as it reads on the other strand (degenerate letters complemented too)."""
-    return site.translate(_IUPAC_COMPLEMENT)[::-1]
 
 
 def notation(e):

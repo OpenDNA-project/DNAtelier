@@ -188,16 +188,6 @@ def feature_kind(f):
     return None
 
 
-def feature_extent(f, n, circular):
-    """(start, end) of a feature on the sequence, end past the origin when it wraps."""
-    s, e = min(a for a, _ in f.spans), max(b for _, b in f.spans)
-    if circular and len(f.spans) > 1 and s == 0 and e == n:   # join(x..n,1..y)
-        first = next((a for a, b in f.spans if b == n), s)
-        last = next((b for a, b in f.spans if a == 0), e)
-        return first, n + last
-    return s, e
-
-
 def annotated_elements(editor):
     n, circ = editor.length, editor.doc.circular
     out = []
@@ -208,7 +198,7 @@ def annotated_elements(editor):
             kind = TSS
         if kind or f.kind == ORIGIN:
             kind = kind or ORIGIN
-            s, e = feature_extent(f, n, circ)
+            s, e = units.extent(f, n, circ)
             for strand in ([f.strand] if f.strand else [1, -1]):   # no direction: acts on both strands
                 out.append(element(kind, s, e, strand, f.label, "annotated", feature=f.index))
     return out
@@ -471,7 +461,7 @@ def termination(term, eukaryotic, st):
 
 
 def cds_oriented(f, n, circular):
-    s, e = feature_extent(f, n, circular)
+    s, e = units.extent(f, n, circular)
     return to_oriented(s, e, f.strand or 1, n)
 
 
@@ -1014,7 +1004,7 @@ class CheckupDialog(ToolDialog):
 
         def cds_item(parent, c):
             f = c.feature
-            s, e = feature_extent(f, n, self.editor.doc.circular)
+            s, e = units.extent(f, n, self.editor.doc.circular)
             verdicts = [c.hosts[h].verdict for h in r.hosts]
             notes = "; ".join(c.reasons)
             item = QTreeWidgetItem(parent, [f.label, self._loc(s, e, f.strand or 1)] + verdicts + [notes])

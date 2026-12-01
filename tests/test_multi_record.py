@@ -168,6 +168,9 @@ def test_records_are_added_reordered_and_removed_byte_for_byte(tmp_path):
     source = tmp_path / "more.fasta"
     source.write_text(">p1 plasmid one\n" + "A" * 70 + "\n>p2\n" + "C" * 5 + "\n>chrA\n" + "T" * 8 + "\n")
     assert [(r.name, r.length) for r in add_record.source_records(source)] == [("p1", 70), ("p2", 5), ("chrA", 8)]
+    repeated = tmp_path / "dup.fa"   # a name the file repeats three times is told apart (it once looped for ever)
+    repeated.write_text(">x\nAC\n>x\nAC\n>x\nAC\n")
+    assert [n for n, _ in add_record.files_records([repeated])] == ["x", "x (dup)", "x (dup) 2"]
     taken = [n for n, _ in Fasta(str(target)).sequences()]
     picked = [r for r in add_record.source_records(source) if r.name != "p2"]   # p2 unticked
     added = []

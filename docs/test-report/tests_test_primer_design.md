@@ -4,7 +4,7 @@
 
 ## `test_primer_check_levels_follow_their_limits`
 
-**Result:** ✅ passed in 0.01 s · [line 76](../../tests/test_primer_design.py#L76) · **Area:** Primer quality checks · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.00 s · [line 76](../../tests/test_primer_design.py#L76) · **Area:** Primer quality checks · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the green/orange/red verdicts on a primer could fire at the wrong value or ignore the user's own limits, so primers that will not work would look fine (or vice versa) before they are ordered.
 
@@ -28,7 +28,7 @@ Checks that the documented default limits (the Run limit and the ? limits of hai
 
 ## `test_where_a_primer_comes_from_decides_how_it_is_kept`
 
-**Result:** ✅ passed in 0.03 s · [line 160](../../tests/test_primer_design.py#L160) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.04 s · [line 160](../../tests/test_primer_design.py#L160) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a primer from the shared database could be confused with one stored in the file, be drawn in the wrong colour or hidden by the wrong filter, or an imported primer could fail to be saved or to undo cleanly.
 

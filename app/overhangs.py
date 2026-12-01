@@ -10,6 +10,7 @@ counted blue/white colonies for. The paper's full 256 x 256 ligation matrix is N
 (it is only in the supplementary spreadsheets); the check below is a rule of thumb built on
 what the paper reports (mismatch ligation, most of all G:T pairs), not a measured fidelity.
 """
+from editor import reverse_complement as rc
 
 # 25 overhangs used for the high-fidelity 24-fragment cassette (Table S4); the 12-fragment
 # high-fidelity set (Table S3) is a subset of it.
@@ -19,12 +20,7 @@ VALIDATED = ["GGAG", "GATA", "GGCA", "GGTC", "TCGC", "GAGG", "CAGT", "GTAA", "TC
 # The paper's deliberately poor 12-fragment set (Table S3): kept as a test of the check below.
 POOR_EXAMPLE = ["GGAG", "GGTC", "AGCA", "CAGT", "GGTA", "GAAT", "GGTT", "TCTT", "GGTG", "GCAC", "AGCG", "GTCT", "CCAT"]
 
-_COMP = str.maketrans("ACGT", "TGCA")
 TRANSITIONS = {("A", "G"), ("G", "A"), ("C", "T"), ("T", "C")}   # mismatches that can pair as G:T wobble
-
-
-def rc(seq):
-    return seq.translate(_COMP)[::-1]
 
 
 def is_weak(o):

@@ -102,7 +102,7 @@ def complement(seq):
 
 
 def reverse_complement(seq):
-    return seq.translate(_COMPLEMENT)[::-1]
+    return complement(seq)[::-1]
 
 
 def gc_percent(seq):

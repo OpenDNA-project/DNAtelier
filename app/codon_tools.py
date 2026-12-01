@@ -23,7 +23,8 @@ import button_style
 import codon_usage
 import genetic_code
 import theme
-from editor import mono_font, reverse_complement
+from editor import gc_percent as gc, mono_font, reverse_complement
+from genetic_code import translate
 from enzymes import COMMON, site_spans
 from tools import ToolDialog
 from uikit import no_auto_default, plural
@@ -97,15 +98,6 @@ def stretch_source(doc, start, end, strand, label, table, frame):
 
 
 # ---- recoding ---------------------------------------------------------------------------------------------------------------
-def translate(seq, code):
-    """The protein of `seq` under `code` (a codon → letter dict): * for a stop, X for what the code does not know."""
-    return "".join(code.get(seq[i:i + 3], "X") for i in range(0, len(seq) - len(seq) % 3, 3))
-
-
-def gc(seq):
-    return 100 * sum(c in "GC" for c in seq) / max(len(seq), 1)
-
-
 def problems(text, lo, hi, avoid, max_run, rbs, gc_range, window):
     """What is wrong in the part [lo, hi) of `text` (the rest of `text` is only the neighbours, read so that a site across the edge
     is seen): [(what, start, end)] with positions in `text`. `avoid` are Enzyme tuples, `gc_range` (low, high) per cent or None."""

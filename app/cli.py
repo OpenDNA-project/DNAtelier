@@ -96,14 +96,14 @@ def feature_dna(doc, f):
 
 
 def protein(doc, f):
-    """{frame, table, length, sequence} of a CDS, or {"note": why none}."""
+    """{frame, table, length, sequence} of a CDS, read as the sequence view reads it (sequence_view.cds_codons: /transl_except and a
+    start codon read as Met included), or {"note": why none} when it cannot be translated as annotated."""
     import genetic_code
-    import mutation
+    from sequence_view import cds_codons
     plan = genetic_code.cds_plan(doc, f)
-    dna = feature_dna(doc, f)
-    if dna is None or plan.why:
-        return {"note": plan.why or "crosses the origin: not translated here"}
-    aa = mutation.translate(dna[plan.frame:].upper(), genetic_code.codon_map(plan.table))
+    if plan.why or any(s < 0 or e > doc.length for s, e in f.spans):
+        return {"note": plan.why or "a part lies outside the sequence: not translated"}
+    aa = "".join(a for _, a, _, _ in cds_codons(doc, f))
     return {"frame": plan.frame + 1, "table": plan.table, "length": len(aa.rstrip("*")), "sequence": aa}
 
 
@@ -188,9 +188,6 @@ def effective_settings(extra):
     }
 
 
-RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}   # names Windows will not make a file of
-
-
 def read_table(path, *columns, optional=()):
     """Rows of a CSV with the columns id and `columns` (and the `optional` ones; nothing else). A wrong header stops the run (the table
     cannot be read at all). A malformed row does not: it comes back with an `_error` saying what is wrong, and the other rows go on."""
@@ -228,16 +225,9 @@ def read_table(path, *columns, optional=()):
 def assign_files(rows):
     """`file_stem` of every row: its id made safe for a file name (letters, digits, . _ -), and never the name of another row, in any
     letter case (a Windows or macOS disk would make them one file): `m1`, `M1` -> m1, M1_2. A changed name is said in the row's warnings."""
-    import re
     taken = set()
     for row in rows:
-        stem = re.sub(r"[^A-Za-z0-9._-]", "_", row["id"]).strip(".") or f"line{row['_line']}"
-        stem = f"_{stem}" if stem.split(".")[0].lower() in RESERVED else stem
-        name, n = stem, 1
-        while name.lower() in taken:
-            n += 1
-            name = f"{stem}_{n}"
-        taken.add(name.lower())
+        name = cli_tools.file_stem(row["id"], taken, f"line{row['_line']}")
         row["file_stem"] = name
         if name != row["id"]:
             row["file_note"] = f"The id {row['id']!r} is not usable as a file name here (unsafe characters, or the same name as another row): the file is {name}.gb."

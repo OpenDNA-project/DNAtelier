@@ -36,9 +36,7 @@ def is_multi_genbank(path):
     return False
 
 
-def records(path):
-    """[(name, length, circular)] of the records, in file order."""
-    return genbank_records(path)
+records = genbank_records   # [(name, length, circular)] of the records, in file order
 
 
 def _chunks(path):

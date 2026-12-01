@@ -13,6 +13,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The primer ranking and the ✓/?/✗ marks can no longer disagree: the designed pairs, the Primers panel, PCR, KLD and the Assembly oligos are scored by one set of limits, all of them in Tools → Settings.
 - The multiple alignment no longer gives a low, wrong identity without warning when a stretch is shifted far or two circular files start at different bases.
 - Quick Align no longer leaves out a piece of the query that shares a few bases with the piece next to it.
+- The command line translates a CDS as the sequence view does: a GTG or TTG start codon is Met, and /transl_except is followed.
+- Adding the sequences of a file that names one sequence three times no longer freezes the program.
 
 **UI/UX**
 - Primer checks gained a Run line (too many identical bases in a row), and the ? limits for hairpins and dimers joined the ✗ ones in Settings; the Assembly oligo table and the KLD primers show a score (0 is perfect, higher is worse).

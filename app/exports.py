@@ -139,9 +139,7 @@ def proteins_fasta(editor):
 
 def translate(seq, table=None):
     """Amino acids of `seq` (frame +1), with the genetic code chosen in Tools > Settings (`table` overrides it)."""
-    seq = seq.upper()
-    code = genetic_code.codon_map(table)
-    return "".join(code.get(seq[i:i + 3], "X") for i in range(0, len(seq) - 2, 3))
+    return genetic_code.translate(seq.upper(), genetic_code.codon_map(table))
 
 
 # ---- project file -----------------------------------------------------------------------------------------------------

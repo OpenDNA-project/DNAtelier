@@ -29,6 +29,7 @@ import image_export
 import units
 import theme
 from editor import arrow, pack_lanes, text_color_on
+from genome_view import nice_step
 from hover import HoverTips
 from perf import timed
 from sequence_view import ZOOM_BAR_W, WheelSteps, _Magnifier, edit_menu, primer_color
@@ -43,9 +44,7 @@ SPACING = 20.0     # px of backbone per feature drawn, on average: a map holds a
 
 def tick_step(bp_per_px, spacing):
     """The smallest 1, 2 or 5 x 10^k bp (at least 1) that puts ticks `spacing` px or more apart."""
-    raw = max(1.0, bp_per_px * spacing)
-    k = 10 ** math.floor(math.log10(raw))
-    return next(int(m * k) for m in (1, 2, 5, 10) if m * k >= raw)
+    return int(nice_step(max(1.0, bp_per_px * spacing)))
 
 
 def minor_step(step):

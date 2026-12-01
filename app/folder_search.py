@@ -14,12 +14,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opendna_core import Document, Fasta, align
+from opendna_core import Fasta, align
 
 import multigb
 import tool_settings
 from local_align import TOOL, strand_text, time_limit_note, warn_time_limit
 from primer_db import window_state
+from add_record import source_records
 from reference import is_fasta_file
 from sourcefiles import FASTA_EXT
 from tools import empty_hint
@@ -38,18 +39,14 @@ def sequence_files(folder):
 
 def records_of(path):
     """(record name, bases, circular) for each record of a file; raises OSError / ValueError when it cannot be read."""
-    path = Path(path)
-    if is_fasta_file(path):
+    if is_fasta_file(path):   # one index for all its records (a Document per record re-reads the index: quadratic)
         fasta = Fasta(str(path))
         for name, length in fasta.sequences():
             yield name, fasta.fetch(name, 0, int(length)), fasta.circular(name)
-    elif multigb.is_multi_genbank(path):
-        for name, _length, _circular in multigb.records(path):
-            doc = multigb.read_record(path, name)
-            yield name, doc.sequence(), doc.circular
-    else:
-        doc = Document(str(path))
-        yield doc.name or path.stem, doc.sequence(), doc.circular
+        return
+    for rec in source_records(path):
+        doc = rec.load()
+        yield rec.name, doc.sequence(), doc.circular
 
 
 def search_folder(folder, query, progress=None, cancelled=lambda: False):

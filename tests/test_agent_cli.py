@@ -46,7 +46,7 @@ def run(capsys, *argv):
     return code, out.out, out.err
 
 
-def test_agent_reads_the_plasmid(capsys):
+def test_agent_reads_the_plasmid(capsys, tmp_path):
     doc = Document(DEMO)
     code, out, _ = run(capsys, "inspect", DEMO)
     info = json.loads(out)
@@ -58,6 +58,12 @@ def test_agent_reads_the_plasmid(capsys):
     assert (f["start"], f["end"], f["strand"]) == (3655, 4533, -1)
     assert f["sequence"] == mutation.reverse_complement(doc.sequence(3654, 4533)) and f["sequence"].startswith("ATG")
     assert f["protein"]["sequence"].startswith("M") and f["protein"]["sequence"].endswith("*") and f["protein"]["length"] == (4533 - 3655 + 1) // 3 - 1
+    # a GTG start codon is read as Met, as the window's translation reads it (it once gave V here)
+    gtg = Document.new_sequence("gtg", "GTGAAATTTTAA" + "C" * 30, False)
+    gtg.set_feature(None, "CDS", "1..12", [("label", "gtgCDS"), ("transl_table", "11")])   # (GTG starts in the bacterial code)
+    gtg.save_genbank(str(tmp_path / "gtg.gb"))
+    code, out, _ = run(capsys, "feature", tmp_path / "gtg.gb", "gtgCDS")
+    assert json.loads(out)["protein"]["sequence"] == "MKF*"
     # region is 1-based inclusive, like the file
     code, out, _ = run(capsys, "region", DEMO, 1, 12)
     assert json.loads(out)["sequence"] == doc.sequence(0, 12)

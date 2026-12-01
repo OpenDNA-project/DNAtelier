@@ -27,9 +27,10 @@ def files_records(paths, topology=False):
     out, taken = [], set()
     for path in paths:
         for rec in source_records(path):
-            name = rec.name
-            while name in taken:
-                name = f"{rec.name} ({Path(path).stem})"
+            name, n = rec.name, 0
+            while name in taken:   # a name the file itself repeats gets a number too
+                n += 1
+                name = f"{rec.name} ({Path(path).stem})" + (f" {n}" if n > 1 else "")
             taken.add(name)
             doc = rec.load()
             out.append((name, doc.sequence(), doc.circular) if topology else (name, doc.sequence()))

@@ -252,9 +252,14 @@ def cmd_msa(args):
 
 # ---- split / merge: files of several records (a multi-FASTA, a GenBank file of several LOCUS records) ------------------------------------
 
-def file_stem(name, taken):
-    """A file name (no extension) for a record name: safe characters, and not one of `taken` (letter case ignored, as a Windows disk does)."""
-    base = re.sub(r"[^\w.-]", "_", name) or "sequence"
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}   # names Windows will not make a file of
+
+
+def file_stem(name, taken, default="sequence"):
+    """A file name (no extension) for a record name or a row's id: letters, digits, . _ - (no dot at either end, never a name Windows
+    keeps for itself), and not one of `taken` (letter case ignored, as a Windows or macOS disk does); `taken` gets it."""
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip(".") or default
+    base = f"_{base}" if base.split(".")[0].lower() in RESERVED else base
     out, n = base, 1
     while out.lower() in taken:
         n += 1

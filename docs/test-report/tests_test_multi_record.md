@@ -4,7 +4,7 @@
 
 ## `test_one_record_is_read_and_saved_in_place`
 
-**Result:** ✅ passed in 0.14 s · [line 45](../../tests/test_multi_record.py#L45) · **Area:** Multi-record files · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.13 s · [line 45](../../tests/test_multi_record.py#L45) · **Area:** Multi-record files · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, editing one chromosome or plasmid inside a multi-record GenBank file could corrupt the other records or leave the file half-written when the save fails.
 
@@ -27,11 +27,11 @@ Builds a three-record GenBank from the demo plasmids and checks detection, listi
 
 ## `test_records_are_added_reordered_and_removed_byte_for_byte`
 
-**Result:** ✅ passed in 0.16 s · [line 101](../../tests/test_multi_record.py#L101) · **Area:** Multi-record files · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.17 s · [line 101](../../tests/test_multi_record.py#L101) · **Area:** Multi-record files · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, reordering, removing or adding records in a GenBank or FASTA file could alter untouched records, break CRLF/BOM files, reuse a stale index, or create duplicate record names.
 
-Checks reorder/remove of GenBank and FASTA records keeps each record byte-identical and refuses bad orders; free-name generation; appending a plasmid (and a .dna with primers) to a GenBank file keeps the original bytes; appending FASTA records uses the file's line endings, ends the old last line and rebuilds the index.
+Checks reorder/remove of GenBank and FASTA records keeps each record byte-identical and refuses bad orders; free-name generation; appending a plasmid (and a .dna with primers) to a GenBank file keeps the original bytes; appending FASTA records uses the file's line endings, ends the old last line and rebuilds the index. A file naming one sequence three times gets three different names when added.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -43,6 +43,7 @@ Checks reorder/remove of GenBank and FASTA records keeps each record byte-identi
 | 6 | Append pBAD30 to a one-record copy of itself | new name '<name>_2'; file starts with the original bytes; new record's sequence equals the plasmid; source document name unchanged |
 | 7 | Append the .dna plasmid as 'from_dna' with its primers as primer_bind | three records; from_dna has primer_bind features |
 | 8 | CRLF genome.fa (chrA 120, chrB 40, no final newline, stale .fai) + p1 and chrA from more.fasta (p2 unticked) | {chrA:120, chrB:40, p1:70, chrA_2:8}; only CRLF endings; p1 wrapped 60+10; chrB still 'GGCC'*10 (last line ended, not joined) |
+| 9 | files_records of dup.fa: '>x' three times | names ['x', 'x (dup)', 'x (dup) 2'] (it once looped for ever) |
 
 **Review notes:**
 
