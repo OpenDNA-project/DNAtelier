@@ -47,7 +47,7 @@ Loads the real app/parts collections and checks each file parses to a titled non
 
 ## `test_importing_a_file_takes_a_part_through_the_origin_and_names_the_multi_part_features_it_leaves`
 
-**Result:** ✅ passed in 0.02 s · [line 169](../../tests/test_parts_library.py#L169) · **Area:** Parts library · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 169](../../tests/test_parts_library.py#L169) · **Area:** Parts library · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Importing a plasmid could cut a part that crosses the origin into the wrong bases, or skip spliced features without telling the user.
 

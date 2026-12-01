@@ -192,6 +192,8 @@ def annotated_elements(editor):
     n, circ = editor.length, editor.doc.circular
     out = []
     for f in editor.features:
+        if not f.spans:   # (a remote location: no base of this record)
+            continue
         kind = feature_kind(f)
         if not kind and (f.kind == TSS or re.search(TSS_NAME, f.label or "", re.IGNORECASE)) \
                 and f.kind in (TSS, "misc_feature", "regulatory", "misc_signal"):

@@ -116,7 +116,7 @@ class AssemblyMap(QWidget):
         """[(parts, lane, colour, strand, label)], parts as fractions of the fragment's length; features that would
         overlap go in the next lane (2 lanes, 300 features)."""
         length, lanes, out = max(len(f.seq), 1), [], []
-        for ft in sorted(f.doc.features(), key=lambda x: x.spans[0][0])[:300]:
+        for ft in sorted((x for x in f.doc.features() if x.spans), key=lambda x: x.spans[0][0])[:300]:
             parts = [(s / length, e / length) for s, e in ft.spans]
             first, last = min(a for a, _ in parts), max(b for _, b in parts)
             lane = next((k for k, end in enumerate(lanes) if end <= first), len(lanes))

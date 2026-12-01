@@ -4,7 +4,7 @@
 
 ## `test_binding_agrees_with_the_documented_rules_written_in_python`
 
-**Result:** ✅ passed in 0.18 s · [line 170](../../tests/test_primer_binding.py#L170) · **Area:** Primer binding · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.13 s · [line 170](../../tests/test_primer_binding.py#L170) · **Area:** Primer binding · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the primer binding sites shown on the map could deviate from the documented seed/extension rules on any of thousands of combinations of mismatches, tails, strands and topologies.
 
@@ -92,11 +92,11 @@ Opens the sample .dna file with 15 primers and their stored primer_bind features
 
 ## `test_editor_primer_sites_pcr_product_specificity_and_save`
 
-**Result:** ✅ passed in 0.07 s · [line 640](../../tests/test_primer_binding.py#L640) · **Area:** Primer sites in the editor, PCR product, specificity · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.08 s · [line 640](../../tests/test_primer_binding.py#L640) · **Area:** Primer sites in the editor, PCR product, specificity · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the editor could colour the wrong mismatched bases, build a wrong PCR product (tails, origin, mismatches), give wrong non-specific priming warnings, or alter the document and undo history when saving primer sites. Or the wrong site could be called the best one, or a site hidden by hand could hide the whole primer, come back on its own, or survive a change of the binding rule; or a site below the minimum Tm could still be drawn, or hiding a primer could crash the sequence view, or the primers and sites hidden in a file could be lost when it is saved and opened again, or the file be unreadable by other programs, or two primers could share a name (in the database, a file, or both).
 
-Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it. Saving a primer pair is all-or-nothing (add_primers with atomic=True): a name conflict or an invalid second primer stores neither, records no history step; an identical existing primer is no clash.
+Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it. Saving a primer pair is all-or-nothing (add_primers with atomic=True): a name conflict or an invalid second primer stores neither, records no history step; an identical existing primer is no clash. A name given twice in one atomic batch: another sequence is a clash and nothing is stored (the name told once, no history step); the same sequence is one primer.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -123,6 +123,7 @@ Uses Editor objects with primers to check mismatch positions in template coordin
 | 21 | atomic pair (add_primers(..., atomic=True)): new_F plus 'only here' (a name conflict); then new_F plus pFwd (identical to the one already stored); then fine_R plus a primer with a tab in its name | added 0, conflict ['only here'], new_F in neither the database nor the file, history length unchanged; added 1 and exists 1, new_F stored; added 0, invalid reported, fine_R not stored (an invalid second primer stops the first) |
 | 22 | a file with primer_bind x (seq a), x (seq b), x (seq a again), pFwd (another sequence than the database's pFwd); opened, saved, read back | the file's primers pFwd_1, x, x_1; the saved file's primer_bind labels pFwd_1, x, x_1 |
 | 23 | a primers.tsv holding P twice (two sequences) | PrimerDB rows named P, P_1 |
+| 24 | add_primers atomic with (dup_F, A) and (dup_F, B); then (dup_F, A) twice | added 0, conflict ['dup_F'], not in the database, history unchanged; then added 1, exists 1, no conflict |
 
 **Review notes:**
 

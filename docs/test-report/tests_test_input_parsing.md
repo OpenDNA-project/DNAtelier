@@ -8,7 +8,7 @@
 
 **Why it matters:** Without it the range box could select the wrong bases, pasted protein text could keep junk characters, and bad names, NCBI keys or primer lists could end up stored in the primer database.
 
-Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid input through add_primers (a list, a single primer, a row refused only for its note, with the reason named) and update. It also checks that the notes survive the database's own export, read back by the list parser into a fresh database.
+Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid input through add_primers (a list, a single primer, a row refused only for its note, with the reason named) and update. It also checks that the notes survive the database's own export, read back by the list parser into a fresh database. A third column is the note only when the header line names a note column (any position, any order); an order sheet gets none, and a quoted CSV note keeps its comma.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -26,6 +26,7 @@ Checks the range box parser on common notations and refusals, cleaning of pasted
 | 12 | TSV containing a NUL byte | ValueError 'not a text file' |
 | 13 | add_primers(None, ...) with a tab in the name / 'ACGTXX'; a list of one good, one tab name, one 500-base; a third item, the note; a row refused only for its note ('a	b'); update to 'NOT DNA AT ALL' | 'invalid' non-empty twice; added 1, invalid ['bad	one','toolong']; the note 'forward' stored; invalid == [('badnote', primer_problem(...))], the reason named; ValueError |
 | 14 | the database's export() of all rows to a TSV, read by parse_primer_list into a fresh PrimerDB (the rows added so far, 'noted' with note 'forward' among them) | the fresh database's name -> note mapping equals the original's, 'noted' -> 'forward' |
+| 15 | 'Name,Sequence,Scale,Purification' sheet; a headerless 3-column line; 'name,sequence,note,added' with a quoted note "forward, 5' tail"; 'primer;seq;added;Comment' with the note last | no note; no note; note "forward, 5' tail"; note 'for lacZ' |
 
 **Review notes:**
 

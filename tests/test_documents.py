@@ -835,6 +835,20 @@ def test_display_switches_and_kind_counts(tmp_path):
     ed.doc = real.__self__
     ed.add_features([("repeat_region", "1001..1010", [("label", "r")])])
     assert ed.kind_counts["repeat_region"] == 1 and ed.kind_counts["gene"] == 6
+    # a feature on another record (no base here) opens, is listed and found, draws nothing, cuts nothing, and saves word for word
+    remote = tmp_path / "remote.gb"
+    remote.write_text("LOCUS       t                        200 bp    DNA     circular UNK 01-JAN-1980\nFEATURES             Location/Qualifiers\n"
+                      "     gene            J00194.1:100..202\n                     /label=\"far\"\n"
+                      "     gene            1..10\n                     /label=\"near\"\nORIGIN\n        1 " + "acgt" * 50 + "\n//\n")
+    ed = Editor(Document(str(remote)), remote)
+    far = next(f for f in ed.features if f.label == "far")
+    assert far.spans == [] and [f.label for f in ed.shown] == ["near"]
+    assert [f.label for f in ed.features_cut_at(0)] == [] and [f.label for f in ed.features_cut_at(5)] == ["near"] and not ed.features_cut_at(30)
+    assert ed.lookup("far") == (0, 0, far.index) and ed.find("far", -1) == (0, 0, far.index)
+    ed.select_feature(far.index)
+    assert all("far" not in text for text in (exports.bed_text(ed), exports.gff3_text(ed), exports.tbl_text(ed)))
+    ed.doc.write_genbank(str(tmp_path / "remote2.gb"))
+    assert [f.location for f in Document(str(tmp_path / "remote2.gb")).features()] == ["J00194.1:100..202", "1..10"]
 
 
 # ---- drawing ------------------------------------------------------------------------------------------------------------------
@@ -893,3 +907,16 @@ def test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_
     assert doc.sequence() == "NN" + before[2:103] + "NN" and len(doc.history()[0]) == steps + 1
     assert doc.features()[0].location == "complement(join(98..105,1..13))"
     assert doc.undo() and doc.sequence() == before and len(doc.history()[0]) == steps
+    # a minus-strand join written in READING order (parts high to low) is the same feature as complement(join(...)): same stretch, same protein,
+    # whether it stays inside the sequence or goes round the origin (hand-computed: reading ATGAAA + TGGTAA is M K W stop)
+    import sequence_view
+    for text, usual, top, want in (("join(complement(31..36),complement(11..16))", "complement(join(11..16,31..36))",
+                                    "A" * 10 + "TTACCA" + "A" * 14 + "TTTCAT" + "A" * 64, (10, 36)),
+                                   ("join(complement(1..6),complement(95..100))", "complement(join(95..100,1..6))",
+                                    "TTTCAT" + "A" * 88 + "TTACCA", (94, 106))):
+        ring = Document.new_sequence("r", top, True)
+        ring.add_features([("CDS", text, []), ("CDS", usual, [])])
+        a, b = ring.features()
+        assert a.location == text and b.location == usual, "the file's text is kept as written"
+        assert units.spans(a, 100, True) == units.spans(b, 100, True) and units.extent(a, 100, True) == want and a.strand == -1
+        assert [x[1] for x in sequence_view.cds_codons(ring, a)] == [x[1] for x in sequence_view.cds_codons(ring, b)] == list("MKW*")

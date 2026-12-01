@@ -109,5 +109,10 @@ def test_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path):
     other = PrimerDB(tmp_path / "other.tsv")
     other._add_many(parse_primer_list(exported.read_text(encoding="utf-8")))
     assert {r["name"]: r["note"] for r in other.rows} == kept
+    # a third column is a note only when the header names a note column; a quoted CSV note keeps its comma
+    assert parse_primer_list("Name,Sequence,Scale,Purification\nidt1,ACGTACGTACGT,25nm,STD\n") == [("idt1", "ACGTACGTACGT")], "an order sheet has no note"
+    assert parse_primer_list("idt2,ACGTACGTACGT,25nm\n") == [("idt2", "ACGTACGTACGT")], "no header: extra columns are ignored"
+    assert parse_primer_list('name,sequence,note,added\nq1,ACGTACGTACGT,"forward, 5\' tail",2026-01-01\n') == [("q1", "ACGTACGTACGT", "forward, 5' tail")]
+    assert parse_primer_list("primer;seq;added;Comment\nq2;ACGTACGTACGT;2026-01-01;for lacZ\n") == [("q2", "ACGTACGTACGT", "for lacZ")], "any column, any order"
     with pytest.raises(ValueError):
         db().update("fine_one", "fine_one", "NOT DNA AT ALL", "")

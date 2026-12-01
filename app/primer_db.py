@@ -211,16 +211,19 @@ class PrimerDB:
     def find(self, name):
         return next((r for r in self.rows if r["name"] == name), None)
 
-    def _add(self, name, sequence, note="", commit=True):
-        """Store a primer unless `commit` is False (a dry run). Returns ("added", ""), ("exists", ""), ("conflict", "") or
+    def _add(self, name, sequence, note="", commit=True, pending=None):
+        """Store a primer unless `commit` is False (a dry run: `pending` {name: sequence} holds the ones it passed, so a name given twice
+        in one batch is seen as the second primer finding the first). Returns ("added", ""), ("exists", ""), ("conflict", "") or
         ("invalid", why: see primer_problem)."""
         name, sequence = name.strip(), "".join(sequence.split())
         why = primer_problem(name, sequence, note)
         if why:
             return "invalid", why
-        old = self.find(name)
+        old = self.find(name) or (pending is not None and name in pending and {"sequence": pending[name]})
         if old:
             return ("exists" if old["sequence"].upper() == sequence.upper() else "conflict"), ""
+        if pending is not None:
+            pending[name] = sequence
         if commit:
             self.rows.append({"name": name, "sequence": sequence, "note": note,
                               "added": datetime.date.today().isoformat()})
@@ -230,8 +233,9 @@ class PrimerDB:
         """[(name, sequence)] or [(name, sequence, note)] -> {"added": n, "exists": n, "conflict": [names], "invalid": [(name, why)]};
         one save (none when `commit` is False)."""
         report = {"added": 0, "exists": 0, "conflict": [], "invalid": []}
+        pending = None if commit else {}
         for name, sequence, *note in primers:
-            result, why = self._add(name, sequence, *note, commit=commit)
+            result, why = self._add(name, sequence, *note, commit=commit, pending=pending)
             if result == "conflict":
                 report["conflict"].append(name)
             elif result == "invalid":

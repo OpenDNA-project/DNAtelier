@@ -5,6 +5,7 @@ A primer is just a name + sequence in the primer database (primer_db.py). Where 
 is never stored: Editor.match_primers recomputes it on the current sequence after every
 edit, including sites with a few mismatches ("almost binds", orange, the mismatched bases written on the line).
 """
+import csv
 from html import escape
 import re
 import threading
@@ -446,6 +447,7 @@ def binding_report(editor, sequence):
 
 HEADER_WORDS = {"name", "primer", "primer name", "id", "oligo", "sequence", "seq", "sequence (5'-3')", "sequence 5'-3'",
                 "sequence (5'→3')", "primer sequence"}
+NOTE_WORDS = {"note", "notes", "comment", "comments", "description"}   # a column of this name in the header line holds the notes
 
 
 def parse_primer_list(text, rejected=None):
@@ -453,8 +455,9 @@ def parse_primer_list(text, rejected=None):
 
     - FASTA: ">name optional words" then the sequence on one or more lines (spaces and line breaks are removed);
     - a table, one primer per line: name, then sequence, separated by a tab, a comma or a semicolon (the first of these found in the
-      line); a third column is the note, more are ignored, quotes around a value are removed. A first line naming the columns (name, sequence...) is
-      skipped, and so are blank lines and lines starting with #.
+      line; a quoted value may hold the separator), the other columns ignored. A first line naming the columns (name, sequence...) is
+      skipped; when it also names a note column (note, comment, description: the database export's own header), that column of each line is
+      its note (an IDT order sheet, Name, Sequence, Scale, Purification, gives none). Blank lines and lines starting with # are skipped.
 
     Every other line is refused, never guessed: `rejected` (a list) receives (line number, the line, why) for each."""
     out = []
@@ -483,7 +486,7 @@ def parse_primer_list(text, rejected=None):
                 rejected.append((number, line, "Text before the first '>' header of a FASTA file."))
         close()
         return out
-    first = True
+    first, note_column = True, None
     for number, line in enumerate(lines, 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -492,17 +495,24 @@ def parse_primer_list(text, rejected=None):
             first = False
             rejected.append((number, line, "No tab, comma or semicolon between a name and a sequence."))
             continue
-        name, seq, *note = (x.strip().strip('"').strip() for x in line.split(sep)[:3])
+        cells = [x.strip() for x in next(csv.reader([line], delimiter=sep))]
+        if len(cells) < 2:   # (one quoted value that holds the separator)
+            first = False
+            rejected.append((number, line, "No tab, comma or semicolon between a name and a sequence."))
+            continue
+        name, seq = cells[:2]
         if first and (name.lower() in HEADER_WORDS or seq.lower() in HEADER_WORDS):
             first = False
+            note_column = next((i for i, c in enumerate(cells) if c.lower() in NOTE_WORDS), None)
             continue   # the column names
         first = False
         seq = "".join(seq.split())
+        note = [cells[note_column]] if note_column is not None and note_column < len(cells) else []
         problem = primer_problem(name, seq, *note)
         if problem:
             rejected.append((number, line, problem))
         else:
-            out.append((name, seq, *[n for n in note if n]))   # a third column is the note (what the database export writes)
+            out.append((name, seq, *[n for n in note if n]))
     return out
 
 

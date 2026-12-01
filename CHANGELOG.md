@@ -38,6 +38,12 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - A Golden Gate site too close to the end of a fragment now says its overhang runs off the fragment and how many bases to add, instead of "no site".
 - Overhang pairs one base apart are no longer flagged when both are in the published high-fidelity set.
 - Assembly "Save Primers to Database" can now be undone, keeps each oligo's kind as the primer's note, and clicking the empty space around the fragment boxes no longer opens the "choose a source" menu.
+- A file with a feature on another record (like J00194.1:100..202) now opens; the feature is kept and saved as written, and a feature with a part on another record is also noted when the file opens.
+- A minus-strand feature written as join(complement(...),complement(...)) is no longer stretched round a circle; its protein reads the same as complement(join(...)).
+- Recode CDS starts on the CDS's own genetic code (it follows the codon usage table only when you change the table), and no longer freezes the window while it works.
+- Saving a primer batch that holds the same name twice with different sequences now stores none of them.
+- Importing a primer list uses a third column as the note only when the header names a note column (an IDT order sheet no longer gets "25nm" as a note), and a quoted note keeps its commas.
+- The right-click menu of a sequence field is built by the program (Undo, Redo, Cut, Copy, Paste, Delete, Select All) instead of editing Qt's own.
 
 **UI/UX**
 - Import primer list and Export primer database from the menu now use the same dialogs as the Primer Database tab; the menu export no longer shows the busy box.

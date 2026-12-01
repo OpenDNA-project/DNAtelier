@@ -1079,7 +1079,7 @@
    "id": "core/src/locations.rs::tests::spans_and_strand",
    "area": "Feature locations (flatten)",
    "role": "Feature locations could be flattened into wrong ranges or the wrong strand, which every drawing and export relies on.",
-   "purpose": "spans() flattens a location into its ranges and reports the strand.",
+   "purpose": "spans() flattens a location into its ranges and reports the strand. Parts written in reading order, each a complement, are listed lowest first like complement(join(...)), so that an origin-crossing is read the same way from either form.",
    "cases": [
     {
      "input": "complement(join(0..5, 10..20))",
@@ -1088,6 +1088,14 @@
     {
      "input": "range 3..4",
      "expected": "([(3,4)], 1)"
+    },
+    {
+     "input": "join(complement(3000..3100),complement(2000..2100)) vs complement(join(2000..2100,3000..3100))",
+     "expected": "both ([(1999,2100),(2999,3100)], -1); unwrap on 5000 bases keeps two parts"
+    },
+    {
+     "input": "join(complement(1..20),complement(4800..4862)) unwrapped on 4862 bases",
+     "expected": "[(4799, 4882)]: still crosses the origin"
     }
    ],
    "oracle": "hand-computed",
@@ -2195,6 +2203,10 @@
     {
      "input": "an EMBL file whose last record has no // line, then the same with //",
      "expected": "the sequence is read and Document.notes says the file may be cut short; with // the notes are []"
+    },
+    {
+     "input": "join(complement(1..5),complement(10..20)) (parts in reading order, ascending steps)",
+     "expected": "written back unchanged; spans [(9,20),(0,5)] (listed as complement(join(10..20,1..5)), a minus-strand feature that wraps), strand -1"
     }
    ],
    "oracle": "round-trip/self-consistency",
@@ -2470,7 +2482,7 @@
    "id": "tests/test_primer_binding.py::test_editor_primer_sites_pcr_product_specificity_and_save",
    "area": "Primer sites in the editor, PCR product, specificity",
    "role": "Without it, the editor could colour the wrong mismatched bases, build a wrong PCR product (tails, origin, mismatches), give wrong non-specific priming warnings, or alter the document and undo history when saving primer sites. Or the wrong site could be called the best one, or a site hidden by hand could hide the whole primer, come back on its own, or survive a change of the binding rule; or a site below the minimum Tm could still be drawn, or hiding a primer could crash the sequence view, or the primers and sites hidden in a file could be lost when it is saved and opened again, or the file be unreadable by other programs, or two primers could share a name (in the database, a file, or both).",
-   "purpose": "Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it. Saving a primer pair is all-or-nothing (add_primers with atomic=True): a name conflict or an invalid second primer stores neither, records no history step; an identical existing primer is no clash.",
+   "purpose": "Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it. Saving a primer pair is all-or-nothing (add_primers with atomic=True): a name conflict or an invalid second primer stores neither, records no history step; an identical existing primer is no clash. A name given twice in one atomic batch: another sequence is a clash and nothing is stored (the name told once, no history step); the same sequence is one primer.",
    "cases": [
     {
      "input": "mismatch_indices('ACGTNR','ACCTGA')",
@@ -2563,6 +2575,10 @@
     {
      "input": "a primers.tsv holding P twice (two sequences)",
      "expected": "PrimerDB rows named P, P_1"
+    },
+    {
+     "input": "add_primers atomic with (dup_F, A) and (dup_F, B); then (dup_F, A) twice",
+     "expected": "added 0, conflict ['dup_F'], not in the database, history unchanged; then added 1, exists 1, no conflict"
     }
    ],
    "oracle": "hand-computed",
@@ -3678,7 +3694,7 @@
    "id": "tests/test_codons.py::test_usage_tables_their_files_and_what_they_say_about_a_gene",
    "area": "Codon usage tables and genetic codes",
    "role": "Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.",
-   "purpose": "Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes.",
+   "purpose": "Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes. code_for_table (what the Recode dialog's code box follows) gives a table's own code and keeps the box's code for a table with none.",
    "cases": [
     {
      "input": "fresh data folder: builtin_tables(), DEFAULT, user_tables(), active_name(), active()",
@@ -3723,6 +3739,10 @@
     {
      "input": "genetic code tool setting switched to code 101 and back",
      "expected": "protein_problems('ATGTCGAAATCATAA') reports 'uses codons this genetic code does not use: TCA, TCG', and nothing under the default code"
+    },
+    {
+     "input": "code_for_table(table with code 11, 1) and (table with code None, 4)",
+     "expected": "11; 4"
     }
    ],
    "oracle": "round-trip/self-consistency",
@@ -6347,7 +6367,7 @@
    "id": "tests/test_input_parsing.py::test_typed_or_imported_text_is_parsed_or_refused_with_a_reason",
    "area": "Input checking: typed and imported text",
    "role": "Without it the range box could select the wrong bases, pasted protein text could keep junk characters, and bad names, NCBI keys or primer lists could end up stored in the primer database.",
-   "purpose": "Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid input through add_primers (a list, a single primer, a row refused only for its note, with the reason named) and update. It also checks that the notes survive the database's own export, read back by the list parser into a fresh database.",
+   "purpose": "Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid input through add_primers (a list, a single primer, a row refused only for its note, with the reason named) and update. It also checks that the notes survive the database's own export, read back by the list parser into a fresh database. A third column is the note only when the header line names a note column (any position, any order); an order sheet gets none, and a quoted CSV note keeps its comma.",
    "cases": [
     {
      "input": "selection_range for 100..200, a cursor, 3699..3830 on 3780 bp, and the whole sequence, typed back through parse_range as 'first..last'",
@@ -6404,6 +6424,10 @@
     {
      "input": "the database's export() of all rows to a TSV, read by parse_primer_list into a fresh PrimerDB (the rows added so far, 'noted' with note 'forward' among them)",
      "expected": "the fresh database's name -> note mapping equals the original's, 'noted' -> 'forward'"
+    },
+    {
+     "input": "'Name,Sequence,Scale,Purification' sheet; a headerless 3-column line; 'name,sequence,note,added' with a quoted note \"forward, 5' tail\"; 'primer;seq;added;Comment' with the note last",
+     "expected": "no note; no note; note \"forward, 5' tail\"; note 'for lacZ'"
     }
    ],
    "oracle": "hand-computed",
@@ -9170,8 +9194,8 @@
   {
    "id": "tests/test_documents.py::test_display_switches_and_kind_counts",
    "area": "Feature display",
-   "role": "Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits.",
-   "purpose": "Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature.",
+   "role": "Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits Or a file with a feature on another record could not be opened at all.",
+   "purpose": "Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature. It also opens a circular file whose gene is on another record (J00194.1:100..202, no base here): the file opens, the feature is listed and found by name but not drawn, cuts nothing, is left out of GFF3/BED/feature-table text, and is saved word for word.",
    "cases": [
     {
      "input": "Editor on the generated file",
@@ -9188,13 +9212,26 @@
     {
      "input": "Add repeat_region 1001..1010",
      "expected": "kind_counts repeat_region 1, gene still 6"
+    },
+    {
+     "input": "circular 200 bp file with gene far = J00194.1:100..202 and gene near = 1..10; Editor on it",
+     "expected": "far.spans == [], shown labels == ['near'] (no IndexError in pack_lanes)"
+    },
+    {
+     "input": "features_cut_at(0), (5), (30); lookup('far'), find('far'); select_feature(far)",
+     "expected": "[], ['near'], []; (0, 0, far.index) twice; no error"
+    },
+    {
+     "input": "bed_text, gff3_text, tbl_text; write_genbank and read back",
+     "expected": "'far' in none of them; locations ['J00194.1:100..202', '1..10']"
     }
    ],
    "oracle": "hand-computed",
    "strength": "adequate",
    "issues": [
     "Docstring says the switch 'also dropped the Local Align hits' while the test asserts they are kept; it refers to an old bug and reads backwards.",
-    "Does not check that the cds_only toggle changes what is shown (test_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases does)."
+    "Does not check that the cds_only toggle changes what is shown (test_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases does).",
+    "Only checks that nothing raises and the text round-trips; what a remote feature looks like in the feature table window is read, not tested."
    ],
    "verdict": "sound",
    "evidence": "Read only. Exact kind_counts, spy proves features() not re-read and query_hits kept, shown list checked, counts updated after an add."
@@ -9880,7 +9917,7 @@
    "id": "tests/test_documents.py::test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole",
    "area": "Circular editing across the origin",
    "role": "A feature through the origin of a plasmid could be read as a stretch of the whole sequence by one tool and as two parts by another, and bases typed at the origin could leave a hole in it or miss the source feature.",
-   "purpose": "units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step.",
+   "purpose": "units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step. A minus-strand join written in reading order (join(complement(31..36),complement(11..16)), and the same round the origin) must give the same spans, extent, strand and protein as complement(join(...)), with the location text kept.",
    "cases": [
     {
      "input": "100 bp circle, g = complement(join(95..100,1..10)), j = join(11..20,31..40), source 1..100; units.spans/extent on a circle and on a line",
@@ -9901,6 +9938,10 @@
     {
      "input": "overwrite_across_origin(103, 'NNNN'), then undo",
      "expected": "sequence = 'NN' + before[2:103] + 'NN', one history step more, g unchanged; undo restores the sequence and the step count"
+    },
+    {
+     "input": "100 bp circles holding CDS join(complement(31..36),complement(11..16)) and complement(join(11..16,31..36)); and join(complement(1..6),complement(95..100)) with complement(join(95..100,1..6)); reading ATGAAA + TGGTAA hand-built",
+     "expected": "spans equal in each pair, extent (10,36) and (94,106), strand -1, location text unchanged; cds_codons protein 'MKW*' for both forms"
     }
    ],
    "oracle": "hand-computed",
@@ -10012,7 +10053,7 @@
    "id": "core/src/document.rs::tests::the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end",
    "area": "Circular editing across the origin",
    "role": "Bases typed at the origin could leave a hole in a feature through it or miss the source feature, and an overwrite across the end could break undo or move features.",
-   "purpose": "Inserting at the origin of a circle goes inside a feature through it; the source feature takes bases typed at either end (with two, each end to its own); overwrite_across_origin is one undo step that moves no feature; a feature that points only to another record is reported when the file is opened.",
+   "purpose": "Inserting at the origin of a circle goes inside a feature through it; the source feature takes bases typed at either end (with two, each end to its own); overwrite_across_origin is one undo step that moves no feature; a feature that points only to another record is reported when the file is opened. A feature with a part on another record AND local parts is noted in a second sentence.",
    "cases": [
     {
      "input": "100 bp circle, complement(join(94..100,1..10)) and 5..20; insert TTT at 0, undo",
@@ -10033,6 +10074,10 @@
     {
      "input": "misc_feature J00194.1:100..202 and join(1..5,J00194.1:100..202)",
      "expected": "note_remote_features: notes == ['1 feature points to another record (J00194.1): kept in the file, not shown'] (only the feature with no local part)"
+    },
+    {
+     "input": "features misc_feature J00194.1:100..202 and gene join(1..5,J00194.1:100..202); note_remote_features",
+     "expected": "two notes: '1 feature points to another record (J00194.1): kept in the file, not shown' and '1 feature has a part on another record (J00194.1): that part is kept in the file, not shown'"
     }
    ],
    "oracle": "hand-computed",

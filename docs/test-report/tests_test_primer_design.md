@@ -52,7 +52,7 @@ Checks the flags, colour and display-filter behaviour of the four primer origins
 
 ## `test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle`
 
-**Result:** ✅ passed in 0.30 s · [line 260](../../tests/test_primer_design.py#L260) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.29 s · [line 260](../../tests/test_primer_design.py#L260) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, designing primers for a target at or across a plasmid's origin could return nothing, or primers whose bases are not actually on the template or whose product does not contain the target.
 
@@ -90,7 +90,7 @@ Checks that the IDT plate export fills wells down the columns, starts a new plat
 
 ## `test_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it`
 
-**Result:** ✅ passed in 0.27 s · [line 324](../../tests/test_primer_design.py#L324) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.26 s · [line 324](../../tests/test_primer_design.py#L324) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the three places that judge a primer (the Primers panel, the PCR designer, the Assembly and KLD oligos) could drift apart again, so a pair could rank first and still be marked ✗; and the designer could go back to scoring only the 25 candidates that looked best before specificity was checked, quietly offering a primer that primes twice when a clean one existed.
 

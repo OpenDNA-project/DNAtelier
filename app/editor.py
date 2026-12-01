@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import QEvent, QMimeData, QObject, QRegularExpression, Qt, QThreadPool, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QRegularExpressionValidator
-from PySide6.QtWidgets import QApplication, QToolTip
+from PySide6.QtWidgets import QApplication, QMenu, QToolTip
 
 from opendna_core import find_primers
 
@@ -207,6 +207,8 @@ def primer_extent(f, tail, length=None):
     """Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence,
     whose tail goes on past the origin to the other end (a linear one is cut at its start)."""
     spans = list(f.spans)
+    if not spans:
+        return spans
     if f.strand > 0:  # 5' end on the left of the first part
         s, e = spans[0]
         spans[0] = (max(0, s - tail), e)
@@ -231,7 +233,7 @@ def pack_lanes(features):
         j = bisect_left(occupied, (s, s))
         return (j == 0 or occupied[j - 1][1] <= s) and (j == len(occupied) or occupied[j][0] >= e)
 
-    for f in sorted(features, key=lambda f: sorted(f.spans)[0][0]):
+    for f in sorted((f for f in features if f.spans), key=lambda f: sorted(f.spans)[0][0]):   # (a remote location has nothing to draw)
         spans = [(s, max(e, s + 1)) for s, e in f.spans]
         lane = next((i for i, occ in enumerate(lanes) if all(free(occ, s, e) for s, e in spans)), None)
         if lane is None:
@@ -264,13 +266,26 @@ class _PasteCleaner(QObject):
             QToolTip.showText(self.field.mapToGlobal(self.field.rect().bottomLeft()), str(err), self.field)
 
     def menu(self, pos):
-        """The field's usual menu, its Paste item replaced by `paste`."""
-        menu = self.field.createStandardContextMenu()
-        for action in menu.actions():
-            if action.text().replace("&", "").startswith("Paste"):
-                action.triggered.disconnect()
-                action.triggered.connect(self.paste)
-        menu.exec(self.field.mapToGlobal(pos))
+        """The usual edit menu of a field (a line or a box), built here so that Paste is `paste`; items enabled as Qt's own are."""
+        f = self.field
+        line = hasattr(f, "hasSelectedText")   # QLineEdit; else a QPlainTextEdit
+        history = f if line else f.document()
+        selected = f.hasSelectedText() if line else f.textCursor().hasSelection()
+        editable = not f.isReadOnly()
+        menu = QMenu(f)
+        menu.setAttribute(Qt.WA_DeleteOnClose)   # (no menu left behind for each right-click)
+        for item in (
+                ("Undo", f.undo, editable and history.isUndoAvailable()), ("Redo", f.redo, editable and history.isRedoAvailable()), None,
+                ("Cut", f.cut, editable and selected), ("Copy", f.copy, selected),
+                ("Paste", self.paste, editable and bool(QApplication.clipboard().text())),
+                ("Delete", f.del_ if line else f.textCursor().removeSelectedText, editable and selected), None,
+                ("Select All", f.selectAll, bool(f.text() if line else f.toPlainText()))):
+            if item is None:
+                menu.addSeparator()
+            else:
+                text, run, enabled = item
+                menu.addAction(text, run).setEnabled(enabled)
+        menu.popup(f.mapToGlobal(pos))
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.KeyPress and event.matches(QKeySequence.Paste):
@@ -1053,7 +1068,7 @@ class Editor(QObject):
     def visible(self, f):
         """Drawn, as far as the display filter goes? Transcription units have a switch of their own (their type, mRNA,
         is not what they are)."""
-        if feature_key(f) in self.hidden_features:
+        if not f.spans or feature_key(f) in self.hidden_features:   # (a remote location has nothing to draw: kept in the file, not shown)
             return False
         if self.cds_only and f.kind == GENE and f.index in self.redundant_genes:
             return False
@@ -1485,7 +1500,7 @@ class Editor(QObject):
         out = []
         for f in self.features:
             parts = units.spans(f, self.length, self.circular)
-            if any(a < pos < b or a < pos + self.length < b for a, b in parts) or (pos == 0 and parts[-1][1] > self.length):   # (the origin is inside a feature that passes it)
+            if parts and (any(a < pos < b or a < pos + self.length < b for a, b in parts) or (pos == 0 and parts[-1][1] > self.length)):   # (the origin is inside a feature that passes it)
                 out.append(f)
         return out
 

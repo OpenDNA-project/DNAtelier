@@ -49,7 +49,7 @@ class FeatureModel(QAbstractTableModel):
     def _row(self, f):
         length = sum(e - s for s, e in f.spans)
         way = arrow(f)
-        base = {"Name": (f.label, f.label.lower()), "Type": (f.kind, f.kind), "Location": (f.location, f.spans[0][0]),
+        base = {"Name": (f.label, f.label.lower()), "Type": (f.kind, f.kind), "Location": (f.location, f.spans[0][0] if f.spans else 0),
                 "Length": (f"{length:,}", length), "Strand": ({1: "→", -1: "←", 0: "—"}[way], way), "Visible": ("", 0)}   # (Visible: a box, sorted in _arrange)
         extra = getattr(self.editor, "feature_extra", {}).get(f.index, {})
         texts = tuple(base[c][0] if c in base else extra.get(c, "") for c in self.columns)

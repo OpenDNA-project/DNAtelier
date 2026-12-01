@@ -967,6 +967,12 @@ def test_editor_primer_sites_pcr_product_specificity_and_save(tmp_path, monkeypa
     assert report["added"] == 1 and report["exists"] == 1 and primer_db.db().find("new_F") is not None
     bad = primer_db.add_primers(ed2, [("fine_R", template[330:354]), ("bad" + chr(9) + "R", template[340:364])], atomic=True)
     assert bad["added"] == 0 and bad["invalid"] and primer_db.db().find("fine_R") is None, "an invalid second primer stops the first"
+    # a name twice in the batch: another sequence is a clash (nothing stored, the name told once), the same sequence is one primer
+    steps = len(ed2.doc.history()[0])
+    twice = primer_db.add_primers(ed2, [("dup_F", template[310:334]), ("dup_F", template[330:354])], "Saved", in_file=True, atomic=True)
+    assert twice["added"] == 0 and twice["conflict"] == ["dup_F"] and primer_db.db().find("dup_F") is None and len(ed2.doc.history()[0]) == steps
+    same = primer_db.add_primers(ed2, [("dup_F", template[310:334]), ("dup_F", template[310:334])], "Saved", in_file=True, atomic=True)
+    assert same["added"] == 1 and same["exists"] == 1 and not same["conflict"] and primer_db.db().find("dup_F") is not None
     assert not primer_db.update_primer(ed2, "pFwd", "only here", template[100:124], "")
     assert primer_db.db().find("only here") is None and primer_db.db().find("pFwd") is not None
     # a file that comes with two primers of one name (or the database's name with another sequence): name_1, name_2... (saved so)

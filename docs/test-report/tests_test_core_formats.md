@@ -49,7 +49,7 @@ Reads the demo hub's plus.bw through the bigtools library and a bedGraph and a w
 
 ## `test_tracks_gff_bed_parsing_query_density_and_search`
 
-**Result:** ✅ passed in 0.08 s · [line 463](../../tests/test_core_formats.py#L463) · **Area:** Annotation tracks (GFF3/GTF/BED) · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.07 s · [line 463](../../tests/test_core_formats.py#L463) · **Area:** Annotation tracks (GFF3/GTF/BED) · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, imported annotation tracks could show features with off-by-one coordinates, wrong names or strands, crash on malformed lines, drop features across the origin or a whole type, lose the file's colours, or miss features when zooming and searching.
 
@@ -88,6 +88,7 @@ Adds each of 20 GenBank location forms to a document and checks the written text
 | 5 | GenBank file with every non-gap form, saved and reloaded | same (location, spans, strand) list |
 | 6 | complement(join(190..200,1..10)) on 200 bp circle | spans [(189,200),(0,10)], strand -1 |
 | 7 | an EMBL file whose last record has no // line, then the same with // | the sequence is read and Document.notes says the file may be cut short; with // the notes are [] |
+| 8 | join(complement(1..5),complement(10..20)) (parts in reading order, ascending steps) | written back unchanged; spans [(9,20),(0,5)] (listed as complement(join(10..20,1..5)), a minus-strand feature that wraps), strand -1 |
 
 ## `test_genome_fasta_fetch_and_search_match_slicing_and_brute_force`
 

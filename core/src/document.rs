@@ -421,23 +421,31 @@ impl Document {
         }
     }
 
-    /// Add to `notes` that features located only on another record (`J00194.1:100..202`) are kept in the file but not shown.
+    /// Add to `notes` that features located only on another record (`J00194.1:100..202`) are kept in the file but not shown, and
+    /// (a second note) that features with a part on another record (`join(1..5,J00194.1:100..202)`) keep it though only their local parts are.
     fn note_remote_features(&mut self) {
-        let mut accessions: Vec<String> = Vec::new();
-        let mut count = 0;
+        // (feature count, accessions) of the features wholly remote, and of those with a remote part
+        let (mut only, mut part): ((usize, Vec<String>), (usize, Vec<String>)) = ((0, Vec::new()), (0, Vec::new()));
         for f in &self.record.features {
-            if locations::spans(&f.location).0.is_empty() && external_name(&f.location).is_some() {
-                count += 1;
-                let name = external_name(&f.location).unwrap();
-                if !accessions.contains(&name) {
-                    accessions.push(name);
+            if let Some(name) = external_name(&f.location) {
+                let which = if locations::spans(&f.location).0.is_empty() { &mut only } else { &mut part };
+                which.0 += 1;
+                if !which.1.contains(&name) {
+                    which.1.push(name);
                 }
             }
         }
-        if count > 0 {
+        let s = |n: usize| if n > 1 { "s" } else { "" };
+        if only.0 > 0 {
             self.notes.push(format!(
-                "{count} feature{} point{} to another record ({}): kept in the file, not shown",
-                if count > 1 { "s" } else { "" }, if count > 1 { "" } else { "s" }, accessions.join(", ")
+                "{} feature{} point{} to another record ({}): kept in the file, not shown",
+                only.0, s(only.0), if only.0 > 1 { "" } else { "s" }, only.1.join(", ")
+            ));
+        }
+        if part.0 > 0 {
+            self.notes.push(format!(
+                "{} feature{} ha{} a part on another record ({}): that part is kept in the file, not shown",
+                part.0, s(part.0), if part.0 > 1 { "ve" } else { "s" }, part.1.join(", ")
             ));
         }
     }
@@ -2249,7 +2257,10 @@ ORIGIN
         // --- a feature that points only to another record is told about when the file is opened ---
         let mut doc = doc_with(&seq, true, vec![feat("misc_feature", "J00194.1:100..202", "r"), feat("gene", "join(1..5,J00194.1:100..202)", "half")]);
         doc.note_remote_features();
-        assert_eq!(doc.notes, vec!["1 feature points to another record (J00194.1): kept in the file, not shown".to_string()]);
+        assert_eq!(doc.notes, vec![
+            "1 feature points to another record (J00194.1): kept in the file, not shown".to_string(),
+            "1 feature has a part on another record (J00194.1): that part is kept in the file, not shown".to_string(),
+        ]);
     }
 
     #[test]

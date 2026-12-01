@@ -16,7 +16,7 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+    QCheckBox, QComboBox, QDialogButtonBox, QFormLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
     QSpinBox, QSplitter, QTextBrowser, QVBoxLayout, QWidget,
 )
 
@@ -29,7 +29,7 @@ from editor import gc_percent as gc, mono_font, reverse_complement
 from genetic_code import translate
 from enzymes import COMMON, site_spans
 from tools import ToolDialog
-from uikit import no_auto_default, plural
+from uikit import Latest, no_auto_default, plural
 
 RBS = "AGGAGG"          # the Shine-Dalgarno core: inside a CDS it makes the ribosome start (or stall) in the wrong place
 MAX_RUN = 5             # no more than this many identical bases in a row
@@ -189,6 +189,12 @@ def apply_recode(editor, s, r, table):
             quals.append(("transl_table", str(table)))
         editor.edit_features([(f.index, (f.kind, f.location, quals))])
     return True
+
+
+def code_for_table(table, current):
+    """The genetic code (id) a codon usage table implies: its own, else `current` (a table you made has none: the code box keeps what it shows)."""
+    code = getattr(table, "code", None)
+    return current if code is None else code
 
 
 def would_change(s, r, table):
@@ -359,6 +365,7 @@ class RecodeDialog(ToolDialog):
         self.setWindowTitle("Recode CDS")
         self.src = cds_source(editor, allow_exceptions=True)
         self.result, self.attempt = None, 1
+        self._job = Latest(self, "Recode")   # the recoding runs off the GUI thread; a newer change supersedes an older run
         self.layout_ = QVBoxLayout(self)
         self.head = QLabel(wordWrap=True)
         self.layout_.addWidget(self.head)
@@ -466,14 +473,14 @@ class RecodeDialog(ToolDialog):
         button_style.set_ready(self.apply_button, ok, why)
 
     def _follow_usage(self, *_):
-        """The genetic code box takes the code of the chosen table (one you made has none: the box keeps what it shows; at the start, the CDS's own)."""
-        code = getattr(self.tables[self.usage.currentText()], "code", None)
-        i = self.code.findData(code if code is not None else self.code.currentData())
+        """The genetic code box takes the code of the chosen table (see code_for_table); never at the start, where it shows the CDS's own."""
+        i = self.code.findData(code_for_table(self.tables[self.usage.currentText()], self.code.currentData()))
         self.code.setCurrentIndex(max(i, 0))
 
     def _changed(self, *_):
         """Something was set: the old preview is void until the quiet moment after the last change."""
         self.result = None
+        self._job.cancel()   # (an answer for the old boxes must not arrive while the new ones wait for the timer)
         for w in self.rule_widgets:
             w.setEnabled(self.method.currentText() != KEEP)
         self.again.setVisible(self.method.currentText() == MATCHED)
@@ -491,32 +498,56 @@ class RecodeDialog(ToolDialog):
                     gc_range=(self.gc_low.value(), self.gc_high.value()) if self.gc_on.isChecked() else None,
                     window=self.window.value())
 
-    def _compute(self):
-        """The recoding for what the boxes say, or None with the reason shown."""
+    def _work(self):
+        """A function giving (recoding, None) or (None, why not) for what the boxes say NOW (read here, on the GUI thread, so it may run in a
+        thread), or None with the reason shown when the boxes contradict each other."""
         if self.gc_on.isChecked() and self.gc_low.value() > self.gc_high.value():
             button_style.set_status(self.report, "The lowest GC is above the highest.", "bad")
             return None
-        try:
-            return recode_source(self.src, self.tables[self.usage.currentText()], self.code.currentData(), seed=self.attempt, **self.rules())
-        except (ValueError, RuntimeError) as e:
-            button_style.set_status(self.report, str(e), "bad")
-            return None
+        src, usage, code, seed, rules = self.src, self.tables[self.usage.currentText()], self.code.currentData(), self.attempt, self.rules()
+
+        def work():
+            try:
+                return recode_source(src, usage, code, seed=seed, **rules), None
+            except (ValueError, RuntimeError) as e:
+                return None, str(e)
+        return work
+
+    def _compute(self):
+        """The recoding for what the boxes say, now, or None with the reason shown (Apply on a CDS too long for the preview)."""
+        work = self._work()
+        r, why = work() if work else (None, None)
+        if why:
+            button_style.set_status(self.report, why, "bad")
+        return r
+
+    def done(self, code):
+        self._job.cancel()   # (a result arriving after the dialog closed is ignored)
+        super().done(code)
 
     def refresh(self):
         """Redraw the side panel and the report for the boxes as they are now."""
-        s, table, method = self.src, self.code.currentData(), self.method.currentText()
+        s = self.src
         if len(s.seq) > PREVIEW_CAP:   # too long to draw: Apply recodes it when pressed
             self.view.setHtml(f"<p>This CDS is {len(s.seq):,} bases: the side-by-side view is not drawn above {PREVIEW_CAP:,}. "
                               "Apply to Sequence recodes it with the settings on the left.</p>")
             self.report.setText("")
             self._can_apply(True)
             return
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        try:
-            r = self._compute()
-        finally:
-            QApplication.restoreOverrideCursor()
+        work = self._work()
+        if work is None:
+            self.view.setHtml("")
+            return
+        button_style.set_status(self.report, "Working…", "info")
+        self._can_apply(False, "Working…")
+        self._job.run(work, self._take)
+
+    def _take(self, answer):
+        """The recoding for the boxes as they are (a change since would have cancelled this answer)."""
+        r, why = answer
+        s, table, method = self.src, self.code.currentData(), self.method.currentText()
         if r is None:
+            button_style.set_status(self.report, why, "bad")
             self.view.setHtml("")
             return
         self.result = r

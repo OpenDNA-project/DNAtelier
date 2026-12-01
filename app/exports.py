@@ -61,8 +61,9 @@ def _gff_escape(text):
 
 
 def _listed(editor):
-    """The features the text formats list: not the whole-record source, not the primer sites (Save writes those)."""
-    return [f for f in editor.features if f.kind not in HIDDEN_KINDS]
+    """The features the text formats list: not the whole-record source, not the primer sites (Save writes those), not a remote location
+    (no base of this record: GFF, BED and the feature table have no coordinates to give it; Save keeps it)."""
+    return [f for f in editor.features if f.kind not in HIDDEN_KINDS and f.spans]
 
 
 def gff3_text(editor):

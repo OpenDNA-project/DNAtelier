@@ -4,7 +4,7 @@
 
 ## `test_recoding_preserves_the_protein_and_obeys_the_constraints`
 
-**Result:** ✅ passed in 0.12 s · [line 81](../../tests/test_codons.py#L81) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.11 s · [line 81](../../tests/test_codons.py#L81) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, recoding a CDS could silently change the protein the user is cloning, or leave a forbidden restriction site, a bad GC window or a hidden RBS in the synthesised gene.
 
@@ -119,11 +119,11 @@ Checks that a CDS with /transl_except is refused unless the caller allows it, th
 
 ## `test_usage_tables_their_files_and_what_they_say_about_a_gene`
 
-**Result:** ✅ passed in 0.19 s · [line 290](../../tests/test_codons.py#L290) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.15 s · [line 290](../../tests/test_codons.py#L290) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.
 
-Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes.
+Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes. code_for_table (what the Recode dialog's code box follows) gives a table's own code and keeps the box's code for a table with none.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -138,6 +138,7 @@ Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1
 | 9 | active table 'Host' (CTG 50, CTA 0.5), checkup.codon_notes | no note for ATG+CTG*20+TAA; one note for CTA*20 containing 'adaptation index 0.01 for Host' and '20 rare codons (CTA)'; a missing active table still returns a list |
 | 10 | built-in recoded codes 101/102 and a user code saving/deleting | removed_codons(101)==['TCA','TCG','TAG'], 7 for 102; translate('ATGTCGTAGTCATAA',101)=='MXXX*'; user code id >= FIRST_USER with its JSON file, translate('AGAAGG')=='XR'; duplicate name, built-in id and a 4-letter table all raise; after delete the id and file are gone |
 | 11 | genetic code tool setting switched to code 101 and back | protein_problems('ATGTCGAAATCATAA') reports 'uses codons this genetic code does not use: TCA, TCG', and nothing under the default code |
+| 12 | code_for_table(table with code 11, 1) and (table with code None, 4) | 11; 4 |
 
 **Review notes:**
 

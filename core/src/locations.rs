@@ -308,6 +308,13 @@ fn collect(loc: &Location, reverse: bool, out: &mut Vec<(i64, i64)>, strand: &mu
         // `20^21` is the gap between bases 20 and 21: at 0-based position 20, where the second base starts.
         Location::Between(_, b) => out.push((*b, *b)),
         Location::Complement(inner) => collect(inner, !reverse, out, strand),
+        // `join(complement(30..40),complement(10..20))` lists its parts in READING order (a minus-strand feature read from its
+        // high end): its spans are those of `complement(join(10..20,30..40))`, so every reader sees ONE order (lowest first).
+        Location::Join(v) if !v.is_empty() && v.iter().all(|l| matches!(l, Location::Complement(_))) => {
+            for l in v.iter().rev() {
+                collect(l, reverse, out, strand);
+            }
+        }
         Location::Join(v) | Location::Order(v) | Location::Bond(v) | Location::OneOf(v) => {
             for l in v {
                 collect(l, reverse, out, strand);
@@ -353,6 +360,15 @@ mod tests {
         let cj = Location::Complement(Box::new(Location::Join(vec![r(0, 5), r(10, 20)])));
         assert_eq!(spans(&cj), (vec![(0, 5), (10, 20)], -1));
         assert_eq!(spans(&r(3, 4)), (vec![(3, 4)], 1));
+        // parts written in reading order (each complement(...)) list as complement(join(...)) does: lowest first
+        let reading = Location::from_gb_format("join(complement(3000..3100),complement(2000..2100))").unwrap();
+        let usual = Location::from_gb_format("complement(join(2000..2100,3000..3100))").unwrap();
+        assert_eq!(spans(&reading), (vec![(1999, 2100), (2999, 3100)], -1));
+        assert_eq!(spans(&reading), spans(&usual));
+        // a real wrap on the minus strand, in reading order, is still one that crosses the origin
+        let wrap = Location::from_gb_format("join(complement(1..20),complement(4800..4862))").unwrap();
+        assert_eq!(unwrap_spans(&spans(&wrap).0, 4862), vec![(4799, 4882)]);
+        assert_eq!(unwrap_spans(&spans(&reading).0, 5000), vec![(1999, 2100), (2999, 3100)]);
     }
 
     #[test]

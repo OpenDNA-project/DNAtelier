@@ -296,6 +296,7 @@ def test_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tmp_path
     # --- the built-in tables: 64 codons adding up to 1000, E. coli as counted, read-only, and the table in use by default ---
     assert len(cu.builtin_tables()) >= 10 and cu.DEFAULT in cu.builtin_tables() and cu.user_tables() == {}
     assert {tb.code for tb in cu.builtin_tables().values()} <= {1, 11} and all(tb.code in (1, 11) for tb in cu.builtin_tables().values())   # each says its genetic code
+    assert ct.code_for_table(SimpleNamespace(code=11), 1) == 11 and ct.code_for_table(SimpleNamespace(code=None), 4) == 4   # a table of yours keeps the box's code
     for b in cu.builtin_tables().values():
         assert len(b.per_thousand) == 64 and sum(b.per_thousand.values()) == pytest.approx(1000, abs=0.5) and "NCBI RefSeq GCF_" in b.source
     ecoli = cu.builtin_tables()[cu.DEFAULT]   # counted over 4297 CDS, 1,331,587 codons of NC_000913.3 (genetic code 11)

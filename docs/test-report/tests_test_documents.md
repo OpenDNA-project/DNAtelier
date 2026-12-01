@@ -4,7 +4,7 @@
 
 ## `test_saving_never_damages_the_original`
 
-**Result:** ✅ passed in 0.57 s · [line 63](../../tests/test_documents.py#L63) · **Area:** Safe saving · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.68 s · [line 63](../../tests/test_documents.py#L63) · **Area:** Safe saving · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a save that fails (disk path missing, file locked, bad data) could truncate or corrupt the user's only copy of a file or wrongly mark unsaved work as saved.
 
@@ -31,7 +31,7 @@ Forces GenBank and FASTA saves to fail in several ways and checks the original f
 
 ## `test_corrupt_and_truncated_files_are_a_clear_error`
 
-**Result:** ✅ passed in 1.40 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 1.09 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening a truncated or damaged file could crash the app or, worse, open a partial sequence that the user then saves over the original.
 
@@ -52,7 +52,7 @@ Truncates a real .dna and a GenBank file at many points and checks each open eit
 
 ## `test_random_edits_keep_bases_and_features_then_undo_redo_exactly`
 
-**Result:** ✅ passed in 19.71 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 17.04 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, some combination of edits (especially across the origin or with joins) could shift features onto the wrong bases or make undo/redo restore a different document, corrupting annotations silently.
 
@@ -156,7 +156,7 @@ Copies a selection as reverse complement and pastes it into another document, ch
 
 ## `test_text_exports_and_the_project_file`
 
-**Result:** ✅ passed in 0.03 s · [line 582](../../tests/test_documents.py#L582) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.02 s · [line 582](../../tests/test_documents.py#L582) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, GFF3/BED/feature-table/protein exports could be malformed (e.g. wrong strand convention for NCBI submission) and Open DNA Project files could lose tracks, the Alignment view's track layout, display settings or the DNA lock.
 
@@ -228,11 +228,11 @@ Drives the track layout model the Tracks panel edits (no widget): adding rows to
 
 ## `test_display_switches_and_kind_counts`
 
-**Result:** ✅ passed in 0.00 s · [line 818](../../tests/test_documents.py#L818) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.01 s · [line 818](../../tests/test_documents.py#L818) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
-**Why it matters:** Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits.
+**Why it matters:** Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits Or a file with a feature on another record could not be opened at all.
 
-Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature.
+Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature. It also opens a circular file whose gene is on another record (J00194.1:100..202, no base here): the file opens, the feature is listed and found by name but not drawn, cuts nothing, is left out of GFF3/BED/feature-table text, and is saved word for word.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -240,15 +240,19 @@ Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and che
 | 2 | Spy on doc.features; set_display(hidden_kinds={misc_feature}) | no features() call; query_hits kept; no misc_feature in shown |
 | 3 | Toggle cds_only, then hidden_kinds=() | still no features() call; misc_feature shown again |
 | 4 | Add repeat_region 1001..1010 | kind_counts repeat_region 1, gene still 6 |
+| 5 | circular 200 bp file with gene far = J00194.1:100..202 and gene near = 1..10; Editor on it | far.spans == [], shown labels == ['near'] (no IndexError in pack_lanes) |
+| 6 | features_cut_at(0), (5), (30); lookup('far'), find('far'); select_feature(far) | [], ['near'], []; (0, 0, far.index) twice; no error |
+| 7 | bed_text, gff3_text, tbl_text; write_genbank and read back | 'far' in none of them; locations ['J00194.1:100..202', '1..10'] |
 
 **Review notes:**
 
 - Docstring says the switch 'also dropped the Local Align hits' while the test asserts they are kept; it refers to an old bug and reads backwards.
 - Does not check that the cds_only toggle changes what is shown (test_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases does).
+- Only checks that nothing raises and the text round-trips; what a remote feature looks like in the feature table window is read, not tested.
 
 ## `test_label_text_is_black_or_white_by_contrast_and_always_readable`
 
-**Result:** ✅ passed in 0.06 s · [line 842](../../tests/test_documents.py#L842) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.05 s · [line 856](../../tests/test_documents.py#L856) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Feature names drawn on a light or mid-tone colour could be hard or impossible to read.
 
@@ -267,7 +271,7 @@ text_color_on picks black or white by WCAG contrast ratio, so the letters on any
 
 ## `test_table_sort_key_puts_numbers_in_order_before_words`
 
-**Result:** ✅ passed in 0.00 s · [line 858](../../tests/test_documents.py#L858) · **Area:** Drawing · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 872](../../tests/test_documents.py#L872) · **Area:** Drawing · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A click on a table header could put 1,200 before 95, or scatter a column of locations, sizes and dates.
 
@@ -286,11 +290,11 @@ data_table.sort_key, the order of every table of the application that has no key
 
 ## `test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole`
 
-**Result:** ✅ passed in 0.00 s · [line 869](../../tests/test_documents.py#L869) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.00 s · [line 883](../../tests/test_documents.py#L883) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A feature through the origin of a plasmid could be read as a stretch of the whole sequence by one tool and as two parts by another, and bases typed at the origin could leave a hole in it or miss the source feature.
 
-units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step.
+units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step. A minus-strand join written in reading order (join(complement(31..36),complement(11..16)), and the same round the origin) must give the same spans, extent, strand and protein as complement(join(...)), with the location text kept.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -299,6 +303,7 @@ units.spans / extent / contains / read_dna hold a feature across the origin as o
 | 3 | units.read_dna(g) and (j) | seq[94:] + seq[:10]; seq[10:20] + seq[30:40] |
 | 4 | insert TTT at 0, then GG at 103 | g = complement(join(98..103,1..13)) then complement(join(98..105,1..13)); source 1..103 then 1..105; read_dna(g) = doc.sequence(97,105) + doc.sequence(0,13) |
 | 5 | overwrite_across_origin(103, 'NNNN'), then undo | sequence = 'NN' + before[2:103] + 'NN', one history step more, g unchanged; undo restores the sequence and the step count |
+| 6 | 100 bp circles holding CDS join(complement(31..36),complement(11..16)) and complement(join(11..16,31..36)); and join(complement(1..6),complement(95..100)) with complement(join(95..100,1..6)); reading ATGAAA + TGGTAA hand-built | spans equal in each pair, extent (10,36) and (94,106), strand -1, location text unchanged; cds_codons protein 'MKW*' for both forms |
 
 **Review notes:**
 

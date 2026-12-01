@@ -4,7 +4,7 @@
 
 ## `delete_rules`
 
-**Result:** ✅ passed · [line 338](../../core/src/locations.rs#L338) · **Area:** Feature locations (delete) · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 345](../../core/src/locations.rs#L345) · **Area:** Feature locations (delete) · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Deleting bases could leave features shifted, wrongly trimmed, or not removed when fully deleted, especially multi-part complement features.
 
@@ -21,16 +21,18 @@ Delete rules: shift, trim at start, shrink inside, remove when covered; a comple
 
 ## `spans_and_strand`
 
-**Result:** ✅ passed · [line 352](../../core/src/locations.rs#L352) · **Area:** Feature locations (flatten) · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 359](../../core/src/locations.rs#L359) · **Area:** Feature locations (flatten) · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Feature locations could be flattened into wrong ranges or the wrong strand, which every drawing and export relies on.
 
-spans() flattens a location into its ranges and reports the strand.
+spans() flattens a location into its ranges and reports the strand. Parts written in reading order, each a complement, are listed lowest first like complement(join(...)), so that an origin-crossing is read the same way from either form.
 
 | # | Input | Expected output |
 |---|---|---|
 | 1 | complement(join(0..5, 10..20)) | ([(0,5),(10,20)], -1) |
 | 2 | range 3..4 | ([(3,4)], 1) |
+| 3 | join(complement(3000..3100),complement(2000..2100)) vs complement(join(2000..2100,3000..3100)) | both ([(1999,2100),(2999,3100)], -1); unwrap on 5000 bases keeps two parts |
+| 4 | join(complement(1..20),complement(4800..4862)) unwrapped on 4862 bases | [(4799, 4882)]: still crosses the origin |
 
 **Review notes:**
 
@@ -38,7 +40,7 @@ spans() flattens a location into its ranges and reports the strand.
 
 ## `unwrapped_spans_and_ambiguous_locations`
 
-**Result:** ✅ passed · [line 359](../../core/src/locations.rs#L359) · **Area:** Locations · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 375](../../core/src/locations.rs#L375) · **Area:** Locations · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A feature through the origin could be read as two stretches, and a location with a fuzzy end could be given no extent or be moved wrongly by an edit.
 
@@ -53,7 +55,7 @@ unwrap_spans joins the parts of a feature through the origin into one stretch wi
 
 ## `clip_window_keeps_parts_in_reading_order`
 
-**Result:** ✅ passed · [line 379](../../core/src/locations.rs#L379) · **Area:** Feature locations (clip window / rotate) · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 395](../../core/src/locations.rs#L395) · **Area:** Feature locations (clip window / rotate) · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Copying or rotating across the origin could scramble the order of a feature's parts, lose its strand, or keep parts outside the copied window.
 
