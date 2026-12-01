@@ -35,7 +35,7 @@ Each user mistake gives exit code 1, nothing on stdout and exactly one `ERROR:` 
 
 ## `test_every_recipe_example_still_runs`
 
-**Result:** ✅ passed in 2.48 s · [line 80](../../tests/test_agent_cli.py#L80) · **Area:** Command line for agents · **Checked against:** smoke · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 2.61 s · [line 80](../../tests/test_agent_cli.py#L80) · **Area:** Command line for agents · **Checked against:** smoke · **Strength:** 🟡 adequate
 
 **Why it matters:** A recipe could keep telling agents to run a command that no longer exists or whose arguments changed.
 
@@ -141,7 +141,7 @@ A 4-row table (substitution, reverse-strand substitution, deletion, wrong refere
 
 ## `test_pcr_batch_gives_the_pairs_the_panel_gives`
 
-**Result:** ✅ passed in 0.28 s · [line 235](../../tests/test_agent_cli.py#L235) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.30 s · [line 235](../../tests/test_agent_cli.py#L235) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** The batch could give primers different from what the PCR panel gives for the same region, or hide that a target has no pair, or overwrite earlier results.
 
@@ -257,7 +257,7 @@ A 30 bp stretch planted twice (21..50 and 221..250) is reported as one direct re
 
 ## `test_synthesis_command_gives_what_the_synthesis_module_gives`
 
-**Result:** ✅ passed in 3.30 s · [line 438](../../tests/test_agent_cli.py#L438) · **Area:** Command line for agents · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 3.38 s · [line 438](../../tests/test_agent_cli.py#L438) · **Area:** Command line for agents · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
 
 **Why it matters:** The command line and the Synthesis tab could drift apart if the command had its own copy of the logic.
 
@@ -330,7 +330,7 @@ A 60 bp piece of a 400 bp plasmid is found at 101..160 with identity 1.0; its re
 
 ## `test_msa_command_aligns_the_files_and_never_overwrites`
 
-**Result:** ✅ passed in 0.06 s · [line 513](../../tests/test_agent_cli.py#L513) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.09 s · [line 513](../../tests/test_agent_cli.py#L513) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** An agent could report a wrong identity between two variants, or overwrite an alignment file.
 
@@ -350,7 +350,7 @@ A 200 bp sequence and a copy with 10 bases deleted are aligned: removing the gap
 
 ## `test_codon_batch_recodes_in_place_keeping_the_protein`
 
-**Result:** ✅ passed in 0.04 s · [line 537](../../tests/test_agent_cli.py#L537) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.05 s · [line 537](../../tests/test_agent_cli.py#L537) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** An agent could write a recoded plasmid whose protein changed, whose reverse-strand gene was written the wrong way round, or whose bases differ from what the Recode window gives.
 
@@ -370,18 +370,19 @@ With the Highest frequency method each codon of the planted CDS becomes the most
 
 ## `test_export_command_writes_the_formats_and_never_overwrites`
 
-**Result:** ✅ passed in 0.05 s · [line 573](../../tests/test_agent_cli.py#L573) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.06 s · [line 573](../../tests/test_agent_cli.py#L573) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
 
 **Why it matters:** An agent could hand the user a file in the wrong format, or overwrite one.
 
-Each format is written and equals the text the Export menu's functions give (fasta, gff3, bed, tbl, proteins); the proteins file holds MAEKFG for gx; the GenBank copy keeps the sequence; an existing target is refused.
+Each format is written and equals the text the Export menu's functions give (fasta, gff3, bed, tbl, proteins); the proteins file holds MAEKFG for gx; the GenBank copy keeps the sequence; an existing target is refused. A file with a source and a primer_bind feature gives the same gff3, bed and tbl as the window's editor (which lists neither).
 
 | # | Input | Expected output |
 |---|---|---|
 | 1 | export t.gb <format> out | file text equals exports.<format> of the same document |
 | 2 | proteins | >gx ... MAEKFG |
 | 3 | genbank | same sequence as the source |
-| 4 | an existing file | ERROR 'already exists' |
+| 4 | t2.gb with a source and a primer_bind feature, gff3/bed/tbl | equals the text of the window's Editor; neither 'src' nor 'pX' appears |
+| 5 | an existing file | ERROR 'already exists' |
 
 **Review notes:**
 
@@ -389,7 +390,7 @@ Each format is written and equals the text the Export menu's functions give (fas
 
 ## `test_order_command_writes_the_supplier_file_or_nothing`
 
-**Result:** ✅ passed in 0.03 s · [line 589](../../tests/test_agent_cli.py#L589) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.02 s · [line 599](../../tests/test_agent_cli.py#L599) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** An agent could order a primer with a typo, or write half an order.
 
@@ -403,7 +404,7 @@ Two primers become an IDT plate file (wells A1, B1, scale and purification as as
 
 ## `test_variants_command_finds_what_the_simulated_reads_were_given`
 
-**Result:** ✅ passed in 0.04 s · [line 606](../../tests/test_agent_cli.py#L606) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.04 s · [line 616](../../tests/test_agent_cli.py#L616) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** An agent could tell a user that a mutation is in their plasmid when it is not, or miss one that is.
 
@@ -422,7 +423,7 @@ On reads simulated from the demo plasmid with known changes (truth.tsv): the 100
 
 ## `test_tool_settings_override_limits_and_checks`
 
-**Result:** ✅ passed in 0.04 s · [line 631](../../tests/test_agent_cli.py#L631) · **Area:** Settings · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 641](../../tests/test_agent_cli.py#L641) · **Area:** Settings · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A value given on the command line could stay in force after its command; a hand-edited settings file could put a setting beyond its limits or contradict another (more exact 3' bases than bases compared); or a missing genome file could be accepted.
 
@@ -442,7 +443,7 @@ Nested overrides; values beyond their limits read within them; the Primer bindin
 
 ## `test_checkup_command_gives_the_verdicts_of_the_checkup_window`
 
-**Result:** ✅ passed in 0.03 s · [line 663](../../tests/test_agent_cli.py#L663) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 673](../../tests/test_agent_cli.py#L673) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
 
 **Why it matters:** An agent could say a gene will be expressed when nothing drives it, or the reverse.
 
@@ -461,7 +462,7 @@ On a plasmid with two CDS and nothing else both are 'Not expressed' (no bacteria
 
 ## `test_annotate_command_finds_library_parts_and_adds_only_new_ones`
 
-**Result:** ✅ passed in 0.10 s · [line 690](../../tests/test_agent_cli.py#L690) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.10 s · [line 700](../../tests/test_agent_cli.py#L700) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
 
 **Why it matters:** An agent could annotate a plasmid twice, or with parts that are not in it.
 
@@ -482,7 +483,7 @@ The longest bundled terminator planted into a random 600 bp sequence is found at
 
 ## `test_annotate_command_lists_plannotate_hits_beside_the_library_and_says_who_found_each`
 
-**Result:** ✅ passed in 0.04 s · [line 736](../../tests/test_agent_cli.py#L736) · **Area:** Command line for agents · **Checked against:** in-test reference model · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.05 s · [line 746](../../tests/test_agent_cli.py#L746) · **Area:** Command line for agents · **Checked against:** in-test reference model · **Strength:** 🟡 adequate
 
 **Why it matters:** A user could be shown pLannotate's features as openDNA's own, lose one of the two tools' hits in the merge, or get a feature added with no trace of who found it.
 
@@ -501,7 +502,7 @@ Canned pLannotate rows stand in for the search: one on exactly the planted termi
 
 ## `test_detect_features_merges_only_the_same_thing_in_the_same_place`
 
-**Result:** ✅ passed in 0.00 s · [line 767](../../tests/test_agent_cli.py#L767) · **Area:** Detect features · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.00 s · [line 777](../../tests/test_agent_cli.py#L777) · **Area:** Detect features · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Two different features could be fused into one row (a gene and its antisense neighbour), or one thing listed twice, in the merged list of the two tools.
 
@@ -516,7 +517,7 @@ annotation.merge on hand-made hits: a terminator on the other strand with the sa
 
 ## `test_plannotate_rows_become_positions_the_way_the_windows_draw_them`
 
-**Result:** ✅ passed in 0.00 s · [line 781](../../tests/test_agent_cli.py#L781) · **Area:** Detect features · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 791](../../tests/test_agent_cli.py#L791) · **Area:** Detect features · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A pLannotate feature across the origin, or on the minus strand, could be drawn in the wrong place.
 
@@ -533,7 +534,7 @@ plannotate_run.rows_from on two rows in pLannotate's columns: a plain CDS, and a
 
 ## `test_wsltools_command_says_what_is_missing_and_never_installs_wsl`
 
-**Result:** ✅ passed in 0.02 s · [line 790](../../tests/test_agent_cli.py#L790) · **Area:** Command line for agents · **Checked against:** property/invariant · **Strength:** 🔴 weak
+**Result:** ✅ passed in 0.01 s · [line 800](../../tests/test_agent_cli.py#L800) · **Area:** Command line for agents · **Checked against:** property/invariant · **Strength:** 🔴 weak
 
 **Why it matters:** The installer's optional step, or an agent, could try to install WSL itself, or fail with a traceback where WSL is missing; or the install could leave out pLannotate's databases or a Terminal tool; or the status (also shown by Help > Run Setup Again) could report the wrong tools as installed.
 
@@ -553,7 +554,7 @@ With every call into WSL failing, `wsltools status` reports wsl false and the Te
 
 ## `test_detect_features_calls_a_part_known_only_when_a_feature_covers_exactly_its_bases`
 
-**Result:** ✅ passed in 0.00 s · [line 809](../../tests/test_agent_cli.py#L809) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 819](../../tests/test_agent_cli.py#L819) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A part could be reported as already annotated just because another feature overlaps it, hiding a real missing part.
 
@@ -574,7 +575,7 @@ A stub editor with one terminator feature: the same bases (either strand for a t
 
 ## `test_gibson_command_adds_overlaps_and_builds_the_product_the_panel_builds`
 
-**Result:** ✅ passed in 0.05 s · [line 830](../../tests/test_agent_cli.py#L830) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.05 s · [line 840](../../tests/test_agent_cli.py#L840) · **Area:** Command line for agents · **Checked against:** independent implementation · **Strength:** 🟡 adequate
 
 **Why it matters:** An agent could give primers whose overlaps do not join the fragments, or a product that is not what the Assembly panel makes.
 
@@ -595,7 +596,7 @@ Two unrelated 300 bp fragments (the second cut to 11..290) become a 580 bp circl
 
 ## `test_ncbi_command_searches_and_fetches_through_the_import_dialogs_functions`
 
-**Result:** ✅ passed in 0.03 s · [line 867](../../tests/test_agent_cli.py#L867) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 877](../../tests/test_agent_cli.py#L877) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** An agent could send more than the user's words to NCBI, fetch a record other than the one named, or overwrite a file.
 
@@ -614,7 +615,7 @@ With the one network call replaced by canned replies: a search lists the record 
 
 ## `test_hub_command_lists_and_copies_like_the_import`
 
-**Result:** ✅ passed in 0.12 s · [line 888](../../tests/test_agent_cli.py#L888) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.09 s · [line 898](../../tests/test_agent_cli.py#L898) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, `hub list` / `hub get` could disagree with Import > Track Hub, or a hub's groups, labels, colours and hidden tracks could be read wrong (or a track silently dropped), with nothing to show it.
 
@@ -635,7 +636,7 @@ Lists and copies the demo hub and compares with track_hub (the module the window
 
 ## `test_recap_command_gives_the_numbers_of_the_window_recap`
 
-**Result:** ✅ passed in 0.06 s · [line 981](../../tests/test_agent_cli.py#L981) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.06 s · [line 991](../../tests/test_agent_cli.py#L991) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, `recap` could disagree with the window's Recap Tracks Here, or a recap could give a signal's mean, sum or items wrong, mix up a group's mean row, or miss a project's highlighted regions, with nothing to show it.
 
@@ -655,7 +656,7 @@ Recaps the demo plasmid with the demo hub's two bigWigs and bigBed and compares 
 
 ## `test_print_command_draws_the_project_as_the_window_export`
 
-**Result:** ✅ passed in 0.16 s · [line 1018](../../tests/test_agent_cli.py#L1018) · **Area:** Agent command line · **Checked against:** smoke · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.16 s · [line 1028](../../tests/test_agent_cli.py#L1028) · **Area:** Agent command line · **Checked against:** smoke · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, `print` could draw a project without its tracks' names as shown or its highlights, at the wrong width, or write over a file, with nothing to show it.
 
@@ -673,7 +674,7 @@ Saves a project of the demo plasmid with a renamed signal track and a highlight,
 
 ## `test_track_features_command_adds_what_copy_to_features_adds`
 
-**Result:** ✅ passed in 0.04 s · [line 1039](../../tests/test_agent_cli.py#L1039) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.05 s · [line 1049](../../tests/test_agent_cli.py#L1049) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, copying a track's items into the sequence could lose an item's name, its 'from track' note or its file's extra columns, add the same item twice, or give the wrong type, with nothing to show it.
 
@@ -688,7 +689,7 @@ Copies a BED file of two items (one with extra columns, one on the minus strand)
 
 ## `test_signal_regions_command_finds_the_stretches_of_regions_above_threshold`
 
-**Result:** ✅ passed in 0.03 s · [line 1061](../../tests/test_agent_cli.py#L1061) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 1071](../../tests/test_agent_cli.py#L1071) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, Regions Above Threshold and `signal-regions` could miss, split or merge stretches wrongly, give a wrong mean, or write a wrong BED file, with nothing to show it.
 
@@ -703,7 +704,7 @@ Finds the stretches of the demo bigWig over 20 (with its BED file), then of a be
 
 ## `test_split_command_writes_one_file_per_record_and_file_hash_name_reads_one`
 
-**Result:** ✅ passed in 0.06 s · [line 1099](../../tests/test_agent_cli.py#L1099) · **Area:** Command line for agents · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.06 s · [line 1109](../../tests/test_agent_cli.py#L1109) · **Area:** Command line for agents · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
 
 **Why it matters:** An agent could be unable to use one chromosome of a multi-record file, or split a file into files that lose bases or have clashing names.
 
@@ -723,7 +724,7 @@ A two-record GenBank file is refused by a bare name with the record names and th
 
 ## `test_merge_command_joins_files_and_records_and_keeps_what_the_format_keeps`
 
-**Result:** ✅ passed in 0.07 s · [line 1122](../../tests/test_agent_cli.py#L1122) · **Area:** Command line for agents · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.07 s · [line 1132](../../tests/test_agent_cli.py#L1132) · **Area:** Command line for agents · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
 
 **Why it matters:** An agent could merge files into a multi-record file that loses a sequence, overwrites a file, or silently drops features or topology.
 
@@ -744,7 +745,7 @@ Three GenBank inputs (one repeated) are joined in order into a multi-record file
 
 ## `test_circular_tools_give_the_same_answers_on_a_plasmid_turned_round_the_origin`
 
-**Result:** ✅ passed in 0.37 s · [line 1145](../../tests/test_agent_cli.py#L1145) · **Area:** Command line for agents · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.41 s · [line 1155](../../tests/test_agent_cli.py#L1155) · **Area:** Command line for agents · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** A restriction site, guide, repeat or gene that straddles the origin of a plasmid could be missed or misplaced by a tool, while the same plasmid cut elsewhere is fine.
 
@@ -766,7 +767,7 @@ A 900 bp circle holds EcoRI, a guide with its PAM, a 30 bp repeat in two copies 
 
 ## `test_a_limit_that_is_reached_is_always_a_warning`
 
-**Result:** ✅ passed in 0.04 s · [line 1205](../../tests/test_agent_cli.py#L1205) · **Area:** Command line for agents · **Checked against:** in-test reference model · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 1215](../../tests/test_agent_cli.py#L1215) · **Area:** Command line for agents · **Checked against:** in-test reference model · **Strength:** 🟡 adequate
 
 **Why it matters:** A list cut short or a search stopped at its limit could be taken for the complete answer.
 
@@ -785,7 +786,7 @@ Each limit is lowered to 1 (guides --top 1, search hits, repeats listed, align p
 
 ## `test_variants_command_sees_changes_on_both_sides_of_the_origin_and_apply_writes_them`
 
-**Result:** ✅ passed in 0.04 s · [line 1227](../../tests/test_agent_cli.py#L1227) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 1237](../../tests/test_agent_cli.py#L1237) · **Area:** Command line for agents · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A change at the first or last base of a plasmid, or a deletion across the origin, could be missed or mistaken for a break, because reads over the origin are mapped as two clipped pieces.
 
@@ -803,7 +804,7 @@ A 600 bp circle with SNPs at bases 1, 5 and 600 is read by 100-base reads every 
 
 ## `test_hub_files_are_copied_four_at_a_time_and_a_silent_server_can_be_cancelled`
 
-**Result:** ✅ passed in 0.17 s · [line 1271](../../tests/test_agent_cli.py#L1271) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.17 s · [line 1281](../../tests/test_agent_cli.py#L1281) · **Area:** Agent command line · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, one server that stops answering would freeze a track hub import for minutes, files would be copied one by one, or a cancelled file would be loaded half copied.
 

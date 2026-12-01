@@ -146,8 +146,7 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Detect Common Features
     - Detect ORFs
     - Plasmid Checkup
-    - Recode CDS for a Codon Usage Table
-    - Compare CDS Under Another Genetic Code
+    - Recode CDS…
     - Settings…
 - **Help**:
     - Keyboard Shortcuts
@@ -622,7 +621,7 @@ Good to know:
 These are in later chapters; each is one undo step.
 
 - **Mutations written in HGVS** (`lacZ:D120A`, `o.1234G>C`): the KLD tool ([chapter 7](#chapter-7)). Also `oDNA-cli kld`.
-- **Recode a CDS** for a codon usage table: Tools > Recode CDS for a Codon Usage Table… ([chapter 10](#chapter-10)). The bases change, nothing moves.
+- **Recode a CDS** for a codon usage table: Tools > Recode CDS… ([chapter 10](#chapter-10)). The bases change, nothing moves.
 - **Insert a part or assemble pieces**: [chapter 7](#chapter-7).
 
 <a id="c3-s9"></a>
@@ -1823,7 +1822,7 @@ Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local 
 - **How DNA is read as protein**: the translation drawn on the sequence, and the **genetic code** that decides it.
 - **The Protein view**: one protein, its letters, its mass and charge, and tracks under it.
 - **Detect ORFs**: finding the open reading frames of a sequence, annotated or not.
-- **Codon tools**: codon usage tables, **Recode** a gene for a host, and **Compare** a gene under another code.
+- **Codon tools**: codon usage tables, **Recode** a gene for a host, and **Recode** it into another genetic code (the same window).
 - openDNA has **no** codon "harmonisation", host database or back-translation. It ships **no** codon usage table either (the published ones carry no licence): you import or make your own.
 
 <a id="c10-s2"></a>
@@ -1895,13 +1894,13 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
 ## 5. The genetic code
 
 - **Where**: the second toolbar row, **Genetic code:** and a button such as **Code 1**. Click it for the list (`N – Name`, one checked), then your own codes, then **Manage codon tables…**.
-- **It is a setting, not part of the file.** It is kept in **Tools > Settings > General > Genetic code**, with **Allow alternative start codons** (off) and **Show the genetic code in the toolbar** (on); the code is `1 – Standard` by default. A file carries only `/transl_table` for each CDS, which wins for that CDS. An `.oDNA` project carries the code in use.
-- **Codes**: every NCBI table (by default the list shows 1, 2, 3 and 11; tick **All tables** in the editor for the rest), plus:
+- **It is a setting, not part of the file.** It is kept in **Tools > Settings > General > Genetic code**, with **Allow alternative start codons** (off) and **Show the genetic code in the toolbar** (on); the code is `1 – Standard` by default, and every file opens with it (a new sequence too): the setting is global, so opening a second file puts the toolbar back on Code 1 for the first as well. An `.oDNA` project opens with the code it was saved with. A file carries only `/transl_table` for each CDS, which wins for that CDS. An `.oDNA` project carries the code in use.
+- **Codes**: every NCBI table (the toolbar, Settings, Recode CDS and the editor all list the same codes), plus:
     - **101 Syn61** and **102 Syn57**: recoded *E. coli* (some codons removed, shown as `X`)
     - **your own codes**: numbers 110–254 (145 at most)
 - **Codon tables…** (a window): a chart of the 64 codons, 16 rows by 4 columns.
     - Each cell: the codon, its amino acid (or `X` for unused, `*` for stop), a **can start a protein** check box, and its **per thousand** usage.
-    - **Genetic code** row: list, **All tables**, name, **Save**, **Duplicate**, **Delete**. Changing a built-in code makes a copy `… (edited)`: NCBI and recoded codes never change.
+    - **Genetic code** row: list, name, **Save**, **Duplicate**, **Delete**. Changing a built-in code makes a copy `… (edited)`: NCBI and recoded codes never change.
     - **Codon usage** row: list, source note, **New** (all codons equal), **Duplicate**, **Import…**, **Export…**, **Delete**, **Use** (score genes against it).
 - **Codon usage tables are CSV**: `# name:`, `# source:` comment lines, then `codon,aa,per_thousand[,start]`. Exactly 64 codons; RNA `U` is read as `T`. A plain `codon,frequency` list also works. `demo/codon_usage_ecoli.csv` is an *approximate* *E. coli* K-12 table for trying things.
 - The table in use is also used by **Plasmid Checkup** (a codon adaptation index, and the number of rare codons: used less than a tenth as often as the best synonym).
@@ -1950,32 +1949,28 @@ Open it with **Tools > Detect ORFs…** (a window) or **Detect ORFs** in a pane'
 
 <a id="c10-s9"></a>
 
-## 9. Recode a gene, and compare codes
+## 9. Recode a gene, or move it to another genetic code
 
-Both work on the **selected CDS**. Open them from the **Tools** menu.
+One tool, **Tools > Recode CDS…**, works on the **selected CDS**.
 
-### 9.1 Recode CDS for a Codon Usage Table
+### 9.1 Recode CDS
 
-![The Recode dialog after Preview recoding, with 6 numbered areas](images/recode_annotated.png)
+![The Recode dialog, with 6 numbered areas](images/recode_annotated.png)
 
-- **1 · Codon usage table** (the one in use is the default) and **Method**:
+- **1 · Genetic code** and **Codon usage table** (the one in use is the default), then **Method**:
     - **Frequency matched** (default): each codon is picked in proportion to the table, so no long run of the best codon.
     - **Highest frequency**: always the most used codon.
+- The codons are chosen under the target genetic code, so the protein stays the same (a TGA read as Trp under code 4 is written TGG for the standard code). A codon the target reads as a stop is never used inside the gene.
 - **2 · Avoid sites**: tick restriction enzymes whose sites must not appear in the recoded gene.
 - **3 · The rules**:
     - ☑ **Keep GC between** 35 % and 65 % **in every** 50 bases
     - **No run of more than** 5 identical bases
     - ☑ **No internal ribosome binding site** (`AGGAGG`)
-- **4 · Preview recoding**: a new random draw each press. Any change of an option makes the preview stale.
-- **5 · The report**: `115 codons of 193 changed · GC 61.1 % → 53.5 % · the protein is identical.` Rules that could not be met are listed (`Could not be met: GC content at bases 69–143`), up to 6.
-- **6 · Apply to sequence**: writes the new bases over the CDS, as one edit (`Ctrl+Z` undoes it; a CDS across the origin takes two). It is greyed until a preview exists.
-- **It refuses** a CDS that is not a whole number of codons, has bases other than `ACGT`, is a **join**, or has a `/transl_except`. If the protein would change, nothing is written.
+- **4 · The side panel**: the DNA before and after, and the protein under both codes. It redraws on every change of an option (in the background: the report says Working… and Apply waits), up to a CDS of 30,000 bases; the window opens wide enough to show it without a horizontal scrollbar.
+- **5 · The report**: `115 codons of 193 changed · GC 61.1 % → 53.5 % · the protein is identical.` Rules that could not be met are listed, up to 6. A stop gained inside the gene (a codon that cannot change, read as a stop by the new code) (the gene would be cut short) is shown in red.
+- **6 · Apply**: writes the new bases over the CDS and sets its `/transl_table` (`Ctrl+Z` undoes it; the bases and the qualifier are two steps, and a CDS across the origin takes more).
+- **It refuses** a CDS that is not a whole number of codons, has bases other than `ACGT`, or is a **join**. A codon with a `/transl_except` is kept as written and reported.
 - With no codon usage table yet, it says so and stops (see [section 5](#c10-s5)).
-
-### 9.2 Compare CDS Under Another Genetic Code
-
-- Shows the protein of the CDS under two codes, side by side: **Read as** (its own table) and **and as** (default table 4, or 1 if it is already 4).
-- ▲ marks each difference. The summary says how many residues differ, or that a stop is gained (the gene would be cut short) or read through.
 
 <a id="c10-s10"></a>
 

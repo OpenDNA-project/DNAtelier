@@ -24,7 +24,7 @@ from pathlib import Path
 from cut_sites import CAS9_KEYS
 import units
 from units import TU_KEYS
-from editor import COLOR_KEYS
+from editor import COLOR_KEYS, HIDDEN_KINDS
 import fileio
 import codon_usage
 import genetic_code
@@ -60,12 +60,18 @@ def _gff_escape(text):
     return "".join(f"%{ord(c):02X}" if c in "%;=&,\t\n\r" else c for c in str(text))
 
 
+def _listed(editor):
+    """The features the text formats list: not the whole-record source, not the primer sites (Save writes those), not a remote location
+    (no base of this record: GFF, BED and the feature table have no coordinates to give it; Save keeps it)."""
+    return [f for f in editor.features if f.kind not in HIDDEN_KINDS and f.spans]
+
+
 def gff3_text(editor):
     """Every feature (sources and primer sites excepted) as GFF3; a feature in several parts is one line per part,
     sharing its ID."""
     sid = seq_id(editor)
     lines = ["##gff-version 3", f"##sequence-region {sid} 1 {editor.length}"]
-    for f in editor.features:
+    for f in _listed(editor):
         attrs = [f"ID=f{f.index}", f"Name={_gff_escape(f.label)}"]
         attrs += [f"{_gff_escape(k)}={_gff_escape(v)}" for k, v in f.qualifiers
                   if v is not None and k not in COLOR_KEYS and k not in ("label", "translation", *CAS9_KEYS, *TU_KEYS)]
@@ -99,7 +105,7 @@ def bed_text(editor):
     """BED6: one line per part of each feature (0-based starts)."""
     sid = seq_id(editor)
     out = []
-    for f in editor.features:
+    for f in _listed(editor):
         strand = "+" if f.strand > 0 else "-" if f.strand < 0 else "."
         for s, e in gff_pieces(f, editor.length, editor.circular):
             out.append("\t".join([sid, str(s), str(e), f.label.replace("\t", " ").replace(" ", "_"), "0", strand]))
@@ -113,7 +119,7 @@ def tbl_text(editor):
     """NCBI 5-column feature table. Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial
     end is marked < (5') or > (3'). The label becomes a note when nothing else names the feature."""
     lines = [f">Feature {seq_id(editor)}"]
-    for f in editor.features:
+    for f in _listed(editor):
         minus = f.strand < 0
         pieces = gff_pieces(f, editor.length, editor.circular)
         parts = [(e, s + 1) for s, e in reversed(pieces)] if minus else [(s + 1, e) for s, e in pieces]

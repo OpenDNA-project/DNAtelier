@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
 import opendna_core as core
 
 import button_style
+import units
 from cut_sites import CAS9_KEY, NUCLEASES, cas9_mark_tip, cas9_qualifier, cut_places
 from editor import gc_percent, reverse_complement, site_location
 from primer_panel import MARKS, genome, genome_label_text
@@ -114,8 +115,7 @@ def stretch(doc, selection=None):
     if selection and selection[1] > selection[0]:
         a = selection[0]
         b = min(selection[1], a + doc.length if doc.circular else doc.length)   # (a selection may run through the origin)
-        from codon_tools import circular_bases
-        return a, circular_bases(doc, a, b), False, ""
+        return a, units.bases(doc, a, b), False, ""
     if doc.length > MAX_REGION:
         return 0, "", False, f"This sequence is {doc.length:,} bp: select a region first (up to {MAX_REGION:,} bp)."
     return 0, doc.sequence(0, None), doc.circular, ""

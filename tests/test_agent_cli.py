@@ -580,6 +580,16 @@ def test_export_command_writes_the_formats_and_never_overwrites(tmp_path, capsys
                       ("bed", exports.bed_text(ed)), ("tbl", exports.tbl_text(ed)), ("proteins", exports.proteins_fasta(ed))):
         out = tmp_path / f"o.{fmt}"
         assert answer(capsys, "export", gb, fmt, out)["file"] == str(out) and out.read_text(encoding="utf-8") == want, fmt
+    # a source and a primer_bind feature in the file: the window's lists leave them out, so does every format of the command
+    doc.add_features([("source", "1..521", [("label", "src")]), ("primer_bind", "11..30", [("label", "pX")])])
+    gb2 = tmp_path / "t2.gb"
+    doc.write_genbank(str(gb2), None)
+    from editor import Editor
+    window = Editor(Document(str(gb2)), gb2)
+    for fmt, text in (("gff3", exports.gff3_text), ("bed", exports.bed_text), ("tbl", exports.tbl_text)):
+        out = tmp_path / f"w.{fmt}"
+        answer(capsys, "export", gb2, fmt, out)
+        assert out.read_text(encoding="utf-8") == text(window) and "pX" not in out.read_text() and "src" not in out.read_text(), fmt
     assert ">gx" in (tmp_path / "o.proteins").read_text() and "MAEKFG" in (tmp_path / "o.proteins").read_text()
     answer(capsys, "export", gb, "genbank", tmp_path / "o.gb")
     assert Document(str(tmp_path / "o.gb")).sequence(0, None).upper() == seq.upper()

@@ -43,7 +43,8 @@ file keeps the usual `join(...)`), and `app/units.py` is the way to read it (`sp
 
 ## 4. Interface (found by the 2026 UI passes, still present)
 
-- Recode CDS and Compare CDS (also in the right-click menu of a CDS) are modal dialogs; the Features Database tab's own menu has no Recode or Compare entry.
+- Recode CDS (also in the right-click menu of a CDS) is a modal dialog; the Features Database tab's own menu has no Recode entry.
+- Recode CDS: Apply is two Undo steps (the /transl_table change, then the bases), because the core history cannot join a feature edit with a base overwrite.
 - On a sequence over 50 kb (`uikit.SYNC_LIMIT`) primer sites are found again in a background thread after an edit, and the old sites
   stay drawn (and listed by the PCR panel) until the new ones arrive, a second or so on a genome (`app/editor.py` `match_primers`). Accepted.
 

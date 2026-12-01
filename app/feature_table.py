@@ -49,7 +49,7 @@ class FeatureModel(QAbstractTableModel):
     def _row(self, f):
         length = sum(e - s for s, e in f.spans)
         way = arrow(f)
-        base = {"Name": (f.label, f.label.lower()), "Type": (f.kind, f.kind), "Location": (f.location, f.spans[0][0]),
+        base = {"Name": (f.label, f.label.lower()), "Type": (f.kind, f.kind), "Location": (f.location, f.spans[0][0] if f.spans else 0),
                 "Length": (f"{length:,}", length), "Strand": ({1: "→", -1: "←", 0: "—"}[way], way), "Visible": ("", 0)}   # (Visible: a box, sorted in _arrange)
         extra = getattr(self.editor, "feature_extra", {}).get(f.index, {})
         texts = tuple(base[c][0] if c in base else extra.get(c, "") for c in self.columns)
@@ -286,17 +286,15 @@ def feature_actions(menu, parent, editor, index):
         a.setCheckable(True)
         a.setChecked(editor.translated(f))
         a.setEnabled(editor.show_cds_translation)  # all off in the display panel
-        menu.addAction("Recode CDS…", lambda: cds_dialog(parent, editor, index, "RecodeDialog")).setToolTip(
-            "Rewrite this CDS with the codons a host prefers, keeping the protein")
-        menu.addAction("Compare CDS…", lambda: cds_dialog(parent, editor, index, "CompareDialog")).setToolTip(
-            "Translate this CDS with a different genetic code and show what changes")
+        menu.addAction("Recode CDS…", lambda: cds_dialog(parent, editor, index)).setToolTip(
+            "Rewrite this CDS for a genetic code and the codons a host prefers, keeping the protein (or only change the code)")
 
 
-def cds_dialog(parent, editor, index, name):
-    """Open the Tools-menu dialog `name` (codon_tools) on CDS `index`: the dialogs read the selected feature."""
+def cds_dialog(parent, editor, index):
+    """Open Tools > Recode CDS (codon_tools) on CDS `index`: the dialog reads the selected feature."""
     import codon_tools  # here: codon_tools imports editor and tools
     editor.select_feature(index)
-    getattr(codon_tools, name)(parent.window(), editor).exec()
+    codon_tools.RecodeDialog(parent.window(), editor).exec()
 
 
 def copy_translation(editor, f):
@@ -365,13 +363,13 @@ def primer_actions(menu, editor, name, site=None):
     menu.addSection(name)
     known = db().find(name) is not None
     edit = menu.addAction("Edit…", lambda: editor.edit_primer_requested.emit(name))
-    delete = menu.addAction("Delete from Primer Database", lambda: delete_primer(editor, name))
+    delete = menu.addAction("Delete from Primer Database", lambda: delete_primers(editor, [name]))
     for a in (edit, delete):
         a.setEnabled(known)
         if not known:
             a.setToolTip("Not in the primer database yet (a temporary primer): save it first")
     menu.addSeparator()
-    todo = primers_to_import(editor, [name])
+    todo = editor.primers_to_import([name])
     imp = menu.addAction("Import to This Sequence", lambda: editor.import_primers(todo))
     imp.setEnabled(bool(todo))
     imp.setToolTip("Make this primer part of this file: drawn as a regular primer annotation and saved with the file" if todo
@@ -401,7 +399,7 @@ def primers_actions(menu, editor, names):
     if len(known) < len(names):
         delete.setToolTip("Temporary primers (not in the primer database) are left out")
     menu.addSeparator()
-    todo = primers_to_import(editor, names)
+    todo = editor.primers_to_import(names)
     imp = menu.addAction(f"Import {len(todo)} to This Sequence" if todo else "Import to This Sequence",
                          lambda: editor.import_primers(todo))
     imp.setEnabled(bool(todo))
@@ -419,21 +417,7 @@ def delete_primers(editor, names):
     if not names:
         return
     remove_primers(editor, names)
-    editor.error.emit(f"{plural(len(names), 'primer')} deleted from the primer database. Edit → Undo brings them back.")   # status bar
-
-
-def primers_to_import(editor, names):
-    """[(name, sequence)] of the primers called `names` that bind here and are not part of this file yet."""
-    out = {}
-    for site in editor.primer_sites:
-        if site.label in names and not editor.in_file(site.label, site.sequence):
-            out[(site.label, site.sequence.upper())] = (site.label, site.sequence)
-    return list(out.values())
-
-
-def delete_primer(editor, name):
-    remove_primers(editor, [name])
-    editor.error.emit(f"Primer {name} deleted from the primer database. Edit → Undo brings it back.")   # status bar
+    editor.error.emit(f"{plural(len(names), 'primer')} deleted from the primer database. Edit → Undo brings {'it' if len(names) == 1 else 'them'} back.")   # status bar
 
 
 def primer_menu(parent, editor, key, global_pos):

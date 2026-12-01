@@ -4,7 +4,7 @@
 
 ## `test_fragment_and_gibson_products`
 
-**Result:** ✅ passed in 0.01 s · [line 100](../../tests/test_assembly.py#L100) · **Area:** Gibson assembly · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.01 s · [line 101](../../tests/test_assembly.py#L101) · **Area:** Gibson assembly · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, Gibson designs could hand the user primers or a predicted product whose junctions do not actually exist in the assembled DNA, and silently accept ends that share no homology.
 
@@ -29,7 +29,7 @@ Checks that a fragment behaves as a PCR product (tails, core, flipping swaps the
 
 ## `test_golden_gate_products_and_overhang_checks`
 
-**Result:** ✅ passed in 0.02 s · [line 162](../../tests/test_assembly.py#L162) · **Area:** Golden Gate assembly · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.02 s · [line 163](../../tests/test_assembly.py#L163) · **Area:** Golden Gate assembly · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a Golden Gate design could produce a circle with the wrong overhangs, accept overhangs that cross-ligate or repeat, or fail to warn about leftover enzyme sites, so the cloning would not work at the bench.
 
@@ -85,7 +85,7 @@ Checks that features inside an overlap are annotated once and at the right place
 |---|---|---|
 | 1 | 1000 bp plasmid cut into 0-500 and 470-1000, feature 476..495 inside the overlap | one 'existing overlap' joint of 30 nt, 1000 bp product; features exactly [('in overlap',[(475,495)]), ('left',[(50,120)]), ('right',[(800,900)])] |
 | 2 | Gibson and Golden Gate circular designs with an annotated insert | design ok; feature 'pro' appears exactly once; product circular with length = product(); piece_doc length equals the fragment's |
-| 3 | three ORF fragments, Gibson circular, 20 bp overlaps | 6 distinct primers; in both plain and preview products, primer_bind features match name+sequence exactly, each covers the full primer length, F on +1 and R on -1; one runs across the origin in two spans |
+| 3 | three ORF fragments, Gibson circular, 20 bp overlaps; the primer's sequence read with editor.primer_sequence | 6 distinct primers; in both plain and preview products, primer_bind features match name+sequence exactly, each covers the full primer length, F on +1 and R on -1; one runs across the origin in two spans |
 | 4 | Editor opened on the product | file_primer_set and primer_sites contain all 6 primers (found by their bases) |
 | 5 | colour qualifiers of the preview product | TAIL_COLOR and JOINT_COLOR distinct from fragment colours; 3 'homology' features; tail features total 60 bp (3 x 20 bp made of two 10 nt tails) |
 | 6 | simulate plain / preview with tails=False | plain product carries no fragment, tail or homology marker; tails=False keeps fragment names and 3 joint features but no tails |
@@ -183,7 +183,7 @@ A cassette replaces, deletes or inserts at the right bases of a circular genome 
 
 ## `test_kld_primers_for_unsaved_edits`
 
-**Result:** ✅ passed in 0.04 s · [line 689](../../tests/test_assembly.py#L689) · **Area:** KLD (point mutations, insertions, deletions) · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.05 s · [line 689](../../tests/test_assembly.py#L689) · **Area:** KLD (point mutations, insertions, deletions) · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, KLD could hand out primers that do not make the edit the user typed, or accept a case it should refuse.
 

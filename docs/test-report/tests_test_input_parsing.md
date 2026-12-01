@@ -4,11 +4,11 @@
 
 ## `test_typed_or_imported_text_is_parsed_or_refused_with_a_reason`
 
-**Result:** ✅ passed in 0.02 s · [line 22](../../tests/test_input_parsing.py#L22) · **Area:** Input checking: typed and imported text · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 22](../../tests/test_input_parsing.py#L22) · **Area:** Input checking: typed and imported text · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it the range box could select the wrong bases, pasted protein text could keep junk characters, and bad names, NCBI keys or primer lists could end up stored in the primer database.
 
-Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid add / add_many / update.
+Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid input through add_primers (a list, a single primer, a row refused only for its note, with the reason named) and update. It also checks that the notes survive the database's own export, read back by the list parser into a fresh database. A third column is the note only when the header line names a note column (any position, any order); an order sheet gets none, and a quoted CSV note keeps its comma.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -24,9 +24,13 @@ Checks the range box parser on common notations and refusals, cleaning of pasted
 | 10 | TSV list: good1, words, short, one-column line, no name, uracil, blank + comment, comma-separated good2 | good1 and good2 imported; rejected lines [3,4,5,6,7] with reasons not DNA / at least 8 / No tab, comma or semicolon / name / U; report says '5 lines not imported' and 'line 3'; rejected names absent from db |
 | 11 | FASTA list: fa1 over two lines, fa2 'ACGT-XYZ-ACGT', an unnamed record | [('fa1','ACGTACGTACGTAC')]; rejected lines [4, 6], first 'not DNA' |
 | 12 | TSV containing a NUL byte | ValueError 'not a text file' |
-| 13 | db().add with tab in name / 'ACGTXX'; add_many with one good, one tab name, one 500-base; update to 'NOT DNA AT ALL'; add_many with a third item, the note | 'invalid' twice; added 1, invalid ['bad\tone','toolong']; ValueError; the note stored |
+| 13 | add_primers(None, ...) with a tab in the name / 'ACGTXX'; a list of one good, one tab name, one 500-base; a third item, the note; a row refused only for its note ('a	b'); update to 'NOT DNA AT ALL' | 'invalid' non-empty twice; added 1, invalid ['bad	one','toolong']; the note 'forward' stored; invalid == [('badnote', primer_problem(...))], the reason named; ValueError |
+| 14 | the database's export() of all rows to a TSV, read by parse_primer_list into a fresh PrimerDB (the rows added so far, 'noted' with note 'forward' among them) | the fresh database's name -> note mapping equals the original's, 'noted' -> 'forward' |
+| 15 | 'Name,Sequence,Scale,Purification' sheet; a headerless 3-column line; 'name,sequence,note,added' with a quoted note "forward, 5' tail"; 'primer;seq;added;Comment' with the note last | no note; no note; note "forward, 5' tail"; note 'for lacZ' |
 
 **Review notes:**
 
 - Bundles five unrelated input areas (range box, protein paste, name/key validation, primer lists, primer database) in one test; a failure in the range box hides all the primer checks. Splitting into 2-3 tests would help.
 - Writes good1, good2 and fine_one into the primer database of the module's temp data dir; harmless, but state is shared with anything else in the same process using that dir.
+- A CSV note containing a comma is cut at the comma on import (the parser splits naively); only the tab-separated export is round-trip tested.
+- The round trip builds the fresh database with the private PrimerDB._add_many, not through the import dialog's path (import_primer_file).

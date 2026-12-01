@@ -27,8 +27,8 @@ class CodeSwitch(QPushButton):
         self.group = QActionGroup(self.menu)
         self.actions_by_label = {}
         divider = False
-        for label in genetic_code.LABELS:
-            if not divider and genetic_code.is_custom(int(label.split()[0])):
+        for id, label in genetic_code.listed():
+            if not divider and genetic_code.is_custom(id):
                 self.menu.addSeparator()
                 divider = True
             action = QAction(label, self.menu, checkable=True)

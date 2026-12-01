@@ -124,7 +124,7 @@ def check(genome, fragment, arm=HOMOLOGY, max_mismatches=MAX_MISMATCHES):
     _, forward, f, hits, lh, rh, e = best
     for side, own, found in (("left", lh, hits[0]), ("right", rh, hits[1])):
         if own[3]:
-            checks.append((f"{side} homology", "bad", f"{plural(own[3], 'mismatch', 'mismatches')} against the genome"))
+            checks.append((f"{side} homology", "bad", f"{plural(own[3], 'mismatch')} against the genome"))
         extra = [h for h in found if h != own]
         if extra:
             checks.append((f"{side} homology", "bad", f"also matches {plural(len(extra), 'other place')}: " + ", ".join(

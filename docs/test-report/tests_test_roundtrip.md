@@ -4,7 +4,7 @@
 
 ## `test_real_files_round_trip_and_agree_with_biopython`
 
-**Result:** ✅ passed in 2.03 s · [line 132](../../tests/test_roundtrip.py#L132) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 2.07 s · [line 135](../../tests/test_roundtrip.py#L135) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening and saving a real plasmid or genome could silently drop or alter features, qualifiers or bases, or write a file other tools read differently.
 
@@ -33,9 +33,22 @@ Loads every real and demo file (the two plasmids, the .dna file, the demo_*.gb f
 
 - 13 Nov 2026: gap closed. The proposed checks were added, pass on the current code and fail under the mutation that slipped through before. Was: 'load, save, reload is identical' and 'Biopython agrees' both compare against the document our own reader built from the ORIGINAL file; the original file is never compared with an independent reading of it. A GenBank reader that loses a qualifier, a feature or bases on open then writes the loss, reloads the loss and Biopython reads the loss: everything agrees. This is exactly the role ('opening and saving a real plasmid or genome could silently drop or alter features, qualifiers'). \| The genome (the only file with /EC_number, most /locus_tag) is excluded from every Biopython comparison.
 
+## `test_every_demo_file_keeps_each_feature_location_through_a_read_and_a_write`
+
+**Result:** ✅ passed in 2.13 s · [line 212](../../tests/test_roundtrip.py#L212) · **Area:** Round trip · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+
+**Why it matters:** A real file of demo/ could lose or change a feature location (an origin join, a minus-strand join) through a read and a write.
+
+Every demo GenBank and .dna file is read, written, read again: same features; Biopython sees the same location text in the written file as in the original.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | each file of demo/ but the two-chromosome one | same kind, location, spans, strand and qualifiers after the round trip; same Biopython location text |
+| 2 | count of files, of features across the origin, of minus-strand joins | at least 7, 3 and 1 |
+
 ## `test_unusual_records_round_trip`
 
-**Result:** ✅ passed in 0.12 s · [line 214](../../tests/test_roundtrip.py#L214) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.11 s · [line 249](../../tests/test_roundtrip.py#L249) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, unusual but legal locations (joins, fuzzy ends, order(), across the origin, between sites), tiny or empty sequences, or lower-case bases could be corrupted on save without anyone noticing.
 
@@ -67,7 +80,7 @@ Saves made-up records that hit the edges of the GenBank format, reloads them wit
 
 ## `test_qualifier_text_survives_and_is_written_as_documented`
 
-**Result:** ✅ passed in 0.16 s · [line 358](../../tests/test_roundtrip.py#L358) · **Area:** GenBank qualifiers · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.14 s · [line 393](../../tests/test_roundtrip.py#L393) · **Area:** GenBank qualifiers · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, notes with quotes, unicode or long text could be mangled, wrapped badly or gain spaces when saved, so other tools (or a reload) would show different annotation text.
 
@@ -84,7 +97,7 @@ Writes a feature with awkward qualifier values and checks the reload equals the 
 
 ## `test_primers_survive_save`
 
-**Result:** ✅ passed in 0.03 s · [line 428](../../tests/test_roundtrip.py#L428) · **Area:** Primers in saved files · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 463](../../tests/test_roundtrip.py#L463) · **Area:** Primers in saved files · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, primers attached to a plasmid (from a .dna file or imported from the database) could vanish or lose their full sequence when the file is saved as GenBank.
 
@@ -95,8 +108,8 @@ Checks primer_bind features passed to save_genbank are written with name and ful
 | 1 | Benchling-style GenBank text with a feature type `primer` at complement(21..40), note 'sequence: aaaaGTACGTACGTACGTACGTAC', then saved | read as primer_bind: ('rv','aaaaGTACGTACGTACGTACGTAC','complement(21..40)'); the same list after save and reload |
 | 2 | save_genbank with fwd 5..24 and rev complement(60..80), notes carrying tailed sequences | reloaded primer_bind features: ('fwd','TTTTTACGTTGCATGCCGATTAG','5..24') and ('rev','cgatccggCATGGCAACTTGGCTAATC','complement(60..80)'); the document itself still has 0 features |
 | 3 | pFG051_Chlor.dna saved as GenBank | at least 5 primers; reloaded primer_bind list equals the source's and maps each name to its full sequence |
-| 4 | Primer 'myprimer' = bases 5..27 added only to the primer database, Editor.save | no primer_bind in the saved file |
-| 5 | import_primers([myprimer]) then Editor.save | import returns 1; saved file has primer_bind features all named myprimer with that sequence, one at '6..27'; doc not modified and the undo history has exactly one step (the import) |
+| 4 | Primer 'myprimer' = bases 5..27 added only to the primer database with add_primers(None, ...), Editor.save | no primer_bind in the saved file |
+| 5 | Editor.import_primers([myprimer]) then Editor.save | import returns 1; saved file has primer_bind features all named myprimer with that sequence, one at '6..27'; doc not modified and the undo history has exactly one step (the import) |
 
 **Review notes:**
 
@@ -105,7 +118,7 @@ Checks primer_bind features passed to save_genbank are written with name and ful
 
 ## `test_fasta_files_are_read_like_biopython`
 
-**Result:** ✅ passed in 0.04 s · [line 484](../../tests/test_roundtrip.py#L484) · **Area:** FASTA reading · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.04 s · [line 519](../../tests/test_roundtrip.py#L519) · **Area:** FASTA reading · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening a multi-sequence FASTA (genomes, Windows line endings, BOM, lower case) could return wrong bases at line breaks or include stray characters, corrupting what the user sees and edits.
 
@@ -122,7 +135,7 @@ Checks the indexed FASTA reader against Biopython for record list, full fetches,
 
 ## `test_fasta_writing_is_the_string_edit_of_the_file`
 
-**Result:** ✅ passed in 0.02 s · [line 536](../../tests/test_roundtrip.py#L536) · **Area:** FASTA writing · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.02 s · [line 571](../../tests/test_roundtrip.py#L571) · **Area:** FASTA writing · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, saving an edited chromosome back into a multi-FASTA could damage the other records, lose CRLF or a BOM, leave a stale index, or write the wrong edited bases.
 

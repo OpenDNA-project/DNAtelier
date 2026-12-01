@@ -640,7 +640,8 @@ LOCATION_FORMS = [
     ("order(1..5,10..20)", "order(1..5,10..20)", [(0, 5), (9, 20)], 1),
     ("complement(join(1..5,10..20))", "complement(join(1..5,10..20))", [(0, 5), (9, 20)], -1),
     ("complement(order(1..5,10..20))", "complement(order(1..5,10..20))", [(0, 5), (9, 20)], -1),
-    ("join(complement(10..20),complement(1..5))", "join(complement(10..20),complement(1..5))", [(9, 20), (0, 5)], -1),   # the bottom strand's reading order, no origin
+    ("join(complement(10..20),complement(1..5))", "join(complement(10..20),complement(1..5))", [(0, 5), (9, 20)], -1),   # reading order, descending steps: no origin, listed lowest first
+    ("join(complement(1..5),complement(10..20))", "complement(join(10..20,1..5))", [(9, 20), (200, 205)], -1),   # reading order, ascending steps: crosses the origin, a gap keeps the parts apart
     ("<10..20", "<10..20", [(9, 20)], 1),
     ("10..>20", "10..>20", [(9, 20)], 1),
     ("<1..>20", "<1..>20", [(0, 20)], 1),

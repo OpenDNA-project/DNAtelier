@@ -21,19 +21,19 @@ from opendna_core import Document, Fasta
 
 from display_panel import DisplayPanel
 from history_panel import HistoryPanel, side_panel_width
-from editor import Editor, _PasteCleaner, clean_pasted, primer_sequence
+from editor import Editor, _PasteCleaner, clean_pasted, stored_primers
 from shortcuts import ShortcutsDialog
 from sponsors import SponsorsDialog, show_at_startup, tip_of_the_day
 from feature_dialog import edit_feature
 from feature_table import FeatureTable, reverse_primer_dialog
 from map_view import MapView
-from primer_db import copy_old_data, db
+from primer_db import add_primers, copy_old_data, db
 from perf import PerfWindow
-from primer_panel import PrimerDialog, PrimerPanel, annealed, export_for_ordering, import_primers, melting_temp
+from primer_panel import PrimerDialog, PrimerPanel, export_file, export_for_ordering, import_file, melting_temp
 from assembly_panel import AssemblyPanel, RecombineeringPanel
 from citations import CitationsDialog
 from sourcefiles import add_recent, pinned_files, recent_files
-from codon_tools import CompareDialog, RecodeDialog
+from codon_tools import RecodeDialog
 import updater
 import button_style
 import exports
@@ -133,8 +133,7 @@ def other_records_note(editor, picker_count):
 MENU_TIPS = {
     "Recombineering": "Design the primers and the fragment to edit a genome by lambda Red recombination",
     "Align Clipboard": "Align the sequence on the clipboard against the open file",
-    "Recode CDS for a Codon Usage Table…": "Rewrite a CDS with the codons a host prefers, keeping the protein",
-    "Compare CDS Under Another Genetic Code…": "Translate the CDSs with a different genetic code and show what changes",
+    "Recode CDS…": "Rewrite a CDS for a genetic code and the codons a host prefers, keeping the protein, and see it before and after",
     "Settings…": "Every tool's parameters, and the program's options",
     "Remove Tracks…": "Unload the tracks (annotations, signals, reads) loaded on this sequence",
     "Sequence File as New Chromosome…": "Add a file's sequence as another chromosome of the open file",
@@ -321,7 +320,7 @@ class MainWindow(QMainWindow):
         proteins.addAction(wip.mark_action(QAction("From &NCBI (Protein)…", self, triggered=lambda: self.import_ncbi("Protein")),
                                            "protein"))
         primer_import = imp.addMenu("P&rimers")
-        primer_import.addAction(QAction("Primer &List (TSV, CSV, FASTA)…", self, triggered=self.import_primer_list))
+        primer_import.addAction(QAction("Primer &List (TSV, CSV, FASTA)…", self, triggered=lambda: import_file(self, self.editor)))
 
         # Export: each kind greyed while there is nothing of it (see _update_export_menu).
         exp = self.menuBar().addMenu("E&xport")
@@ -423,8 +422,7 @@ class MainWindow(QMainWindow):
         action(None, "Local Align", "Ctrl+Shift+B", lambda: self.open_pane("Local Align"))
         action(None, "Detect Common Features", "Ctrl+Shift+A", lambda: self.open_pane("Detect Features"))
         tools.addSeparator()
-        action(tools, "Recode CDS for a Codon &Usage Table…", None, lambda: RecodeDialog(self, self.editor).exec())
-        action(tools, "Compare CDS Under Another &Genetic Code…", None, lambda: CompareDialog(self, self.editor).exec())
+        action(tools, "Recode C&DS…", None, lambda: RecodeDialog(self, self.editor).exec())
         tools.addSeparator()
         tools.addAction(QAction("&Settings…", self, triggered=lambda: self.open_settings()))
 
@@ -760,16 +758,6 @@ class MainWindow(QMainWindow):
         self.structure_window.show()
         return self.structure_window
 
-    def import_primer_list(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Import Primers", "", "Primer lists (*.tsv *.csv *.txt *.fa *.fasta);;All files (*)")
-        if path:
-            try:
-                rejected = []
-                report = import_primers(path, self.editor, rejected)
-                (QMessageBox.warning if rejected else QMessageBox.information)(self, "Import primers", report)
-            except (OSError, UnicodeDecodeError, ValueError) as e:
-                QMessageBox.warning(self, "Import Primers", str(e))
-
     def _fill_recent_menu(self):
         """File > Open Recent: the files of the start page's list (pinned ones first), each opened here or in a new window."""
         menu = self.recent_menu
@@ -1102,6 +1090,8 @@ class MainWindow(QMainWindow):
         sequence of the FASTA file `path` that `doc` holds. `layout`: the tabs to open with
         (an Open DNA Project's own); everything else opens with the standard ones. `display` False: the caller sets the display
         options itself (another record of the file keeps the file's: laying a genome out twice took most of the switch)."""
+        if display:
+            genetic_code.reset()   # a file opens with the standard code; a project then adopts its own (load)
         if display and reference_picker.current():   # a file opens with no background genome (pick one in the box)
             reference_picker.use(None)
         self.editor = ed = Editor(doc, path)
@@ -1323,11 +1313,10 @@ class MainWindow(QMainWindow):
 
     def _collect_primers(self):
         """Every primer in an opened file goes into the primer database (by name)."""
-        ed = self.editor
-        found = dict(ed.doc.primers())  # the .dna file's primer list, including unbound ones
-        for f in ed.file_primers:
-            found.setdefault(f.label, primer_sequence(f) or annealed(ed, f))
-        report = db().add_many(found.items())
+        found = {}
+        for name, seq in stored_primers(self.editor.doc):   # the .dna file's primer list (unbound ones too), then the primer_bind features
+            found.setdefault(name, seq)
+        report = add_primers(None, list(found.items()), in_file=False)   # no history step: opening a file is not an edit
         if report["added"] or report["conflict"] or report["invalid"]:
             msg = f"{plural(report['added'], 'primer')} from this file added to the primer database."
             if report["conflict"]:
@@ -1367,6 +1356,7 @@ class MainWindow(QMainWindow):
                 multigb.save_document(ed.path, name, doc)
         ed.changed.emit()
         self._drop_autosave()
+        add_recent(ed.path)
         self.statusBar().showMessage(f"Saved {ed.fasta_record} in {ed.path}" + (f" · {refreshed}" if refreshed else ""), 3000)
         return True
 
@@ -1388,6 +1378,7 @@ class MainWindow(QMainWindow):
         ed.doc.modified = False
         ed.changed.emit()  # title: no longer modified
         self._drop_autosave()
+        add_recent(ed.path)
         self.statusBar().showMessage(f"Saved {ed.fasta_record} in {ed.path}", 3000)
         return True
 
@@ -1457,6 +1448,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Save Failed", f"{path}\n\n{e}")
             return False
         self._drop_autosave()
+        add_recent(path)
         note = other_records_note(self.editor, self.picker.count())
         if self.editor.fasta_record:  # now a GenBank document
             self.record_docs.clear()
@@ -1643,9 +1635,10 @@ class MainWindow(QMainWindow):
         return path and self._export(path, lambda: a.bam.write_sam(str(path)))
 
     def export_primer_db(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Export Primer Database", "primers.tsv",
-                                              "Tab-separated (*.tsv);;CSV (*.csv);;FASTA (*.fasta)")
-        return path and self._export(Path(path), lambda: db().export(path))
+        path = export_file(self)
+        if path:
+            self.statusBar().showMessage(f"Exported {path}", 5000)
+        return path
 
     def export_primers_for_ordering(self):
         """The primers selected in the Primer Database tab when it is on view, else all of them."""
@@ -2097,7 +2090,8 @@ class MainWindow(QMainWindow):
         if w is not None and not isinstance(w, SequenceView):
             target = w.lineEdit() if hasattr(w, "lineEdit") and callable(w.lineEdit) and w.lineEdit() is not None else w
             if callable(getattr(target, own, None)):
-                getattr(getattr(target, "_paste_cleaner", None) if verb == "paste" else None, "paste", getattr(target, own))()
+                cleaner = getattr(target, "_paste_cleaner", None)
+                (cleaner.paste if verb == "paste" and cleaner else getattr(target, own))()
                 return
         ed = self.editor
         if ed is None:

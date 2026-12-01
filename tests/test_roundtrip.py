@@ -502,7 +502,7 @@ def test_primers_survive_save(tmp_path):
     # --- Editor.save writes a primer_bind for each exact site of a primer imported to the file; one only in the database is not
     doc = Document.new_sequence("pe", "GATTACAGGCTTAACCGGTACCATGGCCAATTGGCCTTAAGG" * 3 + "TTTT", True)
     primer = doc.sequence(5, 27)
-    primer_db.db().add("myprimer", primer)
+    primer_db.add_primers(None, [("myprimer", primer)])
     ed = Editor(doc, tmp_path / "pe.gb")
     ed.save(tmp_path / "pe.gb")
     assert not primer_features(Document(tmp_path / "pe.gb")), "only in the database: not part of the file"

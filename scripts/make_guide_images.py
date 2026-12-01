@@ -623,7 +623,7 @@ def orfs_view():
 
 
 def recode_dialog():
-    """Recode CDS for a Codon Usage Table, after a preview."""
+    """Recode CDS, with the CDS before and after in the side panel."""
     import codon_usage
     from codon_tools import RecodeDialog
     codon_usage.save_user(codon_usage.read_csv(str(S.DEMO / "codon_usage_ecoli.csv")))
@@ -633,12 +633,12 @@ def recode_dialog():
     d = RecodeDialog(win, ed)
     d.show()
     S.settle(1.0)
-    d.preview.click()
+    S.settle(1.0)   # the side panel redraws itself after a moment
     S.settle(1.5)
     r = lambda w: rect_of(w, d)
     annotate(d, "recode_annotated", [
         (1, (126, 33, 529, 58), "C"), (2, r(d.enzymes), "C"), (3, (126, 214, 529, 87), "C"),
-        (4, r(d.preview), (-22, r(d.preview)[1] + 13)), (5, r(d.report), "C"), (6, r(d.apply_button), (-22, r(d.apply_button)[1] + 13)),
+        (4, r(d.view), "C"), (5, r(d.report), "C"), (6, r(d.apply_button), (-22, r(d.apply_button)[1] + 13)),
     ], raw="recode", pad=44, ring=1)
     ed.doc.modified = False
     d.close()

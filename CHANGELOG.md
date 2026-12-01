@@ -6,8 +6,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Features**
-- Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS and Compare CDS work without importing a table.
-- Added: Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all rows if none are selected) as tab-separated text with the header row.
+- Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS works without importing a table; Recode CDS can also change the genetic code (pick a code and a table; the protein is kept and /transl_table is updated); Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all if none are selected) as tab-separated text with the header row.
 - Removed: Sidewinder assembly (to be written again later).
 - Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
 
@@ -26,16 +25,35 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - GFF3 export now writes a valid CDS phase (0, 1 or 2) for every part.
 - Locations like (10.20)..30 are drawn over their widest extent and written back unchanged; a feature that only points to another record is listed in a note when the file opens.
 - Hairpin and primer-dimer checks now count mismatches, loops, bulges and dangling ends (as Primer3 does), so primers that were shown as clean but fold or pair with themselves are flagged.
+- Saving a primer pair no longer stores one primer when the other cannot be saved; both are refused and the message says which and why.
+- A primer's note is kept when you export the primer database and import it again, and a list row refused only for its note now says why.
+- The primer database tab's New, Edit, Import and Delete are now recorded in Undo/History like the Primers panel.
+- Exporting to GFF3, BED or the feature table from the command line no longer lists the whole-sequence "source" feature or the primer binding sites, as the window already did.
+- Adding or removing a primer of the file now marks the file as modified, and Undo clears it again; a database-only change does not.
+- Saving a primer already in the database for this file now makes it one of the file's own, as an undoable step.
 - Pasting from the right-click menu or Edit > Paste into a sequence field, and into the New Sequence box, now cleans FASTA headers, spaces, numbers and line breaks like Ctrl+V does.
 - A plain click on the red origin bar now places the cursor; Ctrl+click or right-click toggles endless scrolling.
 - Messages no longer show "(s)": one item reads "1 item", several read "3 items".
 - Structure downloads refuse any address that is not https://.
 - A Golden Gate site too close to the end of a fragment now says its overhang runs off the fragment and how many bases to add, instead of "no site".
 - Overhang pairs one base apart are no longer flagged when both are in the published high-fidelity set.
-- Assembly "Save Primers to Database" can now be undone, and clicking the empty space around the fragment boxes no longer opens the "choose a source" menu.
+- Assembly "Save Primers to Database" can now be undone, keeps each oligo's kind as the primer's note, and clicking the empty space around the fragment boxes no longer opens the "choose a source" menu.
+- A file with a feature on another record (like J00194.1:100..202) now opens; the feature is kept and saved as written, and a feature with a part on another record is also noted when the file opens.
+- A minus-strand feature written as join(complement(...),complement(...)) is no longer stretched round a circle; its protein reads the same as complement(join(...)).
+- Recode CDS starts on the CDS's own genetic code (it follows the codon usage table only when you change the table), and no longer freezes the window while it works.
+- Saving a primer batch that holds the same name twice with different sequences now stores none of them.
+- Importing a primer list uses a third column as the note only when the header names a note column (an IDT order sheet no longer gets "25nm" as a note), and a quoted note keeps its commas.
+- The right-click menu of a sequence field is built by the program (Undo, Redo, Cut, Copy, Paste, Delete, Select All) instead of editing Qt's own.
+- A file now opens with the standard genetic code unless it says otherwise (an .oDNA project keeps its own), instead of the code the last file used.
+- The genetic-code lists of the toolbar, Settings, Recode CDS and the codon editor now offer the same tables.
+- PCR "Save Pair to Primer Database" keeps the pair selected and its product and checks shown, instead of resetting the designs.
+- A file you save (Save, Save As, as a project) now appears in the recent files.
+- Recode CDS draws the before/after panel for a CDS up to 30,000 bases (it was 3,000).
 
 **UI/UX**
-- Right-click a CDS to Recode it or Compare it under another genetic code.
+- Recode CDS opens wide enough for its side panel to need no horizontal scrollbar, and the "Keep codons" method is gone (changing the genetic code already keeps the protein); the codon editor no longer has an "All tables" tick.
+- Import primer list and Export primer database from the menu now use the same dialogs as the Primer Database tab; the menu export no longer shows the busy box.
+- Recode CDS and Compare CDS are now one tool, "Recode CDS" (also in the right-click menu of a CDS): it shows the sequence before and after beside the settings and updates as you change them, warns when a new genetic code would cut a gene short, and keeps codons it cannot change (selenocysteine, stops read through).
 - The pane view list says "Detect Common Features", like the menu and Settings; the full changelog window is titled "openDNA Changelog".
 - Menu items whose name does not say what they do now show a one-line tooltip.
 - The orange warning text in the primer tooltip and the KLD change list follows the light and dark themes.

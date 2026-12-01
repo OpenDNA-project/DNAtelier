@@ -13,11 +13,11 @@ them well. **[AUDIT.md](AUDIT.md) lists every test on one page with why it matte
 - **Input / Expected output**: the concrete cases, in the order the test runs them. Many tests are *topical*: one test function holds several sections, each a row.
 - **Review notes**: what the reviewer found could be stronger. **Fixed by the audit**: what was changed.
 
-## Totals (261 tests: 173 Python, 88 Rust)
+## Totals (268 tests: 178 Python, 90 Rust)
 
-Last run: ✅ 261 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
+Last run: ✅ 267 passed · ❌ 1 failed · ⏭️ 0 skipped · · 0 not run
 
-Review: 🟡 adequate: 97 · 🟢 strong: 159 · 🔴 weak: 5
+Review: 🟡 adequate: 100 · 🟢 strong: 163 · 🔴 weak: 5
 
 ## Test files
 
@@ -26,7 +26,7 @@ Review: 🟡 adequate: 97 · 🟢 strong: 159 · 🔴 weak: 5
 | [`tests/test_agent_cli.py`](tests_test_agent_cli.md) | 44 | 44 | 0 | 0 | 0 | 🟡 adequate 19 · 🟢 strong 24 · 🔴 weak 1 |
 | [`tests/test_assembly.py`](tests_test_assembly.md) | 9 | 9 | 0 | 0 | 0 | 🟡 adequate 3 · 🟢 strong 6 |
 | [`tests/test_checkup.py`](tests_test_checkup.md) | 6 | 6 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 4 |
-| [`tests/test_codons.py`](tests_test_codons.md) | 4 | 4 | 0 | 0 | 0 | 🟢 strong 4 |
+| [`tests/test_codons.py`](tests_test_codons.md) | 7 | 7 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 5 |
 | [`tests/test_core_alignment.py`](tests_test_core_alignment.md) | 4 | 4 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 2 |
 | [`tests/test_core_formats.py`](tests_test_core_formats.md) | 6 | 6 | 0 | 0 | 0 | 🟢 strong 6 |
 | [`tests/test_core_sequence.py`](tests_test_core_sequence.md) | 6 | 6 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 5 |
@@ -36,18 +36,18 @@ Review: 🟡 adequate: 97 · 🟢 strong: 159 · 🔴 weak: 5
 | [`tests/test_file_assoc.py`](tests_test_file_assoc.md) | 3 | 3 | 0 | 0 | 0 | 🟢 strong 3 |
 | [`tests/test_file_tabs.py`](tests_test_file_tabs.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |
 | [`tests/test_genes_and_history.py`](tests_test_genes_and_history.md) | 2 | 2 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 1 |
-| [`tests/test_genetic_code.py`](tests_test_genetic_code.md) | 2 | 2 | 0 | 0 | 0 | 🟢 strong 2 |
+| [`tests/test_genetic_code.py`](tests_test_genetic_code.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 2 |
 | [`tests/test_input_parsing.py`](tests_test_input_parsing.md) | 1 | 1 | 0 | 0 | 0 | 🟢 strong 1 |
 | [`tests/test_multi_record.py`](tests_test_multi_record.md) | 2 | 2 | 0 | 0 | 0 | 🟢 strong 2 |
 | [`tests/test_online.py`](tests_test_online.md) | 4 | 4 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 2 |
 | [`tests/test_parts_library.py`](tests_test_parts_library.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 1 |
 | [`tests/test_primer_binding.py`](tests_test_primer_binding.md) | 5 | 5 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 4 |
 | [`tests/test_primer_design.py`](tests_test_primer_design.md) | 5 | 5 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 3 |
-| [`tests/test_project.py`](tests_test_project.md) | 6 | 6 | 0 | 0 | 0 | 🟡 adequate 5 · 🔴 weak 1 |
+| [`tests/test_project.py`](tests_test_project.md) | 6 | 5 | 1 | 0 | 0 | 🟡 adequate 5 · 🔴 weak 1 |
 | [`tests/test_protein.py`](tests_test_protein.md) | 1 | 1 | 0 | 0 | 0 | 🟢 strong 1 |
 | [`tests/test_reference.py`](tests_test_reference.md) | 2 | 2 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 1 |
 | [`tests/test_repeats_msa.py`](tests_test_repeats_msa.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |
-| [`tests/test_roundtrip.py`](tests_test_roundtrip.md) | 6 | 6 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 5 |
+| [`tests/test_roundtrip.py`](tests_test_roundtrip.md) | 7 | 7 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 6 |
 | [`tests/test_search.py`](tests_test_search.md) | 1 | 1 | 0 | 0 | 0 | 🟡 adequate 1 |
 | [`tests/test_selftest.py`](tests_test_selftest.md) | 1 | 1 | 0 | 0 | 0 | 🟡 adequate 1 |
 | [`tests/test_synthesis_salis.py`](tests_test_synthesis_salis.md) | 11 | 11 | 0 | 0 | 0 | 🟡 adequate 3 · 🟢 strong 7 · 🔴 weak 1 |
@@ -65,7 +65,7 @@ Review: 🟡 adequate: 97 · 🟢 strong: 159 · 🔴 weak: 5
 | [`core/src/document.rs`](core_src_document.md) | 14 | 14 | 0 | 0 | 0 | 🟡 adequate 3 · 🟢 strong 11 |
 | [`core/src/embl.rs`](core_src_embl.md) | 1 | 1 | 0 | 0 | 0 | 🟡 adequate 1 |
 | [`core/src/fasta.rs`](core_src_fasta.md) | 5 | 5 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 3 |
-| [`core/src/locations.rs`](core_src_locations.md) | 4 | 4 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 2 |
+| [`core/src/locations.rs`](core_src_locations.md) | 6 | 6 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 4 |
 | [`core/src/msa.rs`](core_src_msa.md) | 1 | 1 | 0 | 0 | 0 | 🟢 strong 1 |
 | [`core/src/primers.rs`](core_src_primers.md) | 9 | 9 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 6 · 🔴 weak 1 |
 | [`core/src/salis.rs`](core_src_salis.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |

@@ -4,7 +4,7 @@
 
 ## `a_registered_code_is_found_by_id_and_a_removed_codon_reads_x`
 
-**Result:** ✅ passed · [line 357](../../core/src/code.rs#L357) · **Area:** Genetic codes · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 368](../../core/src/code.rs#L368) · **Area:** Genetic codes · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A recoded organism's or user-made genetic code could fail to register, be looked up wrongly, or translate a reassigned codon as its old amino acid instead of X.
 
@@ -30,7 +30,7 @@ register() refuses ids below 100 and strings that are not 64 letters, stores a v
 
 ## `the_standard_code_and_the_known_differences`
 
-**Result:** ✅ passed · [line 380](../../core/src/code.rs#L380) · **Area:** Genetic codes · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 391](../../core/src/code.rs#L391) · **Area:** Genetic codes · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Translation could get basic codons wrong, ignore table-specific differences (TGA=W in table 4, AGA=stop in table 2), or reject lower-case or RNA input.
 
@@ -45,7 +45,7 @@ Standard translation works and known table differences hold (TGA=W in table 4, A
 
 ## `a_cds_is_translated_with_its_own_table_and_frame`
 
-**Result:** ✅ passed · [line 393](../../core/src/code.rs#L393) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 404](../../core/src/code.rs#L404) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A CDS could be translated with the app default instead of its own /transl_table or /codon_start, or a broken CDS (internal stop, incomplete codon) could be translated silently.
 
@@ -64,7 +64,7 @@ A CDS is translated with its /transl_table (else the app default) and /codon_sta
 
 ## `an_alternative_start_codon_is_read_as_methionine`
 
-**Result:** ✅ passed · [line 412](../../core/src/code.rs#L412) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 423](../../core/src/code.rs#L423) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A CDS starting with an alternative start such as GTG or TTG could show V or L instead of M as its first residue, or internal GTGs could wrongly become M.
 
@@ -78,7 +78,7 @@ A table start codon other than ATG is translated as M only at the true 5' start 
 
 ## `bottom_strand_cds_and_transl_except`
 
-**Result:** ✅ passed · [line 423](../../core/src/code.rs#L423) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 434](../../core/src/code.rs#L434) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A complement CDS could be translated from the wrong strand, or a /transl_except (e.g. selenocysteine) could be ignored.
 
@@ -100,7 +100,7 @@ A complement CDS is read from the bottom strand, /transl_except (Sec) is applied
 
 ## `joined_cds_reads_its_parts_in_order`
 
-**Result:** ✅ passed · [line 442](../../core/src/code.rs#L442) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed · [line 453](../../core/src/code.rs#L453) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A spliced (join) CDS could be translated from its parts in the wrong order.
 
@@ -120,7 +120,7 @@ A join() CDS is translated from its parts concatenated in order.
 
 ## `pseudo_and_partial_cds_are_skipped`
 
-**Result:** ✅ passed · [line 452](../../core/src/code.rs#L452) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed · [line 463](../../core/src/code.rs#L463) · **Area:** CDS translation · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Pseudogenes and 5'-partial CDSs could get a nonsense /translation instead of being skipped with a reason.
 

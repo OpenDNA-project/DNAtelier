@@ -4,7 +4,7 @@
 
 ## `test_saving_never_damages_the_original`
 
-**Result:** ✅ passed in 0.56 s · [line 63](../../tests/test_documents.py#L63) · **Area:** Safe saving · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.66 s · [line 63](../../tests/test_documents.py#L63) · **Area:** Safe saving · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a save that fails (disk path missing, file locked, bad data) could truncate or corrupt the user's only copy of a file or wrongly mark unsaved work as saved.
 
@@ -31,7 +31,7 @@ Forces GenBank and FASTA saves to fail in several ways and checks the original f
 
 ## `test_corrupt_and_truncated_files_are_a_clear_error`
 
-**Result:** ✅ passed in 1.12 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 1.22 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening a truncated or damaged file could crash the app or, worse, open a partial sequence that the user then saves over the original.
 
@@ -52,7 +52,7 @@ Truncates a real .dna and a GenBank file at many points and checks each open eit
 
 ## `test_random_edits_keep_bases_and_features_then_undo_redo_exactly`
 
-**Result:** ✅ passed in 17.54 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 16.89 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, some combination of edits (especially across the origin or with joins) could shift features onto the wrong bases or make undo/redo restore a different document, corrupting annotations silently.
 
@@ -104,22 +104,23 @@ Checks the edited_ranges list after typing, replacing, pasting and deleting; tha
 
 **Why it matters:** Without it, the History panel could show wrong step names, primer database changes could fall out of sync with base edits on undo/redo, the DNA lock could be bypassed, or undo across records of a multi-record file could go in the wrong order.
 
-Checks the names of annotation steps, that primer database add/rename/edit/delete/import are undo steps interleaved with base edits without setting the modified flag, that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site.
+Checks the names of annotation steps, that primer database add (add_primers into the file)/rename/edit/delete/import are undo steps interleaved with base edits (a primer that becomes the file's own marks the document modified, a database-only change does not, and Undo gives the clean state back), that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site. An identical database primer added with in_file becomes the file's own as one undo step.
 
 | # | Input | Expected output |
 |---|---|---|
 | 1 | Add feature alpha, extend it, relabel to beta, delete | History: 'Added feature alpha', 'Changed feature alpha', 'Added feature beta; Deleted feature alpha', 'Deleted feature beta' |
-| 2 | On a saved doc: add primer pFwd, type A at 10, add primer pRev | pFwd matched on sequence, doc not modified; history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev'] |
-| 3 | undo x3, extra undo, redo x3 | pRev removed (still modified); A removed (sequence original, not modified); pFwd removed and no primer sites; 4th undo False; redo restores pFwd, the edit, then both primers |
+| 2 | On a saved doc: add_primers pFwd (in_file), type A at 10, add_primers pRev (in_file) | pFwd matched on sequence, doc modified (the file's own primer); history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev'] |
+| 3 | undo x3, extra undo, redo x3 | pRev removed (still modified); A removed (sequence original, still modified: pFwd is the file's own); pFwd removed, not modified, no primer sites; 4th undo False; redo restores pFwd, the edit, then both primers |
 | 4 | undo x2 then type C | redo is False; database has only pFwd |
 | 5 | Rename p1->p1b, edit note, try renaming p1b to existing p2, delete p1b,p2 | steps 'Renamed primer p1 to p1b', 'Edited primer p1b'; clash refused and not recorded; 'Deleted primers p1b, p2' |
 | 6 | undo x3, redo x3, undo_steps(3), undo_steps(-3) | notes restore 'edited' then 'renamed', then the original p1 row including date; redo empties; multi-step moves 3 each way |
 | 7 | Import a1,a2,a3; import a1 again | added 3, step 'Imported 3 primers: a1, a2, a3'; second import exists=1 and no new step |
-| 8 | a2 changed by another document, then undo import; redo | a1, a3 removed, a2 kept with its new note; error mentions a2 and 'changed since'; redo restores a1, a3 |
-| 9 | Delete a1, someone adds a different a1, undo | the other a1 kept; error mentions a1 and 'used now' |
-| 10 | DNA lock on after typing ACGT | type, backspace, paste refused with 'locked' message; feature add allowed and undoable; undo of typed bases refused; after unlock undo restores the sequence |
-| 11 | FileHistory observe calls for records A and B (edits, undo in A, undo in B, redo in B, new edit in A), reset, steps() | undo_log/redo_log exactly as listed at each step (e.g. ['A','B','A'] then ['A','B'],['A']); reset empties; steps gives undo [(A,a1),(B,b1),(A,a2)] and redo [(A,a3),(B,b2)] |
-| 12 | a 60-copy repeat sequence and a primer that binds all 60 places (MAX_SITES = 50); match_primers, then file_primer_features | 50 sites listed, cut_primers() == {'pRep': 60}, the status line says 60 places and the first 50, and the saved file gets all 60 primer_bind features |
+| 8 | on a saved doc, add a1 again with in_file=True (it is in the database, not the file's), again, undo, redo, undo | document unmodified after the database-only add; then a1 is the file's own, modified, step 'Added primer a1 to this file'; the second call records nothing; undo clears both; redo restores both |
+| 9 | a2 changed by another document, then undo import; redo | a1, a3 removed, a2 kept with its new note; error mentions a2 and 'changed since'; redo restores a1, a3 |
+| 10 | Delete a1, someone adds a different a1 (add_primers with no editor), undo | the other a1 kept; error mentions a1 and 'used now' |
+| 11 | DNA lock on after typing ACGT | type, backspace, paste refused with 'locked' message; feature add allowed and undoable; undo of typed bases refused; after unlock undo restores the sequence |
+| 12 | FileHistory observe calls for records A and B (edits, undo in A, undo in B, redo in B, new edit in A), reset, steps() | undo_log/redo_log exactly as listed at each step (e.g. ['A','B','A'] then ['A','B'],['A']); reset empties; steps gives undo [(A,a1),(B,b1),(A,a2)] and redo [(A,a3),(B,b2)] |
+| 13 | a 60-copy repeat sequence and a primer that binds all 60 places (MAX_SITES = 50); match_primers, then file_primer_features | 50 sites listed, cut_primers() == {'pRep': 60}, the status line says 60 places and the first 50, and the saved file gets all 60 primer_bind features |
 
 **Review notes:**
 
@@ -128,7 +129,7 @@ Checks the names of annotation steps, that primer database add/rename/edit/delet
 
 ## `test_copy_reverse_complement_keeps_annotations_flipped`
 
-**Result:** ✅ passed in 0.00 s · [line 510](../../tests/test_documents.py#L510) · **Area:** Copy / paste · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.01 s · [line 519](../../tests/test_documents.py#L519) · **Area:** Copy / paste · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, Copy Reverse Complement could paste the right bases but with features on the wrong strand or wrong positions, or break across the plasmid origin.
 
@@ -155,7 +156,7 @@ Copies a selection as reverse complement and pastes it into another document, ch
 
 ## `test_text_exports_and_the_project_file`
 
-**Result:** ✅ passed in 0.03 s · [line 573](../../tests/test_documents.py#L573) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.02 s · [line 582](../../tests/test_documents.py#L582) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, GFF3/BED/feature-table/protein exports could be malformed (e.g. wrong strand convention for NCBI submission) and Open DNA Project files could lose tracks, the Alignment view's track layout, display settings or the DNA lock.
 
@@ -189,7 +190,7 @@ Checks the text exports of the demo vector and a built two-CDS sequence (GFF3 he
 
 ## `test_track_layout_moves_groups_reloads_and_bulk_helpers`
 
-**Result:** ✅ passed in 0.00 s · [line 671](../../tests/test_documents.py#L671) · **Area:** Alignment view tracks · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 680](../../tests/test_documents.py#L680) · **Area:** Alignment view tracks · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the Tracks panel could lose or double tracks when they are dragged between groups, a change could reach the views without a redraw, a project could close without offering to save a layout changed by hand, a project could reopen with tracks scrambled or styles broken, Group by Name, the light-to-dark colours or Fit could give wrong values, and two loaded files of the same name (or one named like a built-in row) could share one row, with nothing to show it, or highlighted regions could be lost from a project or read wrong from a BED file.
 
@@ -227,11 +228,11 @@ Drives the track layout model the Tracks panel edits (no widget): adding rows to
 
 ## `test_display_switches_and_kind_counts`
 
-**Result:** ✅ passed in 0.00 s · [line 809](../../tests/test_documents.py#L809) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.01 s · [line 818](../../tests/test_documents.py#L818) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
-**Why it matters:** Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits.
+**Why it matters:** Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits Or a file with a feature on another record could not be opened at all.
 
-Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature.
+Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature. It also opens a circular file whose gene is on another record (J00194.1:100..202, no base here): the file opens, the feature is listed and found by name but not drawn, cuts nothing, is left out of GFF3/BED/feature-table text, and is saved word for word.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -239,15 +240,19 @@ Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and che
 | 2 | Spy on doc.features; set_display(hidden_kinds={misc_feature}) | no features() call; query_hits kept; no misc_feature in shown |
 | 3 | Toggle cds_only, then hidden_kinds=() | still no features() call; misc_feature shown again |
 | 4 | Add repeat_region 1001..1010 | kind_counts repeat_region 1, gene still 6 |
+| 5 | circular 200 bp file with gene far = J00194.1:100..202 and gene near = 1..10; Editor on it | far.spans == [], shown labels == ['near'] (no IndexError in pack_lanes) |
+| 6 | features_cut_at(0), (5), (30); lookup('far'), find('far'); select_feature(far) | [], ['near'], []; (0, 0, far.index) twice; no error |
+| 7 | bed_text, gff3_text, tbl_text; write_genbank and read back | 'far' in none of them; locations ['J00194.1:100..202', '1..10'] |
 
 **Review notes:**
 
 - Docstring says the switch 'also dropped the Local Align hits' while the test asserts they are kept; it refers to an old bug and reads backwards.
 - Does not check that the cds_only toggle changes what is shown (test_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases does).
+- Only checks that nothing raises and the text round-trips; what a remote feature looks like in the feature table window is read, not tested.
 
 ## `test_label_text_is_black_or_white_by_contrast_and_always_readable`
 
-**Result:** ✅ passed in 0.05 s · [line 833](../../tests/test_documents.py#L833) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.05 s · [line 856](../../tests/test_documents.py#L856) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Feature names drawn on a light or mid-tone colour could be hard or impossible to read.
 
@@ -266,7 +271,7 @@ text_color_on picks black or white by WCAG contrast ratio, so the letters on any
 
 ## `test_table_sort_key_puts_numbers_in_order_before_words`
 
-**Result:** ✅ passed in 0.00 s · [line 849](../../tests/test_documents.py#L849) · **Area:** Drawing · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 872](../../tests/test_documents.py#L872) · **Area:** Drawing · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** A click on a table header could put 1,200 before 95, or scatter a column of locations, sizes and dates.
 
@@ -285,11 +290,11 @@ data_table.sort_key, the order of every table of the application that has no key
 
 ## `test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole`
 
-**Result:** ✅ passed in 0.00 s · [line 860](../../tests/test_documents.py#L860) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.00 s · [line 883](../../tests/test_documents.py#L883) · **Area:** Circular editing across the origin · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** A feature through the origin of a plasmid could be read as a stretch of the whole sequence by one tool and as two parts by another, and bases typed at the origin could leave a hole in it or miss the source feature.
 
-units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step.
+units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step. A minus-strand join written in reading order (join(complement(31..36),complement(11..16)), and the same round the origin) must give the same spans, extent, strand and protein as complement(join(...)), with the location text kept.
 
 | # | Input | Expected output |
 |---|---|---|
@@ -298,6 +303,7 @@ units.spans / extent / contains / read_dna hold a feature across the origin as o
 | 3 | units.read_dna(g) and (j) | seq[94:] + seq[:10]; seq[10:20] + seq[30:40] |
 | 4 | insert TTT at 0, then GG at 103 | g = complement(join(98..103,1..13)) then complement(join(98..105,1..13)); source 1..103 then 1..105; read_dna(g) = doc.sequence(97,105) + doc.sequence(0,13) |
 | 5 | overwrite_across_origin(103, 'NNNN'), then undo | sequence = 'NN' + before[2:103] + 'NN', one history step more, g unchanged; undo restores the sequence and the step count |
+| 6 | 100 bp circles holding CDS join(complement(31..36),complement(11..16)) and complement(join(11..16,31..36)); and join(complement(1..6),complement(95..100)) with complement(join(95..100,1..6)); reading ATGAAA + TGGTAA hand-built | spans equal in each pair, extent (10,36) and (94,106), strand -1, location text unchanged; cds_codons protein 'MKW*' for both forms |
 
 **Review notes:**
 

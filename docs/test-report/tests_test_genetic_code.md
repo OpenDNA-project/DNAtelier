@@ -31,7 +31,7 @@ Compares every codon of every embedded NCBI table (except 27, 28, 31) with Biopy
 
 ## `test_cds_translation_and_translation_refresh`
 
-**Result:** ✅ passed in 0.27 s · [line 178](../../tests/test_genetic_code.py#L178) · **Area:** CDS translation and /translation refresh · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.25 s · [line 178](../../tests/test_genetic_code.py#L178) · **Area:** CDS translation and /translation refresh · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, CDS amino acids shown in the views and exported, and the /translation qualifiers rewritten by the refresh command, could ignore /transl_table, /codon_start or /transl_except, or overwrite pseudo/partial genes.
 
@@ -52,3 +52,21 @@ Checks cds_codons, exports.protein_of/translate and Editor.refresh_translations 
 **Review notes:**
 
 - Changes shared tool settings during the test (restored by the fixture).
+
+## `test_a_file_opens_with_the_standard_code_and_every_dropdown_lists_every_table`
+
+**Result:** ✅ passed in 0.07 s · [line 274](../../tests/test_genetic_code.py#L274) · **Area:** Genetic codes and translation · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+
+**Why it matters:** Without it a new file would open under whatever code the last file left (Syn57 on a plain plasmid), and one dropdown could hide a code another offers.
+
+Checks that reset() puts the setting back to the standard code (and is harmless when it already is), that adopting a project's code after it sets that code, and that listed() is every table in id order, the same as the labels Settings uses.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | table set to 102, reset(), reset() again | table_id() is 1 both times |
+| 2 | adopt({'id': 102, 'name': 'Syn57 (recoded E. coli)'}) after the reset | a sentence naming 102; table_id() == 102 |
+| 3 | listed() | ids equal to sorted(TABLES), containing 5 and 101, NCBI tables before the recoded ones; labels equal to LABELS |
+
+**Review notes:**
+
+- The call from opening a file (show_document) is not tested: nothing builds a window.

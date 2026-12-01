@@ -75,8 +75,22 @@ def _add(id, name, aas, starts, builtin, source="", note=""):
     if old is not None and _label(old) in LABELS:
         LABELS[LABELS.index(_label(old))] = _label(TABLES[id])
     else:
-        LABELS.append(_label(TABLES[id]))   # (the list itself, not a copy: the Settings page and the quick switch hold it)
+        LABELS.append(_label(TABLES[id]))
+    LABELS.sort(key=_id_of)   # (the list itself, not a copy: the Settings page holds it)
     return TABLES[id]
+
+
+def listed():
+    """The one list of codes every dropdown offers: [(id, label)] of every table in id order, the NCBI tables, then the recoded ones and yours
+    (callers draw a separator where `is_custom` starts)."""
+    return [(_id_of(label), label) for label in LABELS]
+
+
+def reset():
+    """A file opens with the standard code unless it says otherwise (an Open DNA Project then `adopt`s its own): the setting goes back to 1."""
+    if table_id() != 1:
+        tool_settings.set_value(TOOL, "table", DEFAULT_LABEL)
+        tool_settings.notifier.changed.emit(TOOL)
 
 
 def removed_codons(table):

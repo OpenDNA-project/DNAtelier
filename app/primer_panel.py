@@ -5,6 +5,7 @@ A primer is just a name + sequence in the primer database (primer_db.py). Where 
 is never stored: Editor.match_primers recomputes it on the current sequence after every
 edit, including sites with a few mismatches ("almost binds", orange, the mismatched bases written on the line).
 """
+import csv
 from html import escape
 import re
 import threading
@@ -22,7 +23,6 @@ from opendna_core import dimer, hairpin, site_tm as duplex_tm, tm, tm_range
 
 import button_style
 import tool_settings
-import units
 from editor import MAX_SITES, dna_field, reverse_complement
 from file_tabs import page_of
 from value_filter import SortItem
@@ -30,7 +30,7 @@ from tool_settings import Param, SettingsDialog
 from reference import Reference, as_reference
 from sequence_view import TEMP_COLOR
 from uikit import fit_columns, plural, run_cancellable
-from primer_db import (ORDER_FORMATS, PLATE_SIZE, PURIFICATIONS, SCALES, export_order, conditions, tm_rule, MAX_NAME, MAX_NOTE, MAX_PRIMER, add_primer, add_primers, name_taken, BINDING, binding, db,  # noqa: F401 (re-exported)
+from primer_db import (ORDER_FORMATS, PLATE_SIZE, PURIFICATIONS, SCALES, export_order, conditions, tm_rule, MAX_NAME, MAX_NOTE, MAX_PRIMER, add_primers, name_taken, BINDING, binding, db,  # noqa: F401 (re-exported)
                        primer_problem, update_primer)
 
 MAX_LISTED = 8     # positions listed in a report before "... and N more"
@@ -151,12 +151,6 @@ def genome():
 def genome_label_text(g):
     """'<b>BW25113</b> (4.6 Mb)' or '<b>24 sequences, 3.1 Gb</b>': what the Primers and Spacer Finder tools show."""
     return f"<b>{escape(g.label())}</b>"
-
-
-def annealed(editor, f):
-    """Bases a primer_bind feature covers, written as primer sequence."""
-    bases = units.read_dna(editor.doc, f)
-    return reverse_complement(bases) if f.strand < 0 else bases
 
 
 def location_text(start, end, strand, length):
@@ -453,15 +447,17 @@ def binding_report(editor, sequence):
 
 HEADER_WORDS = {"name", "primer", "primer name", "id", "oligo", "sequence", "seq", "sequence (5'-3')", "sequence 5'-3'",
                 "sequence (5'→3')", "primer sequence"}
+NOTE_WORDS = {"note", "notes", "comment", "comments", "description"}   # a column of this name in the header line holds the notes
 
 
 def parse_primer_list(text, rejected=None):
-    """[(name, sequence)] from a primer list, every primer checked (primer_problem). Two formats:
+    """[(name, sequence)], or (name, sequence, note) when a table gives one, from a primer list, every primer checked (primer_problem). Two formats:
 
     - FASTA: ">name optional words" then the sequence on one or more lines (spaces and line breaks are removed);
     - a table, one primer per line: name, then sequence, separated by a tab, a comma or a semicolon (the first of these found in the
-      line); more columns are ignored, quotes around a value are removed. A first line naming the columns (name, sequence...) is
-      skipped, and so are blank lines and lines starting with #.
+      line; a quoted value may hold the separator), the other columns ignored. A first line naming the columns (name, sequence...) is
+      skipped; when it also names a note column (note, comment, description: the database export's own header), that column of each line is
+      its note (an IDT order sheet, Name, Sequence, Scale, Purification, gives none). Blank lines and lines starting with # are skipped.
 
     Every other line is refused, never guessed: `rejected` (a list) receives (line number, the line, why) for each."""
     out = []
@@ -490,7 +486,7 @@ def parse_primer_list(text, rejected=None):
                 rejected.append((number, line, "Text before the first '>' header of a FASTA file."))
         close()
         return out
-    first = True
+    first, note_column = True, None
     for number, line in enumerate(lines, 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -499,21 +495,28 @@ def parse_primer_list(text, rejected=None):
             first = False
             rejected.append((number, line, "No tab, comma or semicolon between a name and a sequence."))
             continue
-        name, seq = (x.strip().strip('"').strip() for x in line.split(sep)[:2])
+        cells = [x.strip() for x in next(csv.reader([line], delimiter=sep))]
+        if len(cells) < 2:   # (one quoted value that holds the separator)
+            first = False
+            rejected.append((number, line, "No tab, comma or semicolon between a name and a sequence."))
+            continue
+        name, seq = cells[:2]
         if first and (name.lower() in HEADER_WORDS or seq.lower() in HEADER_WORDS):
             first = False
+            note_column = next((i for i, c in enumerate(cells) if c.lower() in NOTE_WORDS), None)
             continue   # the column names
         first = False
         seq = "".join(seq.split())
-        problem = primer_problem(name, seq)
+        note = [cells[note_column]] if note_column is not None and note_column < len(cells) else []
+        problem = primer_problem(name, seq, *note)
         if problem:
             rejected.append((number, line, problem))
         else:
-            out.append((name, seq))
+            out.append((name, seq, *[n for n in note if n]))
     return out
 
 
-def import_primers(path, editor=None, rejected=None):
+def import_primer_file(path, editor=None, rejected=None):
     """Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names
     each refused line and why; `rejected` (a list) also receives them as (line number, line, why)."""
     rejected = [] if rejected is None else rejected
@@ -686,7 +689,11 @@ class PrimerDialog(QDialog):
                 self.editor.change_file_primer(self.in_file, (name, seq))
             super().accept()
             return
-        ok = update_primer(self.editor, self.old["name"], name, seq, note) if self.old else add_primer(self.editor, name, seq, note) in ("added", "exists")
+        if self.old:
+            ok = update_primer(self.editor, self.old["name"], name, seq, note)
+        else:
+            report = add_primers(self.editor, [(name, seq, note)], "Added", in_file=True)
+            ok = not report["conflict"] and not report["invalid"]
         if not ok:
             QMessageBox.warning(self, "Name in Use", f"Another primer, in the Primer Database or this file, is already named '{name}'.")
             return
@@ -699,13 +706,14 @@ def open_options(parent):
 
 
 def import_file(parent, editor):
-    """Import a primer list into the database (the New / Import of the Primer Database tab). Returns the report, or None."""
+    """Import a primer list into the database (the menu and the Primer Database tab; one step in `editor`'s history, none when it is
+    None). Returns the report, or None."""
     path, _ = QFileDialog.getOpenFileName(parent, "Import Primers", "", "Primer lists (*.tsv *.csv *.txt *.fa *.fasta);;All files (*)")
     if not path:
         return None
     try:
         rejected = []
-        report = import_primers(path, editor, rejected)
+        report = import_primer_file(path, editor, rejected)
         (QMessageBox.warning if rejected else QMessageBox.information)(parent, "Import primers", report)
         return report
     except (OSError, UnicodeDecodeError, ValueError) as e:
@@ -714,6 +722,7 @@ def import_file(parent, editor):
 
 
 def export_file(parent):
+    """Export the primer database to a file the user picks. Returns the path, or None."""
     path, _ = QFileDialog.getSaveFileName(parent, "Export Primer Database", "primers.tsv",
                                           "Tab-separated (*.tsv);;CSV (*.csv);;FASTA (*.fasta)")
     if path:
@@ -721,6 +730,9 @@ def export_file(parent):
             db().export(path)
         except OSError as e:
             QMessageBox.critical(parent, "Export Failed", f"{path}\n\n{e}")
+            return None
+        return Path(path)
+    return None
 
 
 class OrderDialog(QDialog):

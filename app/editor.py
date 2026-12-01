@@ -14,7 +14,7 @@ from types import SimpleNamespace
 
 from PySide6.QtCore import QEvent, QMimeData, QObject, QRegularExpression, Qt, QThreadPool, Signal
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QRegularExpressionValidator
-from PySide6.QtWidgets import QApplication, QToolTip
+from PySide6.QtWidgets import QApplication, QMenu, QToolTip
 
 from opendna_core import find_primers
 
@@ -30,7 +30,7 @@ import units
 from units import is_tu
 import tool_settings
 import track_layout
-from primer_db import BINDING, PCR, binding, db, notifier, tm_rule, unique_name
+from primer_db import BINDING, PCR, binding, db, edit_label, notifier, tm_rule, unique_name
 
 PRIMER_KIND = "primer_bind"
 # `source` spans the whole record (.dna files hide it too). `primer_bind` features stored in
@@ -159,11 +159,6 @@ def feature_color(f):
     return type_color(f.kind)
 
 
-def feature_bounds(f, n, circular):
-    """Selectable range of a feature: all of it, `end` past the length for one through the origin of a circle (units.extent)."""
-    return units.extent(f, n, circular)
-
-
 def primer_sequence(f):
     """Full 5'->3' sequence of a primer_bind feature from its /note="sequence: ...", or
     None (then only the annealed bases are known)."""
@@ -171,6 +166,30 @@ def primer_sequence(f):
         if key == "note" and value and value.startswith("sequence: "):
             return value[len("sequence: "):]
     return None
+
+
+def stored_sequence(doc, f):
+    """A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's)."""
+    seq = primer_sequence(f)
+    if seq is None:
+        bases = units.read_dna(doc, f)
+        seq = reverse_complement(bases) if f.strand < 0 else bases
+    return seq
+
+
+def stored_primers(doc, with_list=True):
+    """[(name, sequence)] of the primers a document stores: its primer_bind features (see stored_sequence) and, with `with_list`,
+    first a .dna file's own primer list (the unbound primers too)."""
+    return (list(doc.primers()) if with_list else []) + [(f.label, stored_sequence(doc, f)) for f in doc.features() if f.kind == PRIMER_KIND]
+
+
+def primer_bind_features(sequence, circular, primers):
+    """[(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence`
+    (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer)."""
+    length = len(sequence)
+    return [(PRIMER_KIND, site_location(s, e, strand, length), [("label", name), ("note", f"sequence: {seq}")], (name, seq.upper()))
+            for (name, seq), found in zip(primers, find_primers(sequence, circular, [q for _, q in primers], 0))
+            for s, e, strand, _ in found]
 
 
 def site_location(start, end, strand, length):
@@ -188,6 +207,8 @@ def primer_extent(f, tail, length=None):
     """Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence,
     whose tail goes on past the origin to the other end (a linear one is cut at its start)."""
     spans = units.pieces(f, length, True) if length else list(f.spans)   # (a feature across the origin is one range in memory)
+    if not spans:
+        return spans
     if f.strand > 0:  # 5' end on the left of the first part
         s, e = spans[0]
         spans[0] = (max(0, s - tail), e)
@@ -213,7 +234,7 @@ def pack_lanes(features, n=0):
         j = bisect_left(occupied, (s, s))
         return (j == 0 or occupied[j - 1][1] <= s) and (j == len(occupied) or occupied[j][0] >= e)
 
-    for f in sorted(features, key=lambda f: sorted(f.spans)[0][0]):
+    for f in sorted((f for f in features if f.spans), key=lambda f: sorted(f.spans)[0][0]):   # (a remote location has nothing to draw)
         spans = [(s, max(e, s + 1)) for s, e in units.pieces(f, n, bool(n))]
         lane = next((i for i, occ in enumerate(lanes) if all(free(occ, s, e) for s, e in spans)), None)
         if lane is None:
@@ -246,13 +267,26 @@ class _PasteCleaner(QObject):
             QToolTip.showText(self.field.mapToGlobal(self.field.rect().bottomLeft()), str(err), self.field)
 
     def menu(self, pos):
-        """The field's usual menu, its Paste item replaced by `paste`."""
-        menu = self.field.createStandardContextMenu()
-        for action in menu.actions():
-            if action.text().replace("&", "").startswith("Paste"):
-                action.triggered.disconnect()
-                action.triggered.connect(self.paste)
-        menu.exec(self.field.mapToGlobal(pos))
+        """The usual edit menu of a field (a line or a box), built here so that Paste is `paste`; items enabled as Qt's own are."""
+        f = self.field
+        line = hasattr(f, "hasSelectedText")   # QLineEdit; else a QPlainTextEdit
+        history = f if line else f.document()
+        selected = f.hasSelectedText() if line else f.textCursor().hasSelection()
+        editable = not f.isReadOnly()
+        menu = QMenu(f)
+        menu.setAttribute(Qt.WA_DeleteOnClose)   # (no menu left behind for each right-click)
+        for item in (
+                ("Undo", f.undo, editable and history.isUndoAvailable()), ("Redo", f.redo, editable and history.isRedoAvailable()), None,
+                ("Cut", f.cut, editable and selected), ("Copy", f.copy, selected),
+                ("Paste", self.paste, editable and bool(QApplication.clipboard().text())),
+                ("Delete", f.del_ if line else f.textCursor().removeSelectedText, editable and selected), None,
+                ("Select All", f.selectAll, bool(f.text() if line else f.toPlainText()))):
+            if item is None:
+                menu.addSeparator()
+            else:
+                text, run, enabled = item
+                menu.addAction(text, run).setEnabled(enabled)
+        menu.popup(f.mapToGlobal(pos))
 
     def eventFilter(self, obj, event):
         if event.type() == QEvent.KeyPress and event.matches(QKeySequence.Paste):
@@ -483,8 +517,7 @@ class Editor(QObject):
         sequence from the note, else the annealed bases) and, for a .dna file, its primer list. Two primers never share a name: one
         whose name the database or an earlier one of the file has (with another sequence) is name_1, name_2… (Save writes that)."""
         out, in_db = {}, {r["name"]: r["sequence"].upper() for r in db().rows}
-        stored = list(self.doc.primers()) + [(f.label, self._stored_sequence(f)) for f in self.doc.features() if f.kind == PRIMER_KIND]
-        for name, seq in stored:
+        for name, seq in stored_primers(self.doc):
             if (name, seq.upper()) in out:
                 continue
             taken = {n for n, _ in out} | {n for n, s in in_db.items() if s != seq.upper()}
@@ -492,16 +525,8 @@ class Editor(QObject):
             out[(name, seq.upper())] = (name, seq)
         return out
 
-    def _stored_sequence(self, f):
-        """A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's)."""
-        seq = primer_sequence(f)
-        if seq is None:
-            bases = units.read_dna(self.doc, f)
-            seq = reverse_complement(bases) if f.strand < 0 else bases
-        return seq
-
     def _stored_key(self, f):
-        return f.label, self._stored_sequence(f).upper()
+        return f.label, stored_sequence(self.doc, f).upper()
 
     def in_file(self, name, sequence):
         """Is the primer (name, sequence) one of this file's own?"""
@@ -535,34 +560,31 @@ class Editor(QObject):
         """Edit… on a primer of this file that is not in the database: `after` (name, sequence) replaces `before` among the
         file's own (Save writes it, not the old one), as one history step."""
         self.rename_in_file(before, after)
-        what = f"Renamed primer {before[0]} to {after[0]}" if before[0] != after[0] else f"Edited primer {after[0]}"
-        self.record_external(what, lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after))
-        self.doc.modified = True
+        self.record_external(edit_label(before[0], after[0]), lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after), True)
         self.changed.emit()
 
     def import_primers(self, pairs, present=True):
         """Import to This Sequence: make the primers `pairs` [(name, sequence)] part of this file (the regular primer
         annotation Save writes), as one step in the history; `present` False takes them out of it again (they stay in the
         database). Returns how many changed."""
-        new = {(n, s.upper()): (n, s) for n, s in pairs if ((n, s.upper()) in self.file_primer_set) != present}
+        new = list({(n, s.upper()): (n, s) for n, s in pairs if ((n, s.upper()) in self.file_primer_set) != present}.values())
         if not new:
             return 0
-
-        def put(add):
-            for key, pair in new.items():
-                if add:
-                    self.file_primer_set[key] = pair
-                else:
-                    self.file_primer_set.pop(key, None)
-            self.match_primers()
-        put(present)
-        names = [n for n, _ in new.values()]
+        self.set_in_file(new, present)
+        names = [n for n, _ in new]
         what = f"primer {names[0]}" if len(names) == 1 else f"{len(names)} primers"
         label = f"Imported {what} to this sequence" if present else f"Removed {what} from this sequence"
-        self.record_external(label, lambda: put(not present), lambda: put(present))
-        self.doc.modified = True   # the file stores them now: Save has something to write
+        self.record_external(label, lambda: self.set_in_file(new, not present), lambda: self.set_in_file(new, present), True)
         self.changed.emit()
         return len(new)
+
+    def primers_to_import(self, names):
+        """[(name, sequence)] of the primers called `names` that bind here and are not part of this file yet."""
+        out = {}
+        for site in self.primer_sites:
+            if site.label in names and not self.in_file(site.label, site.sequence):
+                out[(site.label, site.sequence.upper())] = (site.label, site.sequence)
+        return list(out.values())
 
     def primer_list(self):
         """[(name, sequence)] of the primers whose binding sites are looked for: the database's, the file's own, then `extra`."""
@@ -781,8 +803,7 @@ class Editor(QObject):
         """A feature, primer or site was shown or hidden: the file saves it (_write_display), so it has something to save. Not a FASTA file
         (no place for it)."""
         if not self.fasta_record or self.multi_genbank:
-            self.doc.modified = True
-            self.modified_changed.emit()   # (not `changed`: nothing was edited, every view would redo its layout)
+            self._mark_modified(True)   # (not `changed`: nothing was edited, every view would redo its layout)
 
     def display_choices(self):
         """The features, primers and sites hidden in this file, as a project (exports.project_meta) and the file's DISPLAY_NOTE
@@ -1048,7 +1069,7 @@ class Editor(QObject):
     def visible(self, f):
         """Drawn, as far as the display filter goes? Transcription units have a switch of their own (their type, mRNA,
         is not what they are)."""
-        if feature_key(f) in self.hidden_features:
+        if not f.spans or feature_key(f) in self.hidden_features:   # (a remote location has nothing to draw: kept in the file, not shown)
             return False
         if self.cds_only and f.kind == GENE and f.index in self.redundant_genes:
             return False
@@ -1190,7 +1211,7 @@ class Editor(QObject):
         f = self.feature_by_index(index)
         if f is None:
             return
-        start, end = feature_bounds(f, self.length, self.circular)
+        start, end = units.extent(f, self.length, self.circular)
         # A temporary feature selects its bases only: there is no feature in the document to edit or delete.
         self.select(start, end, feature=index if index in self.by_index else None)
         self.reveal.emit(self.start)
@@ -1345,16 +1366,36 @@ class Editor(QObject):
     def redo(self):
         return self._history(self._redo_one)
 
-    def record_external(self, label, undo, redo):
+    def record_external(self, label, undo, redo, file_changed=False):
         """A step in the history for something that is not in the document (a change to the primer database): `label` is its
         History text; Undo / Redo reach it in order with the edits and call `undo()` / `redo()`, which return a message
-        (shown in the status bar) when they could not do it, else None. It never makes the document modified."""
+        (shown in the status bar) when they could not do it, else None. It makes the document modified only when `file_changed`:
+        a primer joined or left the file's own (what Save writes); Undo then gives the flag back if it was clear before the step
+        and the file was not saved since, Redo sets it."""
+        if file_changed:
+            was, (undo0, redo0) = self.doc.modified, (undo, redo)
+
+            def undo():
+                message = undo0()
+                self._mark_modified(was or not self.doc.modified)
+                return message
+
+            def redo():
+                message = redo0()
+                self._mark_modified(True)
+                return message
+            self._mark_modified(True)
         self._external_count += 1
         token = f"x{self._external_count}"
         self.externals[token] = (undo, redo)
         self.doc.external(label, token)
         self.version += 1
         self.changed.emit()   # the History panel; nothing in the sequence or features moved, so no full refresh
+
+    def _mark_modified(self, modified):
+        if self.doc.modified != modified:
+            self.doc.modified = modified
+            self.modified_changed.emit()
 
     def _step(self, undo):
         """One undo or redo step of the document; when it is an external one, also what it stands for."""
@@ -1460,7 +1501,7 @@ class Editor(QObject):
         out = []
         for f in self.features:
             parts = units.spans(f, self.length, self.circular)
-            if any(a < pos < b or a < pos + self.length < b for a, b in parts) or (pos == 0 and parts[-1][1] > self.length):   # (the origin is inside a feature that passes it)
+            if parts and (any(a < pos < b or a < pos + self.length < b for a, b in parts) or (pos == 0 and parts[-1][1] > self.length)):   # (the origin is inside a feature that passes it)
                 out.append(f)
         return out
 
@@ -1511,8 +1552,7 @@ class Editor(QObject):
         self.tracks_changed.emit()
         from exports import is_project   # (here: exports imports this module)
         if edited and is_project(self.path):
-            self.doc.modified = True
-            self.modified_changed.emit()
+            self._mark_modified(True)
 
     def row_keys(self):
         """Every row this file can show: the built-in ones, then each loaded track's."""
@@ -1579,7 +1619,7 @@ class Editor(QObject):
                                  for f in self.features]
         for f, text in zip(self.features, self._search_text):
             if needle in text:
-                hits.append((*feature_bounds(f, self.length, self.circular), f.index))
+                hits.append((*units.extent(f, self.length, self.circular), f.index))
         for t in self.tracks:
             found = t.track.search(q, TRACK_HITS, t.seqid)
             if len(found) >= TRACK_HITS:
@@ -1599,14 +1639,9 @@ class Editor(QObject):
         not written: Import to This Sequence makes it part of the file. A stored primer with no exact site (a few
         mismatches) is kept as it was. (Every save writes these: the primers and sites hidden go with them, _write_display.)"""
         self._write_display()
-        primers = list(self.file_primer_set.values())
-        hits = find_primers(self.doc.sequence(), self.doc.circular, [p for _, p in primers], 0)   # (every one: not only those drawn)
-        out, written = [], set()
-        for (name, seq), found in zip(primers, hits):
-            for s, e, strand, _ in found:   # (every exact site: a file keeps what other programs read from it)
-                written.add((name, seq.upper()))
-                out.append((PRIMER_KIND, site_location(s, e, strand, self.length),
-                            [("label", name), ("note", f"sequence: {seq}")]))
+        # (every primer and exact site, not only those drawn: a file keeps what other programs read from it)
+        sites = primer_bind_features(self.doc.sequence(), self.doc.circular, list(self.file_primer_set.values()))
+        out, written = [f[:3] for f in sites], {f[3] for f in sites}
         for f in self.file_primers:
             key = self._stored_key(f)
             if key in self.file_primer_set and key not in written:   # (not one taken out of the file: In file unticked)
@@ -1620,7 +1655,7 @@ class Editor(QObject):
         needle = name.strip().lower()
         for f in self.features:
             if needle == f.label.lower() or any(k in NAME_KEYS and v and v.lower() == needle for k, v in f.qualifiers):
-                return (*feature_bounds(f, self.length, self.circular), f.index)
+                return (*units.extent(f, self.length, self.circular), f.index)
         for t in self.tracks:
             for _, s, e, _, item_name, _ in t.track.search(name, TRACK_HITS, t.seqid):
                 if item_name.lower() == needle:

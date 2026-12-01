@@ -48,7 +48,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `snapshot(doc, name=None)` — An independent copy of a Document (bases, features, topology): fragments never share state with a file that is open in an editor.
 - `anneal_len(seq, target)` — Length (18-35) of the start of `seq` whose Tm reaches `target`; as much as there is if short.
-- `add_primers(d, name, seq, left, right, target, kind, left_ext='', right_ext='')` — Forward/reverse primer for `seq`. `left`/`right` = neighbour bases added 5' of the annealing part, `*_ext` = bases in front of those (site, spacer). Extensions are lowercase.
+- `oligo_rows(d, name, seq, left, right, target, kind, left_ext='', right_ext='')` — Forward/reverse primer for `seq`. `left`/`right` = neighbour bases added 5' of the annealing part, `*_ext` = bases in front of those (site, spacer). Extensions are lowercase.
 - `row_template(d, row)` — The Document one oligo row anneals to: the source file of the fragment it is named after ("<fragment>-F"), or None (a name that matches no fragment).
 - `oligo_checks(row, template=None)` — The Primers panel's checks of one oligo row: its own (Tm, GC, 3′ clamp and run of the annealing part, hairpin and self-dimer of the whole oligo) and, given the Document its annealing part is made for (`template`), where it binds there and where else.
 - `occurrences(text, pattern, circular)` — How often `pattern` or its reverse complement occurs in `text` (looping if circular).
@@ -275,17 +275,21 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/codon_tools.py
 
-- `cds_source(editor)` — The coding sequence the selection stands for: SimpleNamespace(start, end, strand, seq, left, right, table, frame, label) with `seq` read 5'→3' on the coding strand, `left`/`right` the bases on either side of it (same orientation), or a sentence saying why there is none (a string). A selected CDS feature is read as annotated (its table, /codon_start); bare DNA selected is read from its first base on the top strand with the table chosen in Settings.
-- `feature_source(doc, f)` — `cds_source` for the CDS feature `f` of `doc`, read as annotated (its table, /codon_start). One that runs through the origin of a circular sequence is read as the stretch from its start round to its end (`end` above the length); any other join is refused.
-- `stretch_source(doc, start, end, strand, label, table, frame)` — The CDS source for the bases start..end (0-based; on a circular sequence `end` may pass the length: the stretch runs through the origin).
+- `cds_source(editor, allow_exceptions=False)` — The coding sequence the selection stands for: SimpleNamespace(start, end, strand, seq, left, right, table, frame, label) with `seq` read 5'→3' on the coding strand, `left`/`right` the bases on either side of it (same orientation), or a sentence saying why there is none (a string). A selected CDS feature is read as annotated (its table, /codon_start); bare DNA selected is read from its first base on the top strand with the table chosen in Settings. `allow_exceptions`: a CDS with /transl_except is read too, its `exceptions` {codon number: letter} kept for `recode` to leave alone (else it is refused, as the command line does).
+- `feature_source(doc, f, allow_exceptions=False)` — `cds_source` for the CDS feature `f` of `doc`, read as annotated (its table, /codon_start). One that runs through the origin of a circular sequence is read as the stretch from its start round to its end (`end` above the length); any other join is refused.
+- `stretch_source(doc, start, end, strand, label, table, frame, exceptions=None, index=None)` — The CDS source for the bases start..end (0-based; on a circular sequence `end` may pass the length: the stretch runs through the origin). `index`: the feature it is (None for bare DNA); `exceptions`: {codon number from 0: letter} of its /transl_except.
 - `problems(text, lo, hi, avoid, max_run, rbs, gc_range, window)` — What is wrong in the part [lo, hi) of `text` (the rest of `text` is only the neighbours, read so that a site across the edge is seen): [(what, start, end)] with positions in `text`. `avoid` are Enzyme tuples, `gc_range` (low, high) per cent or None.
-- `recode_source(s, usage, **rules)` — `recode` of the CDS `s` (from `cds_source` / `feature_source`) for the codon usage `usage`; `rules` as `recode` takes them (and `seed`).
+- `recode_source(s, usage, target_table=None, **rules)` — `recode` of the CDS `s` (from `cds_source` / `feature_source`) for the codon usage `usage` and the genetic code id `target_table` (None: the CDS's own); `rules` as `recode` takes them (and `seed`).
 - `recode_tries(s, usage, tries=1, seed=1, **rules)` — `recode_source` with the seeds `seed` .. `seed + tries - 1`: the result with the fewest rules not met (the first one on a tie; it stops at the first with none), with `.seed` = the seed that gave it. One try is what the window's first preview gives.
 - `write_recoded(doc, s, r)` — Write the recoded bases of `r` over the CDS `s` in `doc` (same length: nothing moves); one undo step even when it runs through the origin.
 - `recoded_bases(s, r)` — The bases to write over `s.start`..`s.end` of the sequence for the result `r` of `recode_source` (the same length: the features stay put).
-- `recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_WINDOW, max_run=MAX_RUN, rbs=True, left='', right='', seed=0)` — Rewrite the codons of `seq` (a whole number of codons, A/C/G/T) for the codon usage `table`, keeping the protein that `code` (a codon → letter dict) reads in it. Returns SimpleNamespace(seq, codons, changed, gc_before, gc_after, unmet): `unmet` is a list of sentences for the rules that could not be met (empty when all were). `left` and `right` are the neighbouring bases, used only to see problems across the CDS's edges.
+- `apply_recode(editor, s, r, table)` — Write the result `r` over the CDS `s` and give the CDS feature the /transl_table `table`: the bases are one undo step, the qualifier a second one (the document's history has no way to join them). Bare DNA (`s.index` None) only gets its bases. False when the bases were refused.
+- `code_for_table(table, current)` — The genetic code (id) a codon usage table implies: its own, else `current` (a table you made has none: the code box keeps what it shows).
+- `would_change(s, r, table)` — Whether applying `r` to `s` with the genetic code `table` changes anything: a base, or the /transl_table of the CDS feature.
+- `recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_WINDOW, max_run=MAX_RUN, rbs=True, left='', right='', seed=0, target=None, keep=None)` — Rewrite the codons of `seq` (a whole number of codons, A/C/G/T) for the codon usage `table`, keeping the protein that `code` (a codon → letter dict) reads in it, with codons the genetic code `target` reads (default: `code`). Returns SimpleNamespace(seq, codons, changed, gc_before, gc_after, unmet, kept, a, b, differ, gained, lost, dna_a, dna_b): `unmet` is a list of sentences for the rules that could not be met (empty when all were); `kept` the codon numbers (from 1) left as they were because they cannot be recoded: `keep` ({codon index from 0: letter}, a /transl_except), an internal stop (read through) and a codon `code` removed; `a`/`b` the protein before (under `code`) and after (under `target`) with `differ`, `gained`, `lost` as `compare` gives them. `left` and `right` are the neighbouring bases, used only to see problems across the CDS's edges.
 - `compare(seq, code_a, code_b)` — The protein of `seq` under two codes: SimpleNamespace(a, b, differ [codon numbers from 1], gained [..], lost [..]). `gained`: codons that are an internal stop only under `code_b` (the gene would be cut short there), `lost`: internal stops of `code_a` that `code_b` reads as an amino acid (read-through). The last codon is not internal: a final stop is expected.
-- `comparison_html(res, name_a, name_b, per_line=50, block=10)` — The two proteins as rows of `per_line` letters in groups of `block`, numbered like the Protein view; a letter that differs is bold and coloured, a stop is drawn *. Returns HTML for a monospace text browser.
+- `comparison_html(res, name_a, name_b, per_line=None, block=None)` — The proteins of `res` (from `compare` or `recode`) as rows of `per_line` letters in groups of `block`, numbered like the Protein view; a letter that differs is bold and coloured, a stop is drawn *. When `res` also carries the DNA before and after (`dna_a`, `dna_b`, as `recode` gives them) each codon is drawn as three bases with its amino acid under it, a base that changed coloured too, and the rows are: DNA before, DNA after, a marker row (▲ the protein differs, • only the DNA changed), the protein under `name_a`, under `name_b`. HTML for a monospace text browser.
+- `summary(s, r, table)` — [(sentence, level)] the window shows for the result `r` of recoding `s` under the genetic code id `table`: what changed, then the warnings (level "warn" or "bad", None for plain text): a gene cut short by the new code, a read-through, the codons kept as they were, the rules unmet.
 
 ## app/codon_usage.py
 
@@ -304,6 +308,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `project_entry()` — The table in use, for an Open DNA Project (None when there is none).
 - `adopt(entry)` — Use the codon usage table a project was saved with; one that is missing here is added, and one of the same name with other numbers is kept beside it as "name (from project)". Returns a sentence for the status bar ('' when nothing changed).
 - `active()` — The table in use: the one chosen in Settings, or the built-in DEFAULT when none is chosen or the chosen one is gone.
+- `active_source()` — Where `active()` comes from, for a settings report: the table chosen in openDNA, or the built-in default.
 - `adaptiveness(table, code=None)` — codon -> w, its frequency over the highest frequency of the codons of the same amino acid (0 for a codon never used, and the stops, Met and Trp, which have no synonym, are left out of the index).
 - `cai(seq, table, code=None)` — The codon adaptation index of the coding sequence `seq` (0-1, geometric mean of w over its codons that have synonyms), or None when it has none. A codon the table never uses counts as 0.01 (Sharp & Li's floor) so one such codon does not give 0.
 - `rare_codons(seq, table, code=None, limit=RARE)` — [(codon number from 1, codon)] of the codons of `seq` the table uses less than `limit` times as much as the best synonym.
@@ -376,8 +381,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `contrast(a, b)` — WCAG contrast ratio of two colours, 1 (none) to 21 (black on white); 4.5 is the minimum for readable text.
 - `text_color_on(background)` — Black or white, whichever has the higher contrast on `background`. Whatever the colour, that is at least 4.58 to 1 (the worst colour, a grey of luminance 0.18, gives it with either): a mid-tone that a brightness threshold sent the wrong way is read right.
 - `feature_color(f)` — (no description)
-- `feature_bounds(f, n, circular)` — Selectable range of a feature: all of it, `end` past the length for one through the origin of a circle (units.extent).
 - `primer_sequence(f)` — Full 5'->3' sequence of a primer_bind feature from its /note="sequence: ...", or None (then only the annealed bases are known).
+- `stored_sequence(doc, f)` — A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's).
+- `stored_primers(doc, with_list=True)` — [(name, sequence)] of the primers a document stores: its primer_bind features (see stored_sequence) and, with `with_list`, first a .dna file's own primer list (the unbound primers too).
+- `primer_bind_features(sequence, circular, primers)` — [(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence` (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer).
 - `site_location(start, end, strand, length)` — GenBank location text for a binding site (end may pass the origin).
 - `split_at_origin(start, end, length)` — [(start, end)] of bases start..end on a sequence of `length` bases: two parts when `end` passes the origin (a circle).
 - `primer_extent(f, tail, length=None)` — Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence, whose tail goes on past the origin to the other end (a linear one is cut at its start).
@@ -432,7 +439,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/feature_table.py
 
 - `feature_actions(menu, parent, editor, index)` — Edit / Delete (and, for a CDS, its translation on/off) for feature `index`.
-- `cds_dialog(parent, editor, index, name)` — Open the Tools-menu dialog `name` (codon_tools) on CDS `index`: the dialogs read the selected feature.
+- `cds_dialog(parent, editor, index)` — Open Tools > Recode CDS (codon_tools) on CDS `index`: the dialog reads the selected feature.
 - `copy_translation(editor, f)` — The protein of CDS `f` (without its stop) on the clipboard.
 - `features_actions(menu, parent, editor, indices)` — Delete / Hide / Show (and, for CDSs, their translation on/off) for several features at once.
 - `set_translations(editor, cds, on)` — Draw (on) or not the amino acids of these CDSs.
@@ -441,8 +448,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `primer_actions(menu, editor, name, site=None)` — Edit / Delete for the primer called `name`: it is a primer of the database, so deleting it takes it out of every sequence (a step in this document's history: Undo brings it back). Import to This Sequence makes a primer that is only in the database (or a temporary one) part of this file. A primer that is not in the database (a temporary one) cannot be edited or deleted. `site` (the site right-clicked): Hide This Site hides only it; Show All Sites brings back the ones not drawn.
 - `primers_actions(menu, editor, names)` — primer_actions for several primers at once: delete, import, hide/show them all as one step.
 - `delete_primers(editor, names)` — (no description)
-- `primers_to_import(editor, names)` — [(name, sequence)] of the primers called `names` that bind here and are not part of this file yet.
-- `delete_primer(editor, name)` — (no description)
 - `primer_menu(parent, editor, key, global_pos)` — Right-click on a primer site in any view.
 - `selection_menu(parent, editor, global_pos)` — Right-click on selected bases, grouped by what they do: clipboard, annotate, primers, then the selection as a protein or a new sequence.
 - `isolate_selection(window, editor)` — The selected bases as a new, linear, unsaved sequence in a new window, like another .gb file. Features that overlap the selection come along, the ones it cuts clipped to it (Document.copy_features, as Copy does).
@@ -522,6 +527,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/genetic_code.py
 
+- `listed()` — The one list of codes every dropdown offers: [(id, label)] of every table in id order, the NCBI tables, then the recoded ones and yours (callers draw a separator where `is_custom` starts).
+- `reset()` — A file opens with the standard code unless it says otherwise (an Open DNA Project then `adopt`s its own): the setting goes back to 1.
 - `removed_codons(table)` — The codons the code `table` (an id) does not use any more, in TCAG order.
 - `is_custom(table)` — (no description)
 - `recoded(base, removed)` — (aas, starts) of NCBI table `base` with the `removed` codons not used any more.
@@ -677,7 +684,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/mutation.py
 
-- `hull(f, n, circular)` — (first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin).
+- `arc(f, n, circular)` — (first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin).
 - `find_feature(doc, name)` — The one feature called `name` (its label, case ignored, or #INDEX). A gene and its CDS share a label: the CDS is the one meant.
 - `coding_positions(f, n=0)` — Plasmid index (0-based) of every base of a feature, in the direction of the feature. `n`: the length of a circular plasmid (a feature through the origin runs on past it: those positions are read modulo `n`).
 - `parse(spec)` — (feature name or None, scope 'c' | 'o' | 'p', kind, groups) of one mutation text.
@@ -779,13 +786,14 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `copy_old_data(new=None)` — Copies the data folder of the old name (%APPDATA%/OpenGenEdit: settings, primers, recent files) to the new one, once: only while the new folder does not exist. The old folder stays as it was. Returns True when it copied.
 - `unique_name(name, taken)` — `name`, or name_1, name_2… the first not in `taken`.
 - `name_taken(editor, name, sequence, exclude=None)` — Is `name` another primer's among those `editor` matches (the database's, its file's own, the temporary ones)? Not the primer `exclude` (name, sequence) being edited; the same name with the same sequence is the same primer.
+- `name_taker(editor)` — `name_taken(editor, name, sequence)` for many rows: the primers of `editor` are listed once.
 - `well(i)` — Well of the i-th oligo (from 0) on a 96-well plate, filled down the columns: A1, B1 … H1, A2 … (the order IDT expects).
 - `order_rows(rows)` — [(name, sequence)] ready for a supplier's importer. A tab, line break or other control character in a name becomes a space (it would split the field); commas and quotes are left alone, the CSV writer quotes them. Degenerate bases are kept.
 - `export_order(rows, path, fmt=ORDER_FORMATS[0], scale='25nm', purification='STD')` — Writes `rows` (primer-database rows) as an order file. Returns the files written: one for the plain CSV; for the IDT format one per 96 oligos (a single file keeps `path`, several become name_plate1.csv, name_plate2.csv …). ValueError when empty.
 - `db()` — The shared database (opened on first use).
-- `add_primer(editor, name, sequence, note='')` — db().add, as a history step: "added", "exists" or "conflict". A primer made from this document's sequence also becomes one of the file's own primers (drawn as a regular primer, written on Save). A name another primer of the file has is a "conflict" too.
-- `add_primers(editor, primers, what='Added', in_file=False)` — db().add_many, as one history step. Returns its report. `in_file`: the primers belong to this document too (designed for its sequence), not only to the database.
+- `add_primers(editor, primers, what='Added', in_file=False, atomic=False)` — Store [(name, sequence)] or [(name, sequence, note)] in the database as one history step; returns the report of PrimerDB._add_many (a name another primer of `editor`'s file has is a "conflict" too). `editor` None: no history step and no check against a file. `in_file`: the primers belong to this document too (designed for its sequence: drawn as regular primers, written on Save), not only to the database. `atomic`: if any row conflicts or is invalid, none is stored.
 - `pair(row)` — A database row's (name, sequence).
+- `edit_label(before, after)` — The history text of editing a primer (renamed or not).
 - `update_primer(editor, old_name, name, sequence, note)` — db().update, as a history step. False if `name` belongs to another primer (of the database or the file).
 - `remove_primers(editor, names)` — db().remove, as one history step.
 
@@ -815,7 +823,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `genome_path()` — Off-target genome file, or "" when the check is off / none is set (the default: no background genome).
 - `genome()` — The background genome (a `reference.Reference`: one or many sequences), or None when off / unreadable.
 - `genome_label_text(g)` — '<b>BW25113</b> (4.6 Mb)' or '<b>24 sequences, 3.1 Gb</b>': what the Primers and Spacer Finder tools show.
-- `annealed(editor, f)` — Bases a primer_bind feature covers, written as primer sequence.
 - `location_text(start, end, strand, length)` — '2,001–2,022 →' (1-based; end may pass the origin of a circular sequence).
 - `site_text(start, end, strand, mismatches, length)` — '2,001–2,022 → exact'
 - `three_prime_end(site)` — Position of the primer's 3' end at a site (same for a short or a full match).
@@ -838,11 +845,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `checks_html(checks)` — The checks as a small table: mark, check, details.
 - `worst(checks)` — The most serious level among checks (for one mark per primer).
 - `binding_report(editor, sequence)` — Plain-text version of the checks, one per line ("Binds here: …").
-- `parse_primer_list(text, rejected=None)` — [(name, sequence)] from a primer list, every primer checked (primer_problem). Two formats:
-- `import_primers(path, editor=None, rejected=None)` — Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names each refused line and why; `rejected` (a list) also receives them as (line number, line, why).
+- `parse_primer_list(text, rejected=None)` — [(name, sequence)], or (name, sequence, note) when a table gives one, from a primer list, every primer checked (primer_problem). Two formats:
+- `import_primer_file(path, editor=None, rejected=None)` — Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names each refused line and why; `rejected` (a list) also receives them as (line number, line, why).
 - `open_options(parent)` — Tools > Settings on the Primers page; True when OK was pressed (the primer lists then redo their matching).
-- `import_file(parent, editor)` — Import a primer list into the database (the New / Import of the Primer Database tab). Returns the report, or None.
-- `export_file(parent)` — (no description)
+- `import_file(parent, editor)` — Import a primer list into the database (the menu and the Primer Database tab; one step in `editor`'s history, none when it is None). Returns the report, or None.
+- `export_file(parent)` — Export the primer database to a file the user picks. Returns the path, or None.
 - `export_for_ordering(parent, names=None)` — Export for Ordering…: the primers called `names` (the ones selected in the Primer Database), all of them when none.
 - `mismatch_indices(primer, template)` — Indices of `primer` (5'→3') whose base does not match `template` (the same strand, as long): an ambiguity code matches any of its bases.
 - `primer_item(item)` — The primer's row of any row under it (a group of sites, a site).
@@ -1220,7 +1227,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `is_tu(feature)` — (no description)
 - `spans(f, n, circular)` — [(start, end)] of the parts of `f` (0-based, end excluded) in reading order, as the core holds them: on a circle a part that goes round the origin continues past `n` (join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n.
 - `pieces(f, n, circular)` — `spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what slices the sequence or draws one line from 0 to n.
-- `extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)).
+- `extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)). A feature with no part on this record (a remote location like J00194.1:100..202) has the empty extent (0, 0): safe to read, nothing to draw or select.
 - `contains(f, pos, n, circular)` — Base `pos` (read modulo `n` on a circle) is in one of the parts of `f`.
 - `overlaps(a, b, start, end, n, circular)` — [a, b) and [start, end) share a base; on a circle either may pass `n` (positions read modulo n).
 - `bases(doc, a, b)` — The bases a..b (0-based, end excluded) of `doc`; on a circular sequence a or b may lie outside it (they are read modulo the length).

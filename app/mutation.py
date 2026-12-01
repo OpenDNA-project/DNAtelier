@@ -41,13 +41,10 @@ ACCEPTED = ("Accepted forms (1-based): lacZ:c.360G>C, lacZ:c.360_365del, lacZ:c.
             "o.1234G>C and the same with o. positions along the plasmid; lacZ:p.Asp120Ala (or lacZ:D120A), lacZ:p.Lys12_Gly14del, "
             "lacZ:p.Lys12_Gly13insAla, lacZ:p.Lys12_Gly14delinsAla, lacZ:p.Gly13dup.")
 
-def hull(f, n, circular):
+def arc(f, n, circular):
     """(first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin)."""
     s, e = units.extent(f, n, circular)
     return s + 1, e
-
-
-arc = hull   # (the name callers know it by)
 
 
 def find_feature(doc, name):
@@ -62,7 +59,7 @@ def find_feature(doc, name):
         cds = [f for f in found if f.kind == "CDS"]
         if len(cds) == 1:
             return cds[0]
-        raise UserError(f"{len(found)} features are called {name!r}: " + ", ".join(f"#{f.index} {f.kind} {hull(f, doc.length, doc.circular)[0]}..{hull(f, doc.length, doc.circular)[1]}" for f in found)
+        raise UserError(f"{len(found)} features are called {name!r}: " + ", ".join(f"#{f.index} {f.kind} {a}..{b}" for f, (a, b) in ((f, arc(f, doc.length, doc.circular)) for f in found))
                         + ". Use #INDEX.")
     return found[0]
 
@@ -198,7 +195,12 @@ def _dna_change(f, seq, kind, g, warnings, spec, circular=False):
         at = max(ia, ib)
         return at, at, out(g["alt"])
     through = circular and f is not None and (ia > ib if strand > 0 else ia < ib)   # a range of the feature that runs on through the origin
-    lo, hi = (ia, ib + n + 1) if wrapped else ((ib, ia + n + 1) if through and strand < 0 else (ia, ib + n + 1) if through else (min(ia, ib), max(ia, ib) + 1))
+    if through and strand < 0 and not wrapped:
+        lo, hi = ib, ia + n + 1
+    elif wrapped or through:
+        lo, hi = ia, ib + n + 1
+    else:
+        lo, hi = min(ia, ib), max(ia, ib) + 1
     if not wrapped and not through and a * b > 0 and hi - lo != b - a + 1:
         raise UserError(f"{spec!r}: that range crosses the origin or a gap of the feature: write it with o. positions.")
     old = (seq + seq)[lo:hi]

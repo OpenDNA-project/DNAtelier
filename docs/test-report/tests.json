@@ -1079,7 +1079,7 @@
    "id": "core/src/locations.rs::tests::spans_and_strand",
    "area": "Feature locations (flatten)",
    "role": "Feature locations could be flattened into wrong ranges or the wrong strand, which every drawing and export relies on.",
-   "purpose": "spans() flattens a location into its ranges and reports the strand.",
+   "purpose": "spans() flattens a location into its ranges and reports the strand. Parts written in reading order, each a complement, are listed lowest first like complement(join(...)), so that an origin-crossing is read the same way from either form.",
    "cases": [
     {
      "input": "complement(join(0..5, 10..20))",
@@ -1088,6 +1088,14 @@
     {
      "input": "range 3..4",
      "expected": "([(3,4)], 1)"
+    },
+    {
+     "input": "join(complement(3000..3100),complement(2000..2100)) vs complement(join(2000..2100,3000..3100))",
+     "expected": "both ([(1999,2100),(2999,3100)], -1); unwrap on 5000 bases keeps two parts"
+    },
+    {
+     "input": "join(complement(1..20),complement(4800..4862)) unwrapped on 4862 bases",
+     "expected": "[(4799, 4882)]: still crosses the origin"
     }
    ],
    "oracle": "hand-computed",
@@ -2195,6 +2203,10 @@
     {
      "input": "an EMBL file whose last record has no // line, then the same with //",
      "expected": "the sequence is read and Document.notes says the file may be cut short; with // the notes are []"
+    },
+    {
+     "input": "join(complement(1..5),complement(10..20)) (parts in reading order, ascending steps)",
+     "expected": "written back unchanged; spans [(9,20),(0,5)] (listed as complement(join(10..20,1..5)), a minus-strand feature that wraps), strand -1"
     }
    ],
    "oracle": "round-trip/self-consistency",
@@ -2470,7 +2482,7 @@
    "id": "tests/test_primer_binding.py::test_editor_primer_sites_pcr_product_specificity_and_save",
    "area": "Primer sites in the editor, PCR product, specificity",
    "role": "Without it, the editor could colour the wrong mismatched bases, build a wrong PCR product (tails, origin, mismatches), give wrong non-specific priming warnings, or alter the document and undo history when saving primer sites. Or the wrong site could be called the best one, or a site hidden by hand could hide the whole primer, come back on its own, or survive a change of the binding rule; or a site below the minimum Tm could still be drawn, or hiding a primer could crash the sequence view, or the primers and sites hidden in a file could be lost when it is saved and opened again, or the file be unreadable by other programs, or two primers could share a name (in the database, a file, or both).",
-   "purpose": "Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it.",
+   "purpose": "Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it. Saving a primer pair is all-or-nothing (add_primers with atomic=True): a name conflict or an invalid second primer stores neither, records no history step; an identical existing primer is no clash. A name given twice in one atomic batch: another sequence is a clash and nothing is stored (the name told once, no history step); the same sequence is one primer.",
    "cases": [
     {
      "input": "mismatch_indices('ACGTNR','ACCTGA')",
@@ -2549,8 +2561,12 @@
      "expected": "hidden primers {pFwd2}, pFwd2 in the file and pFwd not; after Undo hidden {pFwd} and pFwd in the file"
     },
     {
-     "input": "'only here' made a primer of the second editor's file; add_primer / add_primers of that name with another sequence; update_primer renaming pFwd to it",
-     "expected": "'conflict'; reported in conflict; False; the database has no 'only here' and still pFwd"
+     "input": "'only here' made a primer of the second editor's file; add_primers of that name with another sequence; update_primer renaming pFwd to it",
+     "expected": "reported in 'conflict'; False; the database has no 'only here' and still pFwd"
+    },
+    {
+     "input": "atomic pair (add_primers(..., atomic=True)): new_F plus 'only here' (a name conflict); then new_F plus pFwd (identical to the one already stored); then fine_R plus a primer with a tab in its name",
+     "expected": "added 0, conflict ['only here'], new_F in neither the database nor the file, history length unchanged; added 1 and exists 1, new_F stored; added 0, invalid reported, fine_R not stored (an invalid second primer stops the first)"
     },
     {
      "input": "a file with primer_bind x (seq a), x (seq b), x (seq a again), pFwd (another sequence than the database's pFwd); opened, saved, read back",
@@ -2559,6 +2575,10 @@
     {
      "input": "a primers.tsv holding P twice (two sequences)",
      "expected": "PrimerDB rows named P, P_1"
+    },
+    {
+     "input": "add_primers atomic with (dup_F, A) and (dup_F, B); then (dup_F, A) twice",
+     "expected": "added 0, conflict ['dup_F'], not in the database, history unchanged; then added 1, exists 1, no conflict"
     }
    ],
    "oracle": "hand-computed",
@@ -2566,7 +2586,8 @@
    "issues": [
     "Bundles four unrelated features (mismatch display, PCR product, non-specific priming check, save) into one test; would read better split.",
     "Leftover comment '# the dialog (built, not run) says the same size...' with no code under it.",
-    "Uses a module-level RNG shared across tests, so the random data depends on which tests ran before."
+    "Uses a module-level RNG shared across tests, so the random data depends on which tests ran before.",
+    "The atomic cases check the stored rows, the file and the history length, but not the message the panel shows for a refused pair."
    ],
    "verdict": "sound",
    "evidence": "(1) Run alone (pytest tests/test_primer_binding.py::test_editor_primer_sites_pcr_product_specificity_and_save) it FAILS without any mutation: line 685, R site (300,325) != (300,324) - the module-level rng gives a template where the 10-base tail matches one neighbouring base by chance; it passes only when the earlier tests have consumed the rng. (2) Mutation via the scratch plugin, MUT=primer_tail: primer_panel.primer_checks re-executed with `core = sequence` (lower-case 5' tail no longer stripped); the whole file still passes (5 passed). Direct check: tailed primer 'gaattcgg'+p on a template holding p twice gives 'bad' really, 'ok' under the mutation.",
@@ -2609,7 +2630,7 @@
      "expected": "'abcd' finds (100,400); 'needle' only with details=True"
     },
     {
-     "input": "primer 'fwdprimer' at 500..520",
+     "input": "primer 'fwdprimer' at 500..520, stored with add_primers(ed, ..., in_file=True)",
      "expected": "'fwdprim' finds (500,520); not with primers=False"
     },
     {
@@ -2760,6 +2781,31 @@
    ],
    "verdict": "sound",
    "evidence": "Read only. Hand-written expected proteins for table/codon_start/transl_except/partial, refresh statuses and values, undo; exports.protein_of is built on sequence_view.cds_codons, so 'refresh == protein_of' does compare against what the views draw."
+  },
+  {
+   "area": "Genetic codes and translation",
+   "role": "Without it a new file would open under whatever code the last file left (Syn57 on a plain plasmid), and one dropdown could hide a code another offers.",
+   "purpose": "Checks that reset() puts the setting back to the standard code (and is harmless when it already is), that adopting a project's code after it sets that code, and that listed() is every table in id order, the same as the labels Settings uses.",
+   "cases": [
+    {
+     "input": "table set to 102, reset(), reset() again",
+     "expected": "table_id() is 1 both times"
+    },
+    {
+     "input": "adopt({'id': 102, 'name': 'Syn57 (recoded E. coli)'}) after the reset",
+     "expected": "a sentence naming 102; table_id() == 102"
+    },
+    {
+     "input": "listed()",
+     "expected": "ids equal to sorted(TABLES), containing 5 and 101, NCBI tables before the recoded ones; labels equal to LABELS"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "The call from opening a file (show_document) is not tested: nothing builds a window."
+   ],
+   "id": "tests/test_genetic_code.py::test_a_file_opens_with_the_standard_code_and_every_dropdown_lists_every_table"
   },
   {
    "id": "tests/test_repeats_msa.py::test_repeats_are_found_where_planted_and_not_in_random_dna",
@@ -3043,7 +3089,7 @@
      "expected": "design ok; feature 'pro' appears exactly once; product circular with length = product(); piece_doc length equals the fragment's"
     },
     {
-     "input": "three ORF fragments, Gibson circular, 20 bp overlaps",
+     "input": "three ORF fragments, Gibson circular, 20 bp overlaps; the primer's sequence read with editor.primer_sequence",
      "expected": "6 distinct primers; in both plain and preview products, primer_bind features match name+sequence exactly, each covers the full primer length, F on +1 and R on -1; one runs across the origin in two spans"
     },
     {
@@ -3509,7 +3555,7 @@
    "purpose": "Checks that 'highest frequency' always picks the most used codon, that 'frequency-matched' reproduces the table's shares statistically, that a zero-frequency codon is avoided unless it is the only option, that a seed makes the result reproducible, that a non-codon selection is refused, and that applying a recoding is a single undo step which a locked sequence refuses. A CDS through the origin of a circle is read and rewritten whole, the write being one undo step.",
    "cases": [
     {
-     "input": "300 random codons recoded with method HIGHEST against the uneven table",
+     "input": "300 random codons (stop codons excluded: an internal stop is now read through and kept as written) recoded with method HIGHEST against the uneven table",
      "expected": "every codon equals the most-used synonym for its amino acid, computed in the test from the table"
     },
     {
@@ -3544,7 +3590,8 @@
    "oracle": "in-test reference model",
    "strength": "strong",
    "issues": [
-    "The frequency-matched tolerance (+-0.04 on 3000 codons) is loose enough that a moderately skewed sampler would pass."
+    "The frequency-matched tolerance (+-0.04 on 3000 codons) is loose enough that a moderately skewed sampler would pass.",
+    "The random sequence is built without stop codons because the recoder now keeps an internal stop as written; that keeping is tested in the transl_except and genetic-code tests, not here."
    ],
    "verdict": "sound",
    "evidence": "Read only. The highest-frequency claim is checked against a `best` mapping the test computes itself from the usage table, the zero-frequency rules are absolute (CTG never chosen; TGG kept because Trp has no synonym), the seed claim compares seed 3 with itself and with seed 4, the selection errors are matched on text, and the apply/undo block pins the bases, the length, the CDS reading and the whole feature list."
@@ -3585,14 +3632,98 @@
    "evidence": "Mutation: rewrote comparison_html's row number from 14 to 13, since the '14' substring check looked vacuous. The test caught it - the colour hex #e53935 and the protein letters hold no '14'. The gained / lost / differ lists and the two proteins are hand values."
   },
   {
+   "area": "Codon recoding",
+   "role": "Without it, moving a gene to a host with another genetic code could change the protein (a TGA written for Trp left as a stop, or a target stop codon used inside the gene) and the user would only find out when the gene fails to express.",
+   "purpose": "Checks that recoding under a target genetic code translates to the same protein: codons are chosen from the target code, a codon the target reads as a stop is never used for an amino acid, the final stop stays a stop, the highest-frequency method may pick TGA for Trp under code 4, and an amino acid with no codon in the target is refused with a sentence.",
+   "cases": [
+    {
+     "input": "ATG TGA GCT TGA TAA read under code 4, recoded into code 1 with the uneven table",
+     "expected": "both TGA become TGG, ATG unchanged; protein MWAW* under code 4 before and under code 1 after; differ == []"
+    },
+    {
+     "input": "the demo CDS and ATG + TGG x 30 + TAA, from code 1 into codes 4 and 11, methods MATCHED and HIGHEST",
+     "expected": "protein identical to the source; no stop codon of the target before the last codon; the last codon is a stop of the target"
+    },
+    {
+     "input": "ATG + TGG x 30 + TAA, HIGHEST, a table where TGA has 30 per thousand and the rest 1, target code 4",
+     "expected": "ATG + TGA x 30 + TAA (TGA is Trp in code 4 and the most used)"
+    },
+    {
+     "input": "the same Trp gene with a target code that has no codon for W",
+     "expected": "ValueError matching 'no codon for W'"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": [
+    "The built-in tables are not used: an uneven synthetic table keeps the expected codons hand-checkable."
+   ],
+   "id": "tests/test_codons.py::test_recoding_into_another_genetic_code_keeps_the_protein"
+  },
+  {
+   "area": "Codon recoding",
+   "role": "Without it, recoding a gene into another genetic code could leave a codon that the new code reads as a stop inside the gene without any warning, cutting the protein short.",
+   "purpose": "Checks that a codon the source code removed (TAG in Syn61) stays as written, that the result reports the protein under both codes and the internal stop gained, that the summary warns in red, and that the side-panel HTML shows the DNA before and after and the target protein.",
+   "cases": [
+    {
+     "input": "ATG TAG GCT TAA, code 101 -> code 1",
+     "expected": "TAG kept at codon 2 (kept == [2]), proteins MXA* and M*A*, gained == [2]"
+    },
+    {
+     "input": "summary of that result for a CDS of table 101 with no feature index",
+     "expected": "a note of level 'bad' containing 'cut short'"
+    },
+    {
+     "input": "would_change for a CDS of table 101 with an index",
+     "expected": "True (the /transl_table changes)"
+    },
+    {
+     "input": "comparison_html of the result",
+     "expected": "contains 'DNA before', 'DNA after', 'Protein, code 1', the difference marker and 'TAG'"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "The HTML assertions are substring checks; the layout of the side panel is not tested (no widget tests)."
+   ],
+   "id": "tests/test_codons.py::test_recoding_warns_when_a_codon_that_cannot_change_is_a_stop_in_the_new_code"
+  },
+  {
+   "area": "Codon recoding",
+   "role": "Without it, a selenocysteine codon (/transl_except) could be silently rewritten to a normal codon, or Apply could leave the CDS's /transl_table out of step with the bases.",
+   "purpose": "Checks that a CDS with /transl_except is refused unless the caller allows it, that the excepted codon is kept as written and reported, that the protein is unchanged, and that Apply writes the new bases and the CDS's /transl_table.",
+   "cases": [
+    {
+     "input": "ATG TGA GCT GCT TAA with a CDS 1..15 carrying transl_except (pos:4..6,aa:Sec), selected; cds_source with and without allow_exceptions",
+     "expected": "a refusal string without; with it exceptions == {1: 'U'} and the feature index"
+    },
+    {
+     "input": "recode_source for code 4, HIGHEST, uneven table",
+     "expected": "kept == [2], codon 2 still TGA, differ == [], a summary note containing 'kept as written'"
+    },
+    {
+     "input": "apply_recode, then undo twice",
+     "expected": "True; sequence equals the recoded one and transl_table == '4'; first undo removes transl_table with the bases still recoded; second undo restores the original bases"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "Undo takes two steps: the qualifier edit and the base overwrite are separate history steps, so one Ctrl+Z leaves new bases under the old /transl_table. Arguably the two should be one step.",
+    "Only code 4 and one excepted codon are covered."
+   ],
+   "id": "tests/test_codons.py::test_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_table"
+  },
+  {
    "id": "tests/test_codons.py::test_usage_tables_their_files_and_what_they_say_about_a_gene",
    "area": "Codon usage tables and genetic codes",
    "role": "Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.",
-   "purpose": "Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes.",
+   "purpose": "Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1000), read-only and the default (E. coli K-12); CSV import/export including the genetic code column and the files that must be refused; where user tables live and how failures to write are reported; the CAI and rare-codon maths; the checkup note that uses the active table; and saving, deleting and translating with recoded genetic codes. code_for_table (what the Recode dialog's code box follows) gives a table's own code and keeps the box's code for a table with none.",
    "cases": [
     {
      "input": "fresh data folder: builtin_tables(), DEFAULT, user_tables(), active_name(), active()",
-     "expected": "at least 10 built-in tables (13 shipped) including DEFAULT; each with 64 codons summing to 1000 (+-0.5) and a source 'NCBI RefSeq GCF_'; E. coli ATG 27.91, GCG 34.00, CTG 53.29, AGG 1.08 per thousand (+-0.01); user_tables() == {}; active_name() == '' and active().name == DEFAULT; saving or deleting the built-in raises 'built-in'; all_tables() still lists it; checkup.codon_notes('ATG' + 'CTG'*20 + 'TAA') == []"
+     "expected": "at least 10 built-in tables (13 shipped) including DEFAULT; each with 64 codons summing to 1000 (+-0.5) and a source 'NCBI RefSeq GCF_'; E. coli ATG 27.91, GCG 34.00, CTG 53.29, AGG 1.08 per thousand (+-0.01); user_tables() == {}; active_name() == '' and active().name == DEFAULT; saving or deleting the built-in raises 'built-in'; all_tables() still lists it; checkup.codon_notes('ATG' + 'CTG'*20 + 'TAA') == []; every built-in table carries its genetic code, 1 or 11 (the code the Recode dialog preselects)"
     },
     {
      "input": "write_csv of a flat table (AAA=40) then read_csv",
@@ -3633,6 +3764,10 @@
     {
      "input": "genetic code tool setting switched to code 101 and back",
      "expected": "protein_problems('ATGTCGAAATCATAA') reports 'uses codons this genetic code does not use: TCA, TCG', and nothing under the default code"
+    },
+    {
+     "input": "code_for_table(table with code 11, 1) and (table with code None, 4)",
+     "expected": "11; 4"
     }
    ],
    "oracle": "round-trip/self-consistency",
@@ -3938,11 +4073,11 @@
      "expected": "all four drawn; only dbonly with file_primers off; mine, both and temp with db_primers off; nothing with primers off"
     },
     {
-     "input": "feature_table.primers_to_import(ed, ['dbonly','temp','both'])",
+     "input": "ed.primers_to_import(['dbonly','temp','both']); the database rows were added with add_primers(None, ...)",
      "expected": "[('dbonly', DBONLY), ('temp', TEMP)] - 'both' is already in the file"
     },
     {
-     "input": "import_primers([('dbonly', DBONLY)])",
+     "input": "Editor.import_primers([('dbonly', DBONLY)])",
      "expected": "exactly one new history step, text 'Imported primer dbonly to this sequence'; the site becomes from_file, not provisional, PRIMER_COLOR, described as 'in this file'; nothing left to import"
     },
     {
@@ -3958,7 +4093,7 @@
      "expected": "'temp' still present and provisional"
     },
     {
-     "input": "add_primer(ed, 'madehere', ...) then save",
+     "input": "add_primers(made, [('madehere', ...)], in_file=True) then save",
      "expected": "not provisional and written into the file"
     }
    ],
@@ -3966,7 +4101,7 @@
    "strength": "strong",
    "issues": [],
    "verdict": "sound",
-   "evidence": "Read only (test + app/primer_db.py, app/feature_table.py). The three flags, the colour and the drawn set are asserted for all four origins under every display combination, primers_to_import is compared with an exact list, the import is pinned to one history step with its exact text and survives undo and redo, and the file is reopened after the database entry is removed, which proves the bases were really written."
+   "evidence": "Read only (test + app/primer_db.py, app/editor.py). The three flags, the colour and the drawn set are asserted for all four origins under every display combination, Editor.primers_to_import is compared with an exact list, the import is pinned to one history step with its exact text and survives undo and redo, and the file is reopened after the database entry is removed, which proves the bases were really written."
   },
   {
    "id": "tests/test_primer_design.py::test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle",
@@ -4335,11 +4470,11 @@
      "expected": "at least 5 primers; reloaded primer_bind list equals the source's and maps each name to its full sequence"
     },
     {
-     "input": "Primer 'myprimer' = bases 5..27 added only to the primer database, Editor.save",
+     "input": "Primer 'myprimer' = bases 5..27 added only to the primer database with add_primers(None, ...), Editor.save",
      "expected": "no primer_bind in the saved file"
     },
     {
-     "input": "import_primers([myprimer]) then Editor.save",
+     "input": "Editor.import_primers([myprimer]) then Editor.save",
      "expected": "import returns 1; saved file has primer_bind features all named myprimer with that sequence, one at '6..27'; doc not modified and the undo history has exactly one step (the import)"
     }
    ],
@@ -4671,19 +4806,19 @@
    "id": "tests/test_documents.py::test_undo_history_steps",
    "area": "Undo history",
    "role": "Without it, the History panel could show wrong step names, primer database changes could fall out of sync with base edits on undo/redo, the DNA lock could be bypassed, or undo across records of a multi-record file could go in the wrong order.",
-   "purpose": "Checks the names of annotation steps, that primer database add/rename/edit/delete/import are undo steps interleaved with base edits without setting the modified flag, that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site.",
+   "purpose": "Checks the names of annotation steps, that primer database add (add_primers into the file)/rename/edit/delete/import are undo steps interleaved with base edits (a primer that becomes the file's own marks the document modified, a database-only change does not, and Undo gives the clean state back), that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site. An identical database primer added with in_file becomes the file's own as one undo step.",
    "cases": [
     {
      "input": "Add feature alpha, extend it, relabel to beta, delete",
      "expected": "History: 'Added feature alpha', 'Changed feature alpha', 'Added feature beta; Deleted feature alpha', 'Deleted feature beta'"
     },
     {
-     "input": "On a saved doc: add primer pFwd, type A at 10, add primer pRev",
-     "expected": "pFwd matched on sequence, doc not modified; history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev']"
+     "input": "On a saved doc: add_primers pFwd (in_file), type A at 10, add_primers pRev (in_file)",
+     "expected": "pFwd matched on sequence, doc modified (the file's own primer); history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev']"
     },
     {
      "input": "undo x3, extra undo, redo x3",
-     "expected": "pRev removed (still modified); A removed (sequence original, not modified); pFwd removed and no primer sites; 4th undo False; redo restores pFwd, the edit, then both primers"
+     "expected": "pRev removed (still modified); A removed (sequence original, still modified: pFwd is the file's own); pFwd removed, not modified, no primer sites; 4th undo False; redo restores pFwd, the edit, then both primers"
     },
     {
      "input": "undo x2 then type C",
@@ -4702,11 +4837,15 @@
      "expected": "added 3, step 'Imported 3 primers: a1, a2, a3'; second import exists=1 and no new step"
     },
     {
+     "input": "on a saved doc, add a1 again with in_file=True (it is in the database, not the file's), again, undo, redo, undo",
+     "expected": "document unmodified after the database-only add; then a1 is the file's own, modified, step 'Added primer a1 to this file'; the second call records nothing; undo clears both; redo restores both"
+    },
+    {
      "input": "a2 changed by another document, then undo import; redo",
      "expected": "a1, a3 removed, a2 kept with its new note; error mentions a2 and 'changed since'; redo restores a1, a3"
     },
     {
-     "input": "Delete a1, someone adds a different a1, undo",
+     "input": "Delete a1, someone adds a different a1 (add_primers with no editor), undo",
      "expected": "the other a1 kept; error mentions a1 and 'used now'"
     },
     {
@@ -6253,7 +6392,7 @@
    "id": "tests/test_input_parsing.py::test_typed_or_imported_text_is_parsed_or_refused_with_a_reason",
    "area": "Input checking: typed and imported text",
    "role": "Without it the range box could select the wrong bases, pasted protein text could keep junk characters, and bad names, NCBI keys or primer lists could end up stored in the primer database.",
-   "purpose": "Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid add / add_many / update.",
+   "purpose": "Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid input through add_primers (a list, a single primer, a row refused only for its note, with the reason named) and update. It also checks that the notes survive the database's own export, read back by the list parser into a fresh database. A third column is the note only when the header line names a note column (any position, any order); an order sheet gets none, and a quoted CSV note keeps its comma.",
    "cases": [
     {
      "input": "selection_range for 100..200, a cursor, 3699..3830 on 3780 bp, and the whole sequence, typed back through parse_range as 'first..last'",
@@ -6304,18 +6443,28 @@
      "expected": "ValueError 'not a text file'"
     },
     {
-     "input": "db().add with tab in name / 'ACGTXX'; add_many with one good, one tab name, one 500-base; update to 'NOT DNA AT ALL'; add_many with a third item, the note",
-     "expected": "'invalid' twice; added 1, invalid ['bad\\tone','toolong']; ValueError; the note stored"
+     "input": "add_primers(None, ...) with a tab in the name / 'ACGTXX'; a list of one good, one tab name, one 500-base; a third item, the note; a row refused only for its note ('a\tb'); update to 'NOT DNA AT ALL'",
+     "expected": "'invalid' non-empty twice; added 1, invalid ['bad\tone','toolong']; the note 'forward' stored; invalid == [('badnote', primer_problem(...))], the reason named; ValueError"
+    },
+    {
+     "input": "the database's export() of all rows to a TSV, read by parse_primer_list into a fresh PrimerDB (the rows added so far, 'noted' with note 'forward' among them)",
+     "expected": "the fresh database's name -> note mapping equals the original's, 'noted' -> 'forward'"
+    },
+    {
+     "input": "'Name,Sequence,Scale,Purification' sheet; a headerless 3-column line; 'name,sequence,note,added' with a quoted note \"forward, 5' tail\"; 'primer;seq;added;Comment' with the note last",
+     "expected": "no note; no note; note \"forward, 5' tail\"; note 'for lacZ'"
     }
    ],
    "oracle": "hand-computed",
    "strength": "strong",
    "issues": [
     "Bundles five unrelated input areas (range box, protein paste, name/key validation, primer lists, primer database) in one test; a failure in the range box hides all the primer checks. Splitting into 2-3 tests would help.",
-    "Writes good1, good2 and fine_one into the primer database of the module's temp data dir; harmless, but state is shared with anything else in the same process using that dir."
+    "Writes good1, good2 and fine_one into the primer database of the module's temp data dir; harmless, but state is shared with anything else in the same process using that dir.",
+    "A CSV note containing a comma is cut at the comma on import (the parser splits naively); only the tab-separated export is round-trip tested.",
+    "The round trip builds the fresh database with the private PrimerDB._add_many, not through the import dialog's path (import_primer_file)."
    ],
    "verdict": "sound",
-   "evidence": "Read only (and read PrimerDB.add/update: validation precedes any change). Exact range tuples and refusals, exact rejected line numbers and reasons, database lookups for rejected names, add/add_many/update refusals."
+   "evidence": "Read only (and read add_primers/update: validation precedes any change). Exact range tuples and refusals, exact rejected line numbers and reasons, database lookups for rejected names, add_primers/update refusals, the exported notes read back."
   },
   {
    "id": "core/src/align.rs::tests::a_mismatch_near_either_end_of_a_long_query_is_reported_not_trimmed_away",
@@ -7948,7 +8097,7 @@
    "id": "tests/test_agent_cli.py::test_export_command_writes_the_formats_and_never_overwrites",
    "area": "Command line for agents",
    "role": "An agent could hand the user a file in the wrong format, or overwrite one.",
-   "purpose": "Each format is written and equals the text the Export menu's functions give (fasta, gff3, bed, tbl, proteins); the proteins file holds MAEKFG for gx; the GenBank copy keeps the sequence; an existing target is refused.",
+   "purpose": "Each format is written and equals the text the Export menu's functions give (fasta, gff3, bed, tbl, proteins); the proteins file holds MAEKFG for gx; the GenBank copy keeps the sequence; an existing target is refused. A file with a source and a primer_bind feature gives the same gff3, bed and tbl as the window's editor (which lists neither).",
    "cases": [
     {
      "input": "export t.gb <format> out",
@@ -7961,6 +8110,10 @@
     {
      "input": "genbank",
      "expected": "same sequence as the source"
+    },
+    {
+     "input": "t2.gb with a source and a primer_bind feature, gff3/bed/tbl",
+     "expected": "equals the text of the window's Editor; neither 'src' nor 'pX' appears"
     },
     {
      "input": "an existing file",
@@ -9066,8 +9219,8 @@
   {
    "id": "tests/test_documents.py::test_display_switches_and_kind_counts",
    "area": "Feature display",
-   "role": "Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits.",
-   "purpose": "Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature.",
+   "role": "Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits Or a file with a feature on another record could not be opened at all.",
+   "purpose": "Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and checks per-type counts, that display switches reuse the cached features (a spy counts core reads) and keep query hits, and that counts update after adding a feature. It also opens a circular file whose gene is on another record (J00194.1:100..202, no base here): the file opens, the feature is listed and found by name but not drawn, cuts nothing, is left out of GFF3/BED/feature-table text, and is saved word for word.",
    "cases": [
     {
      "input": "Editor on the generated file",
@@ -9084,13 +9237,26 @@
     {
      "input": "Add repeat_region 1001..1010",
      "expected": "kind_counts repeat_region 1, gene still 6"
+    },
+    {
+     "input": "circular 200 bp file with gene far = J00194.1:100..202 and gene near = 1..10; Editor on it",
+     "expected": "far.spans == [], shown labels == ['near'] (no IndexError in pack_lanes)"
+    },
+    {
+     "input": "features_cut_at(0), (5), (30); lookup('far'), find('far'); select_feature(far)",
+     "expected": "[], ['near'], []; (0, 0, far.index) twice; no error"
+    },
+    {
+     "input": "bed_text, gff3_text, tbl_text; write_genbank and read back",
+     "expected": "'far' in none of them; locations ['J00194.1:100..202', '1..10']"
     }
    ],
    "oracle": "hand-computed",
    "strength": "adequate",
    "issues": [
     "Docstring says the switch 'also dropped the Local Align hits' while the test asserts they are kept; it refers to an old bug and reads backwards.",
-    "Does not check that the cds_only toggle changes what is shown (test_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases does)."
+    "Does not check that the cds_only toggle changes what is shown (test_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases does).",
+    "Only checks that nothing raises and the text round-trips; what a remote feature looks like in the feature table window is read, not tested."
    ],
    "verdict": "sound",
    "evidence": "Read only. Exact kind_counts, spy proves features() not re-read and query_hits kept, shown list checked, counts updated after an add."
@@ -9776,7 +9942,7 @@
    "id": "tests/test_documents.py::test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole",
    "area": "Circular editing across the origin",
    "role": "A feature through the origin of a plasmid could be read as a stretch of the whole sequence by one tool and as two parts by another, and bases typed at the origin could leave a hole in it or miss the source feature.",
-   "purpose": "units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step.",
+   "purpose": "units.spans / extent / contains / read_dna hold a feature across the origin as one stretch (end past the length, positions read modulo it, bases read across); bases typed at either end go inside it and into the source feature; an overwrite across the origin is one undo step. A minus-strand join written in reading order (join(complement(31..36),complement(11..16)), and the same round the origin) must give the same spans, extent, strand and protein as complement(join(...)), with the location text kept.",
    "cases": [
     {
      "input": "100 bp circle, g = complement(join(95..100,1..10)), j = join(11..20,31..40), source 1..100; units.spans/extent on a circle and on a line",
@@ -9797,6 +9963,10 @@
     {
      "input": "overwrite_across_origin(103, 'NNNN'), then undo",
      "expected": "sequence = 'NN' + before[2:103] + 'NN', one history step more, g unchanged; undo restores the sequence and the step count"
+    },
+    {
+     "input": "100 bp circles holding CDS join(complement(31..36),complement(11..16)) and complement(join(11..16,31..36)); and join(complement(1..6),complement(95..100)) with complement(join(95..100,1..6)); reading ATGAAA + TGGTAA hand-built",
+     "expected": "spans equal in each pair, extent (10,36) and (94,106), strand -1, location text unchanged; cds_codons protein 'MKW*' for both forms"
     }
    ],
    "oracle": "hand-computed",
@@ -9908,7 +10078,7 @@
    "id": "core/src/document.rs::tests::the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end",
    "area": "Circular editing across the origin",
    "role": "Bases typed at the origin could leave a hole in a feature through it or miss the source feature, and an overwrite across the end could break undo or move features.",
-   "purpose": "Inserting at the origin of a circle goes inside a feature through it; the source feature takes bases typed at either end (with two, each end to its own); overwrite_across_origin is one undo step that moves no feature; a feature that points only to another record is reported when the file is opened.",
+   "purpose": "Inserting at the origin of a circle goes inside a feature through it; the source feature takes bases typed at either end (with two, each end to its own); overwrite_across_origin is one undo step that moves no feature; a feature that points only to another record is reported when the file is opened. A feature with a part on another record AND local parts is noted in a second sentence.",
    "cases": [
     {
      "input": "100 bp circle, complement(join(94..100,1..10)) and 5..20; insert TTT at 0, undo",
@@ -9929,6 +10099,10 @@
     {
      "input": "misc_feature J00194.1:100..202 and join(1..5,J00194.1:100..202)",
      "expected": "note_remote_features: notes == ['1 feature points to another record (J00194.1): kept in the file, not shown'] (only the feature with no local part)"
+    },
+    {
+     "input": "features misc_feature J00194.1:100..202 and gene join(1..5,J00194.1:100..202); note_remote_features",
+     "expected": "two notes: '1 feature points to another record (J00194.1): kept in the file, not shown' and '1 feature has a part on another record (J00194.1): that part is kept in the file, not shown'"
     }
    ],
    "oracle": "hand-computed",
@@ -9936,29 +10110,94 @@
    "issues": []
   },
   {
-   "id": "core/src/locations.rs::tests::unwrapped_spans_and_ambiguous_locations",
+   "id": "core/src/locations.rs::tests::ambiguous_locations_move_and_have_a_widest_extent",
    "area": "Locations",
-   "role": "A feature through the origin could be read as two stretches, and a location with a fuzzy end could be given no extent or be moved wrongly by an edit.",
-   "purpose": "unwrap_spans joins the parts of a feature through the origin into one stretch with its end past the length; through_origin tells it; a fuzzy location has its widest extent and its numbers move with insertions and deletions; a location on another record has no extent.",
+   "role": "A location with a fuzzy end could be given no extent or be moved wrongly by an edit, and a location on another record could be given a position on this one.",
+   "purpose": "A fuzzy location has its widest extent, its numbers move with insertions and deletions and are cut by a copy window; a location on another record has no extent.",
    "cases": [
     {
-     "input": "unwrap_spans on 4862: [(4799,4862),(0,20)], [(4799,4850),(0,20)], [(1,5),(10,20)]",
-     "expected": "[(4799,4882)]; [(4799,4850),(4862,4882)]; unchanged"
-    },
-    {
-     "input": "through_origin([(93,100),(0,10)], 100) and [(0,100)]",
-     "expected": "true; false"
-    },
-    {
-     "input": "(10.20)..30: spans, after insert 5 at 0, after delete 5 at 0, after delete 40, written form",
+     "input": "(10.20)..30: spans; after insert 5 at 0; after delete 5 at 0; after delete 0..40; written form",
      "expected": "(9,30); (14,35); (4,25); None; (15.25)..35"
     },
     {
      "input": "complement(join(1..5,(10.20)..(30.40))) and J00194.1:100..202",
      "expected": "([(0,40)], -1); no spans"
+    },
+    {
+     "input": "clip_window of (10.20)..30 from 5 for 20 on 100, and from 50",
+     "expected": "(5.15)..21; None"
     }
    ],
    "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": []
+  },
+  {
+   "id": "core/src/locations.rs::tests::the_file_form_and_the_memory_form_of_a_feature_across_the_origin",
+   "area": "Locations",
+   "role": "A feature across the origin of a circular plasmid could be read as two stretches, or written back in a form other programs do not read.",
+   "purpose": "wrap_in turns the file text into ONE range past the length, unwrap_out writes the usual join(...) again; the bottom strand's own order is understood; a gap between the parts keeps them apart.",
+   "cases": [
+    {
+     "input": "join(4800..4862,1..20) on 4862: wrap_in, then unwrap_out",
+     "expected": "(4799,4882); join(4800..4862,1..20)"
+    },
+    {
+     "input": "complement(join(4800..4862,1..20)) round trip",
+     "expected": "the same text"
+    },
+    {
+     "input": "join(complement(1..20),complement(4800..4862))",
+     "expected": "complement of (4799,4882)"
+    },
+    {
+     "input": "join(4800..4850,1..20)",
+     "expected": "(4799,4850) and (4862,4882); the same text back"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": []
+  },
+  {
+   "id": "core/src/locations.rs::tests::inserting_and_deleting_on_a_circle_keep_the_one_range",
+   "area": "Locations",
+   "role": "Typing or deleting bases at the origin could split a feature through it, leave a hole in it or move it off its bases.",
+   "purpose": "The circle is the line repeated: an insert at the origin inside a feature through it grows it, a replacement (not typed) stays out, an exon that stops short stays apart, deletions trim either side.",
+   "cases": [
+    {
+     "input": "range (4799,4882) on 4862: insert 5 at 10, at 0, at 4862, at 100, at 20",
+     "expected": "(4804,4892); (4804,4892); (4799,4887); (4804,4887); (4804,4887)"
+    },
+    {
+     "input": "the same with typed=false at 0 and at n",
+     "expected": "two parts with the new bases between, or after"
+    },
+    {
+     "input": "delete 5..10, 4800..4810, 0..20, and the first part of a split feature",
+     "expected": "(4794,4872); (4799,4872); (4779,4842); (0,20)"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": []
+  },
+  {
+   "id": "tests/test_roundtrip.py::test_every_demo_file_keeps_each_feature_location_through_a_read_and_a_write",
+   "area": "Round trip",
+   "role": "A real file of demo/ could lose or change a feature location (an origin join, a minus-strand join) through a read and a write.",
+   "purpose": "Every demo GenBank and .dna file is read, written, read again: same features; Biopython sees the same location text in the written file as in the original.",
+   "cases": [
+    {
+     "input": "each file of demo/ but the two-chromosome one",
+     "expected": "same kind, location, spans, strand and qualifiers after the round trip; same Biopython location text"
+    },
+    {
+     "input": "count of files, of features across the origin, of minus-strand joins",
+     "expected": "at least 7, 3 and 1"
+    }
+   ],
+   "oracle": "round-trip/self-consistency",
    "strength": "strong",
    "issues": []
   }

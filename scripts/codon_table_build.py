@@ -131,6 +131,7 @@ def build(entry, cache):
             "source": f"Counted by openDNA from the CDS of NCBI RefSeq {acc} ({asm}), downloaded {today}.",
             "note": (f"Genome-wide counts over {used} CDS ({total} codons), genetic code {table}"
                      + (", longest isoform of each gene." if euk else ".")),
+            "code": table,
             "per_thousand": {c: round(1000 * n[c] / total, 2) for c in CODONS}}
 
 

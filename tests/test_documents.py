@@ -30,7 +30,7 @@ from file_history import FileHistory
 from history_panel import group
 import autosave
 from autosave import autosave_path
-from primer_db import add_primer, add_primers, db, remove_primers, update_primer
+from primer_db import add_primers, db, remove_primers, update_primer
 from sample_files import DNA_FILE as PLASMID_DNA, PLASMID as PLASMID_GB
 
 DEMOS = sorted((ROOT / "demo").glob("demo_*.gb"))   # the made-up demo files
@@ -396,16 +396,16 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     fresh_db()
     ed = editor()
     ed.doc.save_genbank(tmp_path / "t.gb")   # saved: not modified
-    assert add_primer(ed, "pFwd", FWD) == "added" and names() == ["pFwd"]
-    assert not ed.doc.modified, "a primer database change does not make the document modified"
+    assert add_primers(ed, [("pFwd", FWD)], in_file=True)["added"] == 1 and names() == ["pFwd"]
+    assert ed.doc.modified, "a primer that becomes the file's own is something new to save"
     assert [s.label for s in ed.primer_sites] == ["pFwd"]
     ed.select(10, 10)
     ed.type_bases("A")   # a base edit between the two primer steps
-    assert add_primer(ed, "pRev", REV) == "added"
+    assert add_primers(ed, [("pRev", REV)], in_file=True)["added"] == 1
     assert texts(ed) == ["Added primer pFwd", "Inserted 1 bp at 11: A", "Added primer pRev"]
     assert ed.undo() and names() == ["pFwd"] and ed.doc.modified
-    assert ed.undo() and ed.doc.sequence() == SEQ and not ed.doc.modified and names() == ["pFwd"]
-    assert ed.undo() and names() == [] and not ed.primer_sites, "the primer is no longer matched on the sequence"
+    assert ed.undo() and ed.doc.sequence() == SEQ and ed.doc.modified and names() == ["pFwd"], "pFwd is still the file's own"
+    assert ed.undo() and not ed.doc.modified and names() == [] and not ed.primer_sites, "the primer is no longer matched on the sequence"
     assert not ed.undo()
     assert ed.redo() and names() == ["pFwd"] and ed.redo() and ed.doc.modified and ed.redo() and names() == ["pFwd", "pRev"]
     assert {s.label for s in ed.primer_sites} == {"pFwd", "pRev"}
@@ -430,8 +430,8 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     # --- editing and deleting a primer
     fresh_db()
     ed = editor()
-    add_primer(ed, "p1", FWD, "first")
-    add_primer(ed, "p2", REV)
+    add_primers(ed, [("p1", FWD, "first")], in_file=True)
+    add_primers(ed, [("p2", REV)], in_file=True)
     row_before = dict(db().find("p1"))
     assert update_primer(ed, "p1", "p1b", FWD, "renamed") and names() == ["p1b", "p2"]
     assert texts(ed)[-1] == "Renamed primer p1 to p1b"
@@ -449,9 +449,18 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     # --- importing primers; a primer changed or taken meanwhile is left alone
     fresh_db()
     ed = editor()
+    ed.doc.save_genbank(tmp_path / "u.gb")
     report = add_primers(ed, [("a1", FWD), ("a2", REV), ("a3", SEQ[400:424])], "Imported")
     assert report["added"] == 3 and texts(ed) == ["Imported 3 primers: a1, a2, a3"]
     assert add_primers(ed, [("a1", FWD)])["exists"] == 1 and len(texts(ed)) == 1, "nothing added, nothing recorded"
+    assert not ed.doc.modified and not ed.in_file("a1", FWD), "a database-only change leaves the document as it was"
+    assert add_primers(ed, [("a1", FWD)], in_file=True)["exists"] == 1 and ed.in_file("a1", FWD) and ed.doc.modified
+    assert texts(ed)[-1] == "Added primer a1 to this file" and len(texts(ed)) == 2, "an identical primer of the database becomes the file's own, as the checkbox does"
+    add_primers(ed, [("a1", FWD)], in_file=True)
+    assert len(texts(ed)) == 2, "already the file's own: nothing recorded"
+    assert ed.undo() and not ed.in_file("a1", FWD) and not ed.doc.modified and names() == ["a1", "a2", "a3"]
+    assert ed.redo() and ed.in_file("a1", FWD) and ed.doc.modified
+    assert ed.undo() and not ed.in_file("a1", FWD)
     errors = []
     ed.error.connect(errors.append)
     update_primer(None, "a2", "a2", REV, "changed elsewhere")   # another document changes a2 meanwhile
@@ -459,7 +468,7 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     assert errors and "a2" in errors[-1] and "changed since" in errors[-1]
     assert ed.redo() and names() == ["a1", "a2", "a3"] and "a2" in errors[-1], "redo puts a1 and a3 back; a2 is there already"
     remove_primers(ed, ["a1"])
-    add_primer(None, "a1", SEQ[500:524])
+    add_primers(None, [("a1", SEQ[500:524])])
     assert ed.undo() and db().find("a1")["sequence"] == SEQ[500:524] and "a1" in errors[-1] and "used now" in errors[-1]
 
     # --- the DNA lock
@@ -826,6 +835,20 @@ def test_display_switches_and_kind_counts(tmp_path):
     ed.doc = real.__self__
     ed.add_features([("repeat_region", "1001..1010", [("label", "r")])])
     assert ed.kind_counts["repeat_region"] == 1 and ed.kind_counts["gene"] == 6
+    # a feature on another record (no base here) opens, is listed and found, draws nothing, cuts nothing, and saves word for word
+    remote = tmp_path / "remote.gb"
+    remote.write_text("LOCUS       t                        200 bp    DNA     circular UNK 01-JAN-1980\nFEATURES             Location/Qualifiers\n"
+                      "     gene            J00194.1:100..202\n                     /label=\"far\"\n"
+                      "     gene            1..10\n                     /label=\"near\"\nORIGIN\n        1 " + "acgt" * 50 + "\n//\n")
+    ed = Editor(Document(str(remote)), remote)
+    far = next(f for f in ed.features if f.label == "far")
+    assert far.spans == [] and [f.label for f in ed.shown] == ["near"]
+    assert [f.label for f in ed.features_cut_at(0)] == [] and [f.label for f in ed.features_cut_at(5)] == ["near"] and not ed.features_cut_at(30)
+    assert ed.lookup("far") == (0, 0, far.index) and ed.find("far", -1) == (0, 0, far.index)
+    ed.select_feature(far.index)
+    assert all("far" not in text for text in (exports.bed_text(ed), exports.gff3_text(ed), exports.tbl_text(ed)))
+    ed.doc.write_genbank(str(tmp_path / "remote2.gb"))
+    assert [f.location for f in Document(str(tmp_path / "remote2.gb")).features()] == ["J00194.1:100..202", "1..10"]
 
 
 # ---- drawing ------------------------------------------------------------------------------------------------------------------
@@ -885,3 +908,16 @@ def test_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_
     assert doc.sequence() == "NN" + before[2:103] + "NN" and len(doc.history()[0]) == steps + 1
     assert doc.features()[0].location == "complement(join(98..105,1..13))"
     assert doc.undo() and doc.sequence() == before and len(doc.history()[0]) == steps
+    # a minus-strand join written in READING order (parts high to low) is the same feature as complement(join(...)): same stretch, same protein,
+    # whether it stays inside the sequence or goes round the origin (hand-computed: reading ATGAAA + TGGTAA is M K W stop)
+    import sequence_view
+    for text, usual, top, want in (("join(complement(31..36),complement(11..16))", "complement(join(11..16,31..36))",
+                                    "A" * 10 + "TTACCA" + "A" * 14 + "TTTCAT" + "A" * 64, (10, 36)),
+                                   ("join(complement(1..6),complement(95..100))", "complement(join(95..100,1..6))",
+                                    "TTTCAT" + "A" * 88 + "TTACCA", (94, 106))):
+        ring = Document.new_sequence("r", top, True)
+        ring.add_features([("CDS", text, []), ("CDS", usual, [])])
+        a, b = ring.features()
+        assert a.location == (text if want[1] <= 100 else usual) and b.location == usual, "the text is kept as written, except a part across the origin, written in the usual order"
+        assert units.spans(a, 100, True) == units.spans(b, 100, True) and units.extent(a, 100, True) == want and a.strand == -1
+        assert [x[1] for x in sequence_view.cds_codons(ring, a)] == [x[1] for x in sequence_view.cds_codons(ring, b)] == list("MKW*")

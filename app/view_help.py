@@ -52,7 +52,7 @@ HELP = {
         "Type in the filter box to narrow the list; right-click a column title to keep only some values; click a title to sort.",
         "Click a row to select the feature in every view (Ctrl/Shift+click for several); double-click to edit it.",
         "Delete removes the selected features (one undo step).",
-        "Right-click: delete, hide, Add to Features Database, Show only Type = X. A CDS also has Copy Translation, Show Translation, Recode CDS and Compare CDS.",
+        "Right-click: delete, hide, Add to Features Database, Show only Type = X. A CDS also has Copy Translation, Show Translation and Recode CDS.",
         "Hiding is a display choice: the feature stays in the file.",
     ],
     "Primers": [

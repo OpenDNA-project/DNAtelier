@@ -5,6 +5,7 @@
   "codons": 1331587,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000005845.2 (ASM584v2), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 4297 CDS (1331587 codons), genetic code 11.",
+  "code": 11,
   "per_thousand": {
    "TTT": 22.27,
    "TTC": 16.56,
@@ -78,6 +79,7 @@
   "codons": 1234831,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000009045.1 (ASM904v1), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 4237 CDS (1234831 codons), genetic code 11.",
+  "code": 11,
   "per_thousand": {
    "TTT": 30.72,
    "TTC": 14.13,
@@ -151,6 +153,7 @@
   "codons": 2931214,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000146045.2 (R64), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 6002 CDS (2931214 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 26.28,
    "TTC": 17.92,
@@ -224,6 +227,7 @@
   "codons": 2381116,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000002945.2 (ASM294v3), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 5112 CDS (2381116 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 33.01,
    "TTC": 12.89,
@@ -297,6 +301,7 @@
   "codons": 2400529,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000027005.1 (ASM2700v1), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 5032 CDS (2400529 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 25.74,
    "TTC": 18.8,
@@ -370,6 +375,7 @@
   "codons": 11686289,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001405.40 (GRCh38.p14), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 20009 CDS (11686289 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 16.92,
    "TTC": 19.15,
@@ -443,6 +449,7 @@
   "codons": 12209851,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001635.27 (GRCm39), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 22099 CDS (12209851 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 17.17,
    "TTC": 20.56,
@@ -516,6 +523,7 @@
   "codons": 12021105,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_015227675.2 (mRatBN7.2), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 22065 CDS (12021105 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 16.76,
    "TTC": 20.9,
@@ -589,6 +597,7 @@
   "codons": 11727278,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_003668045.3 (CriGri-PICRH-1.0), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 21593 CDS (11727278 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 17.23,
    "TTC": 20.28,
@@ -662,6 +671,7 @@
   "codons": 15083672,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000002035.6 (GRCz11), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 26262 CDS (15083672 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 17.69,
    "TTC": 19.51,
@@ -735,6 +745,7 @@
   "codons": 7441835,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001215.4 (Release_6_plus_ISO1_MT), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 13930 CDS (7441835 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 14.1,
    "TTC": 21.52,
@@ -808,6 +819,7 @@
   "codons": 8185698,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000002985.6 (WBcel235), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 19954 CDS (8185698 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 23.41,
    "TTC": 24.01,
@@ -881,6 +893,7 @@
   "codons": 11083115,
   "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001735.4 (TAIR10.1), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 27167 CDS (11083115 codons), genetic code 1, longest isoform of each gene.",
+  "code": 1,
   "per_thousand": {
    "TTT": 22.55,
    "TTC": 20.42,

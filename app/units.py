@@ -72,8 +72,11 @@ def pieces(f, n, circular):
 
 
 def extent(f, n, circular):
-    """(start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y))."""
+    """(start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)). A feature with no part on this
+    record (a remote location like J00194.1:100..202) has the empty extent (0, 0): safe to read, nothing to draw or select."""
     parts = spans(f, n, circular)
+    if not parts:
+        return 0, 0
     return min(a for a, _ in parts), max(b for _, b in parts)
 
 
