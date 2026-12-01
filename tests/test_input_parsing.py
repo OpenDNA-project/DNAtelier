@@ -15,14 +15,14 @@ import validate
 from editor import clean_pasted_protein
 from main import parse_range, selection_range
 from range_boxes import grouped
-from primer_db import db, primer_problem
-from primer_panel import import_primers, parse_primer_list
+from primer_db import PrimerDB, add_primers, db, primer_problem
+from primer_panel import import_primer_file, parse_primer_list
 
 
 def test_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path):
     """The range box reads the usual ways of writing a stretch (and refuses the rest); pasted protein text is cleaned or refused;
     names and the NCBI key are checked; a primer and a primer list are checked line by line, every refused line named with its
-    number and reason, and nothing invalid reaches the primer database whichever way it comes (a list, add, add_many, update)."""
+    number and reason, and nothing invalid reaches the primer database whichever way it comes (a list, add_primers, update)."""
     # --- the range box
     assert parse_range("101..200", 3780, True) == (100, 200)
     assert parse_range(" 101-200 ", 3780, True) == parse_range("101 to 200", 3780, True) == parse_range("200..101", 3780, False)
@@ -74,7 +74,7 @@ def test_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path):
                      "\n# a comment\n"
                      "good2,acgtacgtacgtACGTAC\n", encoding="utf-8")
     rejected = []
-    report = import_primers(str(bogus), None, rejected)
+    report = import_primer_file(str(bogus), None, rejected)
     assert db().find("good1") and db().find("good2")
     assert [n for n, _, _ in rejected] == [3, 4, 5, 6, 7], rejected
     reasons = dict((n, why) for n, _, why in rejected)
@@ -92,12 +92,22 @@ def test_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path):
     binary = tmp_path / "x.tsv"
     binary.write_bytes(b"name\tsequence\nab\x00cd\tACGTACGTACGT\n")
     with pytest.raises(ValueError, match="not a text file"):
-        import_primers(str(binary))
+        import_primer_file(str(binary))
 
     # --- the database itself refuses what the list would refuse
-    assert db().add("tab\there", "ACGTACGTACGT") == "invalid" and db().add("ok_name", "ACGTXX") == "invalid"
-    report = db().add_many([("fine_one", "ACGTACGTACGT"), ("bad\tone", "ACGTACGTACGT"), ("toolong", "A" * 500)])
+    assert add_primers(None, [("tab\there", "ACGTACGTACGT")])["invalid"] and add_primers(None, [("ok_name", "ACGTXX")])["invalid"]
+    report = add_primers(None, [("fine_one", "ACGTACGTACGT"), ("bad\tone", "ACGTACGTACGT"), ("toolong", "A" * 500)])
     assert report["added"] == 1 and [n for n, _ in report["invalid"]] == ["bad\tone", "toolong"]
-    assert db().add_many([("noted", "ACGTACGTACGT", "forward")])["added"] == 1 and db().find("noted")["note"] == "forward"   # a third item is the note
+    assert add_primers(None, [("noted", "ACGTACGTACGT", "forward")])["added"] == 1 and db().find("noted")["note"] == "forward"   # a third item is the note
+    why = primer_problem("badnote", "ACGTACGTACGT", "a\tb")
+    assert why and add_primers(None, [("badnote", "ACGTACGTACGT", "a\tb")])["invalid"] == [("badnote", why)], "a row refused only for its note says why"
+    # --- the note survives export then import (the database's own export, read back by the list parser, into a fresh database)
+    exported = tmp_path / "all.tsv"
+    db().export(exported)
+    kept = {r["name"]: r["note"] for r in db().rows}
+    assert kept["noted"] == "forward"
+    other = PrimerDB(tmp_path / "other.tsv")
+    other._add_many(parse_primer_list(exported.read_text(encoding="utf-8")))
+    assert {r["name"]: r["note"] for r in other.rows} == kept
     with pytest.raises(ValueError):
         db().update("fine_one", "fine_one", "NOT DNA AT ALL", "")

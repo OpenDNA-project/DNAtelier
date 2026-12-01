@@ -155,9 +155,7 @@ class PrimersDatabase:
         rows = [r for n in names if (r := primer_db.db().find(n)) is not None]
         known = [r["name"] for r in rows]
         here = self.file_editor()
-        bound = {(s.label, s.sequence.upper()) for s in here.primer_sites} if here is not None else set()
-        todo = [(r["name"], r["sequence"]) for r in rows
-                if (r["name"], r["sequence"].upper()) in bound and not here.in_file(r["name"], r["sequence"])]
+        todo = here.primers_to_import(known) if here is not None else []
         imp = menu.addAction(f"Import {len(todo)} to {here.path.name}" if len(todo) > 1 else
                              f"Import to {here.path.name}" if here is not None else "Import to This Sequence",
                              lambda: here.import_primers(todo))
@@ -175,7 +173,7 @@ class PrimersDatabase:
         if names and QMessageBox.question(parent, "Delete Primers", f"Delete {plural(len(names), 'primer')} from the database?\n\n"
                                           + ", ".join(names[:5]) + ("…" if len(names) > 5 else ""),
                                           QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:   # No by default
-            primer_db.remove_primers(None, names)
+            primer_db.remove_primers(self.file_editor(), names)
 
 
 # ---- the tab ---------------------------------------------------------------------------------------------------------------
@@ -508,13 +506,15 @@ class DatabaseTab(QWidget):
         return primer_item(item).data(0, Qt.UserRole) if item is not None else None
 
     def _dialog_editor(self):
-        """The editor a primer dialog checks against: the primer on view, else the list's."""
-        return self.entry_editor or self.editor
+        """The editor a primer dialog works on: the file open in this window (so its history takes the step, like the Primers panel's),
+        else a stand-in with no file: the primer on view, else the list's (the step is recorded in a document nobody sees)."""
+        return self.file_editor() or self.entry_editor or self.editor
 
     def new_primer(self):
         from primer_panel import PrimerDialog
         ed = self._dialog_editor()
-        ed.set_cursor(0)   # no selection: an empty new primer, not a copy of the one on view
+        if ed is not self.file_editor():
+            ed.set_cursor(0)   # no selection: an empty new primer, not a copy of the one on view
         PrimerDialog(self, ed).exec()
 
     def edit_primer(self, name):
@@ -529,7 +529,7 @@ class DatabaseTab(QWidget):
 
     def import_primers(self):
         from primer_panel import import_file
-        import_file(self, None)
+        import_file(self, self.file_editor())
 
     def export_primers(self):
         from primer_panel import export_file

@@ -404,8 +404,11 @@ class PcrPage(ToolDialog):
         if problem or len(names[0]) > MAX_NAME:   # a tab in the name, or one too long for the database's name box
             QMessageBox.warning(self, "Save Pair", problem or f"The name is too long (at most {MAX_NAME - 2} characters).")
             return None
-        if add_primers(self.editor, [(names[0], p["fwd"]["seq"]), (names[1], p["rev"]["seq"])], "Saved", in_file=True)["conflict"]:
-            QMessageBox.warning(self, "Name in Use", "A primer with that name and another sequence exists.")
+        report = add_primers(self.editor, [(names[0], p["fwd"]["seq"]), (names[1], p["rev"]["seq"])], "Saved", in_file=True, atomic=True)
+        if report["conflict"] or report["invalid"]:   # neither primer was saved
+            QMessageBox.warning(self, "Save Pair", "Neither primer was saved.\n" + "\n".join(
+                [f"{n}: a primer with that name and another sequence exists." for n in report["conflict"]]
+                + [f"{n}: {why}" for n, why in report["invalid"]]))
             return None
         self._clear_designs()   # now regular primers, under their new names
         self.shown_checks = None

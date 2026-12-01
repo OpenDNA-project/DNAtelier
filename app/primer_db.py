@@ -201,38 +201,34 @@ class PrimerDB:
     def find(self, name):
         return next((r for r in self.rows if r["name"] == name), None)
 
-    def add(self, name, sequence, note=""):
-        """Returns "added", "exists" (same name and sequence), "conflict" (name taken) or "invalid" (see primer_problem: nothing is
-        stored)."""
-        result = self._add(name, sequence, note)
-        if result == "added":
-            self.save()
-        return result
-
-    def _add(self, name, sequence, note=""):
+    def _add(self, name, sequence, note="", commit=True):
+        """Store a primer unless `commit` is False (a dry run). Returns ("added", ""), ("exists", ""), ("conflict", "") or
+        ("invalid", why: see primer_problem)."""
         name, sequence = name.strip(), "".join(sequence.split())
-        if primer_problem(name, sequence, note):
-            return "invalid"
+        why = primer_problem(name, sequence, note)
+        if why:
+            return "invalid", why
         old = self.find(name)
         if old:
-            return "exists" if old["sequence"].upper() == sequence.upper() else "conflict"
-        self.rows.append({"name": name, "sequence": sequence, "note": note,
-                          "added": datetime.date.today().isoformat()})
-        return "added"
+            return ("exists" if old["sequence"].upper() == sequence.upper() else "conflict"), ""
+        if commit:
+            self.rows.append({"name": name, "sequence": sequence, "note": note,
+                              "added": datetime.date.today().isoformat()})
+        return "added", ""
 
-    def add_many(self, primers):
+    def _add_many(self, primers, commit=True):
         """[(name, sequence)] or [(name, sequence, note)] -> {"added": n, "exists": n, "conflict": [names], "invalid": [(name, why)]};
-        one save."""
+        one save (none when `commit` is False)."""
         report = {"added": 0, "exists": 0, "conflict": [], "invalid": []}
         for name, sequence, *note in primers:
-            result = self._add(name, sequence, *note)
+            result, why = self._add(name, sequence, *note, commit=commit)
             if result == "conflict":
                 report["conflict"].append(name)
             elif result == "invalid":
-                report["invalid"].append((name, primer_problem(name.strip(), "".join(sequence.split()))))
+                report["invalid"].append((name, why))
             else:
                 report[result] += 1
-        if report["added"]:
+        if report["added"] and commit:
             self.save()
         return report
 
@@ -366,36 +362,23 @@ def _in_file(editor, rows, present):
         editor.set_in_file([(r["name"], r["sequence"]) for r in rows], present)
 
 
-def add_primer(editor, name, sequence, note=""):
-    """db().add, as a history step: "added", "exists" or "conflict". A primer made from this document's sequence also
-    becomes one of the file's own primers (drawn as a regular primer, written on Save). A name another primer of the file
-    has is a "conflict" too."""
-    if name_taken(editor, name.strip(), sequence):
-        return "conflict"
-    result = db().add(name, sequence, note)
-    if result == "added" and editor is not None:
-        row = dict(db().find(name.strip()))
-        index = db().rows.index(row)
-        _in_file(editor, [row], True)
-
-        def undo():
-            _in_file(editor, [row], False)
-            return _take_out([row])
-
-        def redo():
-            _in_file(editor, [row], True)
-            return _put_back([(index, row)])
-        editor.record_external(f"Added primer {row['name']}", undo, redo)
-    return result
-
-
-def add_primers(editor, primers, what="Added", in_file=False):
-    """db().add_many, as one history step. Returns its report. `in_file`: the primers belong to this document too (designed
-    for its sequence), not only to the database."""
+def add_primers(editor, primers, what="Added", in_file=False, atomic=False):
+    """Store [(name, sequence)] or [(name, sequence, note)] in the database as one history step; returns the report of
+    PrimerDB._add_many (a name another primer of `editor`'s file has is a "conflict" too). `editor` None: no history step and
+    no check against a file. `in_file`: the primers belong to this document too (designed for its sequence: drawn as regular
+    primers, written on Save), not only to the database. `atomic`: if any row conflicts or is invalid, none is stored."""
+    taken = [i for i, (n, s, *_) in enumerate(primers) if name_taken(editor, n.strip(), s)]   # (a primer of the file has the name)
+    rest = [p for i, p in enumerate(primers) if i not in taken]
+    conflicts = [primers[i][0] for i in taken]
+    if atomic:
+        report = db()._add_many(rest, commit=False)
+        if conflicts or report["conflict"] or report["invalid"]:
+            report.update(added=0, exists=0)
+            report["conflict"] += conflicts
+            return report
     before = {r["name"] for r in db().rows}
-    taken = [n for n, s, *_ in primers if name_taken(editor, n.strip(), s)]   # (a primer of the file has the name)
-    report = db().add_many([p for p in primers if p[0] not in taken])
-    report["conflict"] += taken
+    report = db()._add_many(rest)
+    report["conflict"] += conflicts
     if report["added"] and editor is not None:
         indexed = [(i, dict(r)) for i, r in enumerate(db().rows) if r["name"] not in before]
         rows = [r for _, r in indexed]
@@ -411,13 +394,19 @@ def add_primers(editor, primers, what="Added", in_file=False):
             if in_file:
                 _in_file(editor, rows, True)
             return _put_back(indexed)
-        editor.record_external(f"{what} {len(rows)} {_noun(len(rows))}: {_names([r['name'] for r in rows])}", undo, redo)
+        label = f"Added primer {rows[0]['name']}" if len(rows) == 1 and what == "Added" else             f"{what} {len(rows)} {_noun(len(rows))}: {_names([r['name'] for r in rows])}"
+        editor.record_external(label, undo, redo)
     return report
 
 
 def pair(row):
     """A database row's (name, sequence)."""
     return row["name"], row["sequence"]
+
+
+def edit_label(before, after):
+    """The history text of editing a primer (renamed or not)."""
+    return f"Renamed primer {before} to {after}" if before != after else f"Edited primer {after}"
 
 
 def update_primer(editor, old_name, name, sequence, note):

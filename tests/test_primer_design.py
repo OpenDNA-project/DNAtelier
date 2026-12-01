@@ -15,14 +15,13 @@ import pytest
 
 from opendna_core import Document
 
-import feature_table
 import primer_db
 import primer_panel as PP
 import tool_settings
 from editor import Editor, reverse_complement
 from history_panel import group
 from hover import describe_primer
-from primer_db import add_primer, db
+from primer_db import add_primers, db
 from sequence_view import PRIMER_COLOR, TEMP_COLOR, primer_color
 
 DEFAULT_LIMITS = {"tm_low": 52.0, "tm_high": 65.0, "tm_margin": 7.0, "gc_low": 40, "gc_high": 60, "gc_margin": 10,
@@ -188,8 +187,7 @@ def make(tmp_path, name="o.gb"):
     doc = Document.new_sequence("o", SEQ, True)
     doc.add_features([("primer_bind", "151..174", [("label", "mine"), ("note", "sequence: " + MINE)]),
                       ("primer_bind", "251..274", [("label", "both"), ("note", "sequence: " + BOTH)])])
-    db().add("dbonly", DBONLY)
-    db().add("both", BOTH)
+    add_primers(None, [("dbonly", DBONLY), ("both", BOTH)])
     ed = Editor(doc, tmp_path / name)
     ed.set_extra([], [("temp", TEMP)])
     return ed
@@ -226,7 +224,7 @@ def test_where_a_primer_comes_from_decides_how_it_is_kept(tmp_path):
     ed.set_display(primers=True, db_primers=True)
 
     # --- which primers can be imported, and importing one is a single undo step ---
-    assert feature_table.primers_to_import(ed, ["dbonly", "temp", "both"]) == [("dbonly", DBONLY), ("temp", TEMP)]
+    assert ed.primers_to_import(["dbonly", "temp", "both"]) == [("dbonly", DBONLY), ("temp", TEMP)]
     steps = len(ed.doc.history()[0])
     ed.import_primers([("dbonly", DBONLY)])
     assert len(ed.doc.history()[0]) == steps + 1, "one undo step"
@@ -234,7 +232,7 @@ def test_where_a_primer_comes_from_decides_how_it_is_kept(tmp_path):
     site = sites(ed)["dbonly"]
     assert site.from_file and not site.provisional and primer_color(site) == PRIMER_COLOR, "now a regular primer annotation"
     assert "in this file" in describe_primer(ed, site.key)
-    assert feature_table.primers_to_import(ed, ["dbonly"]) == [], "it is in the file now"
+    assert ed.primers_to_import(["dbonly"]) == [], "it is in the file now"
     assert ed.undo()
     assert sites(ed)["dbonly"].provisional and "not in this file" in describe_primer(ed, sites(ed)["dbonly"].key)
     assert ed.redo() and not sites(ed)["dbonly"].provisional
@@ -253,7 +251,7 @@ def test_where_a_primer_comes_from_decides_how_it_is_kept(tmp_path):
         "a fresh editor on the unsaved document still has the designed primer as temporary"
     # a primer made here is the file's
     made = make(tmp_path, "m.gb")
-    add_primer(made, "madehere", SEQ[450:474])
+    add_primers(made, [("madehere", SEQ[450:474])], in_file=True)
     assert not sites(made)["madehere"].provisional
     made.save(tmp_path / "m.gb")
     assert "madehere" in {f.label for f in Document(str(tmp_path / "m.gb")).features() if f.kind == "primer_bind"}

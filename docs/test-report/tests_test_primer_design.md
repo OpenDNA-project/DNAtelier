@@ -4,7 +4,7 @@
 
 ## `test_primer_check_levels_follow_their_limits`
 
-**Result:** ✅ passed in 0.02 s · [line 76](../../tests/test_primer_design.py#L76) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.02 s · [line 75](../../tests/test_primer_design.py#L75) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the green/orange/red verdicts on a primer could fire at the wrong value or ignore the user's own limits, so primers that will not work would look fine (or vice versa) before they are ordered.
 
@@ -32,7 +32,7 @@ Checks that the documented default limits (the Run limit and the ? limits of hai
 
 ## `test_where_a_primer_comes_from_decides_how_it_is_kept`
 
-**Result:** ✅ passed in 0.04 s · [line 202](../../tests/test_primer_design.py#L202) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 200](../../tests/test_primer_design.py#L200) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a primer from the shared database could be confused with one stored in the file, be drawn in the wrong colour or hidden by the wrong filter, or an imported primer could fail to be saved or to undo cleanly.
 
@@ -43,16 +43,16 @@ Checks the flags, colour and display-filter behaviour of the four primer origins
 | 1 | editor whose file holds 'mine' and 'both', database holds 'dbonly' and 'both', 'temp' designed in session | four sites; dbonly (db, not file, provisional); mine (file, not provisional); both (db and file, not provisional - the file's style wins); temp temporary and provisional |
 | 2 | primer_color of each | dbonly and temp use TEMP_COLOR; mine and both use PRIMER_COLOR |
 | 3 | display settings primers/db_primers/file_primers toggled | all four drawn; only dbonly with file_primers off; mine, both and temp with db_primers off; nothing with primers off |
-| 4 | feature_table.primers_to_import(ed, ['dbonly','temp','both']) | [('dbonly', DBONLY), ('temp', TEMP)] - 'both' is already in the file |
-| 5 | import_primers([('dbonly', DBONLY)]) | exactly one new history step, text 'Imported primer dbonly to this sequence'; the site becomes from_file, not provisional, PRIMER_COLOR, described as 'in this file'; nothing left to import |
+| 4 | ed.primers_to_import(['dbonly','temp','both']); the database rows were added with add_primers(None, ...) | [('dbonly', DBONLY), ('temp', TEMP)] - 'both' is already in the file |
+| 5 | Editor.import_primers([('dbonly', DBONLY)]) | exactly one new history step, text 'Imported primer dbonly to this sequence'; the site becomes from_file, not provisional, PRIMER_COLOR, described as 'in this file'; nothing left to import |
 | 6 | undo then redo | provisional again with 'not in this file'; redo restores the imported state |
 | 7 | importing 'temp', saving, reopening the file | all of mine, both, dbonly, temp written as primer_bind features; after removing dbonly from the database the reloaded file still has all four as regular file primers |
 | 8 | a fresh editor on the unsaved document | 'temp' still present and provisional |
-| 9 | add_primer(ed, 'madehere', ...) then save | not provisional and written into the file |
+| 9 | add_primers(made, [('madehere', ...)], in_file=True) then save | not provisional and written into the file |
 
 ## `test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle`
 
-**Result:** ✅ passed in 0.30 s · [line 262](../../tests/test_primer_design.py#L262) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.29 s · [line 260](../../tests/test_primer_design.py#L260) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, designing primers for a target at or across a plasmid's origin could return nothing, or primers whose bases are not actually on the template or whose product does not contain the target.
 
@@ -72,7 +72,7 @@ Checks that on a circular 3000 bp sequence the designer returns pairs for a targ
 
 ## `test_the_files_written_for_ordering`
 
-**Result:** ✅ passed in 0.03 s · [line 287](../../tests/test_primer_design.py#L287) · **Area:** Oligo order files · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 285](../../tests/test_primer_design.py#L285) · **Area:** Oligo order files · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the plate file sent to a synthesis company could put oligos in the wrong wells, overflow past well 96, drop the scale or purification, or corrupt names and sequences - a real-money error.
 
@@ -90,7 +90,7 @@ Checks that the IDT plate export fills wells down the columns, starts a new plat
 
 ## `test_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it`
 
-**Result:** ✅ passed in 0.27 s · [line 326](../../tests/test_primer_design.py#L326) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.25 s · [line 324](../../tests/test_primer_design.py#L324) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the three places that judge a primer (the Primers panel, the PCR designer, the Assembly and KLD oligos) could drift apart again, so a pair could rank first and still be marked ✗; and the designer could go back to scoring only the 25 candidates that looked best before specificity was checked, quietly offering a primer that primes twice when a clean one existed.
 

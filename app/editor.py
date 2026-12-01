@@ -30,7 +30,7 @@ import units
 from units import is_tu
 import tool_settings
 import track_layout
-from primer_db import BINDING, PCR, binding, db, notifier, tm_rule, unique_name
+from primer_db import BINDING, PCR, binding, db, edit_label, notifier, tm_rule, unique_name
 
 PRIMER_KIND = "primer_bind"
 # `source` spans the whole record (.dna files hide it too). `primer_bind` features stored in
@@ -171,6 +171,30 @@ def primer_sequence(f):
         if key == "note" and value and value.startswith("sequence: "):
             return value[len("sequence: "):]
     return None
+
+
+def stored_sequence(doc, f):
+    """A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's)."""
+    seq = primer_sequence(f)
+    if seq is None:
+        bases = "".join(doc.sequence(a, b) for a, b in f.spans)
+        seq = reverse_complement(bases) if f.strand < 0 else bases
+    return seq
+
+
+def stored_primers(doc, with_list=True):
+    """[(name, sequence)] of the primers a document stores: its primer_bind features (see stored_sequence) and, with `with_list`,
+    first a .dna file's own primer list (the unbound primers too)."""
+    return (list(doc.primers()) if with_list else []) + [(f.label, stored_sequence(doc, f)) for f in doc.features() if f.kind == PRIMER_KIND]
+
+
+def primer_bind_features(sequence, circular, primers):
+    """[(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence`
+    (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer)."""
+    length = len(sequence)
+    return [(PRIMER_KIND, site_location(s, e, strand, length), [("label", name), ("note", f"sequence: {seq}")], (name, seq.upper()))
+            for (name, seq), found in zip(primers, find_primers(sequence, circular, [q for _, q in primers], 0))
+            for s, e, strand, _ in found]
 
 
 def site_location(start, end, strand, length):
@@ -482,8 +506,7 @@ class Editor(QObject):
         sequence from the note, else the annealed bases) and, for a .dna file, its primer list. Two primers never share a name: one
         whose name the database or an earlier one of the file has (with another sequence) is name_1, name_2… (Save writes that)."""
         out, in_db = {}, {r["name"]: r["sequence"].upper() for r in db().rows}
-        stored = list(self.doc.primers()) + [(f.label, self._stored_sequence(f)) for f in self.doc.features() if f.kind == PRIMER_KIND]
-        for name, seq in stored:
+        for name, seq in stored_primers(self.doc):
             if (name, seq.upper()) in out:
                 continue
             taken = {n for n, _ in out} | {n for n, s in in_db.items() if s != seq.upper()}
@@ -491,16 +514,8 @@ class Editor(QObject):
             out[(name, seq.upper())] = (name, seq)
         return out
 
-    def _stored_sequence(self, f):
-        """A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's)."""
-        seq = primer_sequence(f)
-        if seq is None:
-            bases = "".join(self.doc.sequence(a, b) for a, b in f.spans)
-            seq = reverse_complement(bases) if f.strand < 0 else bases
-        return seq
-
     def _stored_key(self, f):
-        return f.label, self._stored_sequence(f).upper()
+        return f.label, stored_sequence(self.doc, f).upper()
 
     def in_file(self, name, sequence):
         """Is the primer (name, sequence) one of this file's own?"""
@@ -534,8 +549,7 @@ class Editor(QObject):
         """Edit… on a primer of this file that is not in the database: `after` (name, sequence) replaces `before` among the
         file's own (Save writes it, not the old one), as one history step."""
         self.rename_in_file(before, after)
-        what = f"Renamed primer {before[0]} to {after[0]}" if before[0] != after[0] else f"Edited primer {after[0]}"
-        self.record_external(what, lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after))
+        self.record_external(edit_label(before[0], after[0]),lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after))
         self.doc.modified = True
         self.changed.emit()
 
@@ -543,25 +557,25 @@ class Editor(QObject):
         """Import to This Sequence: make the primers `pairs` [(name, sequence)] part of this file (the regular primer
         annotation Save writes), as one step in the history; `present` False takes them out of it again (they stay in the
         database). Returns how many changed."""
-        new = {(n, s.upper()): (n, s) for n, s in pairs if ((n, s.upper()) in self.file_primer_set) != present}
+        new = list({(n, s.upper()): (n, s) for n, s in pairs if ((n, s.upper()) in self.file_primer_set) != present}.values())
         if not new:
             return 0
-
-        def put(add):
-            for key, pair in new.items():
-                if add:
-                    self.file_primer_set[key] = pair
-                else:
-                    self.file_primer_set.pop(key, None)
-            self.match_primers()
-        put(present)
-        names = [n for n, _ in new.values()]
+        self.set_in_file(new, present)
+        names = [n for n, _ in new]
         what = f"primer {names[0]}" if len(names) == 1 else f"{len(names)} primers"
         label = f"Imported {what} to this sequence" if present else f"Removed {what} from this sequence"
-        self.record_external(label, lambda: put(not present), lambda: put(present))
+        self.record_external(label, lambda: self.set_in_file(new, not present), lambda: self.set_in_file(new, present))
         self.doc.modified = True   # the file stores them now: Save has something to write
         self.changed.emit()
         return len(new)
+
+    def primers_to_import(self, names):
+        """[(name, sequence)] of the primers called `names` that bind here and are not part of this file yet."""
+        out = {}
+        for site in self.primer_sites:
+            if site.label in names and not self.in_file(site.label, site.sequence):
+                out[(site.label, site.sequence.upper())] = (site.label, site.sequence)
+        return list(out.values())
 
     def primer_list(self):
         """[(name, sequence)] of the primers whose binding sites are looked for: the database's, the file's own, then `extra`."""
@@ -1598,14 +1612,9 @@ class Editor(QObject):
         not written: Import to This Sequence makes it part of the file. A stored primer with no exact site (a few
         mismatches) is kept as it was. (Every save writes these: the primers and sites hidden go with them, _write_display.)"""
         self._write_display()
-        primers = list(self.file_primer_set.values())
-        hits = find_primers(self.doc.sequence(), self.doc.circular, [p for _, p in primers], 0)   # (every one: not only those drawn)
-        out, written = [], set()
-        for (name, seq), found in zip(primers, hits):
-            for s, e, strand, _ in found:   # (every exact site: a file keeps what other programs read from it)
-                written.add((name, seq.upper()))
-                out.append((PRIMER_KIND, site_location(s, e, strand, self.length),
-                            [("label", name), ("note", f"sequence: {seq}")]))
+        # (every primer and exact site, not only those drawn: a file keeps what other programs read from it)
+        sites = primer_bind_features(self.doc.sequence(), self.doc.circular, list(self.file_primer_set.values()))
+        out, written = [f[:3] for f in sites], {f[3] for f in sites}
         for f in self.file_primers:
             key = self._stored_key(f)
             if key in self.file_primer_set and key not in written:   # (not one taken out of the file: In file unticked)

@@ -2470,7 +2470,7 @@
    "id": "tests/test_primer_binding.py::test_editor_primer_sites_pcr_product_specificity_and_save",
    "area": "Primer sites in the editor, PCR product, specificity",
    "role": "Without it, the editor could colour the wrong mismatched bases, build a wrong PCR product (tails, origin, mismatches), give wrong non-specific priming warnings, or alter the document and undo history when saving primer sites. Or the wrong site could be called the best one, or a site hidden by hand could hide the whole primer, come back on its own, or survive a change of the binding rule; or a site below the minimum Tm could still be drawn, or hiding a primer could crash the sequence view, or the primers and sites hidden in a file could be lost when it is saved and opened again, or the file be unreadable by other programs, or two primers could share a name (in the database, a file, or both).",
-   "purpose": "Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it.",
+   "purpose": "Uses Editor objects with primers to check mismatch positions in template coordinates, PCR product ranges and sequences, the non-specific priming checks against the sequence and a genome, and that primer sites are written to the saved file without touching the document or undo stack. It keeps only the sites whose annealed bases reach the minimum Tm (mismatches counted, also in the background genome and the tooltip), ranks a primer's sites (mismatches near the 3' end first), draws only the best with Best site only, and shows or hides single sites by hand: kept for the session (as a project saves them), dropped with a site that no longer binds, all dropped under another binding rule. The hidden primers and sites are saved in the GenBank file as a COMMENT and read back from it. Saving a primer pair is all-or-nothing (add_primers with atomic=True): a name conflict or an invalid second primer stores neither, records no history step; an identical existing primer is no clash.",
    "cases": [
     {
      "input": "mismatch_indices('ACGTNR','ACCTGA')",
@@ -2549,8 +2549,12 @@
      "expected": "hidden primers {pFwd2}, pFwd2 in the file and pFwd not; after Undo hidden {pFwd} and pFwd in the file"
     },
     {
-     "input": "'only here' made a primer of the second editor's file; add_primer / add_primers of that name with another sequence; update_primer renaming pFwd to it",
-     "expected": "'conflict'; reported in conflict; False; the database has no 'only here' and still pFwd"
+     "input": "'only here' made a primer of the second editor's file; add_primers of that name with another sequence; update_primer renaming pFwd to it",
+     "expected": "reported in 'conflict'; False; the database has no 'only here' and still pFwd"
+    },
+    {
+     "input": "atomic pair (add_primers(..., atomic=True)): new_F plus 'only here' (a name conflict); then new_F plus pFwd (identical to the one already stored); then fine_R plus a primer with a tab in its name",
+     "expected": "added 0, conflict ['only here'], new_F in neither the database nor the file, history length unchanged; added 1 and exists 1, new_F stored; added 0, invalid reported, fine_R not stored (an invalid second primer stops the first)"
     },
     {
      "input": "a file with primer_bind x (seq a), x (seq b), x (seq a again), pFwd (another sequence than the database's pFwd); opened, saved, read back",
@@ -2566,7 +2570,8 @@
    "issues": [
     "Bundles four unrelated features (mismatch display, PCR product, non-specific priming check, save) into one test; would read better split.",
     "Leftover comment '# the dialog (built, not run) says the same size...' with no code under it.",
-    "Uses a module-level RNG shared across tests, so the random data depends on which tests ran before."
+    "Uses a module-level RNG shared across tests, so the random data depends on which tests ran before.",
+    "The atomic cases check the stored rows, the file and the history length, but not the message the panel shows for a refused pair."
    ],
    "verdict": "sound",
    "evidence": "(1) Run alone (pytest tests/test_primer_binding.py::test_editor_primer_sites_pcr_product_specificity_and_save) it FAILS without any mutation: line 685, R site (300,325) != (300,324) - the module-level rng gives a template where the 10-base tail matches one neighbouring base by chance; it passes only when the earlier tests have consumed the rng. (2) Mutation via the scratch plugin, MUT=primer_tail: primer_panel.primer_checks re-executed with `core = sequence` (lower-case 5' tail no longer stripped); the whole file still passes (5 passed). Direct check: tailed primer 'gaattcgg'+p on a template holding p twice gives 'bad' really, 'ok' under the mutation.",
@@ -2609,7 +2614,7 @@
      "expected": "'abcd' finds (100,400); 'needle' only with details=True"
     },
     {
-     "input": "primer 'fwdprimer' at 500..520",
+     "input": "primer 'fwdprimer' at 500..520, stored with add_primers(ed, ..., in_file=True)",
      "expected": "'fwdprim' finds (500,520); not with primers=False"
     },
     {
@@ -3043,7 +3048,7 @@
      "expected": "design ok; feature 'pro' appears exactly once; product circular with length = product(); piece_doc length equals the fragment's"
     },
     {
-     "input": "three ORF fragments, Gibson circular, 20 bp overlaps",
+     "input": "three ORF fragments, Gibson circular, 20 bp overlaps; the primer's sequence read with editor.primer_sequence",
      "expected": "6 distinct primers; in both plain and preview products, primer_bind features match name+sequence exactly, each covers the full primer length, F on +1 and R on -1; one runs across the origin in two spans"
     },
     {
@@ -4023,11 +4028,11 @@
      "expected": "all four drawn; only dbonly with file_primers off; mine, both and temp with db_primers off; nothing with primers off"
     },
     {
-     "input": "feature_table.primers_to_import(ed, ['dbonly','temp','both'])",
+     "input": "ed.primers_to_import(['dbonly','temp','both']); the database rows were added with add_primers(None, ...)",
      "expected": "[('dbonly', DBONLY), ('temp', TEMP)] - 'both' is already in the file"
     },
     {
-     "input": "import_primers([('dbonly', DBONLY)])",
+     "input": "Editor.import_primers([('dbonly', DBONLY)])",
      "expected": "exactly one new history step, text 'Imported primer dbonly to this sequence'; the site becomes from_file, not provisional, PRIMER_COLOR, described as 'in this file'; nothing left to import"
     },
     {
@@ -4043,7 +4048,7 @@
      "expected": "'temp' still present and provisional"
     },
     {
-     "input": "add_primer(ed, 'madehere', ...) then save",
+     "input": "add_primers(made, [('madehere', ...)], in_file=True) then save",
      "expected": "not provisional and written into the file"
     }
    ],
@@ -4051,7 +4056,7 @@
    "strength": "strong",
    "issues": [],
    "verdict": "sound",
-   "evidence": "Read only (test + app/primer_db.py, app/feature_table.py). The three flags, the colour and the drawn set are asserted for all four origins under every display combination, primers_to_import is compared with an exact list, the import is pinned to one history step with its exact text and survives undo and redo, and the file is reopened after the database entry is removed, which proves the bases were really written."
+   "evidence": "Read only (test + app/primer_db.py, app/editor.py). The three flags, the colour and the drawn set are asserted for all four origins under every display combination, Editor.primers_to_import is compared with an exact list, the import is pinned to one history step with its exact text and survives undo and redo, and the file is reopened after the database entry is removed, which proves the bases were really written."
   },
   {
    "id": "tests/test_primer_design.py::test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle",
@@ -4420,11 +4425,11 @@
      "expected": "at least 5 primers; reloaded primer_bind list equals the source's and maps each name to its full sequence"
     },
     {
-     "input": "Primer 'myprimer' = bases 5..27 added only to the primer database, Editor.save",
+     "input": "Primer 'myprimer' = bases 5..27 added only to the primer database with add_primers(None, ...), Editor.save",
      "expected": "no primer_bind in the saved file"
     },
     {
-     "input": "import_primers([myprimer]) then Editor.save",
+     "input": "Editor.import_primers([myprimer]) then Editor.save",
      "expected": "import returns 1; saved file has primer_bind features all named myprimer with that sequence, one at '6..27'; doc not modified and the undo history has exactly one step (the import)"
     }
    ],
@@ -4756,14 +4761,14 @@
    "id": "tests/test_documents.py::test_undo_history_steps",
    "area": "Undo history",
    "role": "Without it, the History panel could show wrong step names, primer database changes could fall out of sync with base edits on undo/redo, the DNA lock could be bypassed, or undo across records of a multi-record file could go in the wrong order.",
-   "purpose": "Checks the names of annotation steps, that primer database add/rename/edit/delete/import are undo steps interleaved with base edits without setting the modified flag, that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site.",
+   "purpose": "Checks the names of annotation steps, that primer database add (add_primers into the file)/rename/edit/delete/import are undo steps interleaved with base edits without setting the modified flag, that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site.",
    "cases": [
     {
      "input": "Add feature alpha, extend it, relabel to beta, delete",
      "expected": "History: 'Added feature alpha', 'Changed feature alpha', 'Added feature beta; Deleted feature alpha', 'Deleted feature beta'"
     },
     {
-     "input": "On a saved doc: add primer pFwd, type A at 10, add primer pRev",
+     "input": "On a saved doc: add_primers pFwd (in_file), type A at 10, add_primers pRev (in_file)",
      "expected": "pFwd matched on sequence, doc not modified; history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev']"
     },
     {
@@ -4791,7 +4796,7 @@
      "expected": "a1, a3 removed, a2 kept with its new note; error mentions a2 and 'changed since'; redo restores a1, a3"
     },
     {
-     "input": "Delete a1, someone adds a different a1, undo",
+     "input": "Delete a1, someone adds a different a1 (add_primers with no editor), undo",
      "expected": "the other a1 kept; error mentions a1 and 'used now'"
     },
     {
@@ -6338,7 +6343,7 @@
    "id": "tests/test_input_parsing.py::test_typed_or_imported_text_is_parsed_or_refused_with_a_reason",
    "area": "Input checking: typed and imported text",
    "role": "Without it the range box could select the wrong bases, pasted protein text could keep junk characters, and bad names, NCBI keys or primer lists could end up stored in the primer database.",
-   "purpose": "Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid add / add_many / update.",
+   "purpose": "Checks the range box parser on common notations and refusals, cleaning of pasted protein text, the name and API-key validators, single-primer problems, a deliberately bad TSV primer list and a FASTA list (each refused line numbered with its reason), a binary file, and that the primer database itself refuses invalid input through add_primers (a list, a single primer, a row refused only for its note, with the reason named) and update. It also checks that the notes survive the database's own export, read back by the list parser into a fresh database.",
    "cases": [
     {
      "input": "selection_range for 100..200, a cursor, 3699..3830 on 3780 bp, and the whole sequence, typed back through parse_range as 'first..last'",
@@ -6389,18 +6394,24 @@
      "expected": "ValueError 'not a text file'"
     },
     {
-     "input": "db().add with tab in name / 'ACGTXX'; add_many with one good, one tab name, one 500-base; update to 'NOT DNA AT ALL'; add_many with a third item, the note",
-     "expected": "'invalid' twice; added 1, invalid ['bad\\tone','toolong']; ValueError; the note stored"
+     "input": "add_primers(None, ...) with a tab in the name / 'ACGTXX'; a list of one good, one tab name, one 500-base; a third item, the note; a row refused only for its note ('a\tb'); update to 'NOT DNA AT ALL'",
+     "expected": "'invalid' non-empty twice; added 1, invalid ['bad\tone','toolong']; the note 'forward' stored; invalid == [('badnote', primer_problem(...))], the reason named; ValueError"
+    },
+    {
+     "input": "the database's export() of all rows to a TSV, read by parse_primer_list into a fresh PrimerDB (the rows added so far, 'noted' with note 'forward' among them)",
+     "expected": "the fresh database's name -> note mapping equals the original's, 'noted' -> 'forward'"
     }
    ],
    "oracle": "hand-computed",
    "strength": "strong",
    "issues": [
     "Bundles five unrelated input areas (range box, protein paste, name/key validation, primer lists, primer database) in one test; a failure in the range box hides all the primer checks. Splitting into 2-3 tests would help.",
-    "Writes good1, good2 and fine_one into the primer database of the module's temp data dir; harmless, but state is shared with anything else in the same process using that dir."
+    "Writes good1, good2 and fine_one into the primer database of the module's temp data dir; harmless, but state is shared with anything else in the same process using that dir.",
+    "A CSV note containing a comma is cut at the comma on import (the parser splits naively); only the tab-separated export is round-trip tested.",
+    "The round trip builds the fresh database with the private PrimerDB._add_many, not through the import dialog's path (import_primer_file)."
    ],
    "verdict": "sound",
-   "evidence": "Read only (and read PrimerDB.add/update: validation precedes any change). Exact range tuples and refusals, exact rejected line numbers and reasons, database lookups for rejected names, add/add_many/update refusals."
+   "evidence": "Read only (and read add_primers/update: validation precedes any change). Exact range tuples and refusals, exact rejected line numbers and reasons, database lookups for rejected names, add_primers/update refusals, the exported notes read back."
   },
   {
    "id": "core/src/align.rs::tests::a_mismatch_near_either_end_of_a_long_query_is_reported_not_trimmed_away",

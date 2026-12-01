@@ -4,7 +4,7 @@
 
 ## `test_saving_never_damages_the_original`
 
-**Result:** ✅ passed in 0.58 s · [line 63](../../tests/test_documents.py#L63) · **Area:** Safe saving · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.65 s · [line 63](../../tests/test_documents.py#L63) · **Area:** Safe saving · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a save that fails (disk path missing, file locked, bad data) could truncate or corrupt the user's only copy of a file or wrongly mark unsaved work as saved.
 
@@ -31,7 +31,7 @@ Forces GenBank and FASTA saves to fail in several ways and checks the original f
 
 ## `test_corrupt_and_truncated_files_are_a_clear_error`
 
-**Result:** ✅ passed in 1.44 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 1.42 s · [line 180](../../tests/test_documents.py#L180) · **Area:** Corrupt files · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening a truncated or damaged file could crash the app or, worse, open a partial sequence that the user then saves over the original.
 
@@ -52,7 +52,7 @@ Truncates a real .dna and a GenBank file at many points and checks each open eit
 
 ## `test_random_edits_keep_bases_and_features_then_undo_redo_exactly`
 
-**Result:** ✅ passed in 17.71 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 17.95 s · [line 242](../../tests/test_documents.py#L242) · **Area:** Editing and undo / redo · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, some combination of edits (especially across the origin or with joins) could shift features onto the wrong bases or make undo/redo restore a different document, corrupting annotations silently.
 
@@ -100,23 +100,23 @@ Checks the edited_ranges list after typing, replacing, pasting and deleting; tha
 
 ## `test_undo_history_steps`
 
-**Result:** ✅ passed in 0.14 s · [line 376](../../tests/test_documents.py#L376) · **Area:** Undo history · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.13 s · [line 376](../../tests/test_documents.py#L376) · **Area:** Undo history · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the History panel could show wrong step names, primer database changes could fall out of sync with base edits on undo/redo, the DNA lock could be bypassed, or undo across records of a multi-record file could go in the wrong order.
 
-Checks the names of annotation steps, that primer database add/rename/edit/delete/import are undo steps interleaved with base edits without setting the modified flag, that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site.
+Checks the names of annotation steps, that primer database add (add_primers into the file)/rename/edit/delete/import are undo steps interleaved with base edits without setting the modified flag, that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site.
 
 | # | Input | Expected output |
 |---|---|---|
 | 1 | Add feature alpha, extend it, relabel to beta, delete | History: 'Added feature alpha', 'Changed feature alpha', 'Added feature beta; Deleted feature alpha', 'Deleted feature beta' |
-| 2 | On a saved doc: add primer pFwd, type A at 10, add primer pRev | pFwd matched on sequence, doc not modified; history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev'] |
+| 2 | On a saved doc: add_primers pFwd (in_file), type A at 10, add_primers pRev (in_file) | pFwd matched on sequence, doc not modified; history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev'] |
 | 3 | undo x3, extra undo, redo x3 | pRev removed (still modified); A removed (sequence original, not modified); pFwd removed and no primer sites; 4th undo False; redo restores pFwd, the edit, then both primers |
 | 4 | undo x2 then type C | redo is False; database has only pFwd |
 | 5 | Rename p1->p1b, edit note, try renaming p1b to existing p2, delete p1b,p2 | steps 'Renamed primer p1 to p1b', 'Edited primer p1b'; clash refused and not recorded; 'Deleted primers p1b, p2' |
 | 6 | undo x3, redo x3, undo_steps(3), undo_steps(-3) | notes restore 'edited' then 'renamed', then the original p1 row including date; redo empties; multi-step moves 3 each way |
 | 7 | Import a1,a2,a3; import a1 again | added 3, step 'Imported 3 primers: a1, a2, a3'; second import exists=1 and no new step |
 | 8 | a2 changed by another document, then undo import; redo | a1, a3 removed, a2 kept with its new note; error mentions a2 and 'changed since'; redo restores a1, a3 |
-| 9 | Delete a1, someone adds a different a1, undo | the other a1 kept; error mentions a1 and 'used now' |
+| 9 | Delete a1, someone adds a different a1 (add_primers with no editor), undo | the other a1 kept; error mentions a1 and 'used now' |
 | 10 | DNA lock on after typing ACGT | type, backspace, paste refused with 'locked' message; feature add allowed and undoable; undo of typed bases refused; after unlock undo restores the sequence |
 | 11 | FileHistory observe calls for records A and B (edits, undo in A, undo in B, redo in B, new edit in A), reset, steps() | undo_log/redo_log exactly as listed at each step (e.g. ['A','B','A'] then ['A','B'],['A']); reset empties; steps gives undo [(A,a1),(B,b1),(A,a2)] and redo [(A,a3),(B,b2)] |
 | 12 | a 60-copy repeat sequence and a primer that binds all 60 places (MAX_SITES = 50); match_primers, then file_primer_features | 50 sites listed, cut_primers() == {'pRep': 60}, the status line says 60 places and the first 50, and the saved file gets all 60 primer_bind features |
@@ -155,7 +155,7 @@ Copies a selection as reverse complement and pastes it into another document, ch
 
 ## `test_text_exports_and_the_project_file`
 
-**Result:** ✅ passed in 0.05 s · [line 573](../../tests/test_documents.py#L573) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 573](../../tests/test_documents.py#L573) · **Area:** Exports and project file · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, GFF3/BED/feature-table/protein exports could be malformed (e.g. wrong strand convention for NCBI submission) and Open DNA Project files could lose tracks, the Alignment view's track layout, display settings or the DNA lock.
 
@@ -227,7 +227,7 @@ Drives the track layout model the Tracks panel edits (no widget): adding rows to
 
 ## `test_display_switches_and_kind_counts`
 
-**Result:** ✅ passed in 0.01 s · [line 809](../../tests/test_documents.py#L809) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.00 s · [line 809](../../tests/test_documents.py#L809) · **Area:** Feature display · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, toggling display options could re-read all features from the core (slow on genomes) or wipe Local Align hits, and type counts could go stale after edits.
 
@@ -247,7 +247,7 @@ Builds a 1200 bp GenBank with six gene/CDS pairs plus two misc_features, and che
 
 ## `test_label_text_is_black_or_white_by_contrast_and_always_readable`
 
-**Result:** ✅ passed in 0.06 s · [line 833](../../tests/test_documents.py#L833) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.05 s · [line 833](../../tests/test_documents.py#L833) · **Area:** Drawing · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Feature names drawn on a light or mid-tone colour could be hard or impossible to read.
 

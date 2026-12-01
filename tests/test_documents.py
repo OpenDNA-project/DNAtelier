@@ -30,7 +30,7 @@ from file_history import FileHistory
 from history_panel import group
 import autosave
 from autosave import autosave_path
-from primer_db import add_primer, add_primers, db, remove_primers, update_primer
+from primer_db import add_primers, db, remove_primers, update_primer
 from sample_files import DNA_FILE as PLASMID_DNA, PLASMID as PLASMID_GB
 
 DEMOS = sorted((ROOT / "demo").glob("demo_*.gb"))   # the made-up demo files
@@ -396,12 +396,12 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     fresh_db()
     ed = editor()
     ed.doc.save_genbank(tmp_path / "t.gb")   # saved: not modified
-    assert add_primer(ed, "pFwd", FWD) == "added" and names() == ["pFwd"]
+    assert add_primers(ed, [("pFwd", FWD)], in_file=True)["added"] == 1 and names() == ["pFwd"]
     assert not ed.doc.modified, "a primer database change does not make the document modified"
     assert [s.label for s in ed.primer_sites] == ["pFwd"]
     ed.select(10, 10)
     ed.type_bases("A")   # a base edit between the two primer steps
-    assert add_primer(ed, "pRev", REV) == "added"
+    assert add_primers(ed, [("pRev", REV)], in_file=True)["added"] == 1
     assert texts(ed) == ["Added primer pFwd", "Inserted 1 bp at 11: A", "Added primer pRev"]
     assert ed.undo() and names() == ["pFwd"] and ed.doc.modified
     assert ed.undo() and ed.doc.sequence() == SEQ and not ed.doc.modified and names() == ["pFwd"]
@@ -430,8 +430,8 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     # --- editing and deleting a primer
     fresh_db()
     ed = editor()
-    add_primer(ed, "p1", FWD, "first")
-    add_primer(ed, "p2", REV)
+    add_primers(ed, [("p1", FWD, "first")], in_file=True)
+    add_primers(ed, [("p2", REV)], in_file=True)
     row_before = dict(db().find("p1"))
     assert update_primer(ed, "p1", "p1b", FWD, "renamed") and names() == ["p1b", "p2"]
     assert texts(ed)[-1] == "Renamed primer p1 to p1b"
@@ -459,7 +459,7 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     assert errors and "a2" in errors[-1] and "changed since" in errors[-1]
     assert ed.redo() and names() == ["a1", "a2", "a3"] and "a2" in errors[-1], "redo puts a1 and a3 back; a2 is there already"
     remove_primers(ed, ["a1"])
-    add_primer(None, "a1", SEQ[500:524])
+    add_primers(None, [("a1", SEQ[500:524])])
     assert ed.undo() and db().find("a1")["sequence"] == SEQ[500:524] and "a1" in errors[-1] and "used now" in errors[-1]
 
     # --- the DNA lock

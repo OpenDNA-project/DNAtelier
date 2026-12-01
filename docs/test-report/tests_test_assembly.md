@@ -85,7 +85,7 @@ Checks that features inside an overlap are annotated once and at the right place
 |---|---|---|
 | 1 | 1000 bp plasmid cut into 0-500 and 470-1000, feature 476..495 inside the overlap | one 'existing overlap' joint of 30 nt, 1000 bp product; features exactly [('in overlap',[(475,495)]), ('left',[(50,120)]), ('right',[(800,900)])] |
 | 2 | Gibson and Golden Gate circular designs with an annotated insert | design ok; feature 'pro' appears exactly once; product circular with length = product(); piece_doc length equals the fragment's |
-| 3 | three ORF fragments, Gibson circular, 20 bp overlaps | 6 distinct primers; in both plain and preview products, primer_bind features match name+sequence exactly, each covers the full primer length, F on +1 and R on -1; one runs across the origin in two spans |
+| 3 | three ORF fragments, Gibson circular, 20 bp overlaps; the primer's sequence read with editor.primer_sequence | 6 distinct primers; in both plain and preview products, primer_bind features match name+sequence exactly, each covers the full primer length, F on +1 and R on -1; one runs across the origin in two spans |
 | 4 | Editor opened on the product | file_primer_set and primer_sites contain all 6 primers (found by their bases) |
 | 5 | colour qualifiers of the preview product | TAIL_COLOR and JOINT_COLOR distinct from fragment colours; 3 'homology' features; tail features total 60 bp (3 x 20 bp made of two 10 nt tails) |
 | 6 | simulate plain / preview with tails=False | plain product carries no fragment, tail or homology marker; tails=False keeps fragment names and 3 joint features but no tails |
@@ -101,7 +101,7 @@ Checks that features inside an overlap are annotated once and at the right place
 
 ## `test_restriction_ligation_products`
 
-**Result:** ✅ passed in 0.00 s · [line 484](../../tests/test_assembly.py#L484) · **Area:** Restriction / ligation cloning · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.01 s · [line 484](../../tests/test_assembly.py#L484) · **Area:** Restriction / ligation cloning · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the predicted ligation product could be the wrong arc of the vector or have the insert at the wrong place, so the user would clone a construct different from the one shown.
 

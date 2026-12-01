@@ -15,7 +15,7 @@ them well. **[AUDIT.md](AUDIT.md) lists every test on one page with why it matte
 
 ## Totals (264 tests: 176 Python, 88 Rust)
 
-Last run: ✅ 262 passed · ❌ 2 failed · ⏭️ 0 skipped · · 0 not run
+Last run: ✅ 264 passed · ❌ 0 failed · ⏭️ 0 skipped · · 0 not run
 
 Review: 🟡 adequate: 99 · 🟢 strong: 160 · 🔴 weak: 5
 
@@ -43,7 +43,7 @@ Review: 🟡 adequate: 99 · 🟢 strong: 160 · 🔴 weak: 5
 | [`tests/test_parts_library.py`](tests_test_parts_library.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 1 |
 | [`tests/test_primer_binding.py`](tests_test_primer_binding.md) | 5 | 5 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 4 |
 | [`tests/test_primer_design.py`](tests_test_primer_design.md) | 5 | 5 | 0 | 0 | 0 | 🟡 adequate 2 · 🟢 strong 3 |
-| [`tests/test_project.py`](tests_test_project.md) | 6 | 4 | 2 | 0 | 0 | 🟡 adequate 5 · 🔴 weak 1 |
+| [`tests/test_project.py`](tests_test_project.md) | 6 | 6 | 0 | 0 | 0 | 🟡 adequate 5 · 🔴 weak 1 |
 | [`tests/test_protein.py`](tests_test_protein.md) | 1 | 1 | 0 | 0 | 0 | 🟢 strong 1 |
 | [`tests/test_reference.py`](tests_test_reference.md) | 2 | 2 | 0 | 0 | 0 | 🟡 adequate 1 · 🟢 strong 1 |
 | [`tests/test_repeats_msa.py`](tests_test_repeats_msa.md) | 3 | 3 | 0 | 0 | 0 | 🟡 adequate 3 |

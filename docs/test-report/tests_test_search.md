@@ -4,7 +4,7 @@
 
 ## `test_sequence_search_engine`
 
-**Result:** ✅ passed in 0.04 s · [line 60](../../tests/test_search.py#L60) · **Area:** Sequence search (Find) · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.03 s · [line 60](../../tests/test_search.py#L60) · **Area:** Sequence search (Find) · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, the Find box could miss DNA matches on the other strand or with IUPAC/mismatches, fail across the origin, ignore its options for names, primers, enzymes and translations, or search outside the selection.
 
@@ -19,7 +19,7 @@ Runs search.search_sequence on a 2000 bp random sequence with planted sites and 
 | 5 | GATTC across origin of a 19 bp circle | [(17,22)]; search_spans split to [(0,3),(17,19)]; hits_between works |
 | 6 | AKW in ATG GCT AAA TGG CAT TAA with translations on/off | [(3,12,'protein',+1)] / [] |
 | 7 | CDS gene abcD, db_xref needle | 'abcd' finds (100,400); 'needle' only with details=True |
-| 8 | primer 'fwdprimer' at 500..520 | 'fwdprim' finds (500,520); not with primers=False |
+| 8 | primer 'fwdprimer' at 500..520, stored with add_primers(ed, ..., in_file=True) | 'fwdprim' finds (500,520); not with primers=False |
 | 9 | 'EcoRI' with/without enzymes option | [(300,306,'enzyme')] / [] |
 | 10 | selection 250..350 / 400..500 / no selection | (300,306), no note / [] / searches all with 'Nothing is selected' note |
 | 11 | FASTA file chrA/chrB, GGTACC; 'kinase' | chrA (200,206), chrB (120,126) one hit per palindrome; non-DNA query returns None |

@@ -48,7 +48,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `snapshot(doc, name=None)` — An independent copy of a Document (bases, features, topology): fragments never share state with a file that is open in an editor.
 - `anneal_len(seq, target)` — Length (18-35) of the start of `seq` whose Tm reaches `target`; as much as there is if short.
-- `add_primers(d, name, seq, left, right, target, kind, left_ext='', right_ext='')` — Forward/reverse primer for `seq`. `left`/`right` = neighbour bases added 5' of the annealing part, `*_ext` = bases in front of those (site, spacer). Extensions are lowercase.
+- `oligo_rows(d, name, seq, left, right, target, kind, left_ext='', right_ext='')` — Forward/reverse primer for `seq`. `left`/`right` = neighbour bases added 5' of the annealing part, `*_ext` = bases in front of those (site, spacer). Extensions are lowercase.
 - `row_template(d, row)` — The Document one oligo row anneals to: the source file of the fragment it is named after ("<fragment>-F"), or None (a name that matches no fragment).
 - `oligo_checks(row, template=None)` — The Primers panel's checks of one oligo row: its own (Tm, GC, 3′ clamp and run of the annealing part, hairpin and self-dimer of the whole oligo) and, given the Document its annealing part is made for (`template`), where it binds there and where else.
 - `occurrences(text, pattern, circular)` — How often `pattern` or its reverse complement occurs in `text` (looping if circular).
@@ -380,6 +380,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `feature_color(f)` — (no description)
 - `feature_bounds(f, n, circular)` — Selectable range of a feature: all of it, `end` past the length for one through the origin of a circle (units.extent).
 - `primer_sequence(f)` — Full 5'->3' sequence of a primer_bind feature from its /note="sequence: ...", or None (then only the annealed bases are known).
+- `stored_sequence(doc, f)` — A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's).
+- `stored_primers(doc, with_list=True)` — [(name, sequence)] of the primers a document stores: its primer_bind features (see stored_sequence) and, with `with_list`, first a .dna file's own primer list (the unbound primers too).
+- `primer_bind_features(sequence, circular, primers)` — [(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence` (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer).
 - `site_location(start, end, strand, length)` — GenBank location text for a binding site (end may pass the origin).
 - `split_at_origin(start, end, length)` — [(start, end)] of bases start..end on a sequence of `length` bases: two parts when `end` passes the origin (a circle).
 - `primer_extent(f, tail, length=None)` — Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence, whose tail goes on past the origin to the other end (a linear one is cut at its start).
@@ -443,8 +446,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `primer_actions(menu, editor, name, site=None)` — Edit / Delete for the primer called `name`: it is a primer of the database, so deleting it takes it out of every sequence (a step in this document's history: Undo brings it back). Import to This Sequence makes a primer that is only in the database (or a temporary one) part of this file. A primer that is not in the database (a temporary one) cannot be edited or deleted. `site` (the site right-clicked): Hide This Site hides only it; Show All Sites brings back the ones not drawn.
 - `primers_actions(menu, editor, names)` — primer_actions for several primers at once: delete, import, hide/show them all as one step.
 - `delete_primers(editor, names)` — (no description)
-- `primers_to_import(editor, names)` — [(name, sequence)] of the primers called `names` that bind here and are not part of this file yet.
-- `delete_primer(editor, name)` — (no description)
 - `primer_menu(parent, editor, key, global_pos)` — Right-click on a primer site in any view.
 - `selection_menu(parent, editor, global_pos)` — Right-click on selected bases, grouped by what they do: clipboard, annotate, primers, then the selection as a protein or a new sequence.
 - `isolate_selection(window, editor)` — The selected bases as a new, linear, unsaved sequence in a new window, like another .gb file. Features that overlap the selection come along, the ones it cuts clipped to it (Document.copy_features, as Copy does).
@@ -785,9 +786,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `order_rows(rows)` — [(name, sequence)] ready for a supplier's importer. A tab, line break or other control character in a name becomes a space (it would split the field); commas and quotes are left alone, the CSV writer quotes them. Degenerate bases are kept.
 - `export_order(rows, path, fmt=ORDER_FORMATS[0], scale='25nm', purification='STD')` — Writes `rows` (primer-database rows) as an order file. Returns the files written: one for the plain CSV; for the IDT format one per 96 oligos (a single file keeps `path`, several become name_plate1.csv, name_plate2.csv …). ValueError when empty.
 - `db()` — The shared database (opened on first use).
-- `add_primer(editor, name, sequence, note='')` — db().add, as a history step: "added", "exists" or "conflict". A primer made from this document's sequence also becomes one of the file's own primers (drawn as a regular primer, written on Save). A name another primer of the file has is a "conflict" too.
-- `add_primers(editor, primers, what='Added', in_file=False)` — db().add_many, as one history step. Returns its report. `in_file`: the primers belong to this document too (designed for its sequence), not only to the database.
+- `add_primers(editor, primers, what='Added', in_file=False, atomic=False)` — Store [(name, sequence)] or [(name, sequence, note)] in the database as one history step; returns the report of PrimerDB._add_many (a name another primer of `editor`'s file has is a "conflict" too). `editor` None: no history step and no check against a file. `in_file`: the primers belong to this document too (designed for its sequence: drawn as regular primers, written on Save), not only to the database. `atomic`: if any row conflicts or is invalid, none is stored.
 - `pair(row)` — A database row's (name, sequence).
+- `edit_label(before, after)` — The history text of editing a primer (renamed or not).
 - `update_primer(editor, old_name, name, sequence, note)` — db().update, as a history step. False if `name` belongs to another primer (of the database or the file).
 - `remove_primers(editor, names)` — db().remove, as one history step.
 
@@ -817,7 +818,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `genome_path()` — Off-target genome file, or "" when the check is off / none is set (the default: no background genome).
 - `genome()` — The background genome (a `reference.Reference`: one or many sequences), or None when off / unreadable.
 - `genome_label_text(g)` — '<b>BW25113</b> (4.6 Mb)' or '<b>24 sequences, 3.1 Gb</b>': what the Primers and Spacer Finder tools show.
-- `annealed(editor, f)` — Bases a primer_bind feature covers, written as primer sequence.
 - `location_text(start, end, strand, length)` — '2,001–2,022 →' (1-based; end may pass the origin of a circular sequence).
 - `site_text(start, end, strand, mismatches, length)` — '2,001–2,022 → exact'
 - `three_prime_end(site)` — Position of the primer's 3' end at a site (same for a short or a full match).
@@ -840,11 +840,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `checks_html(checks)` — The checks as a small table: mark, check, details.
 - `worst(checks)` — The most serious level among checks (for one mark per primer).
 - `binding_report(editor, sequence)` — Plain-text version of the checks, one per line ("Binds here: …").
-- `parse_primer_list(text, rejected=None)` — [(name, sequence)] from a primer list, every primer checked (primer_problem). Two formats:
-- `import_primers(path, editor=None, rejected=None)` — Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names each refused line and why; `rejected` (a list) also receives them as (line number, line, why).
+- `parse_primer_list(text, rejected=None)` — [(name, sequence)], or (name, sequence, note) when a table gives one, from a primer list, every primer checked (primer_problem). Two formats:
+- `import_primer_file(path, editor=None, rejected=None)` — Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names each refused line and why; `rejected` (a list) also receives them as (line number, line, why).
 - `open_options(parent)` — Tools > Settings on the Primers page; True when OK was pressed (the primer lists then redo their matching).
-- `import_file(parent, editor)` — Import a primer list into the database (the New / Import of the Primer Database tab). Returns the report, or None.
-- `export_file(parent)` — (no description)
+- `import_file(parent, editor)` — Import a primer list into the database (the menu and the Primer Database tab; one step in `editor`'s history, none when it is None). Returns the report, or None.
+- `export_file(parent)` — Export the primer database to a file the user picks. Returns the path, or None.
 - `export_for_ordering(parent, names=None)` — Export for Ordering…: the primers called `names` (the ones selected in the Primer Database), all of them when none.
 - `mismatch_indices(primer, template)` — Indices of `primer` (5'→3') whose base does not match `template` (the same strand, as long): an ambiguity code matches any of its bases.
 - `primer_item(item)` — The primer's row of any row under it (a group of sites, a site).

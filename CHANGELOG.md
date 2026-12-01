@@ -27,6 +27,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - GFF3 export now writes a valid CDS phase (0, 1 or 2) for every part.
 - Locations like (10.20)..30 are drawn over their widest extent and written back unchanged; a feature that only points to another record is listed in a note when the file opens.
 - Hairpin and primer-dimer checks now count mismatches, loops, bulges and dangling ends (as Primer3 does), so primers that were shown as clean but fold or pair with themselves are flagged.
+- Saving a primer pair no longer stores one primer when the other cannot be saved; both are refused and the message says which and why.
+- A primer's note is kept when you export the primer database and import it again, and a list row refused only for its note now says why.
+- The primer database tab's New, Edit, Import and Delete are now recorded in Undo/History like the Primers panel.
 - Pasting from the right-click menu or Edit > Paste into a sequence field, and into the New Sequence box, now cleans FASTA headers, spaces, numbers and line breaks like Ctrl+V does.
 - A plain click on the red origin bar now places the cursor; Ctrl+click or right-click toggles endless scrolling.
 - Messages no longer show "(s)": one item reads "1 item", several read "3 items".
@@ -36,6 +39,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Assembly "Save Primers to Database" can now be undone, keeps each oligo's kind as the primer's note, and clicking the empty space around the fragment boxes no longer opens the "choose a source" menu.
 
 **UI/UX**
+- Import primer list and Export primer database from the menu now use the same dialogs as the Primer Database tab; the menu export no longer shows the busy box.
 - Recode CDS and Compare CDS are now one tool, "Recode CDS" (also in the right-click menu of a CDS): it shows the sequence before and after beside the settings and updates as you change them, warns when a new genetic code would cut a gene short, and keeps codons it cannot change (selenocysteine, stops read through).
 - The pane view list says "Detect Common Features", like the menu and Settings; the full changelog window is titled "openDNA Changelog".
 - Menu items whose name does not say what they do now show a one-line tooltip.

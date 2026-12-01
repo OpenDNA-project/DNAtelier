@@ -8,10 +8,10 @@ from types import SimpleNamespace
 
 from PySide6.QtGui import QColor
 
-from opendna_core import Document, find_primers
+from opendna_core import Document
 
 import overhangs as OH
-from editor import complement, gc_percent, reverse_complement as rc, site_location
+from editor import complement, gc_percent, primer_bind_features, reverse_complement as rc
 from enzymes import COMMON, find_cuts, find_sites, site_spans
 from primer_panel import MARKS, band, hairpin_level, intrinsic_checks, melting_temp, specificity_checks, structure, worst
 import theme
@@ -169,7 +169,7 @@ def anneal_len(seq, target):
     return min(35, len(seq))
 
 
-def add_primers(d, name, seq, left, right, target, kind, left_ext="", right_ext=""):
+def oligo_rows(d, name, seq, left, right, target, kind, left_ext="", right_ext=""):
     """Forward/reverse primer for `seq`. `left`/`right` = neighbour bases added 5' of the
     annealing part, `*_ext` = bases in front of those (site, spacer). Extensions are lowercase."""
     nf, nr = anneal_len(seq, target), anneal_len(rc(seq), target)
@@ -445,7 +445,7 @@ def design_gibson(frags, circular, min_ov=20, max_ov=40, min_tm=52.0, target=60.
         d.joints.append(Joint(d.names[j], d.names[(j + 1) % n], "existing overlap" if ex else "added overlap", ov, pos,
                               (top, top, (edge, top) if hb else None), (pos, pos, (pos, edge) if ha else None)))
     for i in range(n):
-        add_primers(d, d.names[i], seqs[i], left[i], right[i], target, "Gibson")
+        oligo_rows(d, d.names[i], seqs[i], left[i], right[i], target, "Gibson")
     product = d.product()
     for label, ov in overlaps:
         t = melting_temp(ov)
@@ -533,7 +533,7 @@ def design_golden_gate(frags, circular, enzyme, target=60.0):
         rt = chosen[i][0] + k - ends[i] if has_r else 0     # ... and after it
         left = "".join(at(starts[i] - lt + x) for x in range(lt))
         right = "".join(at(ends[i] + x) for x in range(rt))
-        add_primers(d, d.names[i], seqs[i], left, right, target, f"Golden Gate {ename}",
+        oligo_rows(d, d.names[i], seqs[i], left, right, target, f"Golden Gate {ename}",
                     ext if has_l else "", ext if has_r else "")
     for j, o in enumerate(overhangs):
         d.junctions.append(f"{d.names[j]} → {d.names[(j + 1) % n]}: overhang {o}")
@@ -1150,11 +1150,9 @@ def transfer_primers(doc, frags):
     if not primers or not doc.length:
         return
     have = {(f.label, f.location) for f in doc.features() if f.kind == "primer_bind"}   # (one a fragment's file already had)
-    for (name, seq), found in zip(primers, find_primers(doc.sequence(), doc.circular, [s for _, s in primers], 0)):
-        for s, e, strand, _ in found:
-            where = site_location(s, e, strand, doc.length)
-            if (name, where) not in have:
-                doc.set_feature(None, "primer_bind", where, [("label", name), ("note", f"sequence: {seq}")])
+    for kind, where, qualifiers, _ in primer_bind_features(doc.sequence(), doc.circular, primers):
+        if (qualifiers[0][1], where) not in have:
+            doc.set_feature(None, kind, where, qualifiers)
 
 
 def simulate(frags, d, preview=False, tails=True):

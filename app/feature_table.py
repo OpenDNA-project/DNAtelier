@@ -363,13 +363,13 @@ def primer_actions(menu, editor, name, site=None):
     menu.addSection(name)
     known = db().find(name) is not None
     edit = menu.addAction("Edit…", lambda: editor.edit_primer_requested.emit(name))
-    delete = menu.addAction("Delete from Primer Database", lambda: delete_primer(editor, name))
+    delete = menu.addAction("Delete from Primer Database", lambda: delete_primers(editor, [name]))
     for a in (edit, delete):
         a.setEnabled(known)
         if not known:
             a.setToolTip("Not in the primer database yet (a temporary primer): save it first")
     menu.addSeparator()
-    todo = primers_to_import(editor, [name])
+    todo = editor.primers_to_import([name])
     imp = menu.addAction("Import to This Sequence", lambda: editor.import_primers(todo))
     imp.setEnabled(bool(todo))
     imp.setToolTip("Make this primer part of this file: drawn as a regular primer annotation and saved with the file" if todo
@@ -399,7 +399,7 @@ def primers_actions(menu, editor, names):
     if len(known) < len(names):
         delete.setToolTip("Temporary primers (not in the primer database) are left out")
     menu.addSeparator()
-    todo = primers_to_import(editor, names)
+    todo = editor.primers_to_import(names)
     imp = menu.addAction(f"Import {len(todo)} to This Sequence" if todo else "Import to This Sequence",
                          lambda: editor.import_primers(todo))
     imp.setEnabled(bool(todo))
@@ -417,21 +417,7 @@ def delete_primers(editor, names):
     if not names:
         return
     remove_primers(editor, names)
-    editor.error.emit(f"{plural(len(names), 'primer')} deleted from the primer database. Edit → Undo brings them back.")   # status bar
-
-
-def primers_to_import(editor, names):
-    """[(name, sequence)] of the primers called `names` that bind here and are not part of this file yet."""
-    out = {}
-    for site in editor.primer_sites:
-        if site.label in names and not editor.in_file(site.label, site.sequence):
-            out[(site.label, site.sequence.upper())] = (site.label, site.sequence)
-    return list(out.values())
-
-
-def delete_primer(editor, name):
-    remove_primers(editor, [name])
-    editor.error.emit(f"Primer {name} deleted from the primer database. Edit → Undo brings it back.")   # status bar
+    editor.error.emit(f"{plural(len(names), 'primer')} deleted from the primer database. Edit → Undo brings {'it' if len(names) == 1 else 'them'} back.")   # status bar
 
 
 def primer_menu(parent, editor, key, global_pos):

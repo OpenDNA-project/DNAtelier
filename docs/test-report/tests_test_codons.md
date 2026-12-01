@@ -119,7 +119,7 @@ Checks that a CDS with /transl_except is refused unless the caller allows it, th
 
 ## `test_usage_tables_their_files_and_what_they_say_about_a_gene`
 
-**Result:** ✅ passed in 0.17 s · [line 290](../../tests/test_codons.py#L290) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.14 s · [line 290](../../tests/test_codons.py#L290) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.
 

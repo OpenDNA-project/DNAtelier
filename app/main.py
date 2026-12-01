@@ -21,15 +21,15 @@ from opendna_core import Document, Fasta
 
 from display_panel import DisplayPanel
 from history_panel import HistoryPanel, side_panel_width
-from editor import Editor, _PasteCleaner, clean_pasted, primer_sequence
+from editor import Editor, _PasteCleaner, clean_pasted, stored_primers
 from shortcuts import ShortcutsDialog
 from sponsors import SponsorsDialog, show_at_startup, tip_of_the_day
 from feature_dialog import edit_feature
 from feature_table import FeatureTable, reverse_primer_dialog
 from map_view import MapView
-from primer_db import copy_old_data, db
+from primer_db import add_primers, copy_old_data, db
 from perf import PerfWindow
-from primer_panel import PrimerDialog, PrimerPanel, annealed, export_for_ordering, import_primers, melting_temp
+from primer_panel import PrimerDialog, PrimerPanel, export_file, export_for_ordering, import_file, melting_temp
 from assembly_panel import AssemblyPanel, RecombineeringPanel
 from citations import CitationsDialog
 from sourcefiles import add_recent, pinned_files, recent_files
@@ -320,7 +320,7 @@ class MainWindow(QMainWindow):
         proteins.addAction(wip.mark_action(QAction("From &NCBI (Protein)…", self, triggered=lambda: self.import_ncbi("Protein")),
                                            "protein"))
         primer_import = imp.addMenu("P&rimers")
-        primer_import.addAction(QAction("Primer &List (TSV, CSV, FASTA)…", self, triggered=self.import_primer_list))
+        primer_import.addAction(QAction("Primer &List (TSV, CSV, FASTA)…", self, triggered=lambda: import_file(self, self.editor)))
 
         # Export: each kind greyed while there is nothing of it (see _update_export_menu).
         exp = self.menuBar().addMenu("E&xport")
@@ -757,16 +757,6 @@ class MainWindow(QMainWindow):
         self.structure_window = StructureDialog(self, name, protein, "")
         self.structure_window.show()
         return self.structure_window
-
-    def import_primer_list(self):
-        path, _ = QFileDialog.getOpenFileName(self, "Import Primers", "", "Primer lists (*.tsv *.csv *.txt *.fa *.fasta);;All files (*)")
-        if path:
-            try:
-                rejected = []
-                report = import_primers(path, self.editor, rejected)
-                (QMessageBox.warning if rejected else QMessageBox.information)(self, "Import primers", report)
-            except (OSError, UnicodeDecodeError, ValueError) as e:
-                QMessageBox.warning(self, "Import Primers", str(e))
 
     def _fill_recent_menu(self):
         """File > Open Recent: the files of the start page's list (pinned ones first), each opened here or in a new window."""
@@ -1321,11 +1311,10 @@ class MainWindow(QMainWindow):
 
     def _collect_primers(self):
         """Every primer in an opened file goes into the primer database (by name)."""
-        ed = self.editor
-        found = dict(ed.doc.primers())  # the .dna file's primer list, including unbound ones
-        for f in ed.file_primers:
-            found.setdefault(f.label, primer_sequence(f) or annealed(ed, f))
-        report = db().add_many(found.items())
+        found = {}
+        for name, seq in stored_primers(self.editor.doc):   # the .dna file's primer list (unbound ones too), then the primer_bind features
+            found.setdefault(name, seq)
+        report = add_primers(None, list(found.items()), in_file=False)   # no history step: opening a file is not an edit
         if report["added"] or report["conflict"] or report["invalid"]:
             msg = f"{plural(report['added'], 'primer')} from this file added to the primer database."
             if report["conflict"]:
@@ -1641,9 +1630,10 @@ class MainWindow(QMainWindow):
         return path and self._export(path, lambda: a.bam.write_sam(str(path)))
 
     def export_primer_db(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Export Primer Database", "primers.tsv",
-                                              "Tab-separated (*.tsv);;CSV (*.csv);;FASTA (*.fasta)")
-        return path and self._export(Path(path), lambda: db().export(path))
+        path = export_file(self)
+        if path:
+            self.statusBar().showMessage(f"Exported {path}", 5000)
+        return path
 
     def export_primers_for_ordering(self):
         """The primers selected in the Primer Database tab when it is on view, else all of them."""

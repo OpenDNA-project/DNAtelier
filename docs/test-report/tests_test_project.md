@@ -34,9 +34,7 @@ Checks project.py's version equals core/Cargo.toml and core/pyproject.toml and i
 
 ## `test_the_function_index_lists_every_function_as_it_stands`
 
-**Result:** ❌ failed in 0.43 s · [line 109](../../tests/test_project.py#L109) · **Area:** Repository and release metadata · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
-
-> AssertionError: run scripts/function_index.py and commit docs/FUNCTIONS.md<br>assert 1 == 0<br> +  where 1 = <function main at 0x0000021397EA9940>(['--check'])<br> +    where <function main at 0x0000021397EA9940> = <module 'function_index' from 'D:\\GitHub_Projects\\openDNA\\scripts\\function_index.py'>.main
+**Result:** ✅ passed in 0.84 s · [line 109](../../tests/test_project.py#L109) · **Area:** Repository and release metadata · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, docs/FUNCTIONS.md - the page an agent reads before writing a helper - would quietly describe an older program, and agents would write second copies of functions that already exist, which is how the window, the command line and the tests drift apart.
 
@@ -55,7 +53,7 @@ Checks that the generated function index is the code as it stands: regenerating 
 
 ## `test_old_data_folder_is_copied_once`
 
-**Result:** ✅ passed in 0.03 s · [line 123](../../tests/test_project.py#L123) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.02 s · [line 123](../../tests/test_project.py#L123) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, users upgrading from the program's old name could lose their primers and settings, or a later start could overwrite their new data with the old copy.
 
@@ -94,9 +92,7 @@ Checks sponsors.load returns four filled slots with an https link, a button, a '
 
 ## `test_buttons_have_readable_roles_and_title_case_labels`
 
-**Result:** ❌ failed in 0.67 s · [line 161](../../tests/test_project.py#L161) · **Area:** Interface · **Checked against:** hand-computed · **Strength:** 🟡 adequate
-
-> AssertionError: [('codon_tools.py', 'Draw again')]<br>assert not [('codon_tools.py', 'Draw again')]
+**Result:** ✅ passed in 0.57 s · [line 161](../../tests/test_project.py#L161) · **Area:** Interface · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, a blue or red button could get letters too faint to read, a status line could drift from the app's one style, and new buttons, menu items or window titles could drift back to mixed-case labels.
 

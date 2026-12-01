@@ -126,7 +126,7 @@ def test_sequence_search_engine(tmp_path):
     assert search.search_sequence(ed, "needle", Options())[0] == []                      # a note is not a name...
     assert spans(search.search_sequence(ed, "needle", Options(details=True))[0]) == [(100, 400)]  # ...unless details are on
     # primers: the name finds where it binds (on by default)
-    primer_db.add_primer(ed, "fwdprimer", SEQ[500:520])
+    primer_db.add_primers(ed, [("fwdprimer", SEQ[500:520])], in_file=True)
     assert spans(search.search_sequence(ed, "fwdprim", Options())[0]) == [(500, 520)]
     assert search.search_sequence(ed, "fwdprim", Options(primers=False))[0] == []
     # enzymes: EcoRI finds its one site, nothing found without the option (the word is not DNA either)

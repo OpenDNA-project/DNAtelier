@@ -4,7 +4,7 @@
 
 ## `test_real_files_round_trip_and_agree_with_biopython`
 
-**Result:** ✅ passed in 2.08 s · [line 132](../../tests/test_roundtrip.py#L132) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 2.09 s · [line 132](../../tests/test_roundtrip.py#L132) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening and saving a real plasmid or genome could silently drop or alter features, qualifiers or bases, or write a file other tools read differently.
 
@@ -35,7 +35,7 @@ Loads every real and demo file (the two plasmids, the .dna file, the demo_*.gb f
 
 ## `test_unusual_records_round_trip`
 
-**Result:** ✅ passed in 0.20 s · [line 214](../../tests/test_roundtrip.py#L214) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.12 s · [line 214](../../tests/test_roundtrip.py#L214) · **Area:** GenBank round trip · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, unusual but legal locations (joins, fuzzy ends, order(), across the origin, between sites), tiny or empty sequences, or lower-case bases could be corrupted on save without anyone noticing.
 
@@ -67,7 +67,7 @@ Saves made-up records that hit the edges of the GenBank format, reloads them wit
 
 ## `test_qualifier_text_survives_and_is_written_as_documented`
 
-**Result:** ✅ passed in 0.32 s · [line 358](../../tests/test_roundtrip.py#L358) · **Area:** GenBank qualifiers · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.15 s · [line 358](../../tests/test_roundtrip.py#L358) · **Area:** GenBank qualifiers · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, notes with quotes, unicode or long text could be mangled, wrapped badly or gain spaces when saved, so other tools (or a reload) would show different annotation text.
 
@@ -95,8 +95,8 @@ Checks primer_bind features passed to save_genbank are written with name and ful
 | 1 | Benchling-style GenBank text with a feature type `primer` at complement(21..40), note 'sequence: aaaaGTACGTACGTACGTACGTAC', then saved | read as primer_bind: ('rv','aaaaGTACGTACGTACGTACGTAC','complement(21..40)'); the same list after save and reload |
 | 2 | save_genbank with fwd 5..24 and rev complement(60..80), notes carrying tailed sequences | reloaded primer_bind features: ('fwd','TTTTTACGTTGCATGCCGATTAG','5..24') and ('rev','cgatccggCATGGCAACTTGGCTAATC','complement(60..80)'); the document itself still has 0 features |
 | 3 | pFG051_Chlor.dna saved as GenBank | at least 5 primers; reloaded primer_bind list equals the source's and maps each name to its full sequence |
-| 4 | Primer 'myprimer' = bases 5..27 added only to the primer database, Editor.save | no primer_bind in the saved file |
-| 5 | import_primers([myprimer]) then Editor.save | import returns 1; saved file has primer_bind features all named myprimer with that sequence, one at '6..27'; doc not modified and the undo history has exactly one step (the import) |
+| 4 | Primer 'myprimer' = bases 5..27 added only to the primer database with add_primers(None, ...), Editor.save | no primer_bind in the saved file |
+| 5 | Editor.import_primers([myprimer]) then Editor.save | import returns 1; saved file has primer_bind features all named myprimer with that sequence, one at '6..27'; doc not modified and the undo history has exactly one step (the import) |
 
 **Review notes:**
 
@@ -105,7 +105,7 @@ Checks primer_bind features passed to save_genbank are written with name and ful
 
 ## `test_fasta_files_are_read_like_biopython`
 
-**Result:** ✅ passed in 0.05 s · [line 484](../../tests/test_roundtrip.py#L484) · **Area:** FASTA reading · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.04 s · [line 484](../../tests/test_roundtrip.py#L484) · **Area:** FASTA reading · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, opening a multi-sequence FASTA (genomes, Windows line endings, BOM, lower case) could return wrong bases at line breaks or include stray characters, corrupting what the user sees and edits.
 
@@ -122,7 +122,7 @@ Checks the indexed FASTA reader against Biopython for record list, full fetches,
 
 ## `test_fasta_writing_is_the_string_edit_of_the_file`
 
-**Result:** ✅ passed in 0.04 s · [line 536](../../tests/test_roundtrip.py#L536) · **Area:** FASTA writing · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.02 s · [line 536](../../tests/test_roundtrip.py#L536) · **Area:** FASTA writing · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, saving an edited chromosome back into a multi-FASTA could damage the other records, lose CRLF or a BOM, leave a stale index, or write the wrong edited bases.
 

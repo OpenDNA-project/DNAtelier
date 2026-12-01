@@ -34,7 +34,7 @@ from assembly import (
     joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, junction_window, oligo_checks, piece_doc, row_template, simulate, snapshot, transfer_primers,
 )
 from kld import KldPage
-from editor import Editor, feature_color, primer_sequence, reverse_complement as rc
+from editor import Editor, feature_color, stored_primers
 from primer_db import add_primers, db
 from primer_panel import MARKS, checks_html, melting_temp, score, worst
 from sequence_view import SequenceView
@@ -931,11 +931,7 @@ class AssemblyPanel(QWidget):
         self._drop_source(self.sources[i])
         editor = FragmentEditor(doc, path or label)
         view = ReadOnlyView(editor)
-        file_primers = []   # the primers stored in the file are looked for too, like any primer of the database
-        for f in doc.features():
-            if f.kind == "primer_bind":
-                bases = "".join(doc.sequence(s, e) for s, e in f.spans)
-                file_primers.append((f.label, primer_sequence(f) or (rc(bases) if f.strand < 0 else bases)))
+        file_primers = stored_primers(doc, with_list=False)   # the primers stored in the file are looked for too, like any primer of the database
         editor.set_extra(file_primers)
         self.sources[i] = SimpleNamespace(doc=doc, label=label, path=path, editor=editor, view=view, file_primers=file_primers)
         self.seqstack.addWidget(view)

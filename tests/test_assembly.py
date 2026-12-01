@@ -15,7 +15,7 @@ import pytest
 from opendna_core import Document
 
 import assembly as A
-import assembly_panel as P
+from editor import primer_sequence
 import overhangs as OH
 import recombineering as R
 
@@ -396,8 +396,8 @@ def test_the_product_carries_the_features_and_the_primers_of_its_fragments():
     for preview in (False, True):
         doc = A.simulate(f, d, preview=preview)
         sites = [x for x in doc.features() if x.kind == "primer_bind"]
-        assert {(x.label, P.primer_sequence(x)) for x in sites} == wanted, "each primer once, with its whole sequence in the note"
-        assert all(sum(e - s for s, e in x.spans) == len(P.primer_sequence(x)) for x in sites), "the whole primer binds"
+        assert {(x.label, primer_sequence(x)) for x in sites} == wanted, "each primer once, with its whole sequence in the note"
+        assert all(sum(e - s for s, e in x.spans) == len(primer_sequence(x)) for x in sites), "the whole primer binds"
         assert {x.label: x.strand for x in sites} == {name: (1 if name.endswith("-F") else -1) for name, _ in wanted}
     assert any(len(x.spans) == 2 for x in sites), "one of them runs across the origin of the circle"
     # The program draws them as primers: a view of the product looks for them by their bases.

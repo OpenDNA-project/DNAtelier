@@ -30,7 +30,7 @@ import primer_panel
 import tool_settings
 import tools
 from editor import Editor
-from primer_db import add_primer
+from primer_db import add_primers
 
 ROOT = Path(__file__).resolve().parent.parent
 rng = random.Random(11)
@@ -910,8 +910,8 @@ def test_editor_primer_sites_pcr_product_specificity_and_save(tmp_path, monkeypa
     ed.undo()
     ed.redo()
     template = ed.doc.sequence()
-    assert add_primer(ed, "pFwd", template[100:124]) == "added"
-    assert add_primer(ed, "pRev", rc(template[400:424])) == "added"
+    assert add_primers(ed, [("pFwd", template[100:124])], in_file=True)["added"] == 1
+    assert add_primers(ed, [("pRev", rc(template[400:424]))], in_file=True)["added"] == 1
     assert len(ed.primer_sites) == 2
 
     def snapshot():
@@ -942,7 +942,7 @@ def test_editor_primer_sites_pcr_product_specificity_and_save(tmp_path, monkeypa
     assert primer_db.db().rows == [] and ed.primer_sites == []
     # the sites follow an edit made after the save
     ed2 = Editor(Document.new_sequence("t", template, True), tmp_path / "t2.gb")
-    add_primer(ed2, "pFwd", template[100:124])
+    add_primers(ed2, [("pFwd", template[100:124])], in_file=True)
     ed2.select(0, 0)
     ed2.type_bases("AAAAAAAAAA")
     ed2.save(tmp_path / "t2.gb")
@@ -956,8 +956,17 @@ def test_editor_primer_sites_pcr_product_specificity_and_save(tmp_path, monkeypa
     assert ed2.hidden_primers == {"pFwd"} and ed2.in_file("pFwd", template[100:124])
     # --- two primers never share a name: the database refuses the name of a primer of the file, for a new primer or a rename ---
     ed2.import_primers([("only here", template[200:224])])
-    assert primer_db.add_primer(ed2, "only here", template[300:324]) == "conflict"
     assert primer_db.add_primers(ed2, [("only here", template[300:324])])["conflict"] == ["only here"]
+    # atomic (Save Pair): one clash and neither is stored; an identical primer already there is no clash
+    steps = len(ed2.doc.history()[0])
+    pair = [("new_F", template[310:334]), ("only here", template[300:324])]
+    report = primer_db.add_primers(ed2, pair, "Saved", in_file=True, atomic=True)
+    assert report["added"] == 0 and report["conflict"] == ["only here"] and primer_db.db().find("new_F") is None
+    assert not ed2.in_file("new_F", template[310:334]) and len(ed2.doc.history()[0]) == steps, "nothing stored, nothing recorded"
+    report = primer_db.add_primers(ed2, [("new_F", template[310:334]), ("pFwd", template[100:124])], "Saved", in_file=True, atomic=True)
+    assert report["added"] == 1 and report["exists"] == 1 and primer_db.db().find("new_F") is not None
+    bad = primer_db.add_primers(ed2, [("fine_R", template[330:354]), ("bad" + chr(9) + "R", template[340:364])], atomic=True)
+    assert bad["added"] == 0 and bad["invalid"] and primer_db.db().find("fine_R") is None, "an invalid second primer stops the first"
     assert not primer_db.update_primer(ed2, "pFwd", "only here", template[100:124], "")
     assert primer_db.db().find("only here") is None and primer_db.db().find("pFwd") is not None
     # a file that comes with two primers of one name (or the database's name with another sequence): name_1, name_2... (saved so)
