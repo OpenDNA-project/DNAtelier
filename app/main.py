@@ -33,7 +33,7 @@ from primer_panel import PrimerDialog, PrimerPanel, annealed, export_for_orderin
 from assembly_panel import AssemblyPanel, RecombineeringPanel
 from citations import CitationsDialog
 from sourcefiles import add_recent, pinned_files, recent_files
-from codon_tools import CompareDialog, RecodeDialog
+from codon_tools import RecodeDialog
 import updater
 import button_style
 import exports
@@ -133,8 +133,7 @@ def other_records_note(editor, picker_count):
 MENU_TIPS = {
     "Recombineering": "Design the primers and the fragment to edit a genome by lambda Red recombination",
     "Align Clipboard": "Align the sequence on the clipboard against the open file",
-    "Recode CDS for a Codon Usage Table…": "Rewrite a CDS with the codons a host prefers, keeping the protein",
-    "Compare CDS Under Another Genetic Code…": "Translate the CDSs with a different genetic code and show what changes",
+    "Recode CDS…": "Rewrite a CDS for a genetic code and the codons a host prefers, keeping the protein, and see it before and after",
     "Settings…": "Every tool's parameters, and the program's options",
     "Remove Tracks…": "Unload the tracks (annotations, signals, reads) loaded on this sequence",
     "Sequence File as New Chromosome…": "Add a file's sequence as another chromosome of the open file",
@@ -423,8 +422,7 @@ class MainWindow(QMainWindow):
         action(None, "Local Align", "Ctrl+Shift+B", lambda: self.open_pane("Local Align"))
         action(None, "Detect Common Features", "Ctrl+Shift+A", lambda: self.open_pane("Detect Features"))
         tools.addSeparator()
-        action(tools, "Recode CDS for a Codon &Usage Table…", None, lambda: RecodeDialog(self, self.editor).exec())
-        action(tools, "Compare CDS Under Another &Genetic Code…", None, lambda: CompareDialog(self, self.editor).exec())
+        action(tools, "Recode C&DS…", None, lambda: RecodeDialog(self, self.editor).exec())
         tools.addSeparator()
         tools.addAction(QAction("&Settings…", self, triggered=lambda: self.open_settings()))
 

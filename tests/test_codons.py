@@ -7,6 +7,7 @@ import re
 import sys
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
@@ -119,7 +120,7 @@ def test_codon_choice_follows_the_table_and_the_edit_is_one_undo_step():
     code = genetic_code.codon_map(1)
     table = uneven_table()
     # --- highest frequency ---
-    seq = "".join(random.Random(1).choices(sorted(code), k=300))
+    seq = "".join(random.Random(1).choices([c for c in sorted(code) if code[c] != "*"], k=300))   # (an internal stop is read through: kept as written)
     result = ct.recode(seq, code, table, method=ct.HIGHEST, rbs=False, max_run=99)
     best = {aa: max((c for c in code if code[c] == aa), key=lambda c: table.per_thousand[c]) for aa in set(code.values())}
     assert all(best[code[result.seq[i:i + 3]]] == result.seq[i:i + 3] for i in range(0, len(seq), 3))
@@ -212,6 +213,77 @@ def test_comparing_a_cds_under_two_genetic_codes():
     assert "Code 4" in html and "Code 1" in html and "▲" in html and "*" in html and "14" in html
 
 
+def test_recoding_into_another_genetic_code_keeps_the_protein():
+    """Moving a gene to a host with another genetic code must not change the protein: the codons are chosen under the target code, so a TGA read
+    as Trp (table 4) is written TGG in the standard code, a codon the target reads as a stop is never used for an amino acid, and the final stop
+    is still a stop."""
+    code1, code4, code11 = (genetic_code.codon_map(t) for t in (1, 4, 11))
+    # --- code 4 -> 1: TGA (Trp in 4) must become TGG, the only Trp codon of the standard code
+    seq = "ATG" + "TGA" + "GCT" + "TGA" + "TAA"
+    r = ct.recode(seq, code4, uneven_table(), target=code1)
+    assert r.seq[3:6] == "TGG" and r.seq[9:12] == "TGG" and r.seq[:3] == "ATG"
+    assert ct.translate(r.seq, code1) == ct.translate(seq, code4) == "MWAW*" and r.differ == []
+    # --- code 1 -> 4 and 11, both methods: same protein, no stop codon of the target inside, a stop at the end
+    ed = make_editor()
+    cds(ed, strand=1)
+    src = ct.cds_source(ed)
+    protein = ct.translate(src.seq, genetic_code.codon_map(src.table))
+    trp = "ATG" + "TGG" * 30 + "TAA"
+    for method in (ct.MATCHED, ct.HIGHEST):
+        for target in (code4, code11):
+            for dna in (src.seq, trp):
+                r = ct.recode(dna, code1, uneven_table(), method=method, target=target)
+                want = ct.translate(dna, code1)
+                assert ct.translate(r.seq, target) == want
+                assert all(target[r.seq[i:i + 3]] != "*" for i in range(0, len(dna) - 3, 3))
+                assert target[r.seq[-3:]] == "*"
+    assert ct.translate(src.seq, code1) == protein
+    # TGA is Trp in code 4 and the best codon here: the highest-frequency method takes it for every Trp
+    best = cu._table("tga", {**{c: 1.0 for c in cu.CODONS}, "TGA": 30.0})
+    assert ct.recode(trp, code1, best, method=ct.HIGHEST, target=code4).seq == "ATG" + "TGA" * 30 + "TAA"
+    # --- a protein with an amino acid the target has no codon for is refused with a sentence
+    with pytest.raises(ValueError, match="no codon for W"):
+        ct.recode(trp, code1, uneven_table(), target={c: a for c, a in code1.items() if a != "W"})
+
+
+def test_keep_codons_changes_only_the_genetic_code_and_warns_about_a_cut_gene():
+    """Method "Keep codons" must leave the DNA alone and say what the new code does to the protein: a TGA written for Mycoplasma is a stop in the standard
+    code, so the gene would be cut short and the window warns in red; the final stop is no warning; the side panel draws DNA and protein rows."""
+    seq = "ATG" + "TGA" + "GCT" + "TAA"
+    code1, code4 = genetic_code.codon_map(1), genetic_code.codon_map(4)
+    r = ct.recode(seq, code4, uneven_table(), method=ct.KEEP, target=code1)
+    assert r.seq == seq and r.changed == 0 and (r.a, r.b) == ("MWA*", "M*A*") and r.gained == [2]
+    s = SimpleNamespace(table=4, index=None)
+    notes = ct.summary(s, r, 1, ct.KEEP)
+    assert any(level == "bad" and "cut short" in text for text, level in notes)
+    assert not ct.would_change(s, r, 1), "bare DNA: the DNA is the same, so there is nothing to write"
+    assert ct.would_change(SimpleNamespace(table=4, index=0), r, 1) and not ct.would_change(SimpleNamespace(table=1, index=0), r, 1)
+    html = ct.comparison_html(r, "Protein, code 4", "Protein, code 1")
+    assert "DNA before" in html and "DNA after" in html and "Protein, code 1" in html and "▲" in html and "TGA" in html
+
+
+def test_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_table():
+    """A selenocysteine codon (/transl_except) must never be rewritten silently: it stays as written and is reported, the CDS is only read when the dialog asks
+    for it (the command line still refuses it), and Apply writes the other codons and the CDS's /transl_table (two undo steps: the bases, then the qualifier)."""
+    seq = "ATG" + "TGA" + "GCT" + "GCT" + "TAA"
+    doc = Document.new_sequence("t", seq, False)
+    doc.add_features([("CDS", "1..15", [("label", "sec"), ("transl_except", "(pos:4..6,aa:Sec)")])])
+    ed = FragmentEditor(doc, Path("t.gb"))
+    ed.select_feature(ed.features[0].index)
+    assert isinstance(ct.cds_source(ed), str), "refused unless the caller allows it"
+    s = ct.cds_source(ed, allow_exceptions=True)
+    assert s.exceptions == {1: "U"} and s.index == ed.features[0].index
+    r = ct.recode_source(s, uneven_table(), 4, method=ct.HIGHEST)
+    assert r.kept == [2] and r.seq[3:6] == "TGA" and r.differ == []
+    assert any("kept as written" in text for text, _ in ct.summary(s, r, 4, ct.HIGHEST))
+    assert ct.apply_recode(ed, s, r, 4)
+    assert ed.doc.sequence() == r.seq and dict(ed.features[0].qualifiers)["transl_table"] == "4"
+    ed.undo()
+    assert "transl_table" not in dict(ed.features[0].qualifiers) and ed.doc.sequence() == r.seq
+    ed.undo()
+    assert ed.doc.sequence() == seq
+
+
 # ---- the usage tables and the genetic codes --------------------------------------------------------------------------
 
 
@@ -223,6 +295,7 @@ def test_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tmp_path
     import fileio
     # --- the built-in tables: 64 codons adding up to 1000, E. coli as counted, read-only, and the table in use by default ---
     assert len(cu.builtin_tables()) >= 10 and cu.DEFAULT in cu.builtin_tables() and cu.user_tables() == {}
+    assert {tb.code for tb in cu.builtin_tables().values()} <= {1, 11} and all(tb.code in (1, 11) for tb in cu.builtin_tables().values())   # each says its genetic code
     for b in cu.builtin_tables().values():
         assert len(b.per_thousand) == 64 and sum(b.per_thousand.values()) == pytest.approx(1000, abs=0.5) and "NCBI RefSeq GCF_" in b.source
     ecoli = cu.builtin_tables()[cu.DEFAULT]   # counted over 4297 CDS, 1,331,587 codons of NC_000913.3 (genetic code 11)

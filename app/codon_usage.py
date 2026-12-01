@@ -7,7 +7,8 @@ A built-in table is chosen independently of the genetic code, and cannot be edit
 bring your own: import a CSV (`codon,aa,per_thousand`, or just codon and frequency), or make a table by hand in the codon editor. Each
 one is a JSON file in `codon_usage/` of the data folder (the one place where all the app's data lives, see primer_db.data_dir).
 
-A table is a SimpleNamespace(name, per_thousand {codon: float}, source, note). A codon the organism does not use at all has frequency 0;
+A table is a SimpleNamespace(name, per_thousand {codon: float}, source, note, code). `code` is the genetic code id the counts were made under (the
+built-in tables carry it); None when unknown (a table you made or imported), so a tool then keeps the genetic code it has. A codon the organism does not use at all has frequency 0;
 which codons are *removed* from a genetic code is the code's business (genetic_code.py), not the table's.
 
 `cai` and `rare_codons` score a coding sequence against a table: the usual codon adaptation index (Sharp & Li 1987) from each codon's
@@ -31,8 +32,8 @@ DEFAULT = "E. coli K-12 MG1655"   # the table in use until another is chosen, so
 RARE = 0.1   # a codon used less than this fraction of the most used synonymous codon is "rare"
 
 
-def _table(name, per_thousand, source="", note=""):
-    return SimpleNamespace(name=name, per_thousand={c: float(per_thousand.get(c, 0.0)) for c in CODONS}, source=source, note=note)
+def _table(name, per_thousand, source="", note="", code=None):
+    return SimpleNamespace(name=name, per_thousand={c: float(per_thousand.get(c, 0.0)) for c in CODONS}, source=source, note=note, code=code)
 
 
 # ---- reading and writing a CSV ---------------------------------------------------------------------------------------------
@@ -118,7 +119,7 @@ def user_tables():
     for path in sorted(folder().glob("*.json")):
         try:
             d = json.loads(path.read_text(encoding="utf-8"))
-            out[d["name"]] = _table(d["name"], d["per_thousand"], d.get("source", ""), d.get("note", ""))
+            out[d["name"]] = _table(d["name"], d["per_thousand"], d.get("source", ""), d.get("note", ""), d.get("code"))
         except (OSError, ValueError, KeyError, TypeError):
             continue   # a file that is not a table is left alone
     return out
@@ -129,7 +130,7 @@ def builtin_tables():
     """name -> table: the tables shipped with openDNA (read-only; empty when the data file is missing)."""
     try:
         data = json.loads(Path(__file__).with_name("codon_tables.json").read_text(encoding="utf-8"))
-        return {d["name"]: _table(d["name"], d["per_thousand"], d["source"], d.get("note", "")) for d in data}
+        return {d["name"]: _table(d["name"], d["per_thousand"], d["source"], d.get("note", ""), d.get("code")) for d in data}
     except (OSError, ValueError, KeyError, TypeError):
         return {}
 
@@ -152,7 +153,7 @@ def save_user(table):
     tmp = _file(table.name).with_suffix(".tmp")
     try:
         tmp.write_text(json.dumps({"name": table.name, "source": table.source, "note": table.note,
-                                   "per_thousand": table.per_thousand}, indent=1), encoding="utf-8")
+                                   "code": table.code, "per_thousand": table.per_thousand}, indent=1), encoding="utf-8")
         fileio.replace(tmp, _file(table.name))
     except OSError as e:
         raise ValueError(f"The table '{table.name}' could not be saved ({e}). Nothing was changed on disk.") from None
@@ -169,7 +170,7 @@ def delete_user(name):
 
 
 def duplicate(table, name):
-    return _table(name, table.per_thousand, table.source, f"Copy of {table.name}." + (f" {table.note}" if table.note else ""))
+    return _table(name, table.per_thousand, table.source, f"Copy of {table.name}." + (f" {table.note}" if table.note else ""), table.code)
 
 
 # ---- the table in use ------------------------------------------------------------------------------------------------------

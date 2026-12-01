@@ -32,7 +32,7 @@ Checks that the documented default limits (the Run limit and the ? limits of hai
 
 ## `test_where_a_primer_comes_from_decides_how_it_is_kept`
 
-**Result:** ✅ passed in 0.03 s · [line 202](../../tests/test_primer_design.py#L202) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.04 s · [line 202](../../tests/test_primer_design.py#L202) · **Area:** Primer sources and storage · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a primer from the shared database could be confused with one stored in the file, be drawn in the wrong colour or hidden by the wrong filter, or an imported primer could fail to be saved or to undo cleanly.
 
@@ -52,7 +52,7 @@ Checks the flags, colour and display-filter behaviour of the four primer origins
 
 ## `test_primers_are_designed_for_a_target_at_or_across_the_origin_of_a_circle`
 
-**Result:** ✅ passed in 0.29 s · [line 262](../../tests/test_primer_design.py#L262) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.30 s · [line 262](../../tests/test_primer_design.py#L262) · **Area:** Primer design on circular DNA · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, designing primers for a target at or across a plasmid's origin could return nothing, or primers whose bases are not actually on the template or whose product does not contain the target.
 
@@ -90,7 +90,7 @@ Checks that the IDT plate export fills wells down the columns, starts a new plat
 
 ## `test_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it`
 
-**Result:** ✅ passed in 0.26 s · [line 326](../../tests/test_primer_design.py#L326) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.27 s · [line 326](../../tests/test_primer_design.py#L326) · **Area:** Primer quality checks · **Checked against:** independent implementation · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the three places that judge a primer (the Primers panel, the PCR designer, the Assembly and KLD oligos) could drift apart again, so a pair could rank first and still be marked ✗; and the designer could go back to scoring only the 25 candidates that looked best before specificity was checked, quietly offering a primer that primes twice when a clean one existed.
 

@@ -286,17 +286,15 @@ def feature_actions(menu, parent, editor, index):
         a.setCheckable(True)
         a.setChecked(editor.translated(f))
         a.setEnabled(editor.show_cds_translation)  # all off in the display panel
-        menu.addAction("Recode CDS…", lambda: cds_dialog(parent, editor, index, "RecodeDialog")).setToolTip(
-            "Rewrite this CDS with the codons a host prefers, keeping the protein")
-        menu.addAction("Compare CDS…", lambda: cds_dialog(parent, editor, index, "CompareDialog")).setToolTip(
-            "Translate this CDS with a different genetic code and show what changes")
+        menu.addAction("Recode CDS…", lambda: cds_dialog(parent, editor, index)).setToolTip(
+            "Rewrite this CDS for a genetic code and the codons a host prefers, keeping the protein (or only change the code)")
 
 
-def cds_dialog(parent, editor, index, name):
-    """Open the Tools-menu dialog `name` (codon_tools) on CDS `index`: the dialogs read the selected feature."""
+def cds_dialog(parent, editor, index):
+    """Open Tools > Recode CDS (codon_tools) on CDS `index`: the dialog reads the selected feature."""
     import codon_tools  # here: codon_tools imports editor and tools
     editor.select_feature(index)
-    getattr(codon_tools, name)(parent.window(), editor).exec()
+    codon_tools.RecodeDialog(parent.window(), editor).exec()
 
 
 def copy_translation(editor, f):

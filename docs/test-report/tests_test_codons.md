@@ -4,7 +4,7 @@
 
 ## `test_recoding_preserves_the_protein_and_obeys_the_constraints`
 
-**Result:** ✅ passed in 0.12 s · [line 80](../../tests/test_codons.py#L80) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.12 s · [line 81](../../tests/test_codons.py#L81) · **Area:** Codon recoding · **Checked against:** property/invariant · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, recoding a CDS could silently change the protein the user is cloning, or leave a forbidden restriction site, a bad GC window or a hidden RBS in the synthesised gene.
 
@@ -18,7 +18,7 @@ Checks the invariant that a recoded CDS translates to the same protein on either
 
 ## `test_codon_choice_follows_the_table_and_the_edit_is_one_undo_step`
 
-**Result:** ✅ passed in 0.07 s · [line 114](../../tests/test_codons.py#L114) · **Area:** Codon recoding · **Checked against:** in-test reference model · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.03 s · [line 115](../../tests/test_codons.py#L115) · **Area:** Codon recoding · **Checked against:** in-test reference model · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, recoding could ignore the chosen usage table (defeating its purpose), be irreproducible between runs, or leave the document in a state undo cannot restore.
 
@@ -26,7 +26,7 @@ Checks that 'highest frequency' always picks the most used codon, that 'frequenc
 
 | # | Input | Expected output |
 |---|---|---|
-| 1 | 300 random codons recoded with method HIGHEST against the uneven table | every codon equals the most-used synonym for its amino acid, computed in the test from the table |
+| 1 | 300 random codons (stop codons excluded: an internal stop is now read through and kept as written) recoded with method HIGHEST against the uneven table | every codon equals the most-used synonym for its amino acid, computed in the test from the table |
 | 2 | CTG x 3000 with a Leu table CTG 50, others 10 each | CTG share ~0.5 (+-0.04), CTA share ~0.1 (+-0.03) |
 | 3 | CTG x 200 with CTG set to 0 / TGG x 10 with TGG set to 0 | CTG never chosen; TGG kept because Trp has no synonym |
 | 4 | the same CDS recoded with seed 3 twice, then seed 4 | identical with the same seed, different with another; ValueError 'whole number of codons' for 'ATGAA' |
@@ -38,10 +38,11 @@ Checks that 'highest frequency' always picks the most used codon, that 'frequenc
 **Review notes:**
 
 - The frequency-matched tolerance (+-0.04 on 3000 codons) is loose enough that a moderately skewed sampler would pass.
+- The random sequence is built without stop codons because the recoder now keeps an internal stop as written; that keeping is tested in the transl_except and genetic-code tests, not here.
 
 ## `test_comparing_a_cds_under_two_genetic_codes`
 
-**Result:** ✅ passed in 0.00 s · [line 193](../../tests/test_codons.py#L193) · **Area:** Genetic code comparison · **Checked against:** hand-computed · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.00 s · [line 194](../../tests/test_codons.py#L194) · **Area:** Genetic code comparison · **Checked against:** hand-computed · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, the comparison that tells a user a gene will be truncated in another host (TGA read as stop instead of Trp) could point at the wrong codon or miscount the final stop.
 
@@ -59,9 +60,66 @@ Checks that comparing a CDS under two genetic codes reports the gained and lost 
 
 - The HTML assertion is a weak substring check ('14' could match anything).
 
+## `test_recoding_into_another_genetic_code_keeps_the_protein`
+
+**Result:** ✅ passed in 0.01 s · [line 216](../../tests/test_codons.py#L216) · **Area:** Codon recoding · **Checked against:** hand-computed · **Strength:** 🟢 strong
+
+**Why it matters:** Without it, moving a gene to a host with another genetic code could change the protein (a TGA written for Trp left as a stop, or a target stop codon used inside the gene) and the user would only find out when the gene fails to express.
+
+Checks that recoding under a target genetic code translates to the same protein: codons are chosen from the target code, a codon the target reads as a stop is never used for an amino acid, the final stop stays a stop, the highest-frequency method may pick TGA for Trp under code 4, and an amino acid with no codon in the target is refused with a sentence.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | ATG TGA GCT TGA TAA read under code 4, recoded into code 1 with the uneven table | both TGA become TGG, ATG unchanged; protein MWAW* under code 4 before and under code 1 after; differ == [] |
+| 2 | the demo CDS and ATG + TGG x 30 + TAA, from code 1 into codes 4 and 11, methods MATCHED and HIGHEST | protein identical to the source; no stop codon of the target before the last codon; the last codon is a stop of the target |
+| 3 | ATG + TGG x 30 + TAA, HIGHEST, a table where TGA has 30 per thousand and the rest 1, target code 4 | ATG + TGA x 30 + TAA (TGA is Trp in code 4 and the most used) |
+| 4 | the same Trp gene with a target code that has no codon for W | ValueError matching 'no codon for W' |
+
+**Review notes:**
+
+- The built-in tables are not used: an uneven synthetic table keeps the expected codons hand-checkable.
+
+## `test_keep_codons_changes_only_the_genetic_code_and_warns_about_a_cut_gene`
+
+**Result:** ✅ passed in 0.00 s · [line 249](../../tests/test_codons.py#L249) · **Area:** Codon recoding · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+
+**Why it matters:** Without it, choosing 'Keep codons' (only change the genetic code) could rewrite bases, or fail to warn that a TGA written for Mycoplasma becomes a stop and cuts the gene short in the standard code.
+
+Checks that the Keep method leaves the DNA untouched and reports the protein under both codes, that the summary warns in red when a stop is gained inside the gene, that nothing is written for bare DNA or when the code does not change, and that the side-panel HTML shows the DNA before and after and the target protein.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | ATG TGA GCT TAA, code 4 -> code 1, method KEEP | sequence unchanged, 0 changed, proteins MWA* and M*A*, gained == [2] |
+| 2 | summary of that result for a CDS of table 4 with no feature index | a note of level 'bad' containing 'cut short' |
+| 3 | would_change for bare DNA / for a CDS of table 4 with an index / for a CDS already of table 1 | False / True / False |
+| 4 | comparison_html of the result | contains 'DNA before', 'DNA after', 'Protein, code 1', the difference marker and 'TGA' |
+
+**Review notes:**
+
+- The HTML assertions are substring checks; the layout of the side panel is not tested (no widget tests).
+
+## `test_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_table`
+
+**Result:** ✅ passed in 0.00 s · [line 265](../../tests/test_codons.py#L265) · **Area:** Codon recoding · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+
+**Why it matters:** Without it, a selenocysteine codon (/transl_except) could be silently rewritten to a normal codon, or Apply could leave the CDS's /transl_table out of step with the bases.
+
+Checks that a CDS with /transl_except is refused unless the caller allows it, that the excepted codon is kept as written and reported, that the protein is unchanged, and that Apply writes the new bases and the CDS's /transl_table.
+
+| # | Input | Expected output |
+|---|---|---|
+| 1 | ATG TGA GCT GCT TAA with a CDS 1..15 carrying transl_except (pos:4..6,aa:Sec), selected; cds_source with and without allow_exceptions | a refusal string without; with it exceptions == {1: 'U'} and the feature index |
+| 2 | recode_source for code 4, HIGHEST, uneven table | kept == [2], codon 2 still TGA, differ == [], a summary note containing 'kept as written' |
+| 3 | apply_recode, then undo twice | True; sequence equals the recoded one and transl_table == '4'; first undo removes transl_table with the bases still recoded; second undo restores the original bases |
+
+**Review notes:**
+
+- Undo takes two steps: the qualifier edit and the base overwrite are separate history steps, so one Ctrl+Z leaves new bases under the old /transl_table. Arguably the two should be one step.
+- Only code 4 and one excepted codon are covered.
+
 ## `test_usage_tables_their_files_and_what_they_say_about_a_gene`
 
-**Result:** ✅ passed in 0.15 s · [line 218](../../tests/test_codons.py#L218) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
+**Result:** ✅ passed in 0.17 s · [line 290](../../tests/test_codons.py#L290) · **Area:** Codon usage tables and genetic codes · **Checked against:** round-trip/self-consistency · **Strength:** 🟢 strong
 
 **Why it matters:** Without it, a user's imported or self-made codon table or genetic code could be lost, mis-parsed, or silently saved nowhere, and the adaptation index and checkup notes computed from it could be wrong.
 
@@ -69,7 +127,7 @@ Checks that the 13 built-in RefSeq tables are complete (64 codons adding up to 1
 
 | # | Input | Expected output |
 |---|---|---|
-| 1 | fresh data folder: builtin_tables(), DEFAULT, user_tables(), active_name(), active() | at least 10 built-in tables (13 shipped) including DEFAULT; each with 64 codons summing to 1000 (+-0.5) and a source 'NCBI RefSeq GCF_'; E. coli ATG 27.91, GCG 34.00, CTG 53.29, AGG 1.08 per thousand (+-0.01); user_tables() == {}; active_name() == '' and active().name == DEFAULT; saving or deleting the built-in raises 'built-in'; all_tables() still lists it; checkup.codon_notes('ATG' + 'CTG'*20 + 'TAA') == [] |
+| 1 | fresh data folder: builtin_tables(), DEFAULT, user_tables(), active_name(), active() | at least 10 built-in tables (13 shipped) including DEFAULT; each with 64 codons summing to 1000 (+-0.5) and a source 'NCBI RefSeq GCF_'; E. coli ATG 27.91, GCG 34.00, CTG 53.29, AGG 1.08 per thousand (+-0.01); user_tables() == {}; active_name() == '' and active().name == DEFAULT; saving or deleting the built-in raises 'built-in'; all_tables() still lists it; checkup.codon_notes('ATG' + 'CTG'*20 + 'TAA') == []; every built-in table carries its genetic code, 1 or 11 (the code the Recode dialog preselects) |
 | 2 | write_csv of a flat table (AAA=40) then read_csv | name 'My organism', source 'a paper', AAA 40.0, 64 codons |
 | 3 | a headerless codon/frequency list using U instead of T | TTT 0 and GGG 63 (accepted) |
 | 4 | CSV with 1 row / with codon 'XYZ' / with amino acid 'B' / with no aa column | ValueError '64 codons'; ValueError 'not a codon'; ValueError 'not an amino acid'; aas is None but the table is accepted |

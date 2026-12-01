@@ -7,6 +7,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS and Compare CDS work without importing a table.
+- Added: Recode CDS can now also change the genetic code: pick a code and a codon usage table, keep the protein or only change the code, and the CDS's /transl_table is updated.
 - Added: Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all rows if none are selected) as tab-separated text with the header row.
 - Removed: Sidewinder assembly (to be written again later).
 - Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
@@ -32,10 +33,10 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Structure downloads refuse any address that is not https://.
 - A Golden Gate site too close to the end of a fragment now says its overhang runs off the fragment and how many bases to add, instead of "no site".
 - Overhang pairs one base apart are no longer flagged when both are in the published high-fidelity set.
-- Assembly "Save Primers to Database" can now be undone, and clicking the empty space around the fragment boxes no longer opens the "choose a source" menu.
+- Assembly "Save Primers to Database" can now be undone, keeps each oligo's kind as the primer's note, and clicking the empty space around the fragment boxes no longer opens the "choose a source" menu.
 
 **UI/UX**
-- Right-click a CDS to Recode it or Compare it under another genetic code.
+- Recode CDS and Compare CDS are now one tool, "Recode CDS" (also in the right-click menu of a CDS): it shows the sequence before and after beside the settings and updates as you change them, warns when a new genetic code would cut a gene short, and keeps codons it cannot change (selenocysteine, stops read through).
 - The pane view list says "Detect Common Features", like the menu and Settings; the full changelog window is titled "openDNA Changelog".
 - Menu items whose name does not say what they do now show a one-line tooltip.
 - The orange warning text in the primer tooltip and the KLD change list follows the light and dark themes.
