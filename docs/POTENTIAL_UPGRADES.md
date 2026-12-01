@@ -13,7 +13,7 @@ catalogue, recombineering spec, synthesis research) were read point by point and
 - `codon`: wording of the GC warning.
 - A single Undo step for an overwrite across the origin in the Rust core (today two).
 - Origin-wrap helpers in one place: `Document.sequence(start, end)` and `Document.overwrite(pos, bases)` accepting `end > length` on a circular
-  document, replacing `codon_tools.circular_bases` and the copies in `editor.py`, `cas9.py`, `cli_tools.py`.
+  document, replacing `units.bases` and the copies in `editor.py`, `cas9.py`, `cli_tools.py`.
 - One `mutation.span(feature_or_range, doc)` returning `{start, end, crosses_origin}` for every CLI row and window location string.
 - `variants`: a separate `wraps` flag instead of the text "across the origin" stored in `alt`.
 - `annotation.note_for`: keep the Features Database's own source on the hit instead of undoing a string concatenation.

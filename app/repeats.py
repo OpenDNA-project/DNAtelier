@@ -221,7 +221,7 @@ def find_repeats(seq, circular=False, min_direct=20, min_inverted=12, min_tandem
             found.append(Repeat(kind, g["length"], copies, g["mm"], 0))
     found.sort(key=lambda r: (-r.length, r.copies[0][0]))
     if palindromes:
-        notes.append(f"{plural(palindromes, 'self-complementary stretch', 'self-complementary stretches')} (arms that overlap) not listed as inverted repeats")
+        notes.append(f"{plural(palindromes, 'self-complementary stretch')} (arms that overlap) not listed as inverted repeats")
     if cut:
         notes.append(f"{plural(cut, 'repeat')} through the origin: read only {WRAP:,} bp past it: they may be longer")
     if len(found) > MAX_REPEATS:

@@ -18,7 +18,8 @@ from opendna_core import Fasta, find_motif, find_protein
 import enzymes
 import genetic_code
 import multigb
-from editor import HIDDEN_KINDS, NAME_KEYS, TRACK_HITS, feature_bounds
+import units
+from editor import HIDDEN_KINDS, NAME_KEYS, TRACK_HITS
 from reference import is_fasta_file
 
 DNA = set("ACGTN")
@@ -138,7 +139,7 @@ def search_sequence(ed, query, opts):
     needle = q.lower()
     for f in ed.features:
         if needle in _feature_text(f, opts.details):
-            hits.append(hit(*feature_bounds(f, ed.doc.length, ed.doc.circular), "feature", f.label or f.kind, f.strand, feature=f.index))
+            hits.append(hit(*units.extent(f, ed.doc.length, ed.doc.circular), "feature", f.label or f.kind, f.strand, feature=f.index))
     for t in ed.tracks:
         found = t.track.search(q, TRACK_HITS, t.seqid)
         if len(found) >= TRACK_HITS:
@@ -204,7 +205,7 @@ def search_file(path, records, current, current_seq, query, opts, stop, on_recor
                              for s, e, strand in enzymes.site_spans(doc.sequence(), doc.circular, en)]
             for f in doc.features():
                 if f.kind not in HIDDEN_KINDS and needle in _feature_text(f, opts.details):
-                    hits.append(hit(*feature_bounds(f, doc.length, doc.circular), "feature", f.label or f.kind, f.strand, record=name))
+                    hits.append(hit(*units.extent(f, doc.length, doc.circular), "feature", f.label or f.kind, f.strand, record=name))
             on_record(name, sorted(hits, key=lambda h: (h.start, h.end))[:MAX_HITS])
             continue
         if name == current:

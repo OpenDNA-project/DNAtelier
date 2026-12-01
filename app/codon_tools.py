@@ -38,7 +38,7 @@ CONTEXT = 12            # bases of the neighbours read too, so a site made acros
 MAX_PASSES = 30         # rounds of repair before the remaining problems are reported as unmet
 MATCHED, HIGHEST = "Frequency matched", "Highest frequency"
 KEEP = "Keep codons (only change the genetic code)"   # the DNA stays; only the code (and so the protein read from it) changes
-PREVIEW_CAP = 30000     # a CDS longer than this (bases) gets no side panel: the repair loop is not meant for it
+PREVIEW_CAP = 3000      # a CDS longer than this (bases) gets no side panel: the repair loop is not meant for it
 DELAY_MS = 300          # the side panel waits this long after the last change before it is redrawn
 BASES = set("ACGT")
 DEFAULT_GC = (35, 65)   # the Recode window's "Keep GC between" boxes
@@ -74,14 +74,11 @@ def feature_source(doc, f, allow_exceptions=False):
     return stretch_source(doc, first - 1, last, f.strand, f.label, plan.table, plan.frame, plan.exceptions, f.index)
 
 
-circular_bases = units.bases
-
-
 def stretch_source(doc, start, end, strand, label, table, frame, exceptions=None, index=None):
     """The CDS source for the bases start..end (0-based; on a circular sequence `end` may pass the length: the stretch runs through the origin).
     `index`: the feature it is (None for bare DNA); `exceptions`: {codon number from 0: letter} of its /transl_except."""
-    seq = circular_bases(doc, start, end)
-    left, right = circular_bases(doc, start - CONTEXT, start), circular_bases(doc, end, end + CONTEXT)
+    seq = units.bases(doc, start, end)
+    left, right = units.bases(doc, start - CONTEXT, start), units.bases(doc, end, end + CONTEXT)
     if strand < 0:
         seq, left, right = reverse_complement(seq), reverse_complement(right), reverse_complement(left)
     seq = seq[frame:]
@@ -217,14 +214,18 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
     to a synonym, keeping a change only when it leaves fewer problems."""
     if len(seq) % 3 or not set(seq) <= BASES:
         raise ValueError("A coding sequence is a whole number of codons made of A, C, G and T.")
+    target, keep = target or code, keep or {}
+    old = [seq[i:i + 3] for i in range(0, len(seq), 3)]
+    source = [code.get(o, "X") for o in old]
+    if method == KEEP:   # the DNA stays: only the proteins before and after are compared
+        a = "".join(keep.get(i, aa) for i, aa in enumerate(source))
+        b = "".join(keep.get(i, target.get(c, "X")) for i, c in enumerate(old))
+        return _compare(a, b, seq=seq, codons=len(old), changed=0, gc_before=gc(seq), gc_after=gc(seq), unmet=[], kept=[], dna_a=seq, dna_b=seq)
     rng = random.Random(seed)
     freq = table.per_thousand
-    target, keep = target or code, keep or {}
     synonyms = {}
     for c, aa in target.items():
         synonyms.setdefault(aa, []).append(c)
-    old = [seq[i:i + 3] for i in range(0, len(seq), 3)]
-    source = [code.get(o, "X") for o in old]
     # never changed: a /transl_except codon, an internal stop (read through), a codon the code removed (X)
     fixed = {i for i, aa in enumerate(source) if i in keep or aa == "X" or (aa == "*" and i != len(old) - 1)}
 
@@ -236,14 +237,12 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
             raise ValueError(f"The new genetic code has no codon for {'a stop' if aa == '*' else aa} (codon {i + 1}): the protein cannot be kept.")
         used = sorted((c for c in synonyms[aa] if freq[c] > 0), key=lambda c: -freq[c])
         return used or ([old[i]] if target.get(old[i]) == aa else synonyms[aa][:1])
-    options = [choices(i) for i in range(len(old))] if method != KEEP else [[o] for o in old]
+    options = [choices(i) for i in range(len(old))]
     new = [opts[0] if method == HIGHEST or len(opts) == 1 else rng.choices(opts, [freq[c] for c in opts])[0] for opts in options]
-    if method == KEEP:
-        fixed = set()
     rules = (avoid, max_run, rbs, gc_range, window)
     lo = len(left)
     full = lambda cods: left + "".join(cods) + right
-    for _ in range(0 if method == KEEP else MAX_PASSES):
+    for _ in range(MAX_PASSES):
         bad = problems(full(new), lo, lo + len(seq), *rules)
         if not bad:
             break
@@ -262,10 +261,10 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
         if not improved:
             break
     result = "".join(new)
-    if any(target.get(new[i], "X") != source[i] for i in range(len(new)) if i not in fixed and method != KEEP):   # the one thing that must never be wrong
+    if any(target.get(new[i], "X") != source[i] for i in range(len(new)) if i not in fixed):   # the one thing that must never be wrong
         raise RuntimeError("Recoding changed the protein: nothing was written.")
     final = full(new)
-    unmet = [f"{what}{_gc_side(final[a:b], gc_range)} at bases {a - lo + 1:,}–{b - lo:,}" for what, a, b in problems(final, lo, lo + len(seq), *rules) if method != KEEP]
+    unmet = [f"{what}{_gc_side(final[a:b], gc_range)} at bases {a - lo + 1:,}–{b - lo:,}" for what, a, b in problems(final, lo, lo + len(seq), *rules)]
     a = "".join(keep.get(i, aa) for i, aa in enumerate(source))
     b = "".join(keep.get(i, target.get(c, "X")) for i, c in enumerate(new))
     return _compare(a, b, seq=result, codons=len(old), changed=sum(x != y for x, y in zip(old, new)), gc_before=gc(seq), gc_after=gc(result),
@@ -384,8 +383,7 @@ class RecodeDialog(ToolDialog):
         active = codon_usage.active()
         if active:
             self.usage.setCurrentText(active.name)
-        self.code.setCurrentIndex(max(self.code.findData(s.table), 0))
-        self._follow_usage()
+        self.code.setCurrentIndex(max(self.code.findData(s.table), 0))   # the CDS's own code; it follows the table only when the table is changed
         self.method = QComboBox()
         self.method.addItems([MATCHED, HIGHEST, KEEP])
         self.method.setToolTip("Frequency matched picks each codon in proportion to the table: no long run of the best codon and "

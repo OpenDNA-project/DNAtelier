@@ -159,11 +159,6 @@ def feature_color(f):
     return type_color(f.kind)
 
 
-def feature_bounds(f, n, circular):
-    """Selectable range of a feature: all of it, `end` past the length for one through the origin of a circle (units.extent)."""
-    return units.extent(f, n, circular)
-
-
 def primer_sequence(f):
     """Full 5'->3' sequence of a primer_bind feature from its /note="sequence: ...", or
     None (then only the annealed bases are known)."""
@@ -549,7 +544,7 @@ class Editor(QObject):
         """Edit… on a primer of this file that is not in the database: `after` (name, sequence) replaces `before` among the
         file's own (Save writes it, not the old one), as one history step."""
         self.rename_in_file(before, after)
-        self.record_external(edit_label(before[0], after[0]),lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after), True)
+        self.record_external(edit_label(before[0], after[0]), lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after), True)
         self.changed.emit()
 
     def import_primers(self, pairs, present=True):
@@ -792,8 +787,7 @@ class Editor(QObject):
         """A feature, primer or site was shown or hidden: the file saves it (_write_display), so it has something to save. Not a FASTA file
         (no place for it)."""
         if not self.fasta_record or self.multi_genbank:
-            self.doc.modified = True
-            self.modified_changed.emit()   # (not `changed`: nothing was edited, every view would redo its layout)
+            self._mark_modified(True)   # (not `changed`: nothing was edited, every view would redo its layout)
 
     def display_choices(self):
         """The features, primers and sites hidden in this file, as a project (exports.project_meta) and the file's DISPLAY_NOTE
@@ -1201,7 +1195,7 @@ class Editor(QObject):
         f = self.feature_by_index(index)
         if f is None:
             return
-        start, end = feature_bounds(f, self.length, self.circular)
+        start, end = units.extent(f, self.length, self.circular)
         # A temporary feature selects its bases only: there is no feature in the document to edit or delete.
         self.select(start, end, feature=index if index in self.by_index else None)
         self.reveal.emit(self.start)
@@ -1542,8 +1536,7 @@ class Editor(QObject):
         self.tracks_changed.emit()
         from exports import is_project   # (here: exports imports this module)
         if edited and is_project(self.path):
-            self.doc.modified = True
-            self.modified_changed.emit()
+            self._mark_modified(True)
 
     def row_keys(self):
         """Every row this file can show: the built-in ones, then each loaded track's."""
@@ -1610,7 +1603,7 @@ class Editor(QObject):
                                  for f in self.features]
         for f, text in zip(self.features, self._search_text):
             if needle in text:
-                hits.append((*feature_bounds(f, self.length, self.circular), f.index))
+                hits.append((*units.extent(f, self.length, self.circular), f.index))
         for t in self.tracks:
             found = t.track.search(q, TRACK_HITS, t.seqid)
             if len(found) >= TRACK_HITS:
@@ -1646,7 +1639,7 @@ class Editor(QObject):
         needle = name.strip().lower()
         for f in self.features:
             if needle == f.label.lower() or any(k in NAME_KEYS and v and v.lower() == needle for k, v in f.qualifiers):
-                return (*feature_bounds(f, self.length, self.circular), f.index)
+                return (*units.extent(f, self.length, self.circular), f.index)
         for t in self.tracks:
             for _, s, e, _, item_name, _ in t.track.search(name, TRACK_HITS, t.seqid):
                 if item_name.lower() == needle:

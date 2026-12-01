@@ -306,6 +306,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `project_entry()` — The table in use, for an Open DNA Project (None when there is none).
 - `adopt(entry)` — Use the codon usage table a project was saved with; one that is missing here is added, and one of the same name with other numbers is kept beside it as "name (from project)". Returns a sentence for the status bar ('' when nothing changed).
 - `active()` — The table in use: the one chosen in Settings, or the built-in DEFAULT when none is chosen or the chosen one is gone.
+- `active_source()` — Where `active()` comes from, for a settings report: the table chosen in openDNA, or the built-in default.
 - `adaptiveness(table, code=None)` — codon -> w, its frequency over the highest frequency of the codons of the same amino acid (0 for a codon never used, and the stops, Met and Trp, which have no synonym, are left out of the index).
 - `cai(seq, table, code=None)` — The codon adaptation index of the coding sequence `seq` (0-1, geometric mean of w over its codons that have synonyms), or None when it has none. A codon the table never uses counts as 0.01 (Sharp & Li's floor) so one such codon does not give 0.
 - `rare_codons(seq, table, code=None, limit=RARE)` — [(codon number from 1, codon)] of the codons of `seq` the table uses less than `limit` times as much as the best synonym.
@@ -378,7 +379,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `contrast(a, b)` — WCAG contrast ratio of two colours, 1 (none) to 21 (black on white); 4.5 is the minimum for readable text.
 - `text_color_on(background)` — Black or white, whichever has the higher contrast on `background`. Whatever the colour, that is at least 4.58 to 1 (the worst colour, a grey of luminance 0.18, gives it with either): a mid-tone that a brightness threshold sent the wrong way is read right.
 - `feature_color(f)` — (no description)
-- `feature_bounds(f, n, circular)` — Selectable range of a feature: all of it, `end` past the length for one through the origin of a circle (units.extent).
 - `primer_sequence(f)` — Full 5'->3' sequence of a primer_bind feature from its /note="sequence: ...", or None (then only the annealed bases are known).
 - `stored_sequence(doc, f)` — A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's).
 - `stored_primers(doc, with_list=True)` — [(name, sequence)] of the primers a document stores: its primer_bind features (see stored_sequence) and, with `with_list`, first a .dna file's own primer list (the unbound primers too).
@@ -680,7 +680,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/mutation.py
 
-- `hull(f, n, circular)` — (first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin).
+- `arc(f, n, circular)` — (first, last) base of a feature, 1-based inclusive, over all its parts (`last` above `n` for a circular feature through the origin).
 - `find_feature(doc, name)` — The one feature called `name` (its label, case ignored, or #INDEX). A gene and its CDS share a label: the CDS is the one meant.
 - `coding_positions(f)` — Plasmid index (0-based) of every base of a feature, in the direction of the feature.
 - `parse(spec)` — (feature name or None, scope 'c' | 'o' | 'p', kind, groups) of one mutation text.
@@ -782,6 +782,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `copy_old_data(new=None)` — Copies the data folder of the old name (%APPDATA%/OpenGenEdit: settings, primers, recent files) to the new one, once: only while the new folder does not exist. The old folder stays as it was. Returns True when it copied.
 - `unique_name(name, taken)` — `name`, or name_1, name_2… the first not in `taken`.
 - `name_taken(editor, name, sequence, exclude=None)` — Is `name` another primer's among those `editor` matches (the database's, its file's own, the temporary ones)? Not the primer `exclude` (name, sequence) being edited; the same name with the same sequence is the same primer.
+- `name_taker(editor)` — `name_taken(editor, name, sequence)` for many rows: the primers of `editor` are listed once.
 - `well(i)` — Well of the i-th oligo (from 0) on a 96-well plate, filled down the columns: A1, B1 … H1, A2 … (the order IDT expects).
 - `order_rows(rows)` — [(name, sequence)] ready for a supplier's importer. A tab, line break or other control character in a name becomes a space (it would split the field); commas and quotes are left alone, the CSV writer quotes them. Degenerate bases are kept.
 - `export_order(rows, path, fmt=ORDER_FORMATS[0], scale='25nm', purification='STD')` — Writes `rows` (primer-database rows) as an order file. Returns the files written: one for the plain CSV; for the IDT format one per 96 oligos (a single file keeps `path`, several become name_plate1.csv, name_plate2.csv …). ValueError when empty.

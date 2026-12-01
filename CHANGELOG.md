@@ -6,9 +6,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Features**
-- Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS and Compare CDS work without importing a table.
-- Added: Recode CDS can now also change the genetic code: pick a code and a codon usage table, keep the protein or only change the code, and the CDS's /transl_table is updated.
-- Added: Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all rows if none are selected) as tab-separated text with the header row.
+- Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS works without importing a table; Recode CDS can also change the genetic code (pick a code and a table, keep the protein or only change the code, /transl_table is updated); Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all if none are selected) as tab-separated text with the header row.
 - Removed: Sidewinder assembly (to be written again later).
 - Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
 

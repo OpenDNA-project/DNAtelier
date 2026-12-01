@@ -220,6 +220,11 @@ def active():
     return tables.get(active_name()) or tables.get(DEFAULT) or next(iter(tables.values()), None)
 
 
+def active_source():
+    """Where `active()` comes from, for a settings report: the table chosen in openDNA, or the built-in default."""
+    return "openDNA settings" if active_name() in all_tables() else f"built-in default ({DEFAULT})"
+
+
 # ---- scoring a coding sequence ---------------------------------------------------------------------------------------------
 def adaptiveness(table, code=None):
     """codon -> w, its frequency over the highest frequency of the codons of the same amino acid (0 for a codon never used, and the

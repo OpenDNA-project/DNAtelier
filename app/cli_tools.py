@@ -7,6 +7,7 @@ from uikit import plural
 import json
 import re
 import sys
+import units
 from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
@@ -145,10 +146,9 @@ def cmd_repeats(args):
 
 def cmd_synthesis(args):
     import synthesis_salis
-    from codon_tools import circular_bases
     doc = C.load(args.file)
     a, b = region_bounds(doc, args.region)
-    seq = circular_bases(doc, a, b)   # (a region through the origin is joined into one straight piece)
+    seq = units.bases(doc, a, b)   # (a region through the origin is joined into one straight piece)
     result = synthesis_salis.evaluate(seq)
     settings = {"synthesis": {"model": {"value": "Synthesis Success Calculator (random forest, 9 features)", "source": "fixed"},
                               "region": {"value": args.region or "whole sequence", "source": "command line" if args.region else "default"}}}
@@ -396,14 +396,14 @@ def cmd_codon(args):
     out_dir = C.make_out_dir(args, args.plasmid, "_codon")
     lim, g = CT.LIMITS, CT.DEFAULT_GC
     settings = C.effective_settings({"codon": {
-        "usage_table": {"value": usage.name, "source": "command line" if args.usage else "openDNA settings"}, "method": C.given(args.method if args.method != CT.MATCHED else None, CT.MATCHED),
+        "usage_table": {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}, "method": C.given(args.method if args.method != CT.MATCHED else None, CT.MATCHED),
         "avoid_sites": {"value": [e.name for e in avoid]},
         **({"gc_limits": {"value": "none", "source": "command line: --no-gc"}} if args.no_gc else
            {"gc_low": C.given(args.gc_low, g[0], lim["gc"], "--gc-low"), "gc_high": C.given(args.gc_high, g[1], lim["gc"], "--gc-high"),
             "gc_window": C.given(args.window, CT.GC_WINDOW, lim["window"], "--window")}), "max_run": C.given(args.max_run, CT.MAX_RUN, lim["max_run"], "--max-run"),
         "no_internal_rbs": {"value": not args.no_rbs}, "seed": {"value": args.seed, "source": "command line" if args.seed != 1 else "default (the window's first preview)"},
         "tries": {"value": args.tries, "source": "command line" if args.tries != 1 else "default (one seed, as the window's first preview)"}}})
-    settings["codon_usage_table"] = {"value": usage.name, "source": "command line" if args.usage else "openDNA settings"}   # (the table used, not the saved one)
+    settings["codon_usage_table"] = {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}   # (the table used, not the saved one)
     records = C.run_rows(rows, lambda row: codon_row(doc, row, args, usage, avoid, out_dir), "feature")
     return C.finish(out_dir, settings, records, ["id", "feature", "file", "codons", "codons_changed", "gc_before", "gc_after", "warnings"],
                     lambda r: [[r["id"], r["feature"], r.get("file", ""), r["codons"], r["codons_changed"], r["gc_before"], r["gc_after"], " | ".join(r["warnings"])]],

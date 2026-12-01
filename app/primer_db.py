@@ -177,6 +177,16 @@ def name_taken(editor, name, sequence, exclude=None):
     return any(n == name and s.upper() != seq and (n, s.upper()) != skip for n, s in editor.primer_list())
 
 
+def name_taker(editor):
+    """`name_taken(editor, name, sequence)` for many rows: the primers of `editor` are listed once."""
+    if editor is None:
+        return lambda name, sequence: False
+    seqs = {}
+    for n, s in editor.primer_list():
+        seqs.setdefault(n, set()).add(s.upper())
+    return lambda name, sequence: bool(seqs.get(name, set()) - {"".join(sequence.split()).upper()})
+
+
 class PrimerDB:
     def __init__(self, path):
         self.path = Path(path)
@@ -342,6 +352,14 @@ def _noun(n):
     return "primer" if n == 1 else "primers"
 
 
+def _added_label(rows, what, tail=""):
+    """The history text of storing `rows`: one primer read "Added primer X", several (or another verb) "Imported 3 primers: X, Y and 1 more"."""
+    names = [r["name"] for r in rows]
+    if len(rows) == 1 and what == "Added":
+        return f"Added primer {names[0]}{tail}"
+    return f"{what} {len(rows)} {_noun(len(rows))}{tail}: {_names(names)}"
+
+
 def _take_out(rows):
     """Remove `rows` from the database if they are still as they were. Returns a message for the ones that are not."""
     changed = [r["name"] for r in rows if db().find(r["name"]) != r]
@@ -367,9 +385,13 @@ def add_primers(editor, primers, what="Added", in_file=False, atomic=False):
     PrimerDB._add_many (a name another primer of `editor`'s file has is a "conflict" too). `editor` None: no history step and
     no check against a file. `in_file`: the primers belong to this document too (designed for its sequence: drawn as regular
     primers, written on Save), not only to the database. `atomic`: if any row conflicts or is invalid, none is stored."""
-    taken = [i for i, (n, s, *_) in enumerate(primers) if name_taken(editor, n.strip(), s)]   # (a primer of the file has the name)
-    rest = [p for i, p in enumerate(primers) if i not in taken]
-    conflicts = [primers[i][0] for i in taken]
+    rest, conflicts = [], []   # (a primer of the file having the name is a conflict too)
+    taken = name_taker(editor)
+    for p in primers:
+        if taken(p[0].strip(), p[1]):
+            conflicts.append(p[0])
+        else:
+            rest.append(p)
     if atomic:
         report = db()._add_many(rest, commit=False)
         if conflicts or report["conflict"] or report["invalid"]:
@@ -394,16 +416,14 @@ def add_primers(editor, primers, what="Added", in_file=False, atomic=False):
             if in_file:
                 _in_file(editor, rows, True)
             return _put_back(indexed)
-        label = f"Added primer {rows[0]['name']}" if len(rows) == 1 and what == "Added" else             f"{what} {len(rows)} {_noun(len(rows))}: {_names([r['name'] for r in rows])}"
-        editor.record_external(label, undo, redo, in_file)
+        editor.record_external(_added_label(rows, what), undo, redo, in_file)
     if in_file and editor is not None:   # an identical primer the database has already: it still becomes the file's own
         same = {(p[0].strip(), "".join(p[1].split()).upper()) for p in rest}
         known = [dict(r) for r in db().rows if r["name"] in before and (r["name"], r["sequence"].upper()) in same
                  and not editor.in_file(r["name"], r["sequence"])]
         if known:
             _in_file(editor, known, True)
-            label = f"Added primer {known[0]['name']} to this file" if len(known) == 1 else f"Added {len(known)} primers to this file: {_names([r['name'] for r in known])}"
-            editor.record_external(label, lambda: _in_file(editor, known, False), lambda: _in_file(editor, known, True), True)
+            editor.record_external(_added_label(known, "Added", " to this file"), lambda: _in_file(editor, known, False), lambda: _in_file(editor, known, True), True)
     return report
 
 
@@ -433,8 +453,7 @@ def update_primer(editor, old_name, name, sequence, note):
             return None
         inside = editor.in_file(*pair(before))
         editor.rename_in_file(pair(before), pair(after))
-        what = f"Renamed primer {before['name']} to {after['name']}" if before["name"] != after["name"] else f"Edited primer {after['name']}"
-        editor.record_external(what, lambda: switch(after, before), lambda: switch(before, after), inside)
+        editor.record_external(edit_label(before["name"], after["name"]), lambda: switch(after, before), lambda: switch(before, after), inside)
     return True
 
 

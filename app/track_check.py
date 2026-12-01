@@ -1,7 +1,8 @@
 """Does an imported track (GFF3 / GTF / BED / VCF) or BAM file belong to the open sequence? `mismatches` lists what does not fit:
 another sequence name, items past the end of the sequence, VCF REF bases that are not the bases here, a BAM reference of another
 length. The import still goes ahead (the user may know better, e.g. a renamed chromosome): this only warns."""
-from pathlib import Path
+from pathlib import Path
+
 from uikit import plural
 
 CHECKED = 5000   # items read for the checks (the first ones of the sequence): enough to tell, fast on any file

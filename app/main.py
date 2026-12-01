@@ -2085,7 +2085,8 @@ class MainWindow(QMainWindow):
         if w is not None and not isinstance(w, SequenceView):
             target = w.lineEdit() if hasattr(w, "lineEdit") and callable(w.lineEdit) and w.lineEdit() is not None else w
             if callable(getattr(target, own, None)):
-                getattr(getattr(target, "_paste_cleaner", None) if verb == "paste" else None, "paste", getattr(target, own))()
+                cleaner = getattr(target, "_paste_cleaner", None)
+                (cleaner.paste if verb == "paste" and cleaner else getattr(target, own))()
                 return
         ed = self.editor
         if ed is None:
