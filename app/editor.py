@@ -549,8 +549,7 @@ class Editor(QObject):
         """Edit… on a primer of this file that is not in the database: `after` (name, sequence) replaces `before` among the
         file's own (Save writes it, not the old one), as one history step."""
         self.rename_in_file(before, after)
-        self.record_external(edit_label(before[0], after[0]),lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after))
-        self.doc.modified = True
+        self.record_external(edit_label(before[0], after[0]),lambda: self.rename_in_file(after, before), lambda: self.rename_in_file(before, after), True)
         self.changed.emit()
 
     def import_primers(self, pairs, present=True):
@@ -564,8 +563,7 @@ class Editor(QObject):
         names = [n for n, _ in new]
         what = f"primer {names[0]}" if len(names) == 1 else f"{len(names)} primers"
         label = f"Imported {what} to this sequence" if present else f"Removed {what} from this sequence"
-        self.record_external(label, lambda: self.set_in_file(new, not present), lambda: self.set_in_file(new, present))
-        self.doc.modified = True   # the file stores them now: Save has something to write
+        self.record_external(label, lambda: self.set_in_file(new, not present), lambda: self.set_in_file(new, present), True)
         self.changed.emit()
         return len(new)
 
@@ -1358,16 +1356,36 @@ class Editor(QObject):
     def redo(self):
         return self._history(self._redo_one)
 
-    def record_external(self, label, undo, redo):
+    def record_external(self, label, undo, redo, file_changed=False):
         """A step in the history for something that is not in the document (a change to the primer database): `label` is its
         History text; Undo / Redo reach it in order with the edits and call `undo()` / `redo()`, which return a message
-        (shown in the status bar) when they could not do it, else None. It never makes the document modified."""
+        (shown in the status bar) when they could not do it, else None. It makes the document modified only when `file_changed`:
+        a primer joined or left the file's own (what Save writes); Undo then gives the flag back if it was clear before the step
+        and the file was not saved since, Redo sets it."""
+        if file_changed:
+            was, (undo0, redo0) = self.doc.modified, (undo, redo)
+
+            def undo():
+                message = undo0()
+                self._mark_modified(was or not self.doc.modified)
+                return message
+
+            def redo():
+                message = redo0()
+                self._mark_modified(True)
+                return message
+            self._mark_modified(True)
         self._external_count += 1
         token = f"x{self._external_count}"
         self.externals[token] = (undo, redo)
         self.doc.external(label, token)
         self.version += 1
         self.changed.emit()   # the History panel; nothing in the sequence or features moved, so no full refresh
+
+    def _mark_modified(self, modified):
+        if self.doc.modified != modified:
+            self.doc.modified = modified
+            self.modified_changed.emit()
 
     def _step(self, undo):
         """One undo or redo step of the document; when it is an external one, also what it stands for."""

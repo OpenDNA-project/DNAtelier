@@ -30,6 +30,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Saving a primer pair no longer stores one primer when the other cannot be saved; both are refused and the message says which and why.
 - A primer's note is kept when you export the primer database and import it again, and a list row refused only for its note now says why.
 - The primer database tab's New, Edit, Import and Delete are now recorded in Undo/History like the Primers panel.
+- Exporting to GFF3, BED or the feature table from the command line no longer lists the whole-sequence "source" feature or the primer binding sites, as the window already did.
+- Adding or removing a primer of the file now marks the file as modified, and Undo clears it again; a database-only change does not.
+- Saving a primer already in the database for this file now makes it one of the file's own, as an undoable step.
 - Pasting from the right-click menu or Edit > Paste into a sequence field, and into the New Sequence box, now cleans FASTA headers, spaces, numbers and line breaks like Ctrl+V does.
 - A plain click on the red origin bar now places the cursor; Ctrl+click or right-click toggles endless scrolling.
 - Messages no longer show "(s)": one item reads "1 item", several read "3 items".

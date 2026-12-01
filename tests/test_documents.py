@@ -397,15 +397,15 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     ed = editor()
     ed.doc.save_genbank(tmp_path / "t.gb")   # saved: not modified
     assert add_primers(ed, [("pFwd", FWD)], in_file=True)["added"] == 1 and names() == ["pFwd"]
-    assert not ed.doc.modified, "a primer database change does not make the document modified"
+    assert ed.doc.modified, "a primer that becomes the file's own is something new to save"
     assert [s.label for s in ed.primer_sites] == ["pFwd"]
     ed.select(10, 10)
     ed.type_bases("A")   # a base edit between the two primer steps
     assert add_primers(ed, [("pRev", REV)], in_file=True)["added"] == 1
     assert texts(ed) == ["Added primer pFwd", "Inserted 1 bp at 11: A", "Added primer pRev"]
     assert ed.undo() and names() == ["pFwd"] and ed.doc.modified
-    assert ed.undo() and ed.doc.sequence() == SEQ and not ed.doc.modified and names() == ["pFwd"]
-    assert ed.undo() and names() == [] and not ed.primer_sites, "the primer is no longer matched on the sequence"
+    assert ed.undo() and ed.doc.sequence() == SEQ and ed.doc.modified and names() == ["pFwd"], "pFwd is still the file's own"
+    assert ed.undo() and not ed.doc.modified and names() == [] and not ed.primer_sites, "the primer is no longer matched on the sequence"
     assert not ed.undo()
     assert ed.redo() and names() == ["pFwd"] and ed.redo() and ed.doc.modified and ed.redo() and names() == ["pFwd", "pRev"]
     assert {s.label for s in ed.primer_sites} == {"pFwd", "pRev"}
@@ -449,9 +449,18 @@ def test_undo_history_steps(monkeypatch, tmp_path):
     # --- importing primers; a primer changed or taken meanwhile is left alone
     fresh_db()
     ed = editor()
+    ed.doc.save_genbank(tmp_path / "u.gb")
     report = add_primers(ed, [("a1", FWD), ("a2", REV), ("a3", SEQ[400:424])], "Imported")
     assert report["added"] == 3 and texts(ed) == ["Imported 3 primers: a1, a2, a3"]
     assert add_primers(ed, [("a1", FWD)])["exists"] == 1 and len(texts(ed)) == 1, "nothing added, nothing recorded"
+    assert not ed.doc.modified and not ed.in_file("a1", FWD), "a database-only change leaves the document as it was"
+    assert add_primers(ed, [("a1", FWD)], in_file=True)["exists"] == 1 and ed.in_file("a1", FWD) and ed.doc.modified
+    assert texts(ed)[-1] == "Added primer a1 to this file" and len(texts(ed)) == 2, "an identical primer of the database becomes the file's own, as the checkbox does"
+    add_primers(ed, [("a1", FWD)], in_file=True)
+    assert len(texts(ed)) == 2, "already the file's own: nothing recorded"
+    assert ed.undo() and not ed.in_file("a1", FWD) and not ed.doc.modified and names() == ["a1", "a2", "a3"]
+    assert ed.redo() and ed.in_file("a1", FWD) and ed.doc.modified
+    assert ed.undo() and not ed.in_file("a1", FWD)
     errors = []
     ed.error.connect(errors.append)
     update_primer(None, "a2", "a2", REV, "changed elsewhere")   # another document changes a2 meanwhile

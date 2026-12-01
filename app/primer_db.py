@@ -395,7 +395,15 @@ def add_primers(editor, primers, what="Added", in_file=False, atomic=False):
                 _in_file(editor, rows, True)
             return _put_back(indexed)
         label = f"Added primer {rows[0]['name']}" if len(rows) == 1 and what == "Added" else             f"{what} {len(rows)} {_noun(len(rows))}: {_names([r['name'] for r in rows])}"
-        editor.record_external(label, undo, redo)
+        editor.record_external(label, undo, redo, in_file)
+    if in_file and editor is not None:   # an identical primer the database has already: it still becomes the file's own
+        same = {(p[0].strip(), "".join(p[1].split()).upper()) for p in rest}
+        known = [dict(r) for r in db().rows if r["name"] in before and (r["name"], r["sequence"].upper()) in same
+                 and not editor.in_file(r["name"], r["sequence"])]
+        if known:
+            _in_file(editor, known, True)
+            label = f"Added primer {known[0]['name']} to this file" if len(known) == 1 else f"Added {len(known)} primers to this file: {_names([r['name'] for r in known])}"
+            editor.record_external(label, lambda: _in_file(editor, known, False), lambda: _in_file(editor, known, True), True)
     return report
 
 
@@ -423,9 +431,10 @@ def update_primer(editor, old_name, name, sequence, note):
                 return f"The name {target['name']} is used now: primer {source['name']} left as it is."
             editor.rename_in_file(pair(source), pair(target))
             return None
+        inside = editor.in_file(*pair(before))
         editor.rename_in_file(pair(before), pair(after))
         what = f"Renamed primer {before['name']} to {after['name']}" if before["name"] != after["name"] else f"Edited primer {after['name']}"
-        editor.record_external(what, lambda: switch(after, before), lambda: switch(before, after))
+        editor.record_external(what, lambda: switch(after, before), lambda: switch(before, after), inside)
     return True
 
 
@@ -445,4 +454,4 @@ def remove_primers(editor, names):
         def redo():
             _in_file(editor, stored, False)
             return _take_out(rows)
-        editor.record_external(f"Deleted {_noun(len(rows))} {_names([r['name'] for r in rows])}", undo, redo)
+        editor.record_external(f"Deleted {_noun(len(rows))} {_names([r['name'] for r in rows])}", undo, redo, bool(stored))

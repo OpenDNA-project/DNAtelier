@@ -4,7 +4,7 @@
 
 ## `test_release_metadata_and_exe_recipe_are_consistent`
 
-**Result:** ✅ passed in 0.86 s · [line 23](../../tests/test_project.py#L23) · **Area:** Release packaging · **Checked against:** property/invariant · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.99 s · [line 23](../../tests/test_project.py#L23) · **Area:** Release packaging · **Checked against:** property/invariant · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, a release could ship with mismatched version numbers (breaking the updater) or a Windows exe missing data files the app needs (parts library, tool settings, 3D viewer), which only shows up for users of the frozen build; or a missing or malformed changelog would reach the start page and the release description.
 
@@ -34,7 +34,7 @@ Checks project.py's version equals core/Cargo.toml and core/pyproject.toml and i
 
 ## `test_the_function_index_lists_every_function_as_it_stands`
 
-**Result:** ✅ passed in 0.84 s · [line 109](../../tests/test_project.py#L109) · **Area:** Repository and release metadata · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 1.20 s · [line 109](../../tests/test_project.py#L109) · **Area:** Repository and release metadata · **Checked against:** round-trip/self-consistency · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, docs/FUNCTIONS.md - the page an agent reads before writing a helper - would quietly describe an older program, and agents would write second copies of functions that already exist, which is how the window, the command line and the tests drift apart.
 
@@ -53,7 +53,7 @@ Checks that the generated function index is the code as it stands: regenerating 
 
 ## `test_old_data_folder_is_copied_once`
 
-**Result:** ✅ passed in 0.02 s · [line 123](../../tests/test_project.py#L123) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
+**Result:** ✅ passed in 0.01 s · [line 123](../../tests/test_project.py#L123) · **Area:** Data folder migration · **Checked against:** hand-computed · **Strength:** 🟡 adequate
 
 **Why it matters:** Without it, users upgrading from the program's old name could lose their primers and settings, or a later start could overwrite their new data with the old copy.
 
@@ -118,7 +118,7 @@ Checks button_style.title_case on hand-written labels (small words, verbs with u
 
 ## `test_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units`
 
-**Result:** ✅ passed in 0.05 s · [line 217](../../tests/test_project.py#L217) · **Area:** Project checks · **Checked against:** property/invariant · **Strength:** 🔴 weak
+**Result:** ✅ passed in 0.04 s · [line 217](../../tests/test_project.py#L217) · **Area:** Project checks · **Checked against:** property/invariant · **Strength:** 🔴 weak
 
 **Why it matters:** A tool could compute where a feature starts and ends with its own min/max over the parts and get a feature through the origin wrong, as each tool once did separately.
 

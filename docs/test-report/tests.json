@@ -4761,7 +4761,7 @@
    "id": "tests/test_documents.py::test_undo_history_steps",
    "area": "Undo history",
    "role": "Without it, the History panel could show wrong step names, primer database changes could fall out of sync with base edits on undo/redo, the DNA lock could be bypassed, or undo across records of a multi-record file could go in the wrong order.",
-   "purpose": "Checks the names of annotation steps, that primer database add (add_primers into the file)/rename/edit/delete/import are undo steps interleaved with base edits without setting the modified flag, that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site.",
+   "purpose": "Checks the names of annotation steps, that primer database add (add_primers into the file)/rename/edit/delete/import are undo steps interleaved with base edits (a primer that becomes the file's own marks the document modified, a database-only change does not, and Undo gives the clean state back), that conflicting external primer changes are left alone with a message, that the DNA lock blocks base edits and their undo but not feature edits, and the FileHistory log ordering across records. It also checks that a primer with more sites than are drawn is reported (status line, cut_primers) and that saving writes every exact site. An identical database primer added with in_file becomes the file's own as one undo step.",
    "cases": [
     {
      "input": "Add feature alpha, extend it, relabel to beta, delete",
@@ -4769,11 +4769,11 @@
     },
     {
      "input": "On a saved doc: add_primers pFwd (in_file), type A at 10, add_primers pRev (in_file)",
-     "expected": "pFwd matched on sequence, doc not modified; history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev']"
+     "expected": "pFwd matched on sequence, doc modified (the file's own primer); history ['Added primer pFwd','Inserted 1 bp at 11: A','Added primer pRev']"
     },
     {
      "input": "undo x3, extra undo, redo x3",
-     "expected": "pRev removed (still modified); A removed (sequence original, not modified); pFwd removed and no primer sites; 4th undo False; redo restores pFwd, the edit, then both primers"
+     "expected": "pRev removed (still modified); A removed (sequence original, still modified: pFwd is the file's own); pFwd removed, not modified, no primer sites; 4th undo False; redo restores pFwd, the edit, then both primers"
     },
     {
      "input": "undo x2 then type C",
@@ -4790,6 +4790,10 @@
     {
      "input": "Import a1,a2,a3; import a1 again",
      "expected": "added 3, step 'Imported 3 primers: a1, a2, a3'; second import exists=1 and no new step"
+    },
+    {
+     "input": "on a saved doc, add a1 again with in_file=True (it is in the database, not the file's), again, undo, redo, undo",
+     "expected": "document unmodified after the database-only add; then a1 is the file's own, modified, step 'Added primer a1 to this file'; the second call records nothing; undo clears both; redo restores both"
     },
     {
      "input": "a2 changed by another document, then undo import; redo",
@@ -8044,7 +8048,7 @@
    "id": "tests/test_agent_cli.py::test_export_command_writes_the_formats_and_never_overwrites",
    "area": "Command line for agents",
    "role": "An agent could hand the user a file in the wrong format, or overwrite one.",
-   "purpose": "Each format is written and equals the text the Export menu's functions give (fasta, gff3, bed, tbl, proteins); the proteins file holds MAEKFG for gx; the GenBank copy keeps the sequence; an existing target is refused.",
+   "purpose": "Each format is written and equals the text the Export menu's functions give (fasta, gff3, bed, tbl, proteins); the proteins file holds MAEKFG for gx; the GenBank copy keeps the sequence; an existing target is refused. A file with a source and a primer_bind feature gives the same gff3, bed and tbl as the window's editor (which lists neither).",
    "cases": [
     {
      "input": "export t.gb <format> out",
@@ -8057,6 +8061,10 @@
     {
      "input": "genbank",
      "expected": "same sequence as the source"
+    },
+    {
+     "input": "t2.gb with a source and a primer_bind feature, gff3/bed/tbl",
+     "expected": "equals the text of the window's Editor; neither 'src' nor 'pX' appears"
     },
     {
      "input": "an existing file",
