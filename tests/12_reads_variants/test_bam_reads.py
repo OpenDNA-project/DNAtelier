@@ -223,7 +223,9 @@ def test_12_01_bam_reads_pileup_coverage_and_variants_match_a_model(hand_bam, ra
     assert [r[4] for r in bam.reads("chrA", 100, 130, ref_a[100:130], 100)[0]] == ["softclip"]
     assert [r[4] for r in bam.reads("chrA", 0, 200, ref_a[:200], 2)[0]] == ["perfect", "reverse"]
     assert bam.reads("chrA", 0, 200, ref_a[:200], 2)[1] is True
-    assert bam.reads("chrA", 0, 200, ref_a[:200], 4)[1] is False, "exactly `limit` reads: nothing more"
+    assert len(bam.reads("chrA", 0, 200, ref_a[:200], 100)[0]) == 3, "the window holds 3 reads"
+    assert bam.reads("chrA", 0, 200, ref_a[:200], 3)[1] is False, "exactly `limit` reads: nothing more"
+    assert bam.reads("chrA", 0, 200, ref_a[:200], 4)[1] is False, "fewer reads than the limit: nothing more"
     assert [r[4] for r in bam.reads("chrB", 0, 100, "A" * 100, 10)[0]] == ["chrB_read"]
     # the reference is compared case-insensitively
     assert bam.reads("chrA", 0, 200, ref_a[:200].lower(), 100)[0][1][5] == bam.reads("chrA", 0, 200, ref_a[:200], 100)[0][1][5]
@@ -283,6 +285,9 @@ def test_12_01_bam_reads_pileup_coverage_and_variants_match_a_model(hand_bam, ra
     assert bam.coverage("chrA", 0, 1024, 2) == pytest.approx([sum(depth[0:512]) / 512, sum(depth[512:1024]) / 512], abs=1e-6)
     # the depth the pileup reports (A..T, N, deleted) is not the coverage: deleted bases are in the first, not in the second
     assert any(c[5] for c in bam.pileup("chrA", 0, 2000))
+    bam, reads, _ = hand_bam   # on the one deleted stretch (220..225 of the "deletion" read): depth 1 in the pileup, coverage 0
+    assert [sum(c[:6]) for c in bam.pileup("chrA", 218, 228)] == [1] * 10
+    assert bam.coverage("chrA", 218, 228, 10) == [1.0, 1.0] + [0.0] * 5 + [1.0] * 3
     # --- variants planted snp at half is called and thresholds exclude it ---
     bam, reads, alt = snp_bam
     found = bam.variants("chrA", ref_a, min_depth=5, min_fraction=0.2)

@@ -62,7 +62,6 @@ def test_06_01_melting_temperature_matches_santalucia_and_biopython():
     for seq in LITERATURE_PRIMERS:
         hand = tm_by_hand_1m_nacl(seq, 250)
         ours = core.tm(seq, na_mm=1000, mg_mm=0, dntp_mm=0, primer_nm=250)
-        assert ours == pytest.approx(hand, abs=0.5), seq
         assert ours == pytest.approx(hand, abs=1e-6), seq   # same formula: in fact equal to rounding
         # Biopython with no salt correction and the same concentrations (dnac1 = dnac2 = C / 2 gives C / 4)
         bio = mt.Tm_NN(seq, nn_table=mt.DNA_NN3, saltcorr=0, Na=1000, dnac1=125, dnac2=125)

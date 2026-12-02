@@ -51,7 +51,9 @@ def test_15_01_display_switches_and_kind_counts(tmp_path):
     ed.set_display(hidden_kinds={"misc_feature"})
     assert not reads and ed.query_hits == ["a hit"]
     assert not any(f.kind == "misc_feature" for f in ed.shown)
+    assert ed.cds_only and not any(f.kind == "gene" for f in ed.shown), "CDS only: a gene that is exactly its CDS is not drawn"
     ed.set_display(cds_only=not ed.cds_only)
+    assert not ed.cds_only and sum(f.kind == "gene" for f in ed.shown) == 6, "switched off: the 6 genes are drawn again"
     ed.set_display(hidden_kinds=())
     assert not reads and any(f.kind == "misc_feature" for f in ed.shown)
     ed.doc = real.__self__

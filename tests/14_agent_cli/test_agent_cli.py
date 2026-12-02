@@ -303,7 +303,9 @@ def test_14_07_pcr_batch_gives_the_pairs_the_panel_gives(tmp_path, capsys, monke
         assert [(p["fwd"]["sequence"], p["rev"]["sequence"], p["product_size"]) for p in row["pairs"]] == \
                [(d["fwd"]["seq"], d["rev"]["seq"], d["size"]) for d in direct]
         best = row["pairs"][0]   # on the ends of the target: the product is the target
-        assert best["product_size"] == b - a + 1 and best["fwd"]["start"] == a and best["rev"]["end"] == b and best["mark"] in ("ok", "warn", "bad")
+        assert best["product_size"] == b - a + 1 and best["fwd"]["start"] == a and best["rev"]["end"] == b
+        levels = {c["level"] for c in best["fwd"]["issues"] + best["rev"]["issues"]}   # the mark is the worst check of either primer
+        assert best["mark"] == ("bad" if "bad" in levels else "warn" if "warn" in levels else "ok")
         assert best["fwd"]["sequence"] == seq[a - 1:a - 1 + len(best["fwd"]["sequence"])]
     assert res["settings"]["pcr_design"]["tm"] == {"value": 60.0, "source": "default", "min": 45.0, "max": 75.0} and "pcr_conditions" in res["settings"]
     out = tmp_path / "out"
@@ -528,8 +530,8 @@ def test_14_16_align_command_finds_pieces_and_structural_changes_like_local_alig
     for q, strand in ((changed, 1), (mutation.reverse_complement(changed), -1)):
         piece = answer(capsys, "align", gb, q)["pieces"][0]
         assert piece["strand"] == strand and [(m["position"], m["plasmid_base"].upper(), m["query_base"].upper()) for m in piece["mismatch_list"]] == [(131, seq[130].upper(), base)]
-    cut = answer(capsys, "align", gb, seq[100:130] + seq[135:165])["pieces"][0]     # 5 bases of the plasmid missing from the query (found as one gapped piece or two)
-    assert cut["deletion_list"] == [{"start": 131, "end": 135}] or len(answer(capsys, "align", gb, seq[100:130] + seq[135:165])["pieces"]) == 2
+    cut = answer(capsys, "align", gb, seq[100:130] + seq[135:165])["pieces"]     # 5 bases of the plasmid missing from the query: one gapped piece that names the deletion
+    assert len(cut) == 1 and cut[0]["deletion_list"] == [{"start": 131, "end": 135}]
     direct, notes = local_align.find_hits(seq, gap, True)    # the window's own function
     assert notes == [] and two["warnings"] == []
     # a changed base just past the origin of the circle is named at its own place (it used to crash the command)
@@ -1144,7 +1146,7 @@ def test_14_33_merge_command_joins_files_and_records_and_keeps_what_the_format_k
     # a record picked with FILE#NAME; a .fasta name writes only the bases and says so
     fa = answer(capsys, "merge", f"{out}#pb", tmp_path / "a.gb", "--out", tmp_path / "two.fasta")
     assert [r["name"] for r in fa["records"]] == ["pb", "pa"] and any("FASTA keeps only the bases" in w for w in fa["warnings"])
-    assert (tmp_path / "two.fasta").read_text(encoding="utf-8").split(">")[1:] and answer(capsys, "region", f"{tmp_path / 'two.fasta'}#pa", 1, 5)["sequence"] == a[:5]
+    assert (tmp_path / "two.fasta").read_text(encoding="utf-8").count(">") == 2 and answer(capsys, "region", f"{tmp_path / 'two.fasta'}#pa", 1, 5)["sequence"] == a[:5]
 
 
 def test_14_34_circular_tools_give_the_same_answers_on_a_plasmid_turned_round_the_origin(tmp_path, capsys):

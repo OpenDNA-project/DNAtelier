@@ -133,7 +133,8 @@ def test_11_08_a_fragment_shorter_than_one_folding_window_is_still_scored():
 
 def test_11_09_a_pasted_text_is_one_fasta_record_or_bare_bases():
     assert S.sequence_from_text(">pUC fragment\nacgt\nACGT\n") == "ACGTACGT"
-    assert S.sequence_from_text("ACGT 5\n") if False else True
+    with pytest.raises(UserError, match="Base 5 is '5'"):                  # a number after the bases is not a base
+        S.sequence_from_text("ACGT 5\n")
     with pytest.raises(UserError, match="more than one FASTA record"):
         S.sequence_from_text(">a\nACGT\n>b\nACGT\n")
     with pytest.raises(UserError, match="Base 5 is '1'"):

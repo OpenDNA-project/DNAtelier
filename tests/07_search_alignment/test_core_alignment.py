@@ -151,9 +151,7 @@ def test_07_01_align_single_queries_coordinates_indels_and_overhangs():
         assert h[9] == [(a, a + 5)] and h[8] == [] and h[7] == [], h
     # A 3 base insertion in the query, before template position p
     ins = "GGG"
-    for _ in range(100):
-        p = start + pick_unslidable(rng, window, 0, insert=ins)
-        break
+    p = start + pick_unslidable(rng, window, 0, insert=ins)
     inserted = t[start:p] + ins + t[p:end]
     h = align(t, inserted)[0]
     assert (h[0], h[1]) == (start, end) and h[8] == [(p, 3)] and h[9] == [] and h[7] == [], h

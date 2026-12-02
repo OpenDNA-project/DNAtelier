@@ -206,7 +206,10 @@ def test_04_03_comparing_a_cds_under_two_genetic_codes():
     # the drawing numbers the rows, marks the differences and shows the stops
     html = ct.comparison_html(ct.compare("ATG" + "TGA" * 12 + "TAA", genetic_code.codon_map(4), genetic_code.codon_map(1)),
                               "Code 4", "Code 1")
-    assert "Code 4" in html and "Code 1" in html and "▲" in html and "*" in html and "14" in html
+    assert "Code 4" in html and "Code 1" in html and "▲" in html and "*" in html
+    assert "  14\n" in html, "the row is numbered by the codon it ends on (14 codons)"
+    short = ct.comparison_html(ct.compare("ATG" + "TGA" * 12 + "TAA", genetic_code.codon_map(4), genetic_code.codon_map(1)), "Code 4", "Code 1", per_line=5)
+    assert all(f"  {n}\n" in short for n in (5, 10, 14)), "five codons a row: numbered 5, 10, 14"
 
 
 def test_04_04_recoding_into_another_genetic_code_keeps_the_protein():
@@ -223,7 +226,7 @@ def test_04_04_recoding_into_another_genetic_code_keeps_the_protein():
     ed = make_editor()
     cds(ed, strand=1)
     src = ct.cds_source(ed)
-    protein = ct.translate(src.seq, genetic_code.codon_map(src.table))
+    assert src.table == 1, "the loop below reads the source under the standard code"
     trp = "ATG" + "TGG" * 30 + "TAA"
     for method in (ct.MATCHED, ct.HIGHEST):
         for target in (code4, code11):
@@ -233,7 +236,6 @@ def test_04_04_recoding_into_another_genetic_code_keeps_the_protein():
                 assert ct.translate(r.seq, target) == want
                 assert all(target[r.seq[i:i + 3]] != "*" for i in range(0, len(dna) - 3, 3))
                 assert target[r.seq[-3:]] == "*"
-    assert ct.translate(src.seq, code1) == protein
     # TGA is Trp in code 4 and the best codon here: the highest-frequency method takes it for every Trp
     best = cu._table("tga", {**{c: 1.0 for c in cu.CODONS}, "TGA": 30.0})
     assert ct.recode(trp, code1, best, method=ct.HIGHEST, target=code4).seq == "ATG" + "TGA" * 30 + "TAA"
@@ -290,7 +292,7 @@ def test_04_07_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tm
     import fileio
     # --- the built-in tables: 64 codons adding up to 1000, E. coli as counted, read-only, and the table in use by default ---
     assert len(cu.builtin_tables()) >= 10 and cu.DEFAULT in cu.builtin_tables() and cu.user_tables() == {}
-    assert {tb.code for tb in cu.builtin_tables().values()} <= {1, 11} and all(tb.code in (1, 11) for tb in cu.builtin_tables().values())   # each says its genetic code
+    assert {tb.code for tb in cu.builtin_tables().values()} <= {1, 11}   # each says its genetic code
     assert ct.code_for_table(SimpleNamespace(code=11), 1) == 11 and ct.code_for_table(SimpleNamespace(code=None), 4) == 4   # a table of yours keeps the box's code
     for b in cu.builtin_tables().values():
         assert len(b.per_thousand) == 64 and sum(b.per_thousand.values()) == pytest.approx(1000, abs=0.5) and "NCBI RefSeq GCF_" in b.source
@@ -392,7 +394,8 @@ def test_04_07_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tm
     notes = checkup.codon_notes("ATG" + "CTA" * 20 + "TAA")
     assert len(notes) == 1 and "adaptation index 0.01 for Host" in notes[0] and "20 rare codons (CTA)" in notes[0]
     cu.set_active("Missing table")   # a table that is gone: another one is used, never an error
-    assert isinstance(checkup.codon_notes("ATG" + "CTA" * 20 + "TAA"), list)
+    fallback = checkup.codon_notes("ATG" + "CTA" * 20 + "TAA")
+    assert len(fallback) == 1 and f"for {cu.DEFAULT}" in fallback[0] and "20 rare codons (CTA)" in fallback[0]   # judged by the default table
 
     # --- recoded genetic codes: the removed codons read as X, and codes of yours live in the data folder ---
     assert genetic_code.removed_codons(101) == ["TCA", "TCG", "TAG"] and len(genetic_code.removed_codons(102)) == 7

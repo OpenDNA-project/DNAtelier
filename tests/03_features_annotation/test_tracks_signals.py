@@ -90,7 +90,7 @@ def test_03_08_tracks_gff_bed_parsing_query_density_and_search(track_of_many, tm
     assert by_name["gtfname"][:3] == (349, 360, 1)
     assert by_name["tRNA"][4] == "tRNA"
     assert by_name["onebase"][:2] == (399, 400)
-    assert "chr1" in [s for s, _ in t.sequences()] and t.sequences() == [("chr1", len(items))]
+    assert t.sequences() == [("chr1", len(items))]
     assert not [i for i in items if i[4] in ("region", "chromosome", "source")]
     # Name beats gene_name, gene, locus_tag, gene_id, ID, transcript_id: the order of the preference list
     order = ["Name", "gene_name", "gene", "locus_tag", "gene_id", "ID", "transcript_id"]
