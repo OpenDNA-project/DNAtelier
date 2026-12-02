@@ -54,6 +54,7 @@ import setup_again
 import project
 import runner
 import wip
+import annotation
 import db_tabs
 import reference_picker
 from reference import is_fasta_file
@@ -86,6 +87,27 @@ import multigb
 from uikit import ask, background_jobs, in_background, limit_tall_boxes, plural, run_busy
 
 tool_settings.register_page(genetic_code.TOOL, codon_dialog.UsageBox)   # the codon usage line of the Genetic code page
+tool_settings.register_page(annotation.TOOL, db_tabs.SourcesBox)   # the Features Database sources it searches
+
+
+def show_theme(key):
+    """Every window's Theme menu and panel icons show the theme `key`."""
+    for w in all_pages():
+        w.theme_actions[key].setChecked(True)
+        w._paint_panel_icons()
+
+
+def _follow_settings(tool):
+    """A choice that is both on a Settings page and in a menu, changed on the page: the program and every window's menu follow."""
+    if tool == tool_settings.VIEW:
+        show_theme(theme.apply(theme.saved(), remember=False))
+        mode.changed.emit()
+    elif tool == genetic_code.FEATURES:
+        for w in all_pages():
+            w.keep_translation_action.setChecked(genetic_code.keep_translation())
+
+
+tool_settings.notifier.changed.connect(_follow_settings)
 
 OPEN_FILTER = ("Sequence files (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *.fa *.fasta *.fna *.fas *.oDNA *.odp);;"
                "Open DNA Project (*.oDNA *.odp);;All files (*)")
@@ -1518,10 +1540,7 @@ class MainWindow(QMainWindow):
 
     def set_theme(self, key):
         """View > Theme or the sun button: every window of the program follows (theme.apply repaints all the views)."""
-        theme.apply(key)
-        for w in all_pages():   # the other windows' menus and sun buttons show the new choice too
-            w.theme_actions[key].setChecked(True)
-            w._paint_panel_icons()
+        show_theme(theme.apply(key))   # the other windows' menus and sun buttons show the new choice too
 
     def changeEvent(self, event):
         # A theme switch changes the palette: the one-colour icons follow (black on light, white on dark).

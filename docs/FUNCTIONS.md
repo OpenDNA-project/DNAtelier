@@ -632,6 +632,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/main.py
 
+- `show_theme(key)` — Every window's Theme menu and panel icons show the theme `key`.
 - `parse_range(text, length, circular)` — '101..200', '101-200', '101 to 200', '1,000..2,000' (1-based, both ends included) -> (start, end) for Editor.select; on a circular sequence an end below the start runs through the origin; one number N -> the cursor after base N. Raises ValueError with a sentence to show.
 - `selection_range(start, end, length)` — What the From / To boxes show for the selection [start, end): (first base, last base), 1-based and included; a selection through the origin of a circular sequence (end > length) has a last base below the first. (None, None): nothing selected.
 - `other_records_note(editor, picker_count)` — ' (only chr3: the other 23 sequences of genome.fa are not included)' when a one-sequence copy leaves records behind.
@@ -1084,7 +1085,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `register_page(page, factory)` — (no description)
 - `page_layout()` — [(group, [page names])] as the Settings list shows them: the new-tab picker's groups, then General (and any tool whose page is nowhere else).
-- `Param(key, label, default, minimum=None, maximum=None, step=None, suffix='', tip='', choices=None, info=None, browse=None, shown=True)` — One setting. Its type follows `default`: bool -> checkbox, int / float -> spin box, str with `choices` -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it). `info`: optional function of the chosen value giving a small read-only line shown under the drop-down (e.g. the stop and start codons of the selected genetic code). `shown`: False for a choice made elsewhere (a menu, its own window): saved and read like the others, no row on a Settings page.
+- `Param(key, label, default, minimum=None, maximum=None, step=None, suffix='', tip='', choices=None, info=None, browse=None, shown=True)` — One setting. Its type follows `default`: bool -> checkbox, int / float -> spin box, str with `choices` (a list, or {saved value: label}) -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it). `info`: optional function of the chosen value giving a small read-only line shown under the drop-down (e.g. the stop and start codons of the selected genetic code). `shown`: False for a choice made elsewhere (a menu, its own window): saved and read like the others, no row on a Settings page.
 - `store()` — (no description)
 - `stamp_format()` — Bring the saved files of an older layout up to FORMAT, then write the layout number (never lowering one a newer openDNA wrote).
 - `register(tool, params, check=None)` — Declare a tool's settings. `check(values)`: for settings that limit each other; it changes `values` ({key: value}) in place to bring them back in range and returns a sentence saying what it changed ("" when nothing), or raises UserError for a value it cannot fix (Settings then stays open).

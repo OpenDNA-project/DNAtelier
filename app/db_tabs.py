@@ -17,8 +17,8 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QDialog, QDialogButtonBox, QFileDialog, QFrame, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton, QSplitter, QVBoxLayout,
-    QWidget,
+    QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton,
+    QSplitter, QVBoxLayout, QWidget,
 )
 
 from opendna_core import Document
@@ -129,6 +129,29 @@ def sources_menu(parent):
     menu.aboutToShow.connect(fill)
     menu.setToolTipsVisible(True)
     return menu
+
+
+class SourcesBox(QGroupBox):
+    """The sources of the Settings' Detect Common Features page: the same ticks as the Features Database's Sources menu."""
+
+    def __init__(self, parent=None):
+        super().__init__("Features Database sources searched (also by the Plasmid Checkup)", parent)
+        column = QVBoxLayout(self)
+        self.ticks = {}   # collection id -> its box
+        for c in parts_library.collections():
+            box = QCheckBox(f"{c.title}  ({sum(c.counts.values())})", checked=c.on)
+            box.setToolTip("\n".join(x for x in (c.reference, c.doi and f"doi:{c.doi}", c.note) if x) or c.title)
+            self.ticks[c.id] = box
+            column.addWidget(box)
+
+    def save(self):
+        for cid, box in self.ticks.items():
+            parts_library.set_on(cid, box.isChecked())
+        return True
+
+    def defaults(self):
+        for box in self.ticks.values():
+            box.setChecked(True)
 
 
 # ---- the Primer Database -----------------------------------------------------------------------------------------------------

@@ -2389,7 +2389,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li><strong>The ⚙ cog</strong> in the header of each pane, beside the view picker: opens Settings <strong>on the page of that view</strong>. Its tooltip names the page (<code>Options of this view (Tools &gt; Settings &gt; Alignment)</code>).</li>
 <li><strong>Primers &gt; Options…</strong> opens the Primers page. The <strong>Settings…</strong> buttons in Detect Common Features and Plasmid Checkup open their own page.</li>
 <li><strong>The toolbar's Genetic code button</strong> opens the genetic code list (<a href="#chapter-10">chapter 10</a>).</li>
-<li>Not in Settings: the theme and <em>Open Files in Tabs</em> (View menu), the background genome (toolbar), and API keys and logins (<a href="#c11-s6">section 6</a>).</li>
+<li>Also from a menu, and in Settings too (each follows the other): the theme and <em>Open Files in Tabs</em> (View menu), <em>Keep /translation Up to Date</em> (Feature menu), the Features Database sources (its Sources menu). Not in Settings: API keys and logins (<a href="#c11-s6">section 6</a>).</li>
 </ul>
 <p><a id="c11-s2"></a></p>
 <h2>2. The Settings window</h2>
@@ -2399,7 +2399,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li><strong>Views</strong>: Alignment, Map, Protein, Sequence</li>
 <li><strong>Annotations</strong>: Features, Primers, Detect Common Features, Detect ORFs</li>
 <li><strong>Tools</strong>: Assembly, Digest, Local Align, PCR, Plasmid Checkup, Recombineering, Spacer Finder, Synthesis, Terminal</li>
-<li><strong>General</strong>: Genetic code, Display, History, Updates, Performance</li>
+<li><strong>General</strong>: Interface, Genetic code, Display, History, Updates, Performance</li>
 </ul>
 </li>
 <li><strong>2 · 3 · 4 · The options.</strong> A page holding several tools' options draws a box for each (here <strong>PCR conditions</strong>, <strong>Primer binding</strong>, <strong>Primer checks</strong>). Hover a box for its tooltip. A box stops at its limits; the limits are not printed.</li>
@@ -2513,6 +2513,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 </tr>
 </tbody>
 </table>
+<p>Above the table, a tick for each source of the Features Database (all on): a source left off is not searched, here or by the Plasmid Checkup. The same ticks as the Sources menu of the Features Database tab.</p>
 <ul>
 <li><strong>Local Align</strong>: <strong>Time limit for one search (0 = none)</strong>, 0 s, up to 3,600 s. When it is reached, the places with the fewest seeds are left out and a warning says how many. A Folder search applies it to each file.</li>
 <li><strong>Plasmid Checkup</strong>:</li>
@@ -2559,7 +2560,8 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 </tbody>
 </table>
 <ul>
-<li><strong>Genetic code</strong>: the table, <strong>Allow alternative start codons</strong>, <strong>Show the genetic code in the toolbar</strong> and the <strong>Codon usage table</strong> (<a href="#c10-s5">chapter 10, section 5</a>).</li>
+<li><strong>Interface</strong>: <strong>Theme</strong> (System, Light, Dark; also View &gt; Theme), <strong>Open files in tabs</strong> (on; also View &gt; Open Files in Tabs), <strong>Show the start page at every startup</strong> (off: once a day; also the box on the start page).</li>
+<li><strong>Genetic code</strong>: the table, <strong>Allow alternative start codons</strong>, <strong>Show the genetic code in the toolbar</strong> and the <strong>Codon usage table</strong> (<a href="#c10-s5">chapter 10, section 5</a>); under <strong>Saving GenBank files</strong>, <strong>Keep /translation up to date</strong> (on; also the Feature menu).</li>
 <li><strong>Display</strong>: <strong>Show a feature's name after hovering it for</strong> 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.</li>
 <li><strong>Updates</strong>: ☑ <strong>Look for a new version when openDNA starts (once a day)</strong>. It asks GitHub for the latest release and sends nothing else. <strong>Help &gt; Check for Updates…</strong> always works.</li>
 <li><strong>Performance</strong>: <strong>CPU cores openDNA may use</strong>, for the analyses that use several cores (Local Align, Folder Search). The default is one less than your processor has, at most 8.</li>
@@ -2568,8 +2570,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <p><a id="c11-s5"></a></p>
 <h2>5. Outside the Settings window</h2>
 <ul>
-<li><strong>View &gt; Theme</strong>: <strong>System</strong> (follows the computer; the default), <strong>Light</strong> or <strong>Dark</strong>.</li>
-<li><strong>View &gt; Open Files in Tabs</strong>: on, each file opens as a tab of this window; off, each opens in a window of its own.</li>
+<li><strong>View &gt; Theme</strong> and <strong>View &gt; Open Files in Tabs</strong>: the same choices as the Interface page.</li>
 <li><strong>Per file</strong> (not settings): see <a href="#c1-s3">chapter 1, section 3</a>.</li>
 <li>There is no language or units setting.</li>
 </ul>

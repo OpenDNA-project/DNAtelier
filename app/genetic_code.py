@@ -222,10 +222,12 @@ tool_settings.register(TOOL, [
                             "Off by default."),
     tool_settings.Param("show_switch", "Show the genetic code in the toolbar", True,
                         tip="A quick switch left of the Select box that shows the table in use and changes it."),
-    tool_settings.Param("usage_table", "Codon usage table", "", shown=False),   # chosen on the Codon usage page (codon_usage.py)
+    tool_settings.Param("usage_table", "Codon usage table", "", shown=False),   # its box on this page is codon_dialog.UsageBox (the list of tables changes)
 ])
-FEATURES = "features"   # Feature > Keep /translation Up to Date
-tool_settings.register(FEATURES, [tool_settings.Param("keep_translation", "Keep /translation up to date", True, shown=False)])
+FEATURES = "features"   # Feature > Keep /translation Up to Date, and on the Genetic code page
+tool_settings.register(FEATURES, [tool_settings.Param("keep_translation", "Keep /translation up to date", True,
+                                                      tip="When a GenBank file is saved, recompute the /translation of every CDS that has one. "
+                                                          "Also Feature > Keep /translation Up to Date.")])
 
 
 _load_custom()
@@ -296,6 +298,7 @@ def keep_translation():
 
 def set_keep_translation(on):
     tool_settings.set_value(FEATURES, "keep_translation", bool(on))
+    tool_settings.notifier.changed.emit(FEATURES)   # every window's menu shows it
 
 
 def summarize(report):

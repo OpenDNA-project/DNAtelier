@@ -169,8 +169,10 @@ limit a setting. The PCR designer, the Primers panel, KLD and the Assembly oligo
 three files and the user's data, `local_dir()` (not roaming) the downloads, logs and installed tools. Plus the keyring and the open file:
 
 - **A choice the user makes** (a tool's parameter): a `Param` registered with `tool_settings.register`, read with `tool_settings.value`,
-  saved with `tool_settings.set_value`. It lands in `settings.ini` with its default, limits and Settings page. A choice made in a menu
-  or a window of its own (the theme, Open Files in Tabs) is a `Param(..., shown=False)`: no row on a page, the rest the same.
+  saved with `tool_settings.set_value`. It lands in `settings.ini` with its default, limits and Settings page. Every choice has a
+  place in Settings, even one also made from a menu (the theme, Open Files in Tabs): the menu and the page then follow each other
+  (`main._follow_settings`). `Param(..., shown=False)` only for a choice a box of its own shows on the page (`register_page`: the
+  codon usage table, the Features Database sources).
 - **What the interface remembers** (window size, column widths, a dialog's last choices, the updater's dates): `storage.window_state("<group>")`,
   one group per part, in `window.ini`. Tests delete this file before each test.
 - **History** (recent files, recent background genomes, the Terminal's commands): `storage.recent_store()`, in `recent.ini`.

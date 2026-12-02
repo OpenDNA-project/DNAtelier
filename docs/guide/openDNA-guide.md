@@ -2032,7 +2032,7 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 - **The ⚙ cog** in the header of each pane, beside the view picker: opens Settings **on the page of that view**. Its tooltip names the page (`Options of this view (Tools > Settings > Alignment)`).
 - **Primers > Options…** opens the Primers page. The **Settings…** buttons in Detect Common Features and Plasmid Checkup open their own page.
 - **The toolbar's Genetic code button** opens the genetic code list ([chapter 10](#chapter-10)).
-- Not in Settings: the theme and *Open Files in Tabs* (View menu), the background genome (toolbar), and API keys and logins ([section 6](#c11-s6)).
+- Also from a menu, and in Settings too (each follows the other): the theme and *Open Files in Tabs* (View menu), *Keep /translation Up to Date* (Feature menu), the Features Database sources (its Sources menu). Not in Settings: API keys and logins ([section 6](#c11-s6)).
 
 <a id="c11-s2"></a>
 
@@ -2044,7 +2044,7 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
     - **Views**: Alignment, Map, Protein, Sequence
     - **Annotations**: Features, Primers, Detect Common Features, Detect ORFs
     - **Tools**: Assembly, Digest, Local Align, PCR, Plasmid Checkup, Recombineering, Spacer Finder, Synthesis, Terminal
-    - **General**: Genetic code, Display, History, Updates, Performance
+    - **General**: Interface, Genetic code, Display, History, Updates, Performance
 - **2 · 3 · 4 · The options.** A page holding several tools' options draws a box for each (here **PCR conditions**, **Primer binding**, **Primer checks**). Hover a box for its tooltip. A box stops at its limits; the limits are not printed.
 - **5 · Restore Defaults.** Puts the boxes of **this page** back to their defaults. It changes nothing until you press **OK**.
 - **OK** saves every changed value and applies it at once. **Cancel** throws the changes away. There is **no Apply button and no search box**.
@@ -2088,6 +2088,8 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 | Ignore parts shorter than | 15 bp | 6–100 |
 | Also search with pLannotate (when installed) | on | |
 
+Above the table, a tick for each source of the Features Database (all on): a source left off is not searched, here or by the Plasmid Checkup. The same ticks as the Sources menu of the Features Database tab.
+
 - **Local Align**: **Time limit for one search (0 = none)**, 0 s, up to 3,600 s. When it is reached, the places with the fewest seeds are left out and a warning says how many. A Folder search applies it to each file.
 - **Plasmid Checkup**:
 
@@ -2100,7 +2102,8 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 | RBS within | 20 bp of the start codon | 5–50 |
 | Predict only in sequences up to | 300 kb | 10–10,000 |
 
-- **Genetic code**: the table, **Allow alternative start codons**, **Show the genetic code in the toolbar** and the **Codon usage table** ([chapter 10, section 5](#c10-s5)).
+- **Interface**: **Theme** (System, Light, Dark; also View > Theme), **Open files in tabs** (on; also View > Open Files in Tabs), **Show the start page at every startup** (off: once a day; also the box on the start page).
+- **Genetic code**: the table, **Allow alternative start codons**, **Show the genetic code in the toolbar** and the **Codon usage table** ([chapter 10, section 5](#c10-s5)); under **Saving GenBank files**, **Keep /translation up to date** (on; also the Feature menu).
 - **Display**: **Show a feature's name after hovering it for** 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.
 - **Updates**: ☑ **Look for a new version when openDNA starts (once a day)**. It asks GitHub for the latest release and sends nothing else. **Help > Check for Updates…** always works.
 - **Performance**: **CPU cores openDNA may use**, for the analyses that use several cores (Local Align, Folder Search). The default is one less than your processor has, at most 8.
@@ -2110,8 +2113,7 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 
 ## 5. Outside the Settings window
 
-- **View > Theme**: **System** (follows the computer; the default), **Light** or **Dark**.
-- **View > Open Files in Tabs**: on, each file opens as a tab of this window; off, each opens in a window of its own.
+- **View > Theme** and **View > Open Files in Tabs**: the same choices as the Interface page.
 - **Per file** (not settings): see [chapter 1, section 3](#c1-s3).
 - There is no language or units setting.
 

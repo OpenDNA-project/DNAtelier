@@ -53,6 +53,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Recode CDS draws the before/after panel for a CDS up to 30,000 bases (it was 3,000).
 
 **UI/UX**
+- Every choice made from a menu is also in Tools → Settings: the theme, Open Files in Tabs and the start page at every startup on a new General → Interface page, Keep /translation Up to Date on the Genetic code page, and the Features Database sources searched on the Detect Common Features page.
 - Recode CDS opens wide enough for its side panel to need no horizontal scrollbar, and the "Keep codons" method is gone (changing the genetic code already keeps the protein); the codon editor no longer has an "All tables" tick.
 - Import primer list and Export primer database from the menu now use the same dialogs as the Primer Database tab; the menu export no longer shows the busy box.
 - Recode CDS and Compare CDS are now one tool, "Recode CDS" (also in the right-click menu of a CDS): it shows the sequence before and after beside the settings and updates as you change them, warns when a new genetic code would cut a gene short, and keeps codons it cannot change (selenocysteine, stops read through).

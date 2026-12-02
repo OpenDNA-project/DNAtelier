@@ -21,17 +21,18 @@ from PySide6.QtWidgets import (
 
 import button_style
 import storage
+import theme
 from user_error import UserError
 
 TOOLS = {}  # tool name -> [Param], in declaration order
 CHECKS = {}  # tool name -> check(values): brings settings that limit each other back in range (see register)
 # The name a tool's page shows when it differs from its key (the key stays: it is where users' saved values are stored)
-LABELS = {"Detect Features": "Detect Common Features"}
+LABELS = {"Detect Features": "Detect Common Features", "features": "Saving GenBank files"}
 
 GENERAL = "General"
-GENERAL_PAGES = ["Genetic code", "Display", "History", "Updates", "Performance"]   # settings that belong to no view; the Display page is the hover delay
+GENERAL_PAGES = ["Interface", "Genetic code", "Display", "History", "Updates", "Performance"]   # settings that belong to no view; the Display page is the hover delay
 # A registered tool whose settings are shown on the page of a view (by default a tool has the page of its own name).
-PAGE_OF = {"Alignments": "Alignment", "Primer checks": "Primers"}
+PAGE_OF = {"Alignments": "Alignment", "Primer checks": "Primers", "View": "Interface", "Start page": "Interface", "features": "Genetic code"}
 # A page without options of its own that depends on another page's: it says so and leads there.
 SEE_ALSO = {"Sequence": "Display", "Map": "Display", "Protein": "Genetic code", "Detect ORFs": "Genetic code",
             "Spacer Finder": "Primers"}
@@ -60,7 +61,7 @@ def page_layout():
 
 def Param(key, label, default, minimum=None, maximum=None, step=None, suffix="", tip="", choices=None, info=None, browse=None, shown=True):
     """One setting. Its type follows `default`: bool -> checkbox, int / float -> spin box,
-    str with `choices` -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it).
+    str with `choices` (a list, or {saved value: label}) -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it).
     `info`: optional function of the chosen value giving a small read-only line
     shown under the drop-down (e.g. the stop and start codons of the selected genetic code).
     `shown`: False for a choice made elsewhere (a menu, its own window): saved and read like the others, no row on a Settings page."""
@@ -193,13 +194,16 @@ register(PERFORMANCE, [
 ])
 
 
-# Choices made in a menu or a window of their own, not on a Settings page.
+# Choices also made from a menu (View > Theme, View > Open Files in Tabs) or the start page's own box: on Settings > Interface too.
 VIEW, START_PAGE = "View", "Start page"
 register(VIEW, [
-    Param("theme", "Theme", "system", shown=False),   # View > Theme (theme.py checks the name)
-    Param("open_in_tabs", "Open files in tabs", True, shown=False),   # View > Open Files in Tabs
+    Param("theme", "Theme", "system", choices={k: label for k, (label, _) in theme.THEMES.items()},
+          tip="System follows the operating system's light or dark mode; Light and Dark force one. Also View > Theme."),
+    Param("open_in_tabs", "Open files in tabs", True,
+          tip="Open each file as a tab of the window. Off: each file opens in a window of its own. Also View > Open Files in Tabs."),
 ])
-register(START_PAGE, [Param("every_start", "Show at every startup", False, shown=False)])
+register(START_PAGE, [Param("every_start", "Show the start page at every startup", False,
+                            tip="Off: it opens once a day. Also the box at the bottom of the start page.")])
 
 def cores():
     """How many threads a multithreaded analysis may use (Settings > General > Performance)."""
@@ -356,10 +360,11 @@ class SettingsDialog(QDialog):
             w.setChecked(v)
         elif p.choices:
             w = QComboBox()
-            w.addItems(p.choices)
+            for c in p.choices:   # the label shown, the saved value as its data
+                w.addItem(p.choices[c] if isinstance(p.choices, dict) else c, c)
             w.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)   # not as wide as the longest choice (a long list)
             w.setMinimumContentsLength(32)
-            w.setCurrentText(v)
+            w.setCurrentIndex(max(0, w.findData(v)))
         elif isinstance(p.default, str):
             w = _PathBox(p.browse) if p.browse else QLineEdit()
             w.setText(v)
@@ -381,14 +386,14 @@ class SettingsDialog(QDialog):
             return w.isChecked()
         if isinstance(w, (QLineEdit, _PathBox)):
             return w.text().strip()
-        return w.currentText() if isinstance(w, QComboBox) else w.value()
+        return w.currentData() if isinstance(w, QComboBox) else w.value()
 
     @staticmethod
     def _put(w, v):
         if isinstance(w, QCheckBox):
             w.setChecked(v)
         elif isinstance(w, QComboBox):
-            w.setCurrentText(v)
+            w.setCurrentIndex(max(0, w.findData(v)))
         elif isinstance(w, (QLineEdit, _PathBox)):
             w.setText(v)
         else:
