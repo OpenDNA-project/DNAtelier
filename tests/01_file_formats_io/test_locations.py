@@ -87,22 +87,28 @@ def test_01_09_a_location_parses_is_written_back_and_survives_a_save(text, writt
     assert doc.features()[index].location == written, text
 
     # --- through a file and back
-    if "gap(" in written:
-        return                      # gap(10) has no bases to write: it is a parse-only form
     one = Document.new_sequence("l", BASES, True)
     one.add_features([("misc_feature", text, [("label", "x")])])
     out = tmp_path / "loc.gb"
     one.save_genbank(out)
     (after,) = Document(out).features()
     assert (after.location, after.spans, after.strand) == (written, spans, strand), text
+    if "gap(" in written:
+        # gap(10) covers no base of ours (spans hold only 1..5 and 20..30) but its text is kept in the file, so a save does not
+        # drop it; Biopython cannot read a gap(), so it has no location for the feature at all (nothing to compare)
+        assert "join(1..5,gap(10),20..30)" in out.read_text(), "the gap(10) is written to the file as it came in"
+        assert bio_read(out).features[0].location is None, "Biopython does not understand gap(): no location"
+        return
     if written == "200^1":
         # The gap between the last base and the first one is the origin itself: we put it before base 1 and Biopython
         # after base 200, which on a circle is the same point. Nothing to compare.
         assert bio_parts(bio_read(out).features[0]) == [(200, 200)], text
+        assert bio_read(out).features[0].location.strand == strand, text
         return
     if not any(skip in written for skip in NO_BIOPYTHON):
         # (a part's own strand is Biopython's only: a join can mix them, so only the positions are compared)
         assert bio_parts(bio_read(out).features[0]) == sorted(units.pieces(after, 200, True)), text
+        assert bio_read(out).features[0].location.strand == strand, f"{text}: Biopython reads the same strand"
 
     # --- the same form on a LINEAR record, where nothing may run through the origin
     if max(e for _, e in spans) <= 200:

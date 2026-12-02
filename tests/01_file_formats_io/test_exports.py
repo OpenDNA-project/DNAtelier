@@ -151,8 +151,21 @@ def test_01_05_a_feature_across_the_origin_is_exported_as_its_pieces(tmp_path):
                 continue
             ed = Editor(doc, tmp_path / "x.gb")
             bed = exports.bed_text(ed).splitlines()
+            gff = [l.split("\t") for l in exports.gff3_text(ed).splitlines() if not l.startswith("#")]
             for f in across:
                 pieces = units.pieces(f, doc.length, doc.circular)
+                # GFF3 (1-based, end included): a line per piece, inside the sequence, start <= end, the feature's strand, and
+                # together exactly the feature's bases (the lines of this feature share its ID)
+                lines = [c for c in gff if f"ID=f{f.index};" in c[8] + ";"]
+                assert len(lines) == len(pieces), (fid, f.location)
+                covered = set()
+                for c in lines:
+                    start, end = int(c[3]), int(c[4])
+                    assert 1 <= start <= end <= doc.length, (fid, f.location, c)
+                    assert c[6] == ("+" if f.strand > 0 else "-"), (fid, f.location, c)
+                    covered |= set(range(start, end + 1))
+                assert covered == {b % doc.length + 1 for a, e in f.spans for b in range(a, e)}, (fid, f.location)   # spans run past the end: read modulo the length
+                assert sum(int(c[4]) - int(c[3]) + 1 for c in lines) == len(covered), "no base is written twice"
                 # at least two: the tail before the origin and the head after it (a join may bring parts of its own)
                 assert len(pieces) >= 2, (fid, f.location)
                 assert all(0 <= a < b <= doc.length for a, b in pieces), (fid, f.location, pieces)
@@ -182,6 +195,14 @@ def test_01_06_a_feature_between_two_bases_is_written_as_a_zero_length_site(tmp_
     assert bed["between"] == ["340", "340"], "zero length"
     # (BED has no quoting, so a name with a space in it is written with underscores)
     assert gff["one base"] == ["370", "370"] and bed["one_base"] == ["369", "370"], "a real base is written normally"
+    tbl = exports.tbl_text(ed).splitlines()
+    assert "370\t370\tmisc_feature" in tbl, "the feature table writes a real base as start = stop"
+
+    # the gap between the last base and the first one of the circle (`400^1`) is the origin itself, and it too is a site, not a base
+    doc.add_features([("misc_feature", "400^1", [("label", "origin site")])])
+    assert doc.features()[-1].spans == [(0, 0)]
+    bed = {l.split("\t")[3]: l.split("\t")[1:3] for l in exports.bed_text(Editor(doc, tmp_path / "x.gb")).splitlines()}
+    assert bed["origin_site"] == ["0", "0"], "BED: a zero-length interval at the origin"
 
     # a site before the very first base is the one case where GFF3 writes 0: there is no base to its left
     edge = Document.new_sequence("edge", "ACGT" * 10, False)

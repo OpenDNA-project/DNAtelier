@@ -679,6 +679,15 @@ def test_09_08_recombineering_design_and_check():
     r = R.check(Document.new_sequence("g2", copy, True), fragment)
     assert r.region == (400, 500) and any("also matches" in c[2] and "701..750" in c[2] for c in r.checks)
     assert R.check(genome, random_dna(200, 15)).region is None
+    # --- one arm on the wrong strand only: the left arm is the genome's own bases (+ strand, g[350:400]) but the right arm is
+    # written as the reverse complement of g[500:550], so it matches the genome on the - strand only. Neither orientation of
+    # the fragment puts both arms on the same strand in order, so there is no site, no product, and the one check says so.
+    wrong = fragment[:50] + cas + rc(g[500:550])
+    r = R.check(genome, wrong)
+    assert r.region is None and r.product is None
+    assert r.checks == [("Integration", "bad", "the two homologies do not land in order on the genome")]
+    assert (350, 400, 1, 0) in r.hits["left"] and (500, 550, -1, 0) in r.hits["right"], "each arm IS found, but the right one on the other strand"
+    assert all(h[2] == -1 for h in r.hits["right"]) and r.forward is True
 
 
 def test_09_09_kld_primers_for_unsaved_edits():
@@ -743,3 +752,36 @@ def test_09_09_kld_primers_for_unsaved_edits():
     doc.replace(100, 101, flip[old[100]])
     doc.delete(200, 230)
     assert doc.saved_sequence() == old and doc.deleted_points() == [200]
+    # --- the primer sequences by hand, and the quality notes (a note only where its check is out of range) ---
+    # The rule (app/kld.py design_selected): a one-base change at 100 (old[100] is "C", mutated to flip["C"] = "G"). KLD-F = the new base
+    # in lowercase + old[101:101+nf]; KLD-R = rc(old[100-nr:100]) (no new bases ride on it). nf / nr = anneal_len: the first length from 18
+    # to 35 whose Tm reaches 60 degrees C, else 35. Checked below with the Tm itself, so the lengths are not just copied from the output.
+    from primer_panel import melting_temp
+    assert old[100] == "C"
+    anneals = lambda seq, n: melting_temp(seq[:n]) >= 60 and (n == 18 or melting_temp(seq[:n - 1]) < 60)
+
+    def mutate(region):   # `old` with `region` written at 101.., and the one mutation at 100
+        base = old[:101] + region + old[101 + len(region):]
+        return base, kld.design(base, base[:100] + "G" + base[101:])
+
+    f_notes = lambda r: [t for _, t in r.notes if t.startswith("KLD-F:")]
+    # (1) a balanced primer: right of the change "AAAGCGGCACTTGTGAAGTGT..." Its 21 bases are 10 G/C = 48 %, inside 40-60 %: no GC note; no
+    # hairpin note; nothing at all. The 20-base start melts below 60 degrees C and the 21-base one reaches it, so nf = 21.
+    base, r = mutate("AAAGCGGCACTTGTGAAGTGTTCCCCACGCCGCTTGGGTC")
+    assert r.change == (100, 101, "G") and r.notes == []
+    assert r.rows[0] == ("KLD-F", "gAAAGCGGCACTTGTGAAGTGT", 21) and anneals(base[101:], 21)
+    assert r.rows[1][1] == rc(base[100 - r.rows[1][2]:100]) and r.rows[1][2] == 24 and anneals(rc(base[:100]), 24)
+    assert r.rows[1][1] == "CAAGTAAAGGCGTATGCATCACAC"
+    # (2) an AT-rich primer: the Tm never reaches 60 degrees C, so the annealing part is the 35-base maximum; GC is 6 % -> GC note, and no hairpin.
+    base, r = mutate("TATATTAATTTAATATTATTAACATTTTTATTACA")
+    assert r.rows[0] == ("KLD-F", "gTATATTAATTTAATATTATTAACATTTTTATTACA", 35) and melting_temp(base[101:136]) < 60
+    assert "KLD-F: GC 6 %" in f_notes(r) and not any("Hairpin" in t for t in f_notes(r))
+    assert [t for _, t in r.notes if t.startswith("KLD-R:")] == []   # the left side did not change: still nothing to say about KLD-R
+    # (3) a hairpin: "GCCATG" ... "CATGGC" are reverse complements of each other (stem), TTTT is the loop. 48 % GC -> no GC note, a hairpin note.
+    base, r = mutate("GCCATGTTTTCATGGCAATCGATTGC")
+    assert rc("GCCATG") == "CATGGC" and r.rows[0] == ("KLD-F", "gGCCATGTTTTCATGGCAATCGA", 22) and anneals(base[101:], 22)
+    assert any(t.startswith("KLD-F: Hairpin") for t in f_notes(r)) and not any(t.startswith("KLD-F: GC") for t in f_notes(r))
+    # (4) a GC-rich primer with a GC note: 74 % GC (over 60 %), and no hairpin
+    base, r = mutate("GGAGGGAGGAGGGAGGAGGCGG")
+    assert r.rows[0] == ("KLD-F", "gGGAGGGAGGAGGGAGGAGG", 19) and anneals(base[101:], 19)
+    assert "KLD-F: GC 74 %" in f_notes(r) and not any("Hairpin" in t for t in f_notes(r))

@@ -533,6 +533,10 @@ mod tests {
         assert_eq!(after_delete(&r(10, 20), 5, 15, 0), Some(r(5, 10))); // overlaps start: trim
         assert_eq!(after_delete(&r(10, 20), 12, 14, 0), Some(r(10, 18))); // inside: shrink
         assert_eq!(after_delete(&r(10, 20), 10, 20, 0), None); // exactly covered: removed
+        // after the range: untouched (point(x) = x for x <= start)
+        assert_eq!(after_delete(&r(10, 20), 25, 30, 0), Some(r(10, 20)));
+        // overlaps only the end: 15..25 removed -> end collapses onto 15, range trimmed to 10..15
+        assert_eq!(after_delete(&r(10, 20), 15, 25, 0), Some(r(10, 15)));
         // complement(join(a,b)) losing one part collapses to complement(b)
         let cj = Location::Complement(Box::new(Location::Join(vec![r(0, 5), r(10, 20)])));
         assert_eq!(after_delete(&cj, 0, 5, 0), Some(Location::Complement(Box::new(r(5, 15)))));
@@ -548,6 +552,10 @@ mod tests {
         let usual = Location::from_gb_format("complement(join(2000..2100,3000..3100))").unwrap();
         assert_eq!(spans(&reading), (vec![(1999, 2100), (2999, 3100)], -1));
         assert_eq!(spans(&reading), spans(&usual));
+        // between bases: `20^21` is the gap after base 20 = 0-based position 20, a zero-width span (start == end), forward
+        let between = gb("20^21");
+        assert_eq!(between, Location::Between(19, 20));
+        assert_eq!(spans(&between), (vec![(20, 20)], 1));
     }
 
     #[test]

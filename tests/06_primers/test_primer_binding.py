@@ -910,7 +910,8 @@ def test_06_13_non_specific_priming_in_the_genome(monkeypatch):
     other_genome = dna(5000)
     for genome_seq, level in ((other_genome, "ok"),
                               (other_genome[:1000] + "".join(other(c) for c in primer[-15:-12]) + primer[-12:] + other_genome[1015:], "warn"),
-                              (other_genome[:1000] + rc(primer) + other_genome[1024:], "bad")):
+                              (other_genome[:1000] + rc(primer) + other_genome[1024:], "bad"),
+                              (other_genome[:1000] + primer + other_genome[1024:], "bad")):   # a same-strand copy (the primer's own sequence) is as bad
         genome = Document.new_sequence("genome", genome_seq, True)
         monkeypatch.setattr(primer_panel, "genome", lambda genome=genome: genome)
         got, text = checks_by_name(ed, primer)["Non-specific (genome)"]

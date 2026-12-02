@@ -89,17 +89,41 @@ def test_04_01_recoding_preserves_the_protein_and_obeys_the_constraints():
             assert opendna_core.translate(result.seq, src.table) == opendna_core.translate(src.seq, src.table), (strand, method)
 
     # --- forbidden sites, the GC window, the run limit and the RBS ---
-    ed = make_editor()
-    cds(ed, strand=-1)
-    src = ct.cds_source(ed)
-    result = ct.recode(src.seq, genetic_code.codon_map(src.table), uneven_table(), avoid=AVOID, gc_range=(40, 60), window=50,
-                       max_run=5, rbs=True, left=src.left, right=src.right)
-    assert result.unmet == []
-    assert sorted(set(find_cuts(src.left + result.seq + src.right, False, AVOID))) == [], "also across the CDS's two edges"
-    assert ct.RBS not in result.seq
-    assert max(len(run) for run in re.findall(r"A+|C+|G+|T+", result.seq)) <= 5
-    windows = [ct.gc(result.seq[i:i + 50]) for i in range(len(result.seq) - 49)]
-    assert min(windows) >= 40 and max(windows) <= 60
+    # both strands (the CDS read as stored on the top strand or as the reverse complement) and a second genetic table
+    # (the CDS's own table, then the same bases read under table 13, ascidian mitochondrial, where AGA/AGG are Gly and TGA is Trp).
+    # The top-strand gene has GC pockets that no synonymous choice brings under 60 %, so it gets the window 30-68 (the
+    # bottom-strand gene keeps 40-60); the window is only meaningful if the same recoding WITHOUT the rules breaks it.
+    for strand in (-1, 1):
+        for table_id in (None, 13):
+            ed = make_editor()
+            cds(ed, strand=strand)
+            src = ct.cds_source(ed)
+            assert src.strand == strand
+            table = table_id or src.table
+            lo, hi = (40, 60) if strand < 0 else (30, 68)
+            result = ct.recode(src.seq, genetic_code.codon_map(table), uneven_table(), avoid=AVOID, gc_range=(lo, hi), window=50,
+                               max_run=5, rbs=True, left=src.left, right=src.right)
+            where = (strand, table)
+            free = ct.recode(src.seq, genetic_code.codon_map(table), uneven_table(), rbs=False, max_run=99, left=src.left, right=src.right)
+            free_gc = [ct.gc(free.seq[i:i + 50]) for i in range(len(free.seq) - 49)]
+            assert min(free_gc) < lo or max(free_gc) > hi, ("without the GC rule the window is broken", where)
+            if strand > 0 and table == src.table:   # the top-strand gene under its own table: sites and a run of 6 appear unless the rules stop them
+                assert find_cuts(src.left + free.seq + src.right, False, AVOID), where
+                assert max(len(run) for run in re.findall(r"A+|C+|G+|T+", free.seq)) > 5, where
+            assert result.unmet == [], where
+            assert sorted(set(find_cuts(src.left + result.seq + src.right, False, AVOID))) == [], ("also across the CDS's two edges", where)
+            assert ct.RBS not in result.seq, where
+            assert max(len(run) for run in re.findall(r"A+|C+|G+|T+", result.seq)) <= 5, where
+            windows = [ct.gc(result.seq[i:i + 50]) for i in range(len(result.seq) - 49)]
+            assert min(windows) >= lo and max(windows) <= hi, where
+            assert opendna_core.translate(result.seq, table) == opendna_core.translate(src.seq, table), where
+
+    # --- the RBS rule on a made-up gene: Arg-Arg is read AGG AGG when the table prefers AGG, and the rule removes that Shine-Dalgarno ---
+    greedy = flat(AGG=40, AGA=1, CGT=1, CGC=1, CGA=1, CGG=1)
+    rbs_gene = "GCT" + "CGTCGT" + "GCT"
+    assert ct.RBS in ct.recode(rbs_gene, genetic_code.codon_map(1), greedy, method=ct.HIGHEST, rbs=False, max_run=99).seq
+    kept = ct.recode(rbs_gene, genetic_code.codon_map(1), greedy, method=ct.HIGHEST, rbs=True, max_run=99)
+    assert ct.RBS not in kept.seq and opendna_core.translate(kept.seq, 1) == "ARRA"
 
     # --- a rule that cannot be met: Met-Trp has one codon each, so ATGTGG cannot be silently removed ---
     site = Enzyme("Impossible", "ATGTGG", ((1, 5),), False)

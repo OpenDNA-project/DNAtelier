@@ -866,5 +866,62 @@ mod tests {
         assert_eq!(gaps(&filtered), gaps(&found));
         // depth < 3: no small variants (the clip has its 3 reads, gaps need none)
         assert!(!bam.variants("ref", &vec![b'A'; 1000], 3, 0.5, 0, 0, false).unwrap().iter().any(|v| small(v.kind)));
+
+        // --- reads with errors, against a varied reference (deterministic pseudo-random bases) ---
+        let mut state = 12345u64;
+        let rf: Vec<u8> = (0..1000).map(|_| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); b"ACGT"[(state >> 33) as usize & 3] }).collect();
+        let flip = |b: u8| match b { b'A' => b'T', b'T' => b'A', b'C' => b'G', _ => b'C' }; // always a different base
+        let with = |from: usize, to: usize, subs: &[usize]| -> String { // rf[from..to] with the bases at the offsets in `subs` changed
+            rf[from..to].iter().enumerate().map(|(i, &b)| (if subs.contains(&i) { flip(b) } else { b }) as char).collect()
+        };
+        let path2 = std::env::temp_dir().join("ge_test_reads_errors.bam");
+        let _ = std::fs::remove_file(path2.with_added_extension("bai"));
+        let ins = format!("{}TT{}", with(70, 78, &[]), with(78, 86, &[2])); // 8M 2I 8M, one substitution at 80 in the second part
+        write_bam(&path2, &[
+            (10, &with(10, 30, &[4]), vec![op(Kind::Match, 20)], false),         // 1 substitution, at 14
+            (40, &with(40, 60, &[2, 17]), vec![op(Kind::Match, 20)], false),      // 2 substitutions, at 42 and 57
+            (70, &ins, vec![op(Kind::Match, 8), op(Kind::Insertion, 2), op(Kind::Match, 8)], true), // an indel and a substitution
+        ]);
+        let noisy = Bam::open(&path2).unwrap();
+        let (e, _) = noisy.reads("ref", 0, 100, &rf[..100], 100).unwrap();
+        assert_eq!(e.len(), 3);
+        assert_eq!(e[0].mismatches, vec![(14, flip(rf[14]))]);
+        assert_eq!(e[1].mismatches, vec![(42, flip(rf[42])), (57, flip(rf[57]))]);
+        // the inserted TT is not a mismatch, the base after it is still compared at its own place (the read is shifted by the insertion)
+        assert_eq!((e[2].start, e[2].end, e[2].insertions.clone(), e[2].mismatches.clone()), (70, 86, vec![(78, 2)], vec![(80, flip(rf[80]))]));
+        // coverage per base: 10..30, 40..60 and 70..86 (insertion adds no reference base) are 1, the rest 0
+        let want: Vec<f32> = (0..100).map(|p| if (10..30).contains(&p) || (40..60).contains(&p) || (70..86).contains(&p) { 1.0 } else { 0.0 }).collect();
+        assert_eq!(noisy.coverage("ref", 0, 100, 100).unwrap(), want);
+
+        // --- the edit-distance tolerance when a clip is checked against the circle (a read over the origin, not a break) ---
+        // 24 clip bases: up to max(24/4, 2) = 6 edits are tolerated; the clip continues the circle after base 995 (past the end: 995..1000, 0..19).
+        let circ = |from: usize, len: usize| -> Vec<u8> { (from..from + len).map(|p| rf[p % 1000]).collect() };
+        let exact = circ(995, 24);
+        let subst = |n: usize| -> Vec<u8> { let mut c = exact.clone(); for i in 0..n { c[2 + 3 * i] = flip(c[2 + 3 * i]); } c };
+        assert!(continues_circle(&rf, 995, true, &exact));
+        assert!(continues_circle(&rf, 995, true, &subst(1)));
+        assert!(continues_circle(&rf, 995, true, &subst(2)));
+        assert!(continues_circle(&rf, 995, true, &subst(6)), "6 of 24 is still inside the quarter");
+        assert!(!continues_circle(&rf, 995, true, &subst(7)), "7 of 24 is beyond it: a break, not a continuation");
+        let mut one_less = exact.clone();
+        one_less.remove(10); // a missing base (indel): one edit
+        assert!(continues_circle(&rf, 995, true, &one_less));
+        let mut one_more = exact.clone();
+        one_more.insert(10, flip(exact[10])); // an extra base: one edit
+        assert!(continues_circle(&rf, 995, true, &one_more));
+        assert!(!continues_circle(&rf, 995, true, &circ(400, 24)), "bases from somewhere else on the circle");
+        // the same on the left of an aligned part that starts at 10: the clip is the bases before it, in read order
+        let left = circ(986, 24); // 986..1000, 0..10
+        assert!(continues_circle(&rf, 10, false, &left));
+        let mut left2 = left.clone();
+        left2[5] = flip(left2[5]);
+        left2[20] = flip(left2[20]);
+        assert!(continues_circle(&rf, 10, false, &left2));
+        // find_on_circle: up to 2 different bases still find the place, 3 do not
+        let t = |subs: &[usize]| -> Vec<u8> { let mut q = circ(990, 30); for &i in subs { q[i] = flip(q[i]); } q };
+        assert_eq!(find_on_circle(&rf, &t(&[])), Some(990)); // runs over the origin
+        assert_eq!(find_on_circle(&rf, &t(&[7])), Some(990));
+        assert_eq!(find_on_circle(&rf, &t(&[7, 20])), Some(990));
+        assert_eq!(find_on_circle(&rf, &t(&[3, 12, 25])), None);
     }
 }

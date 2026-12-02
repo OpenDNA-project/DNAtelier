@@ -130,6 +130,22 @@ def test_05_02_structure_sources_cache_and_auto_order(net, monkeypatch, tmp_path
     again = structure.get(PROTEIN, "Auto", "P12345")
     assert again.cached and again.source == "AlphaFold DB" and not net.calls, "the cache answers without the network"
     assert not structure.get(PROTEIN, "Auto", "P12345", use_cache=False).cached and net.calls
+    # --- the cache is keyed by protein, source and (for AlphaFold DB) accession: another request never gets this one's result ---
+    other = PROTEIN[:-1] + "G"                                  # one amino acid different
+    net.calls.clear()
+    assert not structure.get(other, "AlphaFold DB", "P12345").cached and net.calls[0].endswith("/P12345"), "same source, other protein: asked afresh"
+    net.calls.clear()
+    assert structure.get(other, "AlphaFold DB", "P12345").cached and not net.calls, "the identical request hits the cache"
+    assert structure.get(PROTEIN, "AlphaFold DB", "P12345").cached, "and the first protein's entry was not overwritten"
+    net.calls.clear()
+    assert not structure.get(PROTEIN, "AlphaFold DB", "Q99999").cached and net.calls[0].endswith("/Q99999"), "same protein, other accession"
+    for name, plddt in (("PDB", False), ("ESMFold", True)):     # same protein, other source: the AlphaFold entry is not handed back
+        net.calls.clear()
+        fresh = structure.get(PROTEIN, name)
+        assert not fresh.cached and fresh.source == name and fresh.plddt is plddt and net.calls, name
+        net.calls.clear()
+        assert structure.get(PROTEIN, name).cached and not net.calls, name
+        assert structure.get(PROTEIN, "AlphaFold DB", "P12345").source == "AlphaFold DB"
     # --- Auto without an accession falls through ---
     clean_cache()
     net.calls.clear()

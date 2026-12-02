@@ -343,6 +343,29 @@ def test_07_02_align_finds_every_piece_of_a_structural_variant_query():
     q = rand_dna(rng, 60) + t[700:800] + rand_dna(rng, 60) + t[700:800] + rand_dna(rng, 60)
     hits = align(t, q)
     assert_pieces(hits, [(60, 160, 1, 700, 800), (220, 320, 1, 700, 800)])
+    # What holds for the duplicate: the two hits sit on the SAME template stretch (their template blocks overlap completely, by
+    # design: a duplication), but each query base belongs to at most one hit (the query ranges are disjoint).
+    first, second = sorted(hits, key=lambda h: h[5])
+    # (the template ends may differ by a chance-matching base each, as everywhere in this test: TOL)
+    assert abs(first[0] - second[0]) <= TOL and abs(first[1] - second[1]) <= TOL, "both copies align to the one template place"
+    assert first[6] <= second[5], "no query base is in both hits"
+    # --- a query with more than 64 matching pieces in one place: the first 64 are listed and the note says so ---
+    # Template and query are the same 100 pieces of 50 bp, each followed by 100 bp that do NOT match (random and different
+    # in the two), so every piece is on diagonal 0 (one cluster of diagonals) and none is bridged to the next (a 100 bp
+    # stretch of mismatches is far past the drawdown limit). MAX_PIECES_PER_CLUSTER (core/src/align.rs) is 64.
+    rng = random.Random(1)
+    pieces = [rand_dna(rng, 50) for _ in range(100)]
+    t = "".join(p + rand_dna(rng, 100) for p in pieces)
+    q = "".join(p + rand_dna(rng, 100) for p in pieces)
+    hits, notes = core.align(t, q, False, 1000, 0, 1)
+    assert len(hits) == 64, "capped at 64 pieces of the 100 that match (not 100, not fewer)"
+    assert notes == ["1 places hold more than 64 matching pieces of the query: only the first 64 of each were listed."]
+    assert all(h[2] == 1 and h[0] == h[5] and h[4] >= 0.95 for h in hits), "every listed piece is a real one: forward, diagonal 0, ~exact"
+    # the same construction with 60 pieces is under the cap: no note, all 60 listed
+    t = "".join(p + rand_dna(rng, 100) for p in pieces[:60])
+    q = "".join(p + rand_dna(rng, 100) for p in pieces[:60])
+    hits, notes = core.align(t, q, False, 1000, 0, 1)
+    assert notes == [] and len(hits) == 60
     # --- piece with a few differences ---
     rng = random.Random(6)
     t = rand_dna(rng, 2000)

@@ -2069,6 +2069,18 @@ ORIGIN
         // Two bins: [G T] and [A A]; and a window longer than one lap is cut to one lap.
         assert_eq!(circle.gc_bins(18, 22, 2), vec![0.5, 0.0]);
         assert_eq!(circle.gc_bins(10, 40, 1), circle.gc_bins(10, 30, 1));
+        // --- the long (block-cached) path: parts of a bin >= 4 * GC_BLOCK (1024) bases, edges on block boundaries (exact) ---
+        // 20 blocks of 1024; block k holds (k*13) % 1025 G then A: every block has its own GC, so an offset or a wrong lap shows.
+        let long: Vec<u8> = (0..20).flat_map(|k| (0..1024).map(move |i| if i < (k * 13) % 1025 { b'G' } else { b'A' })).collect();
+        let big = Document::new_sequence("big", &long, true).unwrap();
+        let n = long.len(); // 20480
+        // Naive GC of the window [a, b) on the circle (position p reads base p % n), by hand from the letters.
+        let naive = |a: usize, b: usize| (a..b).filter(|p| long[p % n] == b'G').count() as f32 / (b - a) as f32;
+        // One bin 12288..26624 = bases 12288..20480 (8192, cached) then 0..6144 (6144, cached)
+        let one = big.gc_bins(12288, 26624, 1);
+        assert!((one[0] - naive(12288, 26624)).abs() < 1e-6, "{one:?}");
+        // the window is not the same as the one before the origin: the wrap really reads the start of the sequence
+        assert!((one[0] - naive(12288, 20480)).abs() > 0.01);
     }
 
     #[test]

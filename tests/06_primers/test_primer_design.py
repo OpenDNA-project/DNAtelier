@@ -422,3 +422,23 @@ def test_06_21_designed_pairs_are_listed_best_first_and_scored_by_the_pair_rule(
         assert p["penalty"] == pytest.approx(f["penalty"] + r["penalty"] + abs(f["tm"] - r["tm"]) + max(0.0, limit - cross3))
     penalties = [p["penalty"] for p in pairs]
     assert penalties == sorted(penalties) and penalties[0] < penalties[-1], "lowest first, and not all alike"
+
+    # --- the 3' cross-dimer term on its own: on a template where no pair's 3' ends stick (min dimer3 -1.9, limit -5.0 kcal/mol)
+    # the term is 0 and there is no note; plant the same GC-rich 8-mer in both primer ends (the forward primers end inside it, the
+    # reverse primers start inside it) and the pairs that stick pay limit - dimer3 on top of the two primers and the Tm difference ---
+    base = random_dna(1500, 8)
+    plain = design(Editor(Document.new_sequence("p", base, False), tmp_path / "p.gb"), 300, 400, window=0, count=500, tm_tolerance=None)
+    assert not any("cross-dimer" in n for p in plain for n in p["notes"])
+    assert all(p["penalty"] == pytest.approx(p["fwd"]["penalty"] + p["rev"]["penalty"] + abs(p["fwd"]["tm"] - p["rev"]["tm"])) for p in plain)
+    planted = base[:313] + "GCGCCGCG" + base[321:379] + "GCGCCGCG" + base[387:]
+    stuck = design(Editor(Document.new_sequence("s", planted, False), tmp_path / "s.gb"), 300, 400, window=0, count=500, tm_tolerance=None)
+    found = [p for p in stuck if any("cross-dimer" in n for n in p["notes"])]
+    assert found, "some pairs now stick at the 3' ends"
+    for p in found:
+        _, cross3 = dimer(p["fwd"]["seq"], p["rev"]["seq"], **salt(PP.conditions()))
+        without_term = p["fwd"]["penalty"] + p["rev"]["penalty"] + abs(p["fwd"]["tm"] - p["rev"]["tm"])
+        assert cross3 < limit and p["penalty"] == pytest.approx(without_term + (limit - cross3)) and p["penalty"] > without_term + 0.1
+    # the 18 nt + 18 nt pair, worked by hand: dimer3 = -7.5, so the term is -5.0 - (-7.5) = 2.5 on top of 14.25 (its other costs)
+    both18 = next(p for p in found if len(p["fwd"]["seq"]) == len(p["rev"]["seq"]) == 18)
+    assert both18["penalty"] - (both18["fwd"]["penalty"] + both18["rev"]["penalty"] + abs(both18["fwd"]["tm"] - both18["rev"]["tm"])) == pytest.approx(2.5, abs=0.05)
+    assert f"cross-dimer {limit - 2.5:.1f}" in both18["notes"]

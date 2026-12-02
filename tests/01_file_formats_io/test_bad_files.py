@@ -31,7 +31,8 @@ DEMOS = sorted((ROOT / "demo").glob("demo_*.gb"))   # the made-up demo files
 
 
 def rich_document():
-    doc = Document.new_sequence("rich", "".join(random.Random(3).choice("ACGT") for _ in range(400)), True)
+    rng = random.Random(3)
+    doc = Document.new_sequence("rich", "".join(rng.choice("ACGT") for _ in range(400)), True)
     doc.add_features([("CDS", "join(10..20,30..40)", [("label", "joined")]),
                       ("misc_feature", "<100..>120", [("label", "fuzzy")])])
     return doc

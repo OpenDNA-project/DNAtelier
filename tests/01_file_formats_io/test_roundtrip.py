@@ -7,6 +7,7 @@ The reading, writing and agreement with Biopython of the demo files is in files/
 import os
 import random
 import tempfile
+from collections import Counter
 from pathlib import Path
 import pytest
 
@@ -88,6 +89,25 @@ def test_01_26_a_dna_file_matches_its_genbank_export():
     assert any(arrow(f) == 0 for f in feats if f.kind == "misc_feature"), "a .dna file marks features without direction"
     assert not is_directional("misc_feature", []) and is_directional("CDS", [])
     assert is_directional("misc_feature", [("directional", "yes")]) and not is_directional("promoter", [("directional", "no")])
+
+    # --- the feature sets are NOT the same (the .dna file holds 72, the .gb 42), so they are compared as they really are:
+    # by (kind, location, strand), counting repeats
+    by = lambda d: Counter((f.kind, f.location, f.strand) for f in d.features())
+    in_dna, in_gb = by(dna_doc), by(gb)
+    assert (len(feats), len(gb.features())) == (72, 42)
+    assert sum((in_gb & in_dna).values()) == 39, "39 of the .gb's 42 features are in the .dna file with the same kind, location and strand"
+    assert sorted((in_gb - in_dna).elements()) == [("CDS", "1690..3120", 1), ("misc_feature", "1474..1492", 1),
+                                                   ("promoter", "complement(1058..1265)", -1)], "the 3 the .dna file does not have as written"
+    assert sum((in_dna - in_gb).values()) == 33, "and 33 of the .dna file's features are not in the .gb"
+    kinds_dna, kinds_gb = Counter(f.kind for f in feats), Counter(f.kind for f in gb.features())
+    assert kinds_dna == {"misc_feature": 41, "primer_bind": 15, "CDS": 5, "misc_signal": 4, "terminator": 2, "rep_origin": 1,
+                         "-10_signal": 1, "promoter": 1, "gene": 1, "-35_signal": 1}
+    assert kinds_gb == {"misc_feature": 18, "primer_bind": 15, "misc_signal": 3, "terminator": 2, "CDS": 2, "rep_origin": 1, "promoter": 1}
+    assert set(kinds_dna) - set(kinds_gb) == {"gene", "-10_signal", "-35_signal"}, "kinds the .dna file has and the .gb has none of"
+    assert not set(kinds_gb) - set(kinds_dna), "every kind of the .gb is in the .dna file"
+    assert in_gb[("CDS", "1690..3120", 1)] == 1 and not in_dna[("CDS", "1690..3120", 1)], "the .gb has one CDS 1690..3120 ..."
+    assert all(in_dna[("CDS", loc, 1)] == 1 for loc in ("1690..1693", "1694..1700", "1702..3120")) and in_dna[("gene", "1702..3120", 1)] == 1, \
+        "... where the .dna file has three CDS pieces of it and a gene over the last one"
 
 
 def test_01_27_an_edit_inside_a_feature_is_saved_and_undone(tmp_path):

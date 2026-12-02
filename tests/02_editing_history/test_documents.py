@@ -75,7 +75,8 @@ def test_02_02_edited_base_ranges_follow_edits_undo_redo_and_saves(tmp_path):
     a deletion marks nothing; later edits shift or shrink the ranges; undo / redo keep them consistent; a save clears them, an
     autosave does not; an edit across the circular origin survives undo, redo and rotation."""
     # --- opened, typed, replaced, pasted
-    base = "".join(random.Random(5).choice("ACGT") for _ in range(200))
+    rng = random.Random(5)        # one generator for all bases (a new one per base gave 200 copies of one letter)
+    base = "".join(rng.choice("ACGT") for _ in range(200))
     ed = editor(base)
     assert ed.doc.edited_ranges() == []
     ed.set_cursor(10)
@@ -326,7 +327,8 @@ def test_02_03_undo_history_steps(monkeypatch, tmp_path):
 def test_02_04_copy_reverse_complement_keeps_annotations_flipped():
     """Copy Reverse Complement keeps the annotations of the selection flipped (a join keeps both parts), a plain copy keeps them
     unflipped; it works across the origin, and the reverse complement of the reverse complement is the plain copy."""
-    seq = "".join(random.Random(9).choice("ACGT") for _ in range(300))
+    rng = random.Random(9)        # one generator for all bases: the text can tell an offset or a reversal
+    seq = "".join(rng.choice("ACGT") for _ in range(300))
     feats = [("gene", "61..100", [("label", "top")]), ("gene", "complement(111..140)", [("label", "bottom")]),
              ("CDS", "join(51..60,121..130)", [("label", "split")])]
     # --- reverse complement: flipped, pasted with the bases
@@ -370,10 +372,8 @@ def test_02_04_copy_reverse_complement_keeps_annotations_flipped():
     middle.select(0, 40)
     assert middle.copy_reverse_complement_mime().text() == seq[280:] + seq[:20]
 
-    # --- a feature across the origin goes along, at the place the bases say (`seq` above is one letter repeated: it builds a
-    # new Random(9) for every base; this sequence is varied so the bases can tell positions apart)
-    pick = random.Random(9)
-    varied = "".join(pick.choice("ACGT") for _ in range(300))
+    # --- a feature across the origin goes along, at the place the bases say
+    varied = seq
     ed = editor(varied, circular=True, features=[("misc_feature", "join(291..300,1..10)", [("label", "ori")])])
     ed.select(280, 320)   # copied: varied[280:300] + varied[0:20]; ori is copy[10:30], which the reversal keeps at [10,30)
     target = editor("A" * 10)
