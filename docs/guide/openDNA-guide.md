@@ -1466,8 +1466,8 @@ Open it with **Tools > Spacer Finder (Cas9 / Cas12a)…** (a window), or **Space
 - **Here**: how many *other* sites in this sequence match the guide with 0, 1, 2, 3 mismatches (up to *Count sites up to*), written `0/1/2/3`. The guide's own site is not counted. `–` means not checked yet.
 - **Genome**: the same in the background genome. With no genome the header says `Genome (no reference)` and the column stays empty. Mismatches are counted in the guide only; the PAM must fit exactly.
 - **Verdict**: ✓ ok, **?** warning, ✗ problem, **·** information.
-    - ✗ another **perfect** site in this sequence, or more than one perfect site in the genome (one is the guide's own)
-    - **?** a site with 1 or 2 mismatches here or in the genome; a place next to an `N` in the DNA that could be another site (not counted); or a score under 70
+    - ✗ another **perfect** site in this sequence, or more than one perfect site in the genome (one is the guide's own); or a site with **1 mismatch away from the PAM** (none in the *seed*, the 12 bases next to the PAM), which Cas9 cuts almost as well as the guide's own site
+    - **?** a site with 1 or 2 mismatches here or in the genome (when a site has none in the seed the verdict says how many); a place next to an `N` in the DNA that could be another site (not counted); or a score under 70
     - ✓ `no other site up to 2 mismatches`
     - Sites with 3 or 4 mismatches are counted and shown, but do not change the verdict.
 - **Order**: first by score (best first, then position), at most the **best 300** (the status line says so). After a specificity check: ✓ before **?** before ✗, then score, then position. Click a title to sort; right-click Strand, Here, Genome or Verdict to keep only some values.
@@ -1502,7 +1502,7 @@ Open it with **Tools > Spacer Finder (Cas9 / Cas12a)…** (a window), or **Space
 - `--max-mm`: default 3, from 1 to 4; beyond the limits it is used with a warning, for that run only.
 - `--top`: default 300, at least 1; only the top N guides are listed and checked (a warning says when more were found).
 - `--no-genome`: skip the background genome.
-- The answer has `settings`, `caps` (warnings), `guides_found`, and `guides`, each with `rank`, `start`, `end` (1-based, PAM included), `strand` (1 or −1), `guide`, `pam`, `gc`, `score`, `cut`, `other_sites_here` and `other_sites_genome` (lists whose index is the number of mismatches; `null` with no genome), `places_next_to_n`, `mark` (ok / warn / bad) and `verdict`. The command line checks **every** listed guide (no limit of 100).
+- The answer has `settings`, `caps` (warnings), `guides_found`, and `guides`, each with `rank`, `start`, `end` (1-based, PAM included), `strand` (1 or −1), `guide`, `pam`, `gc`, `score`, `cut`, `other_sites_here` and `other_sites_genome` (lists whose index is the number of mismatches; `null` with no genome), `distal_sites_here` and `distal_sites_genome` (the same counts of the sites with no mismatch in the seed, the 12 bases next to the PAM), `places_next_to_n`, `mark` (ok / warn / bad) and `verdict`. The command line checks **every** listed guide (no limit of 100).
 
 <a id="c8-s8"></a>
 

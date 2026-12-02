@@ -123,12 +123,14 @@ def test_10_02_other_guide_sites_here_and_in_a_genome():
     (g,) = [x for x in cas9.candidates(seq, False, SP) if x.guide == GUIDE]
     (spec,) = cas9.scan(seq, False, "plasmid", [g], SP, 3, None)
     assert spec.here == [0, 1, 0, 0] and spec.genome is None, "one near site; the four-mismatch one is beyond 3"
-    assert cas9.verdict(spec, g)[0] == "warn"
+    assert cas9.verdict(spec, g)[0] == "bad", "its one mismatch is far from the PAM: it is cut almost as well as the guide's own site"
     # A genome holding the guide twice (a perfect copy and one with two mismatches).
     two = bend(GUIDE, [3, 9])
     ref = Document.new_sequence("ref", at_dna(50) + GUIDE + "AGG" + at_dna(40) + two + "TGG" + at_dna(50), True)
     (spec,) = cas9.scan(seq, False, "plasmid", [g], SP, 3, ref)
-    assert spec.genome == [1, 0, 1, 0] and spec.genome_name == "ref" and cas9.verdict(spec, g)[0] == "warn"
+    assert spec.genome == [1, 0, 1, 0] and spec.genome_name == "ref"
+    # (bad because of the site here with one mismatch far from the PAM; the genome's own one has a mismatch at base 9, in the seed: a warning)
+    assert cas9.verdict(spec, g)[0] == "bad" and "1 similar site in ref (up to 2 mismatches)" in cas9.verdict(spec, g)[1]
     # Two perfect copies in the genome, or another perfect site here, is bad.
     ref2 = Document.new_sequence("ref2", GUIDE + "AGG" + at_dna(30) + GUIDE + "CGG" + at_dna(30), False)
     (spec,) = cas9.scan(seq, False, "plasmid", [g], SP, 3, ref2)
@@ -150,6 +152,43 @@ def test_10_02_other_guide_sites_here_and_in_a_genome():
     assert cas9.seed_mismatches(1, 20) == 0, "base 0 is at the far end"
     assert cas9.seed_mismatches(1 << 19, 20) == 1, "base 19 touches the PAM"
     assert cas9.seed_mismatches((1 << 19) | (1 << 7) | 1, 20) == 1 and cas9.seed_mismatches((1 << 8) | (1 << 12), 20) == 2
+    # a nuclease with its PAM first (Cas12a) counts the guide from the PAM: base 0 touches it
+    assert cas9.seed_mismatches(1, 23, pam_first=True) == 1 and cas9.seed_mismatches(1 << 22, 23, pam_first=True) == 0
+    assert cas9.seed_mismatches((1 << 11) | (1 << 12), 23, pam_first=True) == 1, "the seed is the 12 bases next to the PAM: 0 to 11"
+
+    # --- the seed in the verdict: another site whose mismatches are all away from the PAM is cut almost as well as this one (one such
+    # mismatch: bad); a mismatch in the seed, the 12 bases next to the PAM, makes it cut much less (still a warning, as before) ---
+    def other_site(positions, pam="AGG"):
+        text = at_dna(30) + GUIDE + "TGG" + at_dna(30) + bend(GUIDE, positions) + pam + at_dna(30)
+        (mine,) = [x for x in cas9.candidates(text, False, SP) if x.guide == GUIDE]
+        return cas9.scan(text, False, "p", [mine], SP, 3, None)[0], mine, text
+    for positions, here, distal, level, words in [
+            ([2], [0, 1, 0, 0], [0, 1, 0, 0], "bad", "1 site here with 1 mismatch away from the PAM (cut almost as well as this one)"),
+            ([7], [0, 1, 0, 0], [0, 1, 0, 0], "bad", "1 site here with 1 mismatch away from the PAM (cut almost as well as this one)"),      # the last base outside the seed
+            ([8], [0, 1, 0, 0], [0, 0, 0, 0], "warn", "1 similar site here (up to 2 mismatches)"),          # the first base of the seed
+            ([19], [0, 1, 0, 0], [0, 0, 0, 0], "warn", "1 similar site here (up to 2 mismatches)"),         # touching the PAM
+            ([0, 1], [0, 0, 1, 0], [0, 0, 1, 0], "warn", "1 similar site here (up to 2 mismatches, 1 with none next to the PAM)"),
+            ([18, 19], [0, 0, 1, 0], [0, 0, 0, 0], "warn", "1 similar site here (up to 2 mismatches)"),
+            ([3, 19], [0, 0, 1, 0], [0, 0, 0, 0], "warn", "1 similar site here (up to 2 mismatches)")]:   # one of each: not far from the PAM
+        sp, mine, text = other_site(positions)
+        assert (sp.here, sp.distal_here) == (here, distal), positions
+        assert cas9.verdict(sp, mine) == (level, words), positions
+    sp, mine, text = other_site([2])
+    row = cas9.guide_row(SP, mine, sp, len(text))
+    assert row["other_sites_here"] == [0, 1, 0, 0] and row["distal_sites_here"] == [0, 1, 0, 0] and row["mark"] == "bad"
+    # the same in a genome, named in the verdict
+    ref = Document.new_sequence("ref", at_dna(50) + bend(GUIDE, [2]) + "AGG" + at_dna(40) + bend(GUIDE, [19]) + "TGG" + at_dna(50), True)
+    (sp,) = cas9.scan(seq, False, "plasmid", [g], SP, 3, ref)
+    assert (sp.genome, sp.distal_genome) == ([0, 2, 0, 0], [0, 1, 0, 0])
+    assert "1 site in ref with 1 mismatch away from the PAM" in cas9.verdict(sp, g)[1]
+    assert "1 similar site in ref (up to 2 mismatches)" in cas9.verdict(sp, g)[1]
+    # Cas12a counts from the PAM at the other end of the guide: a mismatch at its base 0 is in the seed, at its last base it is far
+    pad = "CA" * 25
+    for k, distal12 in ((0, [0, 0, 0]), (22, [0, 1, 0])):
+        text = pad + "TTTA" + GUIDE23 + pad + "TTTC" + bend(GUIDE23, [k]) + pad
+        first = min(cas9.candidates(text, False, A12), key=lambda x: x.start)
+        sp = cas9.scan(text, False, "t", [first], A12, 2)[0]
+        assert (sp.here, sp.distal_here) == ([0, 1, 0], distal12), f"Cas12a, mismatch at base {k}"
 
     # --- the Rust search matches a plain Python one ---
     seq = "".join(rng.choice("ACGT") for _ in range(4000))

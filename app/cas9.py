@@ -127,23 +127,30 @@ def guide_row(nuclease, g, spec, n):
     mark, text = verdict(spec, g)
     return {"start": g.start % n + 1, "end": (g.end - 1) % n + 1, "strand": g.strand, "guide": g.guide, "pam": g.pam, "gc": g.gc, "score": g.score,
             "cut": cut_text(nuclease, g, n), "other_sites_here": None if spec is None else spec.here, "other_sites_genome": None if spec is None else spec.genome,
+            "distal_sites_here": None if spec is None else spec.distal_here, "distal_sites_genome": None if spec is None else spec.distal_genome,
             "places_next_to_n": None if spec is None else spec.skipped,
             "mark": mark, "verdict": text}
 
 
-def seed_mismatches(mask, length):
-    """How many of the mismatches in `mask` (bit i = guide base i, 0 = the 5' end) are in the SEED bases next to the PAM."""
-    return bin(mask >> max(length - SEED, 0)).count("1")
+def seed_mismatches(mask, length, pam_first=False):
+    """How many of the mismatches in `mask` (bit i = guide base i, 0 = the guide's 5' end) are in the SEED, the bases next to the PAM: the
+    last ones of the guide, or the first when the PAM comes first (Cas12a)."""
+    return bin(mask & ((1 << SEED) - 1) if pam_first else mask >> max(length - SEED, 0)).count("1")
 
 
-Specificity = namedtuple("Specificity", "here genome genome_name skipped")   # here, genome: counts of other sites by mismatch count (genome: or None); skipped: places hidden by an N in the DNA
+# here, genome: counts of other sites by mismatch count (genome: or None); skipped: places hidden by an N in the DNA; distal_here, distal_genome:
+# the same counts of the sites whose mismatches are ALL away from the PAM (none in the seed), which are cut almost as well as the guide's own
+Specificity = namedtuple("Specificity", "here genome genome_name skipped distal_here distal_genome", defaults=(None, None))
 
 
-def _counts(hits, length, max_mm, own=None):
-    """[sites with 0 mismatches, 1, ..., max_mm] from find_guide_sites hits, leaving out the guide's own site `own`."""
+def _counts(hits, length, max_mm, own=None, distal=None):
+    """[sites with 0 mismatches, 1, ..., max_mm] from find_guide_sites hits, leaving out the guide's own site `own`. With `distal` (True when
+    the PAM comes first) only the sites with mismatches and none of them in the seed."""
     counts = [0] * (max_mm + 1)
     for start, end, strand, mm, mask in hits:
         if own is not None and (start, strand) == own and mm == 0:
+            continue
+        if distal is not None and (mm == 0 or seed_mismatches(mask, length, distal)):
             continue
         counts[mm] += 1
     return counts
@@ -171,9 +178,10 @@ def scan(text, circular, name, guides, nuclease, max_mm=3, ref=None, cancel=None
     ref = as_reference(ref)
     same = ref is not None and ref.single and ref.name == name and ref.length == n
     # Every sequence of the reference (all chromosomes of a multi-record FASTA), one at a time, counts add up.
-    far = None
+    far, far_distal = None, None
     if ref is not None and not same:
         far = [[0] * (max_mm + 1) for _ in guides]
+        far_distal = [[0] * (max_mm + 1) for _ in guides]
         for rname, rtext, rcircular in ref.sequences():
             if cancel is not None and cancel():
                 raise Cancelled()
@@ -182,11 +190,13 @@ def scan(text, circular, name, guides, nuclease, max_mm=3, ref=None, cancel=None
             sites, more = _search(rtext, rcircular, seqs, nuclease, max_mm)
             for k, (total, hits) in enumerate(zip(far, sites)):
                 total[:] = [a + b for a, b in zip(total, _counts(hits, nuclease.length, max_mm))]
+                far_distal[k][:] = [a + b for a, b in zip(far_distal[k], _counts(hits, nuclease.length, max_mm, None, nuclease.pam_first))]
                 skipped[k] += more[k]
     out = []
-    for g, h, f, k in zip(guides, here, far or [None] * len(guides), skipped):
-        out.append(Specificity(_counts(h, nuclease.length, max_mm, (g.start % n, g.strand) if n else None), f,
-                               ref.name if far is not None else None, k))
+    for g, h, f, fd, k in zip(guides, here, far or [None] * len(guides), far_distal or [None] * len(guides), skipped):
+        own = (g.start % n, g.strand) if n else None
+        out.append(Specificity(_counts(h, nuclease.length, max_mm, own), f, ref.name if far is not None else None, k,
+                               _counts(h, nuclease.length, max_mm, own, nuclease.pam_first), fd))
     return out
 
 
@@ -201,19 +211,29 @@ def verdict(spec, g):
 
     if spec is None:
         return "info", "specificity not checked"
+    def near(counts, distal, where):
+        """The sites with 1 or 2 mismatches. One mismatch away from the PAM is cut almost as well as the guide's own site (bad); a mismatch in the
+        seed, the bases next to the PAM, makes a site cut much less (a warning, as for two mismatches anywhere)."""
+        far1, far2 = sum((distal or [])[1:2]), sum((distal or [])[2:3])
+        if far1:
+            worse("bad")
+            reasons.append(f"{plural(far1, 'site')} {where} with 1 mismatch away from the PAM (cut almost as well as this one)")
+        rest = sum(counts[1:3]) - far1
+        if rest:
+            worse("warn")
+            reasons.append(f"{plural(rest, 'similar site')} {where} (up to 2 mismatches" + (f", {far2} with none next to the PAM" if far2 else "") + ")")
+
     if spec.here[0]:
         worse("bad")
         reasons.append(f"{plural(spec.here[0], 'other perfect site')} in this sequence")
-    elif sum(spec.here[1:3]):
-        worse("warn")
-        reasons.append(f"{plural(sum(spec.here[1:3]), 'similar site')} here (up to 2 mismatches)")
+    else:
+        near(spec.here, spec.distal_here, "here")
     if spec.genome is not None:
         if spec.genome[0] > 1:
             worse("bad")
             reasons.append(f"{spec.genome[0]} perfect sites in {spec.genome_name}")
-        elif sum(spec.genome[1:3]):
-            worse("warn")
-            reasons.append(f"{plural(sum(spec.genome[1:3]), 'similar site')} in {spec.genome_name} (up to 2 mismatches)")
+        else:
+            near(spec.genome, spec.distal_genome, f"in {spec.genome_name}")
     if spec.skipped:
         worse("warn")
         reasons.append(f"{plural(spec.skipped, 'place')} next to an N in the DNA could be another site (not counted)")

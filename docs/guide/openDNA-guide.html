@@ -1690,8 +1690,8 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li><strong>Here</strong>: how many <em>other</em> sites in this sequence match the guide with 0, 1, 2, 3 mismatches (up to <em>Count sites up to</em>), written <code>0/1/2/3</code>. The guide's own site is not counted. <code>–</code> means not checked yet.</li>
 <li><strong>Genome</strong>: the same in the background genome. With no genome the header says <code>Genome (no reference)</code> and the column stays empty. Mismatches are counted in the guide only; the PAM must fit exactly.</li>
 <li><strong>Verdict</strong>: ✓ ok, <strong>?</strong> warning, ✗ problem, <strong>·</strong> information.<ul>
-<li>✗ another <strong>perfect</strong> site in this sequence, or more than one perfect site in the genome (one is the guide's own)</li>
-<li><strong>?</strong> a site with 1 or 2 mismatches here or in the genome; a place next to an <code>N</code> in the DNA that could be another site (not counted); or a score under 70</li>
+<li>✗ another <strong>perfect</strong> site in this sequence, or more than one perfect site in the genome (one is the guide's own); or a site with <strong>1 mismatch away from the PAM</strong> (none in the <em>seed</em>, the 12 bases next to the PAM), which Cas9 cuts almost as well as the guide's own site</li>
+<li><strong>?</strong> a site with 1 or 2 mismatches here or in the genome (when a site has none in the seed the verdict says how many); a place next to an <code>N</code> in the DNA that could be another site (not counted); or a score under 70</li>
 <li>✓ <code>no other site up to 2 mismatches</code></li>
 <li>Sites with 3 or 4 mismatches are counted and shown, but do not change the verdict.</li>
 </ul>
@@ -1724,7 +1724,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li><code>--max-mm</code>: default 3, from 1 to 4; beyond the limits it is used with a warning, for that run only.</li>
 <li><code>--top</code>: default 300, at least 1; only the top N guides are listed and checked (a warning says when more were found).</li>
 <li><code>--no-genome</code>: skip the background genome.</li>
-<li>The answer has <code>settings</code>, <code>caps</code> (warnings), <code>guides_found</code>, and <code>guides</code>, each with <code>rank</code>, <code>start</code>, <code>end</code> (1-based, PAM included), <code>strand</code> (1 or −1), <code>guide</code>, <code>pam</code>, <code>gc</code>, <code>score</code>, <code>cut</code>, <code>other_sites_here</code> and <code>other_sites_genome</code> (lists whose index is the number of mismatches; <code>null</code> with no genome), <code>places_next_to_n</code>, <code>mark</code> (ok / warn / bad) and <code>verdict</code>. The command line checks <strong>every</strong> listed guide (no limit of 100).</li>
+<li>The answer has <code>settings</code>, <code>caps</code> (warnings), <code>guides_found</code>, and <code>guides</code>, each with <code>rank</code>, <code>start</code>, <code>end</code> (1-based, PAM included), <code>strand</code> (1 or −1), <code>guide</code>, <code>pam</code>, <code>gc</code>, <code>score</code>, <code>cut</code>, <code>other_sites_here</code> and <code>other_sites_genome</code> (lists whose index is the number of mismatches; <code>null</code> with no genome), <code>distal_sites_here</code> and <code>distal_sites_genome</code> (the same counts of the sites with no mismatch in the seed, the 12 bases next to the PAM), <code>places_next_to_n</code>, <code>mark</code> (ok / warn / bad) and <code>verdict</code>. The command line checks <strong>every</strong> listed guide (no limit of 100).</li>
 </ul>
 <p><a id="c8-s8"></a></p>
 <h2>8. Good to know</h2>
