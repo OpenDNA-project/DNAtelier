@@ -82,23 +82,6 @@ def _read_collection(st, path, prefix=""):
     return rows, columns
 
 
-def _parts_status(title, path, missing, missing_text):
-    """One source file on its own (used by the tests on a file of their own)."""
-    st = Status(title, path)
-    if not _file_rows(st, path, missing, missing_text):
-        return st
-    read = _read_collection(st, path)
-    if read is None:
-        return st
-    rows, columns = read
-    st.add("State", "Readable")
-    usable = _check_rows(st, rows, columns)
-    kinds = Counter(r.get("type") or "misc_feature" for r in rows if (r.get("sequence") or "").strip())
-    if kinds and usable:
-        st.add("Types", ", ".join(f"{k} {n}" for k, n in kinds.most_common(8)) + ("…" if len(kinds) > 8 else ""))
-    return st
-
-
 def features_library():
     """The Features Database: every source, the bundled ones (app/parts/*.tsv) and your own (Local), one block of rows each."""
     import parts_library

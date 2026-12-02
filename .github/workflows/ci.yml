@@ -32,7 +32,7 @@ jobs:
 
       # PyInstaller: the spec test (test_project) runs the spec's data section, which imports its hooks.
       - name: Install Python packages
-        run: pip install -r requirements.txt pytest biopython pyflakes primer3-py ViennaRNA pyinstaller
+        run: pip install -r requirements-dev.txt
 
       - name: Build the Rust core and install it
         run: |

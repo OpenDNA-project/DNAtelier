@@ -107,14 +107,6 @@ def dimer_level(anywhere, end):
     return "warn" if end < limit("dimer3_warn") or anywhere < limit("dimer_warn") else "ok"
 
 
-def structure_text(seq):
-    if is_degenerate(seq):   # the pairing model only knows A C G T: a made-up number would mislead
-        return "hairpin and dimer ΔG not calculated for a degenerate primer"
-    s = structure(seq)
-    text = f"hairpin {s['hairpin']:.1f}, self-dimer {s['self']:.1f} (3′ end {s['self3']:.1f}) kcal/mol"
-    return text + ("  ⚠ " + "; ".join(s["warnings"]) if s["warnings"] else "  ✓")
-
-
 def homology_settings():
     """(3'-end bases that must match, mismatches allowed in them) for the mis-priming check.
     Default 12 nt exact: ~0.5 chance hits per primer in a 5 Mb genome (1 mismatch: ~15)."""
@@ -438,11 +430,6 @@ def worst(checks):
     """The most serious level among checks (for one mark per primer)."""
     order = ["bad", "warn", "ok", "info"]
     return min((level for _, level, _ in checks), key=order.index, default="info")
-
-
-def binding_report(editor, sequence):
-    """Plain-text version of the checks, one per line ("Binds here: …")."""
-    return "\n".join(f"{name}: {text}" for name, _, text in primer_checks(editor, sequence))
 
 
 HEADER_WORDS = {"name", "primer", "primer name", "id", "oligo", "sequence", "seq", "sequence (5'-3')", "sequence 5'-3'",

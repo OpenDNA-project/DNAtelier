@@ -2232,7 +2232,6 @@ ORIGIN
         let seq = Lcg(6).bases(n);
         let mut doc = doc_with(&seq, true, vec![feat("gene", "11..20", "g"), feat("rep_origin", "join(56..60,1..5)", "o")]);
         let before = doc.record.clone();
-        let o = [&seq[55..], &seq[..5]].concat();
         let g = seq[10..20].to_vec();
         for at in [0usize, n] {
             doc.replace(at, at, b"TTT").unwrap();

@@ -19,7 +19,7 @@ DIRECTIONS = ["Forward →", "Reverse ←", "None (no arrow)"]
 QUALIFIER_KEY = re.compile(r"[A-Za-z0-9_'-]+")   # GenBank qualifier names: letters, digits, _ ' -
 MAX_NAME = 200
 LOCATION_HELP = "GenBank syntax, 1-based: 10..200, complement(10..200), join(1..50,80..120)"
-KINDS = sorted(set(KIND_DEFAULTS) | {"misc_feature", "enhancer", "exon", "intron", "LTR", "sig_peptide"})
+KINDS = sorted(KIND_DEFAULTS)
 
 
 class FeatureDialog(QDialog):

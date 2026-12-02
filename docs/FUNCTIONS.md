@@ -742,7 +742,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `pair_risk(a, b)` — How likely overhangs a and b are to be joined to each other by mistake: 'bad' (equal or reverse complements: certain), 'warn' (one base apart: allowed when both are in the published set) or None. Compared as written and as reverse complement (b could also pair with a's complement). The published fidelity data beats the rule of thumb: two overhangs from VALIDATED pass even when one base apart, since the paper built one assembly from all 25 of them.
 - `assess(overhangs)` — Checks for the overhangs of one assembly: [(name, level, text)] with level ok / warn / bad / info.
 - `junction_checks(overhang, others)` — The checks of one overhang among the `others` of the same assembly, for its junction's card: [(short name, level, text)].
-- `junction_level(overhang, others)` — ok / warn / bad for one junction's overhang among the `others` of the same assembly.
 - `preference(overhang, chosen)` — Penalty for picking `overhang` after the ones in `chosen` (lower is better): used when DNAtelier chooses overhangs itself.
 
 ## app/parts_library.py
@@ -829,7 +828,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `structure(seq)` — Secondary structure ΔG (kcal/mol, 37 °C) and warnings for one primer, by the ? limits of Settings > Primer checks (hairpin, self-dimer). `excess`: how far beyond those limits, summed (kcal/mol; the score's share of the two checks).
 - `hairpin_level(s)` — ok / warn / bad of a `structure` result's hairpin.
 - `dimer_level(anywhere, end)` — ok / warn / bad of a dimer's ΔG (anywhere, at the 3′ ends): a self-dimer or two primers of a pair, the same limits.
-- `structure_text(seq)` — (no description)
 - `homology_settings()` — (3'-end bases that must match, mismatches allowed in them) for the mis-priming check. Default 12 nt exact: ~0.5 chance hits per primer in a 5 Mb genome (1 mismatch: ~15).
 - `genome_path()` — Off-target genome file, or "" when the check is off / none is set (the default: no background genome).
 - `genome()` — The background genome (a `reference.Reference`: one or many sequences), or None when off / unreadable.
@@ -855,7 +853,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `specificity_checks(doc, sequence)` — Where the oligo binds in `doc` (Binds here) and where else its 3′ end could prime (Non-specific (sequence): ✗ when the whole annealing part binds more than once). The sites are those of Settings > Primer binding, each melting at its minimum Tm or above; an off-target site's excess is how far above that minimum it melts.
 - `checks_html(checks)` — The checks as a small table: mark, check, details.
 - `worst(checks)` — The most serious level among checks (for one mark per primer).
-- `binding_report(editor, sequence)` — Plain-text version of the checks, one per line ("Binds here: …").
 - `parse_primer_list(text, rejected=None)` — [(name, sequence)], or (name, sequence, note) when a table gives one, from a primer list, every primer checked (primer_problem). Two formats:
 - `import_primer_file(path, editor=None, rejected=None)` — Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names each refused line and why; `rejected` (a list) also receives them as (line number, line, why).
 - `open_options(parent)` — Tools > Settings on the Primers page; True when OK was pressed (the primer lists then redo their matching).

@@ -106,14 +106,6 @@ def junction_checks(overhang, others):
     return out
 
 
-def junction_level(overhang, others):
-    """ok / warn / bad for one junction's overhang among the `others` of the same assembly."""
-    if overhang == rc(overhang) or any(pair_risk(overhang, q) == "bad" or overhang == q for q in others):
-        return "bad"
-    weak = is_weak(overhang)
-    return "warn" if weak or any(pair_risk(overhang, q) for q in others) else "ok"
-
-
 def preference(overhang, chosen):
     """Penalty for picking `overhang` after the ones in `chosen` (lower is better): used when
     DNAtelier chooses overhangs itself."""

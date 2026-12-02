@@ -530,10 +530,6 @@ class EnzymeTable(QTreeWidget):
         """The enzymes listed, in the order shown."""
         return [self.topLevelItem(i).data(self.NAME, Qt.UserRole) for i in range(self.topLevelItemCount())]
 
-    def item_of(self, name):
-        return next((self.topLevelItem(i) for i in range(self.topLevelItemCount())
-                     if self.topLevelItem(i).data(self.NAME, Qt.UserRole) == name), None)
-
     def _changed(self, item, column):
         name = item.data(self.NAME, Qt.UserRole)
         if column == self.NAME:

@@ -589,8 +589,6 @@ def protein_view():
     S.settle(1.5)
     pv = win.findChild(ProteinView)
     top = win.window()
-    print("PV", rect_of(pv, top), rect_of(pv.title, top), rect_of(pv.fold, top), rect_of(pv.frame, top),
-          rect_of(pv.text, top), rect_of(pv.tracks, top), rect_of(pv.props, top))
     r = lambda w: rect_of(w, top)
     annotate(top, "protein_view_annotated", [
         (1, r(pv.title), (-22, r(pv.title)[1] + 13)), (2, union(top, pv.fold, pv.frame), "C"),
@@ -610,7 +608,6 @@ def orfs_view():
     d.table.selectRow(0)
     S.settle(0.5)
     r = lambda w: rect_of(w, top)
-    print("ORF", r(d), r(d.min_aa), r(d.count), r(d.table), r(d.add_button), r(d.motif))
     annotate(top, "orfs_annotated", [
         (1, r(d.min_aa), (-22, r(d.min_aa)[1] + 12)), (2, r(d.table), "C"), (3, r(d.add_button), "C"),
         (4, r(d.motif), "C"),
@@ -657,7 +654,6 @@ def settings_dialog():
     page = d.tabs.currentWidget()
     boxes = [g for g in page.findChildren(QGroupBox)]
     restore = next(b for b in page.findChildren(QPushButton) if b.text() == "Restore Defaults")
-    print("ST", r(d.tabs.tree), [(g.title(), r(g)) for g in boxes], r(restore), r(page))
     marks = [(1, r(d.tabs.tree), (-22, 300))]
     for n, g in enumerate(boxes, 2):
         marks.append((n, r(g), "C"))
