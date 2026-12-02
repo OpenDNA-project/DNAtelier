@@ -8,13 +8,13 @@ from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
 import file_assoc as F
 from project import FILE_TYPES
 
-EXE = [r"C:\Apps\openDNA\openDNA.exe"]
-MOVED = [r"D:\Elsewhere\openDNA.exe"]
+EXE = [r"C:\Apps\DNAtelier\DNAtelier.exe"]
+MOVED = [r"D:\Elsewhere\DNAtelier.exe"]
 
 
 class FakeRegistry:
@@ -101,23 +101,23 @@ def test_15_07_register_writes_only_our_keys_and_status_reads_them_back(reg, mon
     # --- writes everything
     done = F.register(None, reg, EXE)
     assert done == list(FILE_TYPES)
-    pid = r"Software\Classes\openDNA.SequenceFile"
-    assert reg.get(pid + r"\shell\open\command") == '"C:\\Apps\\openDNA\\openDNA.exe" "%1"'
-    assert reg.get(pid + r"\DefaultIcon") == '"C:\\Apps\\openDNA\\openDNA.exe",0'
-    assert reg.get(pid, "FriendlyAppName") == "openDNA"
+    pid = r"Software\Classes\DNAtelier.SequenceFile"
+    assert reg.get(pid + r"\shell\open\command") == '"C:\\Apps\\DNAtelier\\DNAtelier.exe" "%1"'
+    assert reg.get(pid + r"\DefaultIcon") == '"C:\\Apps\\DNAtelier\\DNAtelier.exe",0'
+    assert reg.get(pid, "FriendlyAppName") == "DNAtelier"
     for ext in FILE_TYPES:
         assert reg.get(rf"Software\Classes\{ext}\OpenWithProgids", F.PROGID) is not None
-        assert reg.get(r"Software\Classes\Applications\openDNA.exe\SupportedTypes", ext) is not None
+        assert reg.get(r"Software\Classes\Applications\DNAtelier.exe\SupportedTypes", ext) is not None
         assert reg.get(F.CAPABILITIES + r"\FileAssociations", ext) == F.PROGID
-    assert reg.get(F.REGISTERED_APPS, "openDNA") == F.CAPABILITIES
+    assert reg.get(F.REGISTERED_APPS, "DNAtelier") == F.CAPABILITIES
     assert reg.changes == 1   # the shell was told once
 
     # --- only writes our keys
-    ours = (r"Software\Classes\openDNA.SequenceFile", r"Software\Classes\Applications\openDNA.exe", F.CAPABILITIES, F.REGISTERED_APPS)
+    ours = (r"Software\Classes\DNAtelier.SequenceFile", r"Software\Classes\Applications\DNAtelier.exe", F.CAPABILITIES, F.REGISTERED_APPS)
     for path, name in reg.writes:
         assert path.startswith(ours) or path.endswith("OpenWithProgids"), path
         if path == F.REGISTERED_APPS:
-            assert name == "openDNA"
+            assert name == "DNAtelier"
         if path.endswith("OpenWithProgids"):
             assert name == F.PROGID
     assert not any("userchoice" in p.casefold() for p, _ in reg.writes)
@@ -161,7 +161,7 @@ def test_15_07_register_writes_only_our_keys_and_status_reads_them_back(reg, mon
     assert F.is_stale(reg, MOVED) and not F.is_registered_for_current_exe(reg, MOVED)
     F.register(None, reg, MOVED)   # the repair is just registering again
     assert F.is_registered_for_current_exe(reg, MOVED)
-    assert reg.get(r"Software\Classes\openDNA.SequenceFile\shell\open\command").startswith('"D:')
+    assert reg.get(r"Software\Classes\DNAtelier.SequenceFile\shell\open\command").startswith('"D:')
 
     # --- path case is ignored
     reg = FakeRegistry()
@@ -177,7 +177,7 @@ def test_15_07_register_writes_only_our_keys_and_status_reads_them_back(reg, mon
     # --- the default-apps settings page
     opened = []
     assert F.open_default_apps_settings(opened.append) is True
-    assert opened == ["ms-settings:defaultapps?registeredAppUser=openDNA"]
+    assert opened == ["ms-settings:defaultapps?registeredAppUser=DNAtelier"]
 
     def refuses_deep_link(uri):
         if "?" in uri:
@@ -191,16 +191,17 @@ def test_15_07_register_writes_only_our_keys_and_status_reads_them_back(reg, mon
         raise OSError
     assert F.open_default_apps_settings(never) is False
 
-    # --- an old-name registration (OpenGenEdit) is removed when registering
+    # --- an old-name registration (OldName) is removed when registering
+    monkeypatch.setattr(F, "LEGACY_NAMES", ("OldName",))
     reg = FakeRegistry()
-    reg.set(r"Software\Classes\OpenGenEdit.SequenceFile\shell\open\command", "", r'"C:\old\OpenGenEdit.exe" "%1"')
-    reg.set(r"Software\Classes\.dna\OpenWithProgids", "OpenGenEdit.SequenceFile", None)
-    reg.set(F.REGISTERED_APPS, "OpenGenEdit", r"Software\OpenGenEdit\Capabilities")
+    reg.set(r"Software\Classes\OldName.SequenceFile\shell\open\command", "", r'"C:\old\OldName.exe" "%1"')
+    reg.set(r"Software\Classes\.dna\OpenWithProgids", "OldName.SequenceFile", None)
+    reg.set(F.REGISTERED_APPS, "OldName", r"Software\OldName\Capabilities")
     assert F.has_legacy(reg)
     F.register(None, reg, EXE)
     assert F.is_registered_for_current_exe(reg, EXE) and not F.has_legacy(reg)
-    assert reg.get(F.REGISTERED_APPS, "OpenGenEdit") is None
-    assert reg.get(r"Software\Classes\.dna\OpenWithProgids", "OpenGenEdit.SequenceFile") is None
+    assert reg.get(F.REGISTERED_APPS, "OldName") is None
+    assert reg.get(r"Software\Classes\.dna\OpenWithProgids", "OldName.SequenceFile") is None
 
 
 def test_15_08_unregister_removes_exactly_what_we_added(reg):
@@ -211,7 +212,7 @@ def test_15_08_unregister_removes_exactly_what_we_added(reg):
     reg.set(r"Software\Classes\.gb\OpenWithProgids", "Other.Program", None)
     reg.set(r"Software\Classes\.gb", "", "Other.Program")
     reg.set(r"Software\Classes\Applications\Other.exe\shell\open\command", "", '"other.exe" "%1"')
-    reg.set(r"Software\openDNA\openDNA\view", "zoom", "3")
+    reg.set(r"Software\DNAtelier\DNAtelier\view", "zoom", "3")
     reg.set(F.REGISTERED_APPS, "OtherApp", r"Software\Other\Capabilities")
     reg.set(F.USER_CHOICE.format(ext=".gb"), "ProgId", "Other.Program")
     others = reg.snapshot()
@@ -237,7 +238,7 @@ def test_15_08_unregister_removes_exactly_what_we_added(reg):
     assert not reg.exists(r"Software\Classes\.old")
 
 
-def test_15_09_startup_question_decision_table(reg, ini, tmp_path):
+def test_15_09_startup_question_decision_table(reg, ini, tmp_path, monkeypatch):
     """When to ask at start-up: never from source or off Windows, nothing when already registered, "don't ask again" wins, asks
     once, a moved exe asks only after an earlier yes (and again for a new move) and is then repaired silently, an old-name
     registration is refreshed, a file type added after a yes is proposed once ("new"), and the ini booleans survive a reload."""
@@ -278,7 +279,7 @@ def test_15_09_startup_question_decision_table(reg, ini, tmp_path):
     assert ask(reg, ini) == "stale"
     ini.setValue("stale_asked_for", F.command_for(EXE))   # answered for this path already
     assert ask(reg, ini) is None
-    assert ask(reg, ini, launch=[r"E:\Third\openDNA.exe"]) == "stale"   # but a new move asks again
+    assert ask(reg, ini, launch=[r"E:\Third\DNAtelier.exe"]) == "stale"   # but a new move asks again
 
     # --- a file type added after the user said Yes is proposed once (the types already registered are left as they are)
     reg = FakeRegistry()
@@ -286,7 +287,7 @@ def test_15_09_startup_question_decision_table(reg, ini, tmp_path):
     F.register([".gb", ".fa"], reg, EXE)   # (what an older version registered)
     assert ask(reg, ini) is None   # the user never said Yes
     ini.setValue("accepted", "true")
-    assert ask(reg, ini) == "new" and ".odna" in F.status(None, reg, EXE) and F.missing_types(reg, EXE).split(",")[-1] == "odna"
+    assert ask(reg, ini) == "new" and ".dnatelier" in F.status(None, reg, EXE) and F.missing_types(reg, EXE).split(",")[-1] == "dnatelier"
     ini.setValue("new_asked_for", F.missing_types(reg, EXE))   # answered (Not now) for these types
     assert ask(reg, ini) is None
     F.register(None, reg, EXE)   # all of them now
@@ -309,14 +310,15 @@ def test_15_09_startup_question_decision_table(reg, ini, tmp_path):
     assert F.ask_at_startup(None, ini, reg, EXE, windows=True, frozen=True) is None
     assert F.is_registered_for_current_exe(reg, EXE)
 
-    # --- an old-name registration (OpenGenEdit) is refreshed whatever was answered before, and its keys are gone
+    # --- an old-name registration (OldName) is refreshed whatever was answered before, and its keys are gone
+    monkeypatch.setattr(F, "LEGACY_NAMES", ("OldName",))
     reg = FakeRegistry()
     ini.clear()
     ini.setValue("asked", "true")
-    reg.set(r"Software\Classes\OpenGenEdit.SequenceFile\shell\open\command", "", r'"C:\old\OpenGenEdit.exe" "%1"')
-    reg.set(F.REGISTERED_APPS, "OpenGenEdit", r"Software\OpenGenEdit\Capabilities")
+    reg.set(r"Software\Classes\OldName.SequenceFile\shell\open\command", "", r'"C:\old\OldName.exe" "%1"')
+    reg.set(F.REGISTERED_APPS, "OldName", r"Software\OldName\Capabilities")
     assert ask(reg, ini) == "stale"
     assert F.ask_at_startup(None, ini, reg, EXE, windows=True, frozen=True) is None
     assert F.is_registered_for_current_exe(reg, EXE) and not F.has_legacy(reg)
-    assert reg.get(F.REGISTERED_APPS, "OpenGenEdit") is None
+    assert reg.get(F.REGISTERED_APPS, "OldName") is None
     assert ask(reg, ini) is None

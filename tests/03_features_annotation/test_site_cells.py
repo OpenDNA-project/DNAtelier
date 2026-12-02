@@ -4,9 +4,9 @@ after the end). The core's window query and the views' own rule (`units.site_cel
 import os
 import tempfile
 
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
-from opendna_core import Document
+from dnatelier_core import Document
 import units
 
 SEQ = "ACGT" * 100   # 400 bases

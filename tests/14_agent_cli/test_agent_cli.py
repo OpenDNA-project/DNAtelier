@@ -13,7 +13,7 @@ from types import SimpleNamespace
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
@@ -32,7 +32,7 @@ import search
 import synthesis_salis
 import tools
 from cut_sites import NUCLEASES
-from opendna_core import Document
+from dnatelier_core import Document
 from user_error import UserError
 
 DEMO = str(ROOT / "demo" / "pBAD30_eilR.gb")
@@ -660,7 +660,7 @@ def test_14_21_variants_command_finds_what_the_simulated_reads_were_given(tmp_pa
     assert any(v["kind"] == "gap" and v["position"] == 2000 for v in res["variants"])     # the 100-bp deletion: no read covers it
     # the Variants pane's own scan gives the same list
     import alignments
-    from opendna_core import Bam
+    from dnatelier_core import Bam
     direct = alignments.scan_variants(Bam(str(READS)), "pBAD30_eilR", Document(DEMO).sequence(0, None), (5, 20, 80, 13, 0), True)
     assert [(v.pos + 1, v.kind, v.count) for v in direct] == [(v["position"], v["kind"], v["reads"]) for v in res["variants"]]
     # --apply writes the consensus changes into a copy: 1 base inserted, 3 + 1 deleted, the substitution at 4000 made
@@ -777,14 +777,14 @@ def test_14_25_annotate_command_lists_plannotate_hits_beside_the_library_and_say
     res = answer(capsys, "annotate", gb, "--kinds", "terminator,CDS")
     by = {h["found_by"]: h for h in res["hits"]}
     assert "doi:10.1093/nar/gkab374" in res["plannotate_citation"]
-    assert res["plannotate"] == "ran" and len(res["hits"]) == 2 and set(by) == {"openDNA + pLannotate", "pLannotate"}   # nothing dropped, nothing doubled
-    both, theirs = by["openDNA + pLannotate"], by["pLannotate"]
+    assert res["plannotate"] == "ran" and len(res["hits"]) == 2 and set(by) == {"DNAtelier + pLannotate", "pLannotate"}   # nothing dropped, nothing doubled
+    both, theirs = by["DNAtelier + pLannotate"], by["pLannotate"]
     assert (both["name"], both["start"], both["end"]) == (part.name, 101, 100 + n) and both["plannotate"] == {"name": "rrnB T1", "database": "snapgene", "identity": 0.99}
     assert "pLannotate: snapgene" in both["source"] and part.source in both["source"]
     assert (theirs["name"], theirs["kind"], theirs["start"], theirs["end"], theirs["strand"], theirs["protein_match"], theirs["source"]) == (
         "AmpR (fragment)", "CDS", 301, 420, -1, True, "pLannotate: swissprot")
     off = answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--no-plannotate")
-    assert off["plannotate"] == "off" and {h["found_by"] for h in off["hits"]} == {"openDNA"} and off["settings"]["detect_features"]["use_plannotate"]["value"] is False
+    assert off["plannotate"] == "off" and {h["found_by"] for h in off["hits"]} == {"DNAtelier"} and off["settings"]["detect_features"]["use_plannotate"]["value"] is False
     out = tmp_path / "annotated.gb"
     answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--add", out)
     notes = {f.label: dict(f.qualifiers)["note"] for f in Document(str(out)).features() if f.label}
@@ -793,21 +793,21 @@ def test_14_25_annotate_command_lists_plannotate_hits_beside_the_library_and_say
     monkeypatch.setattr(plannotate_tool, "_search", lambda sequence, circular: (_ for _ in ()).throw(plannotate_tool.NotInstalled("pLannotate is not installed.")))
     plannotate_tool.forget()
     missing = answer(capsys, "annotate", gb, "--kinds", "terminator,CDS")
-    assert missing["plannotate"] == "missing" and "wsltools install" in missing["warnings"][-1] and {h["found_by"] for h in missing["hits"]} == {"openDNA"}
+    assert missing["plannotate"] == "missing" and "wsltools install" in missing["warnings"][-1] and {h["found_by"] for h in missing["hits"]} == {"DNAtelier"}
 
 
 def test_14_26_detect_features_merges_only_the_same_thing_in_the_same_place():
     import annotation
     hit = lambda kind, s, e, strand, origin: SimpleNamespace(name=kind, kind=kind, start=s, end=e, strand=strand, origin=origin, also=None, source=origin)
-    own = [hit("terminator", 100, 200, 1, "openDNA"), hit("CDS", 300, 600, 1, "openDNA"), hit("promoter", 700, 760, 1, "openDNA")]
+    own = [hit("terminator", 100, 200, 1, "DNAtelier"), hit("CDS", 300, 600, 1, "DNAtelier"), hit("promoter", 700, 760, 1, "DNAtelier")]
     theirs = [hit("terminator", 105, 200, -1, "pLannotate"),   # same bases, other strand: a terminator is annotated on either
               hit("CDS", 300, 600, -1, "pLannotate"),          # same bases but a coding sequence on the other strand: another gene
               hit("misc_feature", 700, 760, 1, "pLannotate"),  # only says misc_feature: the same thing
               hit("terminator", 1000, 1050, 1, "pLannotate")]
     merged = annotation.merge(own, theirs)
-    assert [(h.kind, h.start, h.origin) for h in merged] == [("terminator", 100, annotation.BOTH), ("CDS", 300, "openDNA"), ("CDS", 300, "pLannotate"),
+    assert [(h.kind, h.start, h.origin) for h in merged] == [("terminator", 100, annotation.BOTH), ("CDS", 300, "DNAtelier"), ("CDS", 300, "pLannotate"),
                                                               ("promoter", 700, annotation.BOTH), ("terminator", 1000, "pLannotate")]
-    assert merged[0].also is theirs[0] and merged[0].source == "openDNA + pLannotate"
+    assert merged[0].also is theirs[0] and merged[0].source == "DNAtelier + pLannotate"
 
 
 def test_14_27_plannotate_rows_become_positions_the_way_the_windows_draw_them():
@@ -833,9 +833,9 @@ def test_14_28_wsltools_command_says_what_is_missing_and_never_installs_wsl(caps
     assert len(scripts) == 1 and status["wsl"] is True and status["plannotate"] == {"state": "ready", "version": "2.0.0"}
     assert status["terminal_tools"] == {t: t in ("fastp", "samtools") for t in runner.terminal_tools()}
     both = plannotate_tool.install_script()
-    assert "opendna-plannotate" in both and 'plannotate" setupdb' in both and all(t in both for t in runner.terminal_tools()) and both.endswith("exit $r")
+    assert "dnatelier-plannotate" in both and 'plannotate" setupdb' in both and all(t in both for t in runner.terminal_tools()) and both.endswith("exit $r")
     only = plannotate_tool.install_script(plannotate=True, terminal=False)
-    assert "fastp" not in only and "opendna-tools" not in only
+    assert "fastp" not in only and "dnatelier-tools" not in only
 
 
 def test_14_29_detect_features_calls_a_part_known_only_when_a_feature_covers_exactly_its_bases():
@@ -919,7 +919,7 @@ def test_14_31_ncbi_command_searches_and_fetches_through_the_import_dialogs_func
 
 def test_14_38_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, monkeypatch):
     """`hub list` / `hub get` give what Import > Track Hub reads (track_hub, the module the window calls): the hub's groups, short
-    labels, colours and hidden tracks, through includes, views, super tracks and subtracks switched off; types openDNA does not
+    labels, colours and hidden tracks, through includes, views, super tracks and subtracks switched off; types DNAtelier does not
     read are listed with why, never dropped; a remote hub's files come through track_hub.open_url (replaced here: no network)."""
     import track_hub
     demo = ROOT / "demo" / "hub"
@@ -957,7 +957,7 @@ def test_14_38_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, mo
         ("a1", "A one", "Comp", "bigWig", False, "#010203", True), ("a2", "A two", "Comp", "bigWig", True, "#010203", True),
         ("s1", "s1", "Super", "bigBed", True, None, True), ("reads", "Reads", "Two genomes", "bam", False, None, False),
         ("quiet", "quiet", "Two genomes", "bigWig", True, None, True)]
-    assert any("Reads" in w for w in res["warnings"]) and "openDNA reads bigWig and bigBed" in res["tracks"][3]["why"]
+    assert any("Reads" in w for w in res["warnings"]) and "DNAtelier reads bigWig and bigBed" in res["tracks"][3]["why"]
     # the same hub on a server: every file comes through track_hub.open_url
     asked = []
 
@@ -1033,8 +1033,8 @@ def test_14_39_recap_command_gives_the_numbers_of_the_window_recap(capsys, tmp_p
     # a project: the two coverages in a group, a highlight; recapped with no place given, as a table
     ed.track_layout.move(["plus.bw", "minus.bw"], "Coverage")
     ed.track_layout.add_regions([track_layout.Region(1000, 2600, "here")])
-    exports.save_project(ed, tmp_path / "p.oDNA")
-    code, out, _ = run(capsys, "recap", tmp_path / "p.oDNA", "--tsv")
+    exports.save_project(ed, tmp_path / "p.dnatelier")
+    code, out, _ = run(capsys, "recap", tmp_path / "p.dnatelier", "--tsv")
     lines = [line.split("\t") for line in out.strip().splitlines()]
     assert code == 0 and lines[0] == list(track_recap.COLUMNS)
     assert [(r[0], r[3], r[6], r[7], r[10]) for r in lines[2:]] == [
@@ -1053,15 +1053,15 @@ def test_14_40_print_command_draws_the_project_as_the_window_export(capsys, tmp_
     ed, _ = cli_tools.track_editor(str(PLASMID), [HUB / "plus.bw", HUB / "sites.bb"])
     ed.track_layout.restyle(["plus.bw"], label="Coverage plus")
     ed.track_layout.add_regions([track_layout.Region(1500, 2500, "Highlighted here")])
-    exports.save_project(ed, tmp_path / "p.oDNA")
-    res = answer(capsys, "print", tmp_path / "p.oDNA", "1001..4000", tmp_path / "r.svg")
+    exports.save_project(ed, tmp_path / "p.dnatelier")
+    res = answer(capsys, "print", tmp_path / "p.dnatelier", "1001..4000", tmp_path / "r.svg")
     svg = (tmp_path / "r.svg").read_text(encoding="utf-8")
     assert (res["tracks_shown"], res["regions"], res["start"], res["end"]) == (2, 1, 1001, 4000)
     assert "Cov" in svg and "Highl" in svg and "sit" in svg   # (names wrap in the narrow names column, anywhere: where depends on the font)
     answer(capsys, "print", PLASMID, "1001..4000", tmp_path / "r.png", "--track", HUB / "plus.bw", "--width", "900")
     assert QImage(str(tmp_path / "r.png")).width() == 900
-    assert "already exists" in run(capsys, "print", tmp_path / "p.oDNA", "1..100", tmp_path / "r.svg")[2]
-    assert "must end in" in run(capsys, "print", tmp_path / "p.oDNA", "1..100", tmp_path / "r.jpg")[2]
+    assert "already exists" in run(capsys, "print", tmp_path / "p.dnatelier", "1..100", tmp_path / "r.svg")[2]
+    assert "must end in" in run(capsys, "print", tmp_path / "p.dnatelier", "1..100", tmp_path / "r.jpg")[2]
 
 
 def test_14_41_track_features_command_adds_what_copy_to_features_adds(capsys, tmp_path):

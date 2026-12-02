@@ -4,7 +4,7 @@ colour picker remembers its recent custom colours there."""
 import os
 import tempfile
 
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
 import colors
 import editor

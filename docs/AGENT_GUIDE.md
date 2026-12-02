@@ -1,22 +1,22 @@
-# Using openDNA through an AI agent
+# Using DNAtelier through an AI agent
 
 *Draft for the GitHub documentation.*
 
-openDNA has a command line with no window, `oDNA-cli`. It runs the same functions as the windows and gives the same results, so an AI agent (Claude Code, or any assistant that can run commands) can design primers, edit plasmids and run analyses for you while you describe what you want in plain words.
+DNAtelier has a command line with no window, `DNAtelier-cli`. It runs the same functions as the windows and gives the same results, so an AI agent (Claude Code, or any assistant that can run commands) can design primers, edit plasmids and run analyses for you while you describe what you want in plain words.
 
-You do not need to learn the commands. The agent reads the instructions that ship with openDNA and does the work. This page tells you how to set that up, what the agent can do, and how to get good results.
+You do not need to learn the commands. The agent reads the instructions that ship with DNAtelier and does the work. This page tells you how to set that up, what the agent can do, and how to get good results.
 
 ## 1. Set it up (two minutes)
 
-1. Install openDNA. The Windows folder build contains `oDNA-cli.exe` next to `openDNA.exe`. From a source checkout, the same program is `python -m app.cli` (run from the repository root, in its virtual environment).
+1. Install DNAtelier. The Windows folder build contains `DNAtelier-cli.exe` next to `DNAtelier.exe`. From a source checkout, the same program is `python -m app.cli` (run from the repository root, in its virtual environment).
 2. Give your agent a shell in the folder that holds your files, and start with one sentence:
 
-   > You can run openDNA from the command line: `C:\path\to\oDNA-cli.exe`. Run `skills show index` first, then follow the recipes it points to.
+   > You can run DNAtelier from the command line: `C:\path\to\DNAtelier-cli.exe`. Run `skills show index` first, then follow the recipes it points to.
 
    `skills list` names every recipe and `skills show <name>` prints one, so the agent finds everything it needs from the program itself, whichever version you have.
 3. Ask for what you want.
 
-> **Tip.** Put that sentence in your agent's project instructions (for Claude Code, a `CLAUDE.md` file in your working folder), so every session starts knowing how to reach openDNA.
+> **Tip.** Put that sentence in your agent's project instructions (for Claude Code, a `CLAUDE.md` file in your working folder), so every session starts knowing how to reach DNAtelier.
 
 ## 2. What you can ask for
 
@@ -71,12 +71,12 @@ Positions are 1-based and inclusive, as in GenBank files.
 - **One bad row never stops the others.** The failed rows are listed with the reason, and the rest are done.
 - **Nothing silent.** When something is ambiguous (several codons for one amino acid, a mutation that changes nothing), the tool picks a default and adds a warning to that row. The agent must pass the warnings on to you.
 - **Errors are plain.** A problem you can fix is one line starting `ERROR:`.
-- **Your settings are used and shown.** Thresholds you saved in openDNA (Settings) apply, and each answer says where each value came from. A value the agent passes on the command line applies to that run only; it never changes your saved settings.
+- **Your settings are used and shown.** Thresholds you saved in DNAtelier (Settings) apply, and each answer says where each value came from. A value the agent passes on the command line applies to that run only; it never changes your saved settings.
 - **Limits are the windows' limits.** Every adjustable setting shows the range the windows accept. A value outside it is allowed, with a warning that the result is your responsibility.
 
 ## 5. Good practices
 
-**Describe the goal and the guard.** Give the mutation with what it should find ("T50A", "360G>C") and **say which protein or gene it is in** ("T50A in eilR"): a bare number could be in any of the plasmid's genes. openDNA checks that the reference base or amino acid matches, which catches a wrong coordinate before any primer is made.
+**Describe the goal and the guard.** Give the mutation with what it should find ("T50A", "360G>C") and **say which protein or gene it is in** ("T50A in eilR"): a bare number could be in any of the plasmid's genes. DNAtelier checks that the reference base or amino acid matches, which catches a wrong coordinate before any primer is made.
 
 **Let the agent look first.** Ask it to inspect the file and tell you what it sees (the CDS it will use, its strand) before it builds anything. Most mistakes are a wrong feature or a wrong numbering.
 
@@ -86,13 +86,13 @@ Positions are 1-based and inclusive, as in GenBank files.
 
 **Name things yourself.** The `id` of a row names its output file. Give your own names, or ask for a pattern such as `<gene>_<change>`.
 
-**Check the answer against the file, not the summary.** Ask the agent to open the edited plasmid with `inspect` or `region` and show you the changed bases, or open the file in openDNA. The agent's summary is not a substitute for looking at the result of an experiment you are about to order.
+**Check the answer against the file, not the summary.** Ask the agent to open the edited plasmid with `inspect` or `region` and show you the changed bases, or open the file in DNAtelier. The agent's summary is not a substitute for looking at the result of an experiment you are about to order.
 
 **Treat the output as a design, not a result.** Primers and assemblies are predictions. Check them the way you would one made in the window (the Primers panel's checks, the assembly report) before ordering.
 
 **Keep your data private.** Only `ncbi` uses the network, and it sends only the search words or accession, never your sequence. The agent must tell you the words before the first call. Do not put an unpublished sequence or a project name in a query.
 
-**Start small.** Try the recipe's example first (each recipe in `skills show <name>` ends with an `## Example` that runs on files shipped with openDNA), then your own data.
+**Start small.** Try the recipe's example first (each recipe in `skills show <name>` ends with an `## Example` that runs on files shipped with DNAtelier), then your own data.
 
 **One folder per job.** Keep inputs, tables and results of one job together. The agent writes `PLASMID_kld`, `PLASMID_codon` and similar folders next to your file by default; use `--out` to choose another place.
 
@@ -103,15 +103,15 @@ Positions are 1-based and inclusive, as in GenBank files.
 | What you see | What to do |
 |---|---|
 | `ERROR: File not found` | Give the agent the full path, or start it in the folder that holds the file. |
-| `ERROR: ... already exists` | Choose a new file or folder name; openDNA never overwrites. |
+| `ERROR: ... already exists` | Choose a new file or folder name; DNAtelier never overwrites. |
 | `check` reports rows in error | Read the reasons (a reference base that does not match is the usual one) and correct the table; the other rows are fine. |
-| A warning that a value is "outside what openDNA's windows accept" | The agent was given a value beyond the windows' range. Confirm it is what you meant. |
+| A warning that a value is "outside what DNAtelier's windows accept" | The agent was given a value beyond the windows' range. Confirm it is what you meant. |
 | The agent invents a command or a column | Ask it to run `skills show <name>` and follow the recipe. |
 | The results differ from the window | This should not happen. Report it with the command, the file and both results (Help > Copy Diagnostics, then a GitHub issue). |
 
 ## 7. For other tools and scripts
 
-The same commands work without an agent: every command prints JSON (the `skills` command prints Markdown), errors go to the error stream with exit code 1, and tables are plain CSV. A script can call `oDNA-cli` the way an agent does. `oDNA-cli --help` lists the commands and `oDNA-cli <command> --help` its options.
+The same commands work without an agent: every command prints JSON (the `skills` command prints Markdown), errors go to the error stream with exit code 1, and tables are plain CSV. A script can call `DNAtelier-cli` the way an agent does. `DNAtelier-cli --help` lists the commands and `DNAtelier-cli <command> --help` its options.
 
 ## 8. Try it on the demo files
 

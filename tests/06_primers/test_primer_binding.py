@@ -19,9 +19,9 @@ import tempfile
 from pathlib import Path
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
-from opendna_core import Document, Fasta, find_primers
+from dnatelier_core import Document, Fasta, find_primers
 import primer_db
 import primer_panel
 import tool_settings
@@ -684,7 +684,7 @@ def test_06_08_the_minimum_tm_of_a_site_counts_only_the_annealed_bases():
             assert binds[1] == ("ok" if sites else "warn"), low
     # its mismatches lower a site's Tm, everywhere: the sites drawn, Binds here, the tooltip, the background genome
     from hover import describe_primer
-    from opendna_core import site_tm
+    from dnatelier_core import site_tm
     from reference import as_reference
     primer = template[200:224]
     copy = mutate(primer, [10, 15])
@@ -783,12 +783,19 @@ def test_06_10_hidden_primers_and_features_and_the_file_primers_are_saved_with_t
         path = Path(tmp) / "hidden.gb"
         with tool_settings.override({(primer_db.BINDING, "min_tm"): 99.0}):   # (p, imported here, is saved as its exact site anyway)
             ed.save(path)
-        assert "COMMENT     openDNA-display:" in path.read_text()
+        assert "COMMENT     DNAtelier-display:" in path.read_text()
         from Bio import SeqIO
         assert len(SeqIO.read(path, "genbank").seq) == len(template)
         again = Editor(Document(str(path)), path)
         assert again.hidden_primers == {"a primer, with spaces"} and again.saved_site_choices() == ed.saved_site_choices()
         assert again.hidden_features == {hidden_feature} and not any(f.label == "a feature, hidden" for f in again.shown)
+        # the note as the program wrote it under its earlier name is read the same, and saved under today's
+        older = Path(tmp) / "older.gb"
+        older.write_text(path.read_text().replace("DNAtelier-display:", "openDNA-display:"))
+        old_ed = Editor(Document(str(older)), older)
+        assert old_ed.hidden_primers == again.hidden_primers and old_ed.hidden_features == again.hidden_features
+        old_ed.save(older)
+        assert "openDNA-display:" not in older.read_text() and "COMMENT     DNAtelier-display:" in older.read_text()
         assert again.in_file("p", good)   # (a file keeps every exact site of its primers, also below the minimum Tm)
         assert again.in_file("q renamed", good) and not again.in_file("q", good)   # (the renamed primer, not the old one)
         # a primer taken out of the file is not written back

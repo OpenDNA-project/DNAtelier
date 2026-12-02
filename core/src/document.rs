@@ -351,6 +351,7 @@ impl Document {
         for f in record.features.iter_mut().filter(|f| f.kind == "primer") {
             f.kind = PRIMER_KIND.into();
         }
+        current_markers(&mut record);
         record.len = Some(record.seq.len()); // gb-io's revcomp() needs the length set
         if record.topology == gb_io::seq::Topology::Circular {
             let n = record.seq.len() as i64;
@@ -1362,6 +1363,27 @@ fn unwrap_text(record: &mut Seq) {
         *d = canonical("", d);
     }
     record.features.iter_mut().for_each(canonical_qualifiers);
+}
+
+/// What the program wrote into files under its earlier names, (old, today's): read as today's, so saving writes today's and the
+/// rest of the program knows one name only. This is the only place that knows the old ones.
+const OLD_QUALIFIERS: [(&str, &str); 4] = [
+    ("OpenDNA_cas9", "DNAtelier_cas9"), ("OpenGenEdit_cas9", "DNAtelier_cas9"),
+    ("OpenDNA_tu", "DNAtelier_tu"), ("OpenGenEdit_tu", "DNAtelier_tu"),
+];
+const OLD_DISPLAY_NOTE: (&str, &str) = ("openDNA-display:", "DNAtelier-display:");
+
+fn current_markers(record: &mut Seq) {
+    for (key, _) in record.features.iter_mut().flat_map(|f| f.qualifiers.iter_mut()) {
+        if let Some((_, new)) = OLD_QUALIFIERS.iter().find(|(old, _)| key == old) {
+            *key = (*new).into();
+        }
+    }
+    for comment in &mut record.comments {
+        if let Some(rest) = comment.strip_prefix(OLD_DISPLAY_NOTE.0) {
+            *comment = format!("{}{rest}", OLD_DISPLAY_NOTE.1);
+        }
+    }
 }
 
 fn canonical_qualifiers(f: &mut Feature) {
@@ -2850,7 +2872,7 @@ ORIGIN
         assert!(doc.undo() && doc.undo() && doc.undo());
         assert!(doc.edited_ranges().is_empty(), "undoing an insertion removes its highlight");
         doc.replace(3, 4, b"TT").unwrap();
-        let path = std::env::temp_dir().join("opendna_edited_ranges_test.gb");
+        let path = std::env::temp_dir().join("dnatelier_edited_ranges_test.gb");
         doc.save_genbank(&path, None).unwrap();
         let _ = std::fs::remove_file(&path);
         assert!(doc.edited_ranges().is_empty(), "save clears");
@@ -2872,7 +2894,7 @@ ORIGIN
         // --- save between the edit and its redo: the stored highlight is stale, so it is recomputed (the
         // across-the-origin remap) and must land on the GGG again ---
         c.replace(5, 5, b"T").unwrap();
-        let path = std::env::temp_dir().join("opendna_edited_ranges_origin_test.gb");
+        let path = std::env::temp_dir().join("dnatelier_edited_ranges_origin_test.gb");
         c.save_genbank(&path, None).unwrap();
         let _ = std::fs::remove_file(&path);
         assert!(c.undo() && c.undo() && c.redo());

@@ -19,7 +19,7 @@ m2,lacZ:c.360G>C
 m3,o.1234_1240del
 ```
 
-- `id`: names the output file `<id>.gb`. Use the user's own name for the mutation if it has one, else a convention that suits them (`m1`, `m2`... or `<gene>_<change>`). Ids that would collide (also by letter case) or hold unsafe characters are renamed by openDNA with a warning, and no file is ever lost; but a clear unique id is better.
+- `id`: names the output file `<id>.gb`. Use the user's own name for the mutation if it has one, else a convention that suits them (`m1`, `m2`... or `<gene>_<change>`). Ids that would collide (also by letter case) or hold unsafe characters are renamed by DNAtelier with a warning, and no file is ever lost; but a clear unique id is better.
 - `mutation`: HGVS, as in the table of `skills show index` (feature name before the colon; `o.` positions along the plasmid need no feature). One mutation per row. Anything else in the user's table (notes, positions in other formats) you translate yourself into one of the accepted forms when the meaning is clear, and ask when it is not. Other columns are an error.
 - A mutation always carries what it expects to find (the reference base, or the amino acid before the number). Keep it: it is the guard against a wrong coordinate.
 
@@ -35,7 +35,7 @@ In a primer, **lowercase letters are the new bases** (the edit: the substituted 
 
 ## 4. Show the settings, then wait for the user's OK
 
-Show the user the `settings` block: Tm and the other KLD values (default or your override), the PCR conditions (`saved in openDNA` or default), the genetic code table, the codon usage table. Tell them which matter (Tm and the codon usage table change the primers and the codon chosen). Options if they want other values: `--tm` (annealing Tm, default 60), `--group` (changes closer than this share a primer pair, default 30), `--warn` (warn for insertions above this many bp, default 120). Every setting shows the range the windows accept (`min`, `max`): tell the user. A value beyond it is used as given, with a warning that the result is their responsibility. **Do not run before the user agrees.**
+Show the user the `settings` block: Tm and the other KLD values (default or your override), the PCR conditions (`saved in DNAtelier` or default), the genetic code table, the codon usage table. Tell them which matter (Tm and the codon usage table change the primers and the codon chosen). Options if they want other values: `--tm` (annealing Tm, default 60), `--group` (changes closer than this share a primer pair, default 30), `--warn` (warn for insertions above this many bp, default 120). Every setting shows the range the windows accept (`min`, `max`): tell the user. A value beyond it is used as given, with a warning that the result is their responsibility. **Do not run before the user agrees.**
 
 ## 5. Run
 
@@ -48,7 +48,7 @@ kld run PLASMID.gb MUTATIONS.csv --out NEW_FOLDER
 ## What to tell the user
 
 - Where the folder is, how many rows succeeded, and each failed row with its error in plain words.
-- **Every warning**, per mutation. Warnings never stop a row: openDNA picks a default and says so. The ones you will see: several codons for the new amino acid (the one used and the alternatives), a change in a repeat that could be placed elsewhere (same plasmid, slightly different primers), a frameshift, a stop codon appearing or lost, an insertion above `--warn`, a mutation that changes nothing ("no change": the plasmid already has those bases, no primers, the file is the plasmid as it is), a file renamed because its id collided or was unsafe, a primer with a low GC or a long primer.
+- **Every warning**, per mutation. Warnings never stop a row: DNAtelier picks a default and says so. The ones you will see: several codons for the new amino acid (the one used and the alternatives), a change in a repeat that could be placed elsewhere (same plasmid, slightly different primers), a frameshift, a stop codon appearing or lost, an insertion above `--warn`, a mutation that changes nothing ("no change": the plasmid already has those bases, no primers, the file is the plasmid as it is), a file renamed because its id collided or was unsafe, a primer with a low GC or a long primer.
 - The `hgvs_protein` and `effect` of each mutation: they say what the user's edit does to the protein.
 
 ## Errors you may see
@@ -57,7 +57,7 @@ kld run PLASMID.gb MUTATIONS.csv --out NEW_FOLDER
 |---|---|
 | `the columns must be exactly id,mutation` | remove or rename the extra columns (stops the run) |
 | `line N ... has X cells but the header has 2` / `... is empty` | that row only: fix the line (a comma inside a cell needs double quotes) and re-run it |
-| `Unexpected ...` | a bug in openDNA: give the user the row and the `detail` |
+| `Unexpected ...` | a bug in DNAtelier: give the user the row and the `detail` |
 | `Cannot read the mutation` | the message lists the accepted forms: rewrite it |
 | `residue N of X is Y (CODON), not Z` | the amino acid the user gave is not what the plasmid has there: ask the user (a different plasmid or numbering?) |
 | `the plasmid has X at that place, not Y` | the expected base is wrong: same question |

@@ -33,7 +33,7 @@ def pick_enzymes(names):
     picked = {}
     for name in names:
         if name.lower() not in by_name:
-            raise UserError(f"No enzyme called {name!r}. The enzymes openDNA knows: {', '.join(e.name for e in enzymes.COMMON)}.")
+            raise UserError(f"No enzyme called {name!r}. The enzymes DNAtelier knows: {', '.join(e.name for e in enzymes.COMMON)}.")
         picked[by_name[name.lower()].name] = by_name[name.lower()]
     return list(picked.values())
 
@@ -115,7 +115,7 @@ def cmd_guides(args):
     genome_name = ref.name if ref is not None else None
     settings = {"cas9": {"nuclease": {"value": nuc.name, "source": "command line"}, "max_mismatches": max_mm,
                          "region": {"value": args.region or "whole sequence", "source": "command line" if args.region else "default"}},
-                "background_genome": {"value": genome_name, "source": "none: --no-genome" if args.no_genome else "openDNA settings (Primers > Options)" if ref else "none set: no genome check"}}
+                "background_genome": {"value": genome_name, "source": "none: --no-genome" if args.no_genome else "DNAtelier settings (Primers > Options)" if ref else "none set: no genome check"}}
     cap = f"Only the best {len(shown)} of the {len(found)} guides found are listed and checked (--top N lists more)." if len(found) > len(shown) else ""
     return answer(settings, caps=[cap, cas9.ambiguity_note(seq)], guides_found=len(found), guides=guides)
 
@@ -382,9 +382,9 @@ def cmd_codon(args):
     else:
         usage = tables.get(args.usage) if args.usage else codon_usage.active()
     if args.usage and usage is None:
-        raise UserError(f"No codon usage table called {args.usage!r}. Choices: {', '.join(tables) or 'none (import one in openDNA: Tools > Settings > Codon usage)'}.")
+        raise UserError(f"No codon usage table called {args.usage!r}. Choices: {', '.join(tables) or 'none (import one in DNAtelier: Tools > Settings > Codon usage)'}.")
     if usage is None:
-        raise UserError("No codon usage table is set: name one with --usage, or choose one in openDNA (Tools > Settings > Codon usage).")
+        raise UserError("No codon usage table is set: name one with --usage, or choose one in DNAtelier (Tools > Settings > Codon usage).")
     if args.method not in (CT.MATCHED, CT.HIGHEST):
         raise UserError(f"--method must be {CT.MATCHED!r} or {CT.HIGHEST!r}.")
     avoid = pick_enzymes(csv_list(args.avoid))
@@ -456,7 +456,7 @@ def cmd_variants(args):
     import alignments
     import track_check
     import variants as V
-    from opendna_core import Bam
+    from dnatelier_core import Bam
     doc = C.load(args.file)
     if not Path(args.reads).is_file():
         raise UserError(f"File not found: {args.reads}")
@@ -516,7 +516,7 @@ def tool_settings_block(tool, flags, args):
         if p.key not in flags:
             continue
         given = getattr(args, p.key)
-        source = "saved in openDNA (Settings)" if saved.contains(f"{tool}/{p.key}") else "default"
+        source = "saved in DNAtelier (Settings)" if saved.contains(f"{tool}/{p.key}") else "default"
         if p.minimum is None:   # a switch (True/False)
             out[p.key] = {"value": tool_settings.value(tool, p.key) if given is None else given, "source": "command line" if given is not None else source}
         else:
@@ -531,7 +531,7 @@ ANNOTATE_FLAGS = {"min_dna": "--min-dna", "min_protein": "--min-protein", "min_l
 
 
 def hit_fields(h, n):
-    """One hit of the Detect Features list as the command line prints it. `found_by`: openDNA, pLannotate or both (then `plannotate` is its own hit)."""
+    """One hit of the Detect Features list as the command line prints it. `found_by`: DNAtelier, pLannotate or both (then `plannotate` is its own hit)."""
     out = {"name": h.name, "kind": h.kind, "start": h.start + 1, "end": end1(h.end, n), "strand": h.strand, "identity": round(h.identity, 4), "protein_match": bool(h.protein),
            "already_annotated": h.known, "annotated_other_way": h.reversed is not None, "found_by": h.origin, "source": h.source, "strength": h.measured}
     if h.also:
@@ -552,7 +552,7 @@ def cmd_annotate(args):
     if plannotate.name == "ran":
         out["plannotate_citation"] = f"{plannotate_tool.CITATION} doi:{plannotate_tool.DOI}"   # the user who publishes a result cites it
     if plannotate.text:
-        out["warnings"].append(f"pLannotate was not used: {plannotate.text}" + (" Install it with: oDNA-cli wsltools install --only plannotate" if plannotate.name == "missing" else ""))
+        out["warnings"].append(f"pLannotate was not used: {plannotate.text}" + (" Install it with: DNAtelier-cli wsltools install --only plannotate" if plannotate.name == "missing" else ""))
     if args.add:
         target = new_path(args.add)
         fresh = [h for h in hits if not h.known and h.reversed is None]
@@ -674,7 +674,7 @@ def cmd_ncbi(args):
     out = new_path(args.out) if args.action == "get" else None   # (before the network is used)
     key = ncbi.saved_key().strip()
     settings = {"ncbi": {"database": {"value": args.db, "source": "command line" if args.db != "nuccore" else "default"},
-                         "api_key": {"value": "set" if key else "none", "source": "saved in openDNA (Import from NCBI)" if key else "default: 3 requests a second"},
+                         "api_key": {"value": "set" if key else "none", "source": "saved in DNAtelier (Import from NCBI)" if key else "default: 3 requests a second"},
                          "sends": {"value": f"only {args.query!r} to eutils.ncbi.nlm.nih.gov"}}}
     try:
         found = ncbi.search(db, args.query, key, ncbi.MAX_RESULTS if args.limit is None else args.limit)
@@ -698,7 +698,7 @@ def cmd_ncbi(args):
 
 def cmd_hub(args):
     """A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and
-    whether the hub hides them at first), `get` copies the files of the tracks openDNA reads into a new folder. The same reading
+    whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading
     and copying as Import > Track Hub; the window then loads them."""
     import track_hub
     out = None
@@ -717,7 +717,7 @@ def cmd_hub(args):
     settings = {"hub": {"source": {"value": hub.source}, "genome": {"value": genome, "source": "command line" if args.genome else "the hub's only genome"},
                          "sends": {"value": "requests for the hub's own files, to its server" if remote else "nothing: a hub on this computer"}}}
     unread = [t for t in tracks if t.why]
-    caps = [f"{plural(len(unread), 'track')} of a type openDNA does not read, listed but not copied: {', '.join(t.label for t in unread[:10])}"
+    caps = [f"{plural(len(unread), 'track')} of a type DNAtelier does not read, listed but not copied: {', '.join(t.label for t in unread[:10])}"
             + (" …" if len(unread) > 10 else "")] if unread else []
     listed = [{"name": t.name, "label": t.label, "group": t.group, "type": t.kind, "hidden": t.hidden, "color": t.color, "url": t.url,
                "read": not t.why, **({"why": t.why} if t.why else {})} for t in tracks]
@@ -742,7 +742,7 @@ def cmd_hub(args):
 # ---- tracks: recap, print, track-features, signal-regions (the Alignment view's actions on regions and tracks) -----------------
 
 def track_editor(source, tracks=()):
-    """An Editor with no window for `source` (a sequence file, or an Open DNA Project with its display, tracks, their order,
+    """An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order,
     groups, look and highlighted regions, read as the window reads them), with the track files `tracks` added at the end:
     (editor, [warnings]). What `print` and `recap` draw and count is what the window shows."""
     import exports
@@ -898,7 +898,7 @@ def cmd_signal_regions(args):
 
 
 def cmd_wsltools(args):
-    """The tools that run beside openDNA (inside WSL on Windows): pLannotate and the Terminal's. `install` is what the Windows installer's
+    """The tools that run beside DNAtelier (inside WSL on Windows): pLannotate and the Terminal's. `install` is what the Windows installer's
     optional task runs; it installs WSL itself never (that needs an administrator and a restart: the user does it)."""
     import plannotate_tool as P
     state, tools = P.tools_state()
@@ -976,7 +976,7 @@ def register(sub, cli):
     s.add_argument("plasmid")
     s.add_argument("targets", help="CSV with the columns id,feature")
     s.add_argument("--out", help="run: a new output folder (default: PLASMID_codon next to the plasmid)")
-    s.add_argument("--usage", help="a codon usage table: its name in openDNA, or a CSV file (default: the one chosen in openDNA)")
+    s.add_argument("--usage", help="a codon usage table: its name in DNAtelier, or a CSV file (default: the one chosen in DNAtelier)")
     s.add_argument("--method", default="Frequency matched", help='"Frequency matched" (default) or "Highest frequency"')
     s.add_argument("--avoid", help="comma-separated enzymes whose sites must not appear")
     s.add_argument("--gc-low", type=int, help="lowest GC percent in every window (default 35)")
@@ -1017,7 +1017,7 @@ def register(sub, cli):
     s.add_argument("--min-dna", dest="min_dna", type=int, help="minimum DNA identity in percent (the Detect Features setting, 95)")
     s.add_argument("--min-protein", dest="min_protein", type=int, help="minimum protein identity of a CDS in percent (90)")
     s.add_argument("--min-length", dest="min_length", type=int, help="ignore parts shorter than this many bp (15)")
-    s.add_argument("--no-plannotate", action="store_true", help="search only openDNA's Features Database, not pLannotate (which is used when it is installed)")
+    s.add_argument("--no-plannotate", action="store_true", help="search only DNAtelier's Features Database, not pLannotate (which is used when it is installed)")
     s.add_argument("--add", help="write a copy of the plasmid with the parts not annotated yet added as features, to this new GenBank file")
     s.set_defaults(run=cmd_annotate)
     s = sub.add_parser("wsltools", help="status of pLannotate and of the Terminal's tools (WSL on Windows); install: set them up (several hundred MB, a few minutes)")
@@ -1061,7 +1061,7 @@ def register(sub, cli):
     s.set_defaults(run=cmd_hub)
     tracks_help = "a track file to add (annotation, signal or BAM); several --track for several"
     s = sub.add_parser("recap", help="what every track holds over a region (items, signal mean / min / max / sum, depth), as Recap Tracks Here")
-    s.add_argument("source", help="a sequence file, or an Open DNA Project (.oDNA) with its tracks and highlighted regions")
+    s.add_argument("source", help="a sequence file, or a DNAtelier Project (.dnatelier) with its tracks and highlighted regions")
     s.add_argument("where", nargs="?", help="START..END (1-based) or a feature's name; none: --regions, else the project's highlighted regions")
     s.add_argument("--track", action="append", help=tracks_help)
     s.add_argument("--regions", help="a BED file of regions to recap, each on its own")
@@ -1069,7 +1069,7 @@ def register(sub, cli):
     s.add_argument("--tsv", action="store_true", help="one tab-separated row per region and track (and per group: the mean of its tracks) instead of JSON")
     s.set_defaults(run=cmd_recap)
     s = sub.add_parser("print", help="the Alignment view over START..END as an SVG or PNG file, as the project shows its tracks")
-    s.add_argument("source", help="an Open DNA Project (.oDNA: its tracks, order, looks, highlights) or a sequence file with --track")
+    s.add_argument("source", help="a DNAtelier Project (.dnatelier: its tracks, order, looks, highlights) or a sequence file with --track")
     s.add_argument("where", help="START..END (1-based) or a feature's name")
     s.add_argument("out", help="the new image file: .svg (vector), .png or .tif")
     s.add_argument("--track", action="append", help=tracks_help)

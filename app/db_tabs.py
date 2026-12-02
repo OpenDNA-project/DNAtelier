@@ -21,7 +21,7 @@ from PySide6.QtWidgets import (
     QSplitter, QVBoxLayout, QWidget,
 )
 
-from opendna_core import Document
+from dnatelier_core import Document
 
 import button_style
 import db_status

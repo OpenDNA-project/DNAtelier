@@ -1,7 +1,7 @@
-# openDNA guide
+# DNAtelier guide
 
-> **Draft.** Written for openDNA 0.9.2, from the running program and its source. Twelve chapters, one topic in one place: a topic is explained in its own chapter and the others point to it.
-> **Reading this as an agent?** Each chapter opens with a note for you; [chapter 12](#chapter-12) is the map of the command line. Everything the window does can also be done with no window through `oDNA-cli`: see [Using openDNA through an AI agent](../AGENT_GUIDE.md).
+> **Draft.** Written for DNAtelier 0.9.2, from the running program and its source. Twelve chapters, one topic in one place: a topic is explained in its own chapter and the others point to it.
+> **Reading this as an agent?** Each chapter opens with a note for you; [chapter 12](#chapter-12) is the map of the command line. Everything the window does can also be done with no window through `DNAtelier-cli`: see [Using DNAtelier through an AI agent](../AGENT_GUIDE.md).
 
 ## Contents
 
@@ -33,7 +33,7 @@
 
 A file is open here: `demo/pBAD30_eilR.gb`, a 5,936 bp plasmid, in the default layout (Sequence on the left, Map and Features on the right).
 
-![The openDNA main window with 14 numbered areas](images/main_window_annotated.png)
+![The DNAtelier main window with 14 numbered areas](images/main_window_annotated.png)
 
 From top to bottom the window has:
 
@@ -59,7 +59,7 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Open Recent
     - Save
     - Save As…
-    - Save as Project (.oDNA)…
+    - Save as Project (.dnatelier)…
     - Remove Tracks…
     - Close Tab
     - Close Window
@@ -101,7 +101,7 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
 - **Export**:
     - Whole File:
         - GenBank (.gb)
-        - Open DNA Project (.oDNA)
+        - DNAtelier Project (.dnatelier)
         - NCBI Submission (.fsa + .tbl)
     - DNA:
         - FASTA
@@ -252,7 +252,7 @@ Each pane has one.
 ## 3. Good to know
 
 - **Everything is undoable** ([chapter 3, section 7](#c3-s7)). Autosave keeps a recovery copy if the program stops ([chapter 2, section 7](#c2-s7)).
-- **The layout is yours to change.** Split a pane (10), pick another view in it, or add a tab (5). View > Reset View Tabs brings the default back. Only an `.oDNA` project saves your layout and tracks with the file.
+- **The layout is yours to change.** Split a pane (10), pick another view in it, or add a tab (5). View > Reset View Tabs brings the default back. Only a `.dnatelier` project saves your layout and tracks with the file.
 - **Some things belong to the file, not the program:** hidden primers and sites, the display switches and the tracks.
 - **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, update check.
 
@@ -277,15 +277,15 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 
 # Chapter 2: Opening and creating files
 
-> **Reading this as an agent?** [Section 4](#c2-s4) lists every way to open a file and every format. For the same from the command line: `oDNA-cli inspect FILE.gb`, `oDNA-cli ncbi …` (recipes: `skills show inspect`, `skills show ncbi`).
+> **Reading this as an agent?** [Section 4](#c2-s4) lists every way to open a file and every format. For the same from the command line: `DNAtelier-cli inspect FILE.gb`, `DNAtelier-cli ncbi …` (recipes: `skills show inspect`, `skills show ncbi`).
 
 <a id="c2-s1"></a>
 
 ## 1. The empty window
 
-When openDNA starts with no file, the window has the menus and a greyed toolbar, and nothing else.
+When DNAtelier starts with no file, the window has the menus and a greyed toolbar, and nothing else.
 
-![The openDNA window with no file open, with four numbered areas](images/empty_window.png)
+![The DNAtelier window with no file open, with four numbered areas](images/empty_window.png)
 
 - **1 · Menus.** All of them work, except the entries that need a file.
 - **2 · Toolbar.** Greyed until a file is open. It holds:
@@ -309,14 +309,14 @@ From here you can:
 
 A page that opens over the window when the program starts.
 
-![The Welcome page with 10 numbered areas](images/welcome_annotated.png)
+![The Welcome page with 9 numbered areas](images/welcome_annotated.png)
 
 **When it appears**
 
 - At the first start of each day.
 - At every start, if you tick **Show at every startup**.
 - Any time, from Help > Welcome.
-- From the command line: `openDNA --welcome`.
+- From the command line: `DNAtelier --welcome`.
 
 **What is on it**
 
@@ -337,7 +337,8 @@ A page that opens over the window when the program starts.
     - Citations
     - Report a Problem
     - All Releases
-- **10 · The right column.** Space for announcements. At the time of writing it holds a vote on the program's name; each button opens a form in your browser. Nothing is fetched or sent by the page itself.
+
+When there is an announcement, it is in a column on the right of the page. Nothing is fetched or sent by the page itself.
 
 <a id="c2-s3"></a>
 
@@ -346,8 +347,8 @@ A page that opens over the window when the program starts.
 - **File > Open…** (`Ctrl+O`), then pick a file.
 - **File > Open Recent**, the same list as the Welcome page (the first nine have a number key).
 - **Drag and drop** one or several files onto the window.
-- **Double-click** the file in your file explorer, once openDNA is set to open sequence files (Help > File Associations). If openDNA is already running, the file opens in it as a new tab.
-- **The command line**: `openDNA file1.gb file2.fa`.
+- **Double-click** the file in your file explorer, once DNAtelier is set to open sequence files (Help > File Associations). If DNAtelier is already running, the file opens in it as a new tab.
+- **The command line**: `DNAtelier file1.gb file2.fa`.
 - **Import > DNA > Sequence File…** also opens a file.
 
 Where the file opens:
@@ -360,7 +361,7 @@ Where the file opens:
 
 ## 4. Formats
 
-**openDNA opens**
+**DNAtelier opens**
 
 - GenBank:
     - `.gb`
@@ -369,7 +370,7 @@ Where the file opens:
     - `.genbank`
 - EMBL: `.embl`
 - ApE: `.ape`
-- SnapGene: `.dna` (read only: openDNA never changes a `.dna` file; Save As writes a GenBank copy)
+- SnapGene: `.dna` (read only: DNAtelier never changes a `.dna` file; Save As writes a GenBank copy)
 - FASTA (several sequences allowed):
     - `.fa`
     - `.fasta`
@@ -378,14 +379,14 @@ Where the file opens:
     - `.ffn`
     - `.frn`
     - `.mfa`
-- Open DNA Project:
-    - `.oDNA`
+- DNAtelier Project:
+    - `.dnatelier`
     - `.odp`
 
-**openDNA saves**
+**DNAtelier saves**
 
 - GenBank (`.gb`): File > Save, File > Save As…
-- Open DNA Project (`.oDNA`): File > Save as Project… A project is the GenBank file *plus* the tracks, their order and looks, the highlights, the display switches and the tabs, so it reopens exactly as you left it.
+- DNAtelier Project (`.dnatelier`): File > Save as Project… A project is the GenBank file *plus* the tracks, their order and looks, the highlights, the display switches and the tabs, so it reopens exactly as you left it.
 
 **Other things you import** (not as the main sequence): tracks ([chapter 9](#chapter-9)), primer lists ([chapter 6](#chapter-6)), protein FASTA ([chapter 10](#chapter-10)).
 
@@ -445,7 +446,7 @@ Good to know:
 ## 7. Never lose your work
 
 - **Unsaved changes.** Closing a file (or the program) with unsaved changes asks **Save / Discard / Cancel**.
-- **Autosave.** Every minute openDNA writes a recovery copy of a file with changes. It never touches your file; only Save does.
+- **Autosave.** Every minute DNAtelier writes a recovery copy of a file with changes. It never touches your file; only Save does.
 - **Recovery.** If the program stopped, the next time you open that file it asks **Recover Changes** or **Discard Changes**. Discarding deletes the recovery copy; the file itself is not changed either way.
 
 <a id="c2-s8"></a>
@@ -469,7 +470,7 @@ Good to know:
 
 # Chapter 3: Editing and History
 
-> **Reading this as an agent?** Sections [2](#c3-s2) to [6](#c3-s6) say what each editing action does and when it is refused. [Section 7](#c3-s7) is the History. There is no command that edits a file freely: `oDNA-cli` reads (`inspect`, `feature`, `region`) and builds edited plasmids through the batches (`kld`, `recombineering`, `gibson`; see chapters [6](#chapter-6) and [7](#chapter-7)).
+> **Reading this as an agent?** Sections [2](#c3-s2) to [6](#c3-s6) say what each editing action does and when it is refused. [Section 7](#c3-s7) is the History. There is no command that edits a file freely: `DNAtelier-cli` reads (`inspect`, `feature`, `region`) and builds edited plasmids through the batches (`kld`, `recombineering`, `gibson`; see chapters [6](#chapter-6) and [7](#chapter-7)).
 
 <a id="c3-s1"></a>
 
@@ -477,7 +478,7 @@ Good to know:
 
 Every change goes through the **sequence view**; the map, the features table and the other views follow at once. This picture has a few edits made, 60 bases selected and the History open.
 
-![The openDNA window after a few edits, with 6 numbered areas](images/editing_annotated.png)
+![The DNAtelier window after a few edits, with 6 numbered areas](images/editing_annotated.png)
 
 - **1 · 🔓 DNA.** The lock ([section 6](#c3-s6)).
 - **2 · From / To.** The selection, as numbers ([section 2](#c3-s2)).
@@ -519,7 +520,7 @@ Everything below replaces the selection, or works at the cursor if nothing is se
 - **📋 Paste** (`Ctrl+V`) puts the clipboard in place of the selection.
     - It accepts bases written with spaces, line breaks, numbers (a GenBank `ORIGIN` block) and a FASTA header line: all removed.
     - Letters that are not IUPAC codes stop the paste (`Not DNA, nothing pasted: …`); nothing is changed.
-- **Features come along.** A copy made in openDNA carries the features inside it. Pasting it (in this file, another file, another window) adds them. Pasting plain text from another program adds bases only.
+- **Features come along.** A copy made in DNAtelier carries the features inside it. Pasting it (in this file, another file, another window) adds them. Pasting plain text from another program adds bases only.
 - **Copy Reverse Complement** (`Ctrl+Shift+C`) puts the other strand on the clipboard, with its features flipped onto it.
 - **Features follow the edit.** Features after an edit move with their bases; the History names the features an edit changed, added or deleted.
 
@@ -576,7 +577,7 @@ Items that change the bases are greyed while the DNA is locked.
 
 - Toolbar button **🔓 DNA**, or `Ctrl+Shift+L`. Pressed (🔒), **no base can change**: typing, Backspace, Delete, Cut, Paste, making a sequence linear, moving the origin, and an Undo that would change bases are all refused with "The DNA is locked: unlock it…".
 - **Features, primers and everything else stay editable.**
-- The lock belongs to the file (it follows you from one record to another) and is saved in an `.oDNA` project.
+- The lock belongs to the file (it follows you from one record to another) and is saved in a `.dnatelier` project.
 
 <a id="c3-s7"></a>
 
@@ -620,7 +621,7 @@ Good to know:
 
 These are in later chapters; each is one undo step.
 
-- **Mutations written in HGVS** (`lacZ:D120A`, `o.1234G>C`): the KLD tool ([chapter 7](#chapter-7)). Also `oDNA-cli kld`.
+- **Mutations written in HGVS** (`lacZ:D120A`, `o.1234G>C`): the KLD tool ([chapter 7](#chapter-7)). Also `DNAtelier-cli kld`.
 - **Recode a CDS** for a codon usage table: Tools > Recode CDS… ([chapter 10](#chapter-10)). The bases change, nothing moves.
 - **Insert a part or assemble pieces**: [chapter 7](#chapter-7).
 
@@ -652,7 +653,7 @@ These are in later chapters; each is one undo step.
 
 # Chapter 4: Search
 
-> **Reading this as an agent?** [Section 2](#c4-s2) says what a query can be, [section 3](#c4-s3) the options. The same engine runs without a window: `oDNA-cli search FILE.gb QUERY [--fuzzy N] [--single-strand] [--protein] [--details] [--enzymes]` (recipe: `skills show search`), one JSON answer.
+> **Reading this as an agent?** [Section 2](#c4-s2) says what a query can be, [section 3](#c4-s3) the options. The same engine runs without a window: `DNAtelier-cli search FILE.gb QUERY [--fuzzy N] [--single-strand] [--protein] [--details] [--enzymes]` (recipe: `skills show search`), one JSON answer.
 
 <a id="c4-s1"></a>
 
@@ -660,7 +661,7 @@ These are in later chapters; each is one undo step.
 
 In the toolbar, left of From / To. It is there while a file is open.
 
-![The openDNA window after searching for ATGAGT, with 5 numbered areas](images/search_annotated.png)
+![The DNAtelier window after searching for ATGAGT, with 5 numbered areas](images/search_annotated.png)
 
 - **1 · The search box.** Type, and the hits are found as you type. On the right, a counter ("1 of 5").
 - **2 · ⚙ Options.** What the search looks for ([section 3](#c4-s3)).
@@ -736,7 +737,7 @@ Click ⚙. The choices are remembered between sessions, and changing one searche
 - **A position**: `Ctrl+G`, or the From / To boxes ([chapter 3](#chapter-3)).
 - **A feature in the table**: the *Filter features…* box above the Features table narrows the list ([chapter 5](#chapter-5)).
 - **Where a sequence is, with gaps and mismatches**: Local Align, `Ctrl+Shift+B` ([chapter 9](#chapter-9)). Its *Folder* scope asks "which of my plasmids carries this sequence?" over every file of a folder.
-- **From the command line**: `oDNA-cli search FILE.gb QUERY` gives the same hits as JSON (`kind`, `label`, `start`, `end`, `strand`, `mismatches`, and `feature_index` for a feature, usable as `#INDEX` in other commands).
+- **From the command line**: `DNAtelier-cli search FILE.gb QUERY` gives the same hits as JSON (`kind`, `label`, `start`, `end`, `strand`, `mismatches`, and `feature_index` for a feature, usable as `#INDEX` in other commands).
 
 <a id="c4-s7"></a>
 
@@ -756,7 +757,7 @@ Click ⚙. The choices are remembered between sessions, and changing one searche
 
 # Chapter 5: Features and annotation
 
-> **Reading this as an agent?** A *feature* is a named stretch of the sequence with a type, a location, a strand and qualifiers (a GenBank `FEATURES` entry). Sections [2](#c5-s2) and [3](#c5-s3) say how to add and edit one, [section 5](#c5-s5) how to find the ones a file lacks. From the command line: `oDNA-cli inspect FILE.gb` (list), `feature FILE.gb NAME` (one feature's bases and protein), `annotate FILE.gb` (detect, `--add NEW.gb` writes a copy). Recipes: `skills show inspect`, `skills show annotate`.
+> **Reading this as an agent?** A *feature* is a named stretch of the sequence with a type, a location, a strand and qualifiers (a GenBank `FEATURES` entry). Sections [2](#c5-s2) and [3](#c5-s3) say how to add and edit one, [section 5](#c5-s5) how to find the ones a file lacks. From the command line: `DNAtelier-cli inspect FILE.gb` (list), `feature FILE.gb NAME` (one feature's bases and protein), `annotate FILE.gb` (detect, `--add NEW.gb` writes a copy). Recipes: `skills show inspect`, `skills show annotate`.
 
 <a id="c5-s1"></a>
 
@@ -806,7 +807,7 @@ The dialog stays open and says **Invalid feature** when the location cannot be r
     - **Hide feature** / **Show feature**
     - **Edit feature**
     - for a CDS only: **Copy Translation** and **Show Translation** ([chapter 10, section 2](#c10-s2))
-- **Hidden** is a display choice: the feature stays in the file, the table (greyed) and the search, it is only not drawn. It belongs to the open file and is saved in an `.oDNA` project.
+- **Hidden** is a display choice: the feature stays in the file, the table (greyed) and the search, it is only not drawn. It belongs to the open file and is saved in a `.dnatelier` project.
 - Features and primers stay editable while the **DNA is locked** ([chapter 3](#chapter-3)).
 - **Recolor Annotations by Type** (Feature menu) gives every feature its type's standard colour. One undo step.
 - Every change is in the History (`Added feature GFP`, `Deleted feature …`).
@@ -869,10 +870,10 @@ The toolbar button **Filters** (or **View > Display Filter**, `Ctrl+Shift+F`) op
     - **Identity** (% of identical bases; a coding part may also match as a protein)
     - **Strength** (where the source gives one)
     - **Source** (which database the part came from)
-    - **Found by**: `openDNA`, `pLannotate` or both
+    - **Found by**: `DNAtelier`, `pLannotate` or both
     - **In the file**: `new`, `annotated`, or `annotated the other way` (the file has it on the opposite strand)
     - Click a title to filter or sort.
-- **3 · The summary.** `23 features found (4 by openDNA, 18 by pLannotate, 3 by both), 20 not annotated yet (ticked).`
+- **3 · The summary.** `23 features found (4 by DNAtelier, 18 by pLannotate, 3 by both), 20 not annotated yet (ticked).`
 - **4 · Sources.** Which parts libraries are looked in ([section 6](#c5-s6)).
 - **5 · Settings…** Opens the page of this tool ([chapter 11, section 4](#c11-s4)): the minimum DNA and protein identity, the shortest part, and pLannotate on or off.
 - **6 · Add ticked features.** Adds the ticked rows to your sequence, as one undo step. Each gets a `/note` saying where it came from (`detected: 100 % identity to …`).
@@ -881,8 +882,8 @@ What is ticked at the start: every **new** hit; a hit found **the other way roun
 
 Two engines work together:
 
-- **openDNA's own search** in the Features Database ([section 6](#c5-s6)): offline, both strands, through the origin, in a moment. Coding parts are also searched as protein, with the genetic code of the toolbar.
-- **pLannotate** (optional; Barrick lab, *Nucleic Acids Res* 2021): a separate program with bigger databases. It is installed once, in WSL on Windows (the **Install pLannotate…** button appears when it is missing; it downloads several hundred MB and takes minutes). It runs on this computer on sequences up to 50,000 bp. If it is missing or fails, only openDNA's own search is used, and the summary says so.
+- **DNAtelier's own search** in the Features Database ([section 6](#c5-s6)): offline, both strands, through the origin, in a moment. Coding parts are also searched as protein, with the genetic code of the toolbar.
+- **pLannotate** (optional; Barrick lab, *Nucleic Acids Res* 2021): a separate program with bigger databases. It is installed once, in WSL on Windows (the **Install pLannotate…** button appears when it is missing; it downloads several hundred MB and takes minutes). It runs on this computer on sequences up to 50,000 bp. If it is missing or fails, only DNAtelier's own search is used, and the summary says so.
 
 On a file with several records the window also searches the other records; ticked hits there are written straight into the file (it asks first, answer *No* by default).
 
@@ -911,14 +912,14 @@ Detecting needs no network.
     - A **+1** is written only when the base is known: an annotated TSS (a `TSS` feature, or one named "+1", "TSS" or "transcription start", inside the promoter or up to 50 bp after it), or a T7 / T3 / SP6 promoter (+1 is the base after its conserved box). Elsewhere the start is estimated (the promoter's 3′ end, about 7 bp after a predicted −10 box): the line widens there with no "+1", and the notes say "+1 estimated".
     - A unit's name says how it ends, for bacteria: *intrinsic* (a hairpin and T tract were found) or *rho-dependent?* (an annotated terminator with no such hairpin: rho-dependent, or not a terminator at all). Eukaryotic units end at a polyA signal.
 - **Replication origins.** A table names each origin (pUC, pMB1 / ColE1, p15A, pSC101, R6K, RK2, RSF1010, pBBR1, F, f1, SV40, 2µ, ARS / CEN…), where it replicates, its usual copy number and what it needs (R6K: a *pir*+ host), and warns when there is no bacterial origin or two of the same incompatibility group.
-- **Add to the file.** *Add units to the document* adds the units as `mRNA` features, and the ticked library or predicted elements can be added too. A unit carries a `/OpenDNA_tu` qualifier that only openDNA reads (other programs see an ordinary mRNA; GFF3 and the NCBI table leave it out). Nothing changes in the file until you add.
+- **Add to the file.** *Add units to the document* adds the units as `mRNA` features, and the ticked library or predicted elements can be added too. A unit carries a `/DNAtelier_tu` qualifier that only DNAtelier reads (other programs see an ordinary mRNA; GFF3 and the NCBI table leave it out). Nothing changes in the file until you add.
 - **Settings…** opens the page of this tool ([chapter 11, section 4](#c11-s4)). From the command line: `checkup` ([chapter 12](#chapter-12)).
 
 <a id="c5-s6"></a>
 
 ## 6. The Features Database
 
-The parts that Detect looks for. It is a set of **sources**, one table each (a name, a type and a sequence, plus optional organism, strength, units, source). openDNA ships some; **your own** go in the *Local* source, which wins when two parts share a name.
+The parts that Detect looks for. It is a set of **sources**, one table each (a name, a type and a sequence, plus optional organism, strength, units, source). DNAtelier ships some; **your own** go in the *Local* source, which wins when two parts share a name.
 
 - **Databases > Features Database…** opens it as a tab (it works with no file open).
 
@@ -946,16 +947,16 @@ Update /translation Now and Keep /translation up to Date (Feature menu): [chapte
 
 **Export > Features** writes **GFF3…**, **BED…** or **NCBI Feature Table (.tbl)…**.
 
-A feature that sits between two bases (an insertion site, `340^341`) covers no base. GFF3 writes it with start = end = 340 (the site is to the right of that base; the origin of a circle is the last base's number, never 0) and the attribute `interbase=1`, so that a reader can tell it from a one-base feature (which is also start = end); openDNA reads that attribute back. BED writes a zero-length interval (340 340). The NCBI feature table has no form for such a site that could be confirmed, so it is left out and the status bar says how many.
+A feature that sits between two bases (an insertion site, `340^341`) covers no base. GFF3 writes it with start = end = 340 (the site is to the right of that base; the origin of a circle is the last base's number, never 0) and the attribute `interbase=1`, so that a reader can tell it from a one-base feature (which is also start = end); DNAtelier reads that attribute back. BED writes a zero-length interval (340 340). The NCBI feature table has no form for such a site that could be confirmed, so it is left out and the status bar says how many.
 
 <a id="c5-s9"></a>
 
 ## 9. For agents (command line)
 
-- `oDNA-cli inspect FILE.gb`: length, circular, and every feature (`index`, `kind`, `label`, `start`, `end` 1-based, `strand`, `location`; a CDS also has its `protein`; a site between two bases such as `340^341` has `start` = `end` = 340 and `between_bases` true). Always run it before acting on a plasmid.
-- `oDNA-cli feature FILE.gb NAME`: one feature (a label, case ignored, or `#INDEX`): its bases in its own direction and the protein of a CDS.
-- `oDNA-cli region FILE.gb START END`: bases START..END; on a circular plasmid START > END reads through the origin.
-- `oDNA-cli annotate FILE.gb [--kinds a,b] [--min-dna N] [--min-protein N] [--min-length N] [--no-plannotate] [--add NEW.gb]`: the hits as JSON (`name`, `kind`, `start`, `end`, `strand`, `identity`, `already_annotated`, `annotated_other_way`, `found_by`, `source`). `--add` writes a copy with the new features (and the reversed ones turned round), never over an existing file. Values given here are for that run only.
+- `DNAtelier-cli inspect FILE.gb`: length, circular, and every feature (`index`, `kind`, `label`, `start`, `end` 1-based, `strand`, `location`; a CDS also has its `protein`; a site between two bases such as `340^341` has `start` = `end` = 340 and `between_bases` true). Always run it before acting on a plasmid.
+- `DNAtelier-cli feature FILE.gb NAME`: one feature (a label, case ignored, or `#INDEX`): its bases in its own direction and the protein of a CDS.
+- `DNAtelier-cli region FILE.gb START END`: bases START..END; on a circular plasmid START > END reads through the origin.
+- `DNAtelier-cli annotate FILE.gb [--kinds a,b] [--min-dna N] [--min-protein N] [--min-length N] [--no-plannotate] [--add NEW.gb]`: the hits as JSON (`name`, `kind`, `start`, `end`, `strand`, `identity`, `already_annotated`, `annotated_other_way`, `found_by`, `source`). `--add` writes a copy with the new features (and the reversed ones turned round), never over an existing file. Values given here are for that run only.
 
 <a id="c5-s10"></a>
 
@@ -979,11 +980,11 @@ A feature that sits between two bases (an insertion site, `340^341`) covers no b
 
 # Chapter 6: Primers and PCR
 
-> **Reading this as an agent?** [Section 7](#c6-s7) is the command line: `oDNA-cli pcr check|run PLASMID TARGETS.csv` designs primer pairs with the same checks as the window, `order` writes a plate file. Recipes: `skills show pcr`, `skills show order`. The window and the command line share one design function, so they give the same pairs.
+> **Reading this as an agent?** [Section 7](#c6-s7) is the command line: `DNAtelier-cli pcr check|run PLASMID TARGETS.csv` designs primer pairs with the same checks as the window, `order` writes a plate file. Recipes: `skills show pcr`, `skills show order`. The window and the command line share one design function, so they give the same pairs.
 
 <a id="c6-s1"></a>
 
-## 1. Primers in openDNA
+## 1. Primers in DNAtelier
 
 - A **primer** is a short DNA oligo (8 to 200 bases, `A C G T` and IUPAC codes, 5′→3′). A lower-case 5′ part is a **tail** (a restriction site, a homology arm): it does not have to match.
 - Where a primer **binds** is never stored; it is found again after every edit. A primer binds where its 3′ end matches ([section 5](#c6-s5) gives the rule), on either strand, across the origin of a circular sequence.
@@ -1132,7 +1133,7 @@ Display: the **Display panel** ([chapter 5](#chapter-5)) has **Primers**, **From
     - **Export for Ordering…** ([section 8](#c6-s8))
     - **Options…** ([section 5](#c6-s5)) and **Help** (how to use it; where it is kept, its size, count, duplicates).
 
-The table is the file `primers.tsv` in the data folder (tab-separated: `name`, `sequence`, `note`, `added`). Names are unique. It is read when the program starts, so edit it outside openDNA only while openDNA is closed. When you open a GenBank file, its own primers are added to the database (`7 primers from this file added to the primer database` in the status bar).
+The table is the file `primers.tsv` in the data folder (tab-separated: `name`, `sequence`, `note`, `added`). Names are unique. It is read when the program starts, so edit it outside DNAtelier only while DNAtelier is closed. When you open a GenBank file, its own primers are added to the database (`7 primers from this file added to the primer database` in the status bar).
 
 <a id="c6-s7"></a>
 
@@ -1162,11 +1163,11 @@ A progress window (**Background Genome**, with Cancel) shows while it runs. If i
 
 ## 9. For agents (command line)
 
-- `oDNA-cli pcr check|run PLASMID TARGETS.csv [--out DIR] [--tm 60] [--min-len 18] [--max-len 25] [--window 0] [--full]`
+- `DNAtelier-cli pcr check|run PLASMID TARGETS.csv [--out DIR] [--tm 60] [--min-len 18] [--max-len 25] [--window 0] [--full]`
     - `TARGETS.csv` has the columns `id,target`. A target is a feature name, `#INDEX`, or `START..END` (1-based, inclusive; START > END goes through the origin of a circular plasmid).
     - Gives up to 5 pairs per row with their checks, product size, penalty and `mark`. `run` also writes `primers.csv`, `report.jsonl` and `settings.json` in a new folder. Do not widen `--window` without the user's agreement. A value beyond the window's limits is used with a warning, for that run only.
-- `oDNA-cli order PRIMERS.csv NEW_FILE [--format idt|plain] [--scale 25nm] [--purification STD]`: the columns are exactly `id,sequence`; every primer is checked first and one problem writes nothing; the output file must not exist.
-- Mutations written in HGVS (`lacZ:D120A`) become KLD primers and an edited plasmid with `oDNA-cli kld` ([chapter 7](#chapter-7)).
+- `DNAtelier-cli order PRIMERS.csv NEW_FILE [--format idt|plain] [--scale 25nm] [--purification STD]`: the columns are exactly `id,sequence`; every primer is checked first and one problem writes nothing; the output file must not exist.
+- Mutations written in HGVS (`lacZ:D120A`) become KLD primers and an edited plasmid with `DNAtelier-cli kld` ([chapter 7](#chapter-7)).
 
 <a id="c6-s10"></a>
 
@@ -1197,7 +1198,7 @@ A progress window (**Background Genome**, with Cancel) shows while it runs. If i
 
 # Chapter 7: Assembly, restriction sites and digests
 
-> **Reading this as an agent?** Only some of this chapter is on the command line: `oDNA-cli gibson check|run` (Gibson), `kld check|run` (HGVS mutations), `recombineering check|run`, `sites` (restriction sites and digests) and `synthesis`. Golden Gate and Restriction / ligation exist only in the window. [Section 9](#c7-s9) lists the commands; recipes: `skills show gibson`, `kld`, `recombineering`, `sites`.
+> **Reading this as an agent?** Only some of this chapter is on the command line: `DNAtelier-cli gibson check|run` (Gibson), `kld check|run` (HGVS mutations), `recombineering check|run`, `sites` (restriction sites and digests) and `synthesis`. Golden Gate and Restriction / ligation exist only in the window. [Section 9](#c7-s9) lists the commands; recipes: `skills show gibson`, `kld`, `recombineering`, `sites`.
 
 <a id="c7-s1"></a>
 
@@ -1287,7 +1288,7 @@ KLD (kinase, ligase, DpnI) changes a circular plasmid by PCR around it, so you e
 - **4 · After KLD (read only).** The edited plasmid with the primers drawn.
 - **5 · The settings.** **Annealing Tm** 60 °C (45 to 72), **Group changes within** 30 bp (1 to 500), **Warn for insertions above** 120 bp (1 to 500), **Copy primers**, **Save as new file…** (`<name>_KLD.gb`).
 - Needs a **circular** sequence of **100 bp or more**; at most 500 new bases; it says so when there is no saved sequence to compare with.
-- From a list of HGVS mutations (`lacZ:D120A`) use `oDNA-cli kld` ([section 9](#c7-s9)).
+- From a list of HGVS mutations (`lacZ:D120A`) use `DNAtelier-cli kld` ([section 9](#c7-s9)).
 
 ### Recombineering (WIP)
 
@@ -1302,7 +1303,7 @@ KLD (kinase, ligase, DpnI) changes a circular plasmid by PCR around it, so you e
 
 ## 4. Restriction sites
 
-- openDNA knows **252 common enzymes**: 43 are Type IIS (`BsaI`, `BsmBI`, `BbsI`, `SapI`…), 45 blunt, 161 have aliases (isoschizomers: `AarI` is also `PaqCI`). Sites of 4 to 15 bases, with degenerate (`GGYRCC`) and interrupted (`CCANNNNNTGG`) sites. Both strands are searched, across the origin of a circular sequence.
+- DNAtelier knows **252 common enzymes**: 43 are Type IIS (`BsaI`, `BsmBI`, `BbsI`, `SapI`…), 45 blunt, 161 have aliases (isoschizomers: `AarI` is also `PaqCI`). Sites of 4 to 15 bases, with degenerate (`GGYRCC`) and interrupted (`CCANNNNNTGG`) sites. Both strands are searched, across the origin of a circular sequence.
 - Only four enzymes cut *only* methylated DNA (`BisI`, `BlsI`, `DpnI`, `GlaI`) and are hidden by default. Blocking by Dam, Dcm or CpG methylation is **not** modelled.
 - **Owned** marks the enzymes in your own inventory (a list kept in your data folder).
 
@@ -1323,7 +1324,7 @@ Open the Display panel (**Filters**, `Ctrl+Shift+F`, [chapter 5](#chapter-5)) an
     - **Owned**: Any / Yes / No
     - Presets: **Unique 6+** (cuts once, site of 6 bases or more: the default), **Type IIS**, **All sites**.
 - If more than **1,000** sites match, none are drawn and an amber line says so (narrow the criteria).
-- The criteria belong to the open file and are saved in an `.oDNA` project.
+- The criteria belong to the open file and are saved in a `.dnatelier` project.
 
 **How a cut looks.** In the sequence view the enzyme's name stands above the bases with a tick at the cut. In the map there is a tick and a name. **Hover** one: a small picture of both strands pulled apart at the cut (overhang bases coloured), and a line: the notation (`G^AATTC`), `blunt ends` or `5′ overhang 4 nt`, `Type IIS, cuts N nt after the site`, the position of the site and of each strand's cut. **Click** an enzyme in the map to select its recognition site.
 
@@ -1331,7 +1332,7 @@ Open the Display panel (**Filters**, `Ctrl+Shift+F`, [chapter 5](#chapter-5)) an
 
 ## 5. Restriction Digest
 
-**Tools > Restriction Digest…** (a window), or **Digest** in a pane's view picker (a pane of its own, which is what the picture shows; its ticked enzymes are saved in an `.oDNA` project). It never changes the sequence.
+**Tools > Restriction Digest…** (a window), or **Digest** in a pane's view picker (a pane of its own, which is what the picture shows; its ticked enzymes are saved in a `.dnatelier` project). It never changes the sequence.
 
 ![The Digest view with AatII and BamHI ticked, with 5 numbered areas](images/digest_annotated.png)
 
@@ -1385,14 +1386,14 @@ Assembly and Recombineering have no shortcut; Restriction Digest has none either
 
 ## 9. For agents (command line)
 
-- `oDNA-cli gibson check|run FRAGMENTS.csv [--out DIR] [--name assembly] [--linear] [--min-overlap 20] [--max-overlap 40] [--overlap-tm 52] [--tm 60]`
+- `DNAtelier-cli gibson check|run FRAGMENTS.csv [--out DIR] [--name assembly] [--linear] [--min-overlap 20] [--max-overlap 40] [--overlap-tm 52] [--tm 60]`
     - The columns are `id,source` plus optional `region` and `orientation`. `source` is a GenBank or FASTA file (relative to the table); `region` is `START..END` (1-based; START > END through the origin of a circular file), a feature name or `#INDEX`, empty for the whole file; `orientation` is `forward` (default) or `reverse`. At least 2 rows; one bad row stops everything.
     - It designs the primers and checks the junctions as the panel does. JSON: `settings`, `warnings`, `verdict` (ok / warn / bad), `fragments`, `junctions`, `checks`, `primers`, `product`. `run` also writes `<name>.gb`, `primers.csv` and `report.json` in a new folder. The exit code is 1 for an error, not for a `bad` verdict: read `verdict`.
     - Only Gibson is on the command line.
-- `oDNA-cli kld check|run PLASMID.gb MUTATIONS.csv [--out] [--tm 60] [--group 30] [--warn 120]`: columns `id,mutation` in HGVS (`lacZ:p.Asp120Ala`, `lacZ:c.360G>C`, `o.1234_1240del`). Writes `<id>.gb` (with both primers), `primers.csv`, `report.jsonl`, `settings.json`.
-- `oDNA-cli recombineering check|run GENOME.gb TABLE.csv [--out] [--homology 50] [--tm 60] [--primers-only]`: columns `id,region,cassette` (+ `orientation`); a cassette of `none` is a deletion with no primers. Only replacements and deletions, not an insertion between two bases. Each recombinant is a full copy of the genome: for a bacterial genome that is several megabytes per row, so use `--primers-only` when only the primers are wanted.
-- `oDNA-cli synthesis A.gb [--region START..END]`: the Synthesis Success Calculator of [section 6](#c7-s6), one JSON answer. It needs ViennaRNA, accepts only `A C G T`, reads a straight piece (a warning says so for a circle) and takes about 10 s per 1,000 bases: test a region. The answer has `probability` and `predicted_quick_synthesis`, and the nine measures with the `places` where each was counted.
-- `oDNA-cli sites FILE.gb [--enzymes A,B] [--min-sites N] [--max-sites N] [--digest A,B]`: read-only, one JSON answer. By default the unique cutters with a site of 6 bases or more. `--enzymes` lists exactly those (aliases accepted), whatever their count. `--digest` gives the fragments of those enzymes together (`size`, `start`, `end`, `left`, `right`, largest first; a circular single cut has `start` > `end`). The enzyme list is the same 252 as the window.
+- `DNAtelier-cli kld check|run PLASMID.gb MUTATIONS.csv [--out] [--tm 60] [--group 30] [--warn 120]`: columns `id,mutation` in HGVS (`lacZ:p.Asp120Ala`, `lacZ:c.360G>C`, `o.1234_1240del`). Writes `<id>.gb` (with both primers), `primers.csv`, `report.jsonl`, `settings.json`.
+- `DNAtelier-cli recombineering check|run GENOME.gb TABLE.csv [--out] [--homology 50] [--tm 60] [--primers-only]`: columns `id,region,cassette` (+ `orientation`); a cassette of `none` is a deletion with no primers. Only replacements and deletions, not an insertion between two bases. Each recombinant is a full copy of the genome: for a bacterial genome that is several megabytes per row, so use `--primers-only` when only the primers are wanted.
+- `DNAtelier-cli synthesis A.gb [--region START..END]`: the Synthesis Success Calculator of [section 6](#c7-s6), one JSON answer. It needs ViennaRNA, accepts only `A C G T`, reads a straight piece (a warning says so for a circle) and takes about 10 s per 1,000 bases: test a region. The answer has `probability` and `predicted_quick_synthesis`, and the nine measures with the `places` where each was counted.
+- `DNAtelier-cli sites FILE.gb [--enzymes A,B] [--min-sites N] [--max-sites N] [--digest A,B]`: read-only, one JSON answer. By default the unique cutters with a site of 6 bases or more. `--enzymes` lists exactly those (aliases accepted), whatever their count. `--digest` gives the fragments of those enzymes together (`size`, `start`, `end`, `left`, `right`, largest first; a circular single cut has `start` > `end`). The enzyme list is the same 252 as the window.
 - Values on the command line are for that run only. A value beyond the window's limits is used with a warning.
 
 
@@ -1402,13 +1403,13 @@ Assembly and Recombineering have no shortcut; Restriction Digest has none either
 
 # Chapter 8: Cas9 / Cas12a guides
 
-> **Reading this as an agent?** The same engine runs without a window: `oDNA-cli guides FILE.gb [--nuclease SpCas9|SaCas9|Cas12a] [--region START..END] [--max-mm N] [--top N] [--no-genome]`, one JSON answer (recipe: `skills show guides`). [Section 7](#c8-s7) describes it.
+> **Reading this as an agent?** The same engine runs without a window: `DNAtelier-cli guides FILE.gb [--nuclease SpCas9|SaCas9|Cas12a] [--region START..END] [--max-mm N] [--top N] [--no-genome]`, one JSON answer (recipe: `skills show guides`). [Section 7](#c8-s7) describes it.
 
 <a id="c8-s1"></a>
 
 ## 1. What the Spacer Finder does
 
-It lists the places in your sequence where a **CRISPR nuclease** can cut, each with its guide (the *spacer*), a simple quality score, and how many **other** places the same guide would match. You choose a guide, and openDNA marks it as a feature.
+It lists the places in your sequence where a **CRISPR nuclease** can cut, each with its guide (the *spacer*), a simple quality score, and how many **other** places the same guide would match. You choose a guide, and DNAtelier marks it as a feature.
 
 Open it with **Tools > Spacer Finder (Cas9 / Cas12a)…** (a window), or **Spacer Finder** in a pane's view picker (a pane of its own, which is what the picture shows; it follows your edits about 0.4 s later). There is no keyboard shortcut.
 
@@ -1487,7 +1488,7 @@ Open it with **Tools > Spacer Finder (Cas9 / Cas12a)…** (a window), or **Space
 ## 6. Use a guide
 
 - Select one or more rows (with none selected, the current row), then **Add selected as feature**, or right-click > **Add as feature** / **Add selected as features (N)**.
-- It adds a `misc_feature` over the guide and its PAM, on the right strand. Its label is `gRNA <first 8 bases>`; its note reads `SpCas9 guide <sequence>, PAM <pam>; cuts 3 bp from the PAM, before base N; checklist score 100`. A qualifier lets openDNA redraw the protospacer, the PAM and the cut.
+- It adds a `misc_feature` over the guide and its PAM, on the right strand. Its label is `gRNA <first 8 bases>`; its note reads `SpCas9 guide <sequence>, PAM <pam>; cuts 3 bp from the PAM, before base N; checklist score 100`. A qualifier lets DNAtelier redraw the protospacer, the PAM and the cut.
 - It is one undo step, and the first new feature is selected. It changes no base, so the DNA lock does not matter ([chapter 3](#chapter-3)).
 - The tool does **not** make primers or oligos from a guide, copy it, or export the table. To order the oligos, copy the guide from the feature's note and use the New Primer dialog ([chapter 6](#chapter-6)).
 
@@ -1495,7 +1496,7 @@ Open it with **Tools > Spacer Finder (Cas9 / Cas12a)…** (a window), or **Space
 
 ## 7. For agents (command line)
 
-`oDNA-cli guides FILE.gb [--nuclease SpCas9|SaCas9|Cas12a] [--region START..END] [--max-mm N] [--top N] [--no-genome]`
+`DNAtelier-cli guides FILE.gb [--nuclease SpCas9|SaCas9|Cas12a] [--region START..END] [--max-mm N] [--top N] [--no-genome]`
 
 - `--nuclease`: default SpCas9, case ignored; an unknown name is an error that lists the choices.
 - `--region`: 1-based, inclusive; START > END goes through the origin of a circular file. Default: the whole sequence (over 2 Mb needs `--region`).
@@ -1535,7 +1536,7 @@ The Spacer Finder has no keyboard shortcut.
 
 # Chapter 9: Alignment, reads and tracks
 
-> **Reading this as an agent?** Without a window: `oDNA-cli align`, `msa`, `variants` (reads → changes), `recap`, `print`, `track-features`, `signal-regions`, `hub`, `repeats` (recipes: `skills show align`, and so on). [Section 11](#c9-s11) lists them.
+> **Reading this as an agent?** Without a window: `DNAtelier-cli align`, `msa`, `variants` (reads → changes), `recap`, `print`, `track-features`, `signal-regions`, `hub`, `repeats` (recipes: `skills show align`, and so on). [Section 11](#c9-s11) lists them.
 
 <a id="c9-s1"></a>
 
@@ -1605,7 +1606,7 @@ The Spacer Finder has no keyboard shortcut.
 ## 5. Reads (BAM files)
 
 - **Load**: **Import > Tracks > Track File (GFF, GTF, BED, bigWig, bedGraph, VCF, BAM)…** and pick the `.bam`.
-- The file must be **sorted by position** and have an index (`.bai` or `.csi`); if there is none, openDNA builds one beside the file (in memory if the folder is read-only). Otherwise: `sort it with samtools sort first`. Only BAM is read (no CRAM or SAM). Unmapped, duplicate and failed reads are ignored; at most **20,000 reads** are decoded per window.
+- The file must be **sorted by position** and have an index (`.bai` or `.csi`); if there is none, DNAtelier builds one beside the file (in memory if the folder is read-only). Otherwise: `sort it with samtools sort first`. Only BAM is read (no CRAM or SAM). Unmapped, duplicate and failed reads are ignored; at most **20,000 reads** are decoded per window.
 - A BAM gives **3 rows**: *name* (coverage), *name variants* and *reads*.
 - Reads are drawn only when the view is narrower than **30,000 bp** (a setting); wider views show coverage, with `Zoom in under 30 kb to see reads`.
 - **Coverage**: wide views use block totals (`Computing coverage…` once, in the background); narrow views are exact. The bar is split by base colour where more than **20 %** of the reads differ from your sequence. Scale: linear, log2, log10 ([section 7](#c9-s7)).
@@ -1652,7 +1653,7 @@ The Spacer Finder has no keyboard shortcut.
 
 ### The Terminal
 
-Everything external openDNA runs (mapping, assembly, multiple alignment) goes through the **Terminal** view, so you see, copy or change every command. Pick *Terminal* under *Tools* in a pane's view picker, or use **Import > Alignments > Map Reads**, which opens it on *Align reads*. It is marked WIP. On Windows it runs in WSL; elsewhere in bash. Each Terminal pane has its own session.
+Everything external DNAtelier runs (mapping, assembly, multiple alignment) goes through the **Terminal** view, so you see, copy or change every command. Pick *Terminal* under *Tools* in a pane's view picker, or use **Import > Alignments > Map Reads**, which opens it on *Align reads*. It is marked WIP. On Windows it runs in WSL; elsewhere in bash. Each Terminal pane has its own session.
 
 - **Layout.** The pipelines are on the left, a bash session on the right. In the session, `$REF` is this file as FASTA (all its records, as on screen, rewritten before each command) and `$DOC` is its file. `Up` / `Down` recall earlier commands; **Stop** ends the running command and every program it started; **+ file** inserts a quoted path.
 - **`open <file>`** brings a result back: a BAM, VCF, GFF or BED becomes a track of the Alignment view; an aligned FASTA fills the Multiple alignment tab of Local Align (`open --msa` forces it); a FASTA or GenBank file opens as a new file; anything else (an HTML report) opens in your browser.
@@ -1661,7 +1662,7 @@ Everything external openDNA runs (mapping, assembly, multiple alignment) goes th
     - **Assemble (Unicycler)**: Illumina, Nanopore or hybrid; the same cleanup, Unicycler, then QUAST; the contigs open as a new file.
     - **Multiple alignment**: MAFFT (auto or L-INS-i) or Clustal Omega, on this file's records and any files you add.
 - **What a run leaves.** A folder `<output>_run/` beside its output, with the inputs, `command.txt`, `log.txt` and the tools' reports; at the end a short QC summary (reads kept, % mapped, N50) and clickable links to the reports.
-- **Install tools** creates or extends the conda environment `opendna-tools` (bioconda) inside WSL's conda (several hundred MB). openDNA never installs WSL itself. The same install is offered by **Help > Run Setup Again…** ([chapter 11](#chapter-11)).
+- **Install tools** creates or extends the conda environment `dnatelier-tools` (bioconda) inside WSL's conda (several hundred MB). DNAtelier never installs WSL itself. The same install is offered by **Help > Run Setup Again…** ([chapter 11](#chapter-11)).
 - To try it without real reads, `python tests/fake_reads.py [plasmid] [folder]` simulates Nanopore and Element reads of a plasmid with typical cloning errors (mutations, indels, an inversion, a duplication, mixed populations), maps them with *Align reads*, and writes `truth.tsv` listing what was planted.
 
 <a id="c9-s6"></a>
@@ -1682,7 +1683,7 @@ Everything external openDNA runs (mapping, assembly, multiple alignment) goes th
 - **Track hubs** (UCSC): **Import > Tracks > Track Hub (UCSC)…**.
     - Type a hub address (`https://…/hub.txt`) or pick a folder holding `hub.txt`, then **Read**; choose the genome.
     - A tree lists the tracks, all ticked. **Only bigWig and bigBed** are read; the others are listed as `not read`.
-    - **Show the tracks on the open file**, or **Import the hub's genome with the tracks** (a new tab, saved as a new `.oDNA`; the download size is shown first).
+    - **Show the tracks on the open file**, or **Import the hub's genome with the tracks** (a new tab, saved as a new `.dnatelier`; the download size is shown first).
     - **Copy the files to:** a folder (required for a remote hub). Files copy 4 at a time, with a ✕ each, and **Retry Failed**.
     - Tracks the hub hides load hidden: tick them in the Tracks panel.
 
@@ -1769,10 +1770,10 @@ Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local 
 
 ## 11. For agents (command line)
 
-- `oDNA-cli align PLASMID.gb QUERY [--time-limit SECONDS] [--threads N]`: `QUERY` is bases or a file. JSON `summary` and `pieces[]` (`query_start`, `query_end`, `start`, `end`, `strand`, `identity` 0–1, `score`, `mismatches`, `insertions`, `deletions` with their lists, `before`). Up to 30 pieces.
-- `oDNA-cli msa A.gb B.gb [...] [--out ALIGNED.fa]` (or one multi-record file): `width`, `consensus`, `warnings`, `sequences[]` with `circular`, `identity_to_first`, `blocks` (`kind`: in place, moved, inverted, duplicate, unmatched) and `aligned`. Never overwrites a file.
-- `oDNA-cli variants PLASMID.gb READS.bam [--seqid NAME] [--min-depth N] [--variant-pct N] [--consensus-pct N] [--min-baseq N] [--min-mapq N] [--apply NEW.gb]`: `variants[]` with `position`, `kind` (snp, del, ins, clip, gap), `reference`, `alternative`, `reads`, `depth`, `fraction`, `level`, `can_apply`. `--apply` writes the consensus changes to a new file. A BAM with several references needs `--seqid`.
-- `oDNA-cli repeats A.gb [B.gb] [--min-len N] [--mismatches N]`: the Dot plot's engine.
+- `DNAtelier-cli align PLASMID.gb QUERY [--time-limit SECONDS] [--threads N]`: `QUERY` is bases or a file. JSON `summary` and `pieces[]` (`query_start`, `query_end`, `start`, `end`, `strand`, `identity` 0–1, `score`, `mismatches`, `insertions`, `deletions` with their lists, `before`). Up to 30 pieces.
+- `DNAtelier-cli msa A.gb B.gb [...] [--out ALIGNED.fa]` (or one multi-record file): `width`, `consensus`, `warnings`, `sequences[]` with `circular`, `identity_to_first`, `blocks` (`kind`: in place, moved, inverted, duplicate, unmatched) and `aligned`. Never overwrites a file.
+- `DNAtelier-cli variants PLASMID.gb READS.bam [--seqid NAME] [--min-depth N] [--variant-pct N] [--consensus-pct N] [--min-baseq N] [--min-mapq N] [--apply NEW.gb]`: `variants[]` with `position`, `kind` (snp, del, ins, clip, gap), `reference`, `alternative`, `reads`, `depth`, `fraction`, `level`, `can_apply`. `--apply` writes the consensus changes to a new file. A BAM with several references needs `--seqid`.
+- `DNAtelier-cli repeats A.gb [B.gb] [--min-len N] [--mismatches N]`: the Dot plot's engine.
 - Tracks: `recap SOURCE [START..END] [--track FILE]… [--regions FILE.bed] [--per-base] [--tsv]`, `print SOURCE START..END OUT.svg|.png|.tif [--track FILE]… [--width 1600]`, `track-features GENOME TRACK [START..END] --out NEW.gb`, `signal-regions SIGNAL --threshold T [--out FILE.bed]`, `hub list|get SOURCE [--genome G] [--out FOLDER] [--with-genome]`.
 - All of them: one JSON answer with `settings` and `warnings`; errors are one `ERROR:` line, exit 1; values given are for that run only. Positions are 1-based; a multi-record file is `FILE#NAME`.
 
@@ -1780,9 +1781,9 @@ Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local 
 
 ## 12. Good to know
 
-- **Tracks are not edited here.** There is no way to edit, delete or add an item of a track file, and openDNA never writes a track file back.
+- **Tracks are not edited here.** There is no way to edit, delete or add an item of a track file, and DNAtelier never writes a track file back.
 - **Tracks do not follow your edits.** Insert or delete bases and the track items and reads stay where they were, so they are off by that many bp. Map the reads again after changing the sequence.
-- **Tracks are kept only in an `.oDNA` project** (File > Save as Project (.oDNA)…): their order, groups, colours, names, display, heights and highlights. The track *data* is not copied in: the project stores the path. If a file moved, openDNA looks for it beside the project, and warns about those it cannot find. A GenBank file keeps none of it.
+- **Tracks are kept only in a `.dnatelier` project** (File > Save as Project (.dnatelier)…): their order, groups, colours, names, display, heights and highlights. The track *data* is not copied in: the project stores the path. If a file moved, DNAtelier looks for it beside the project, and warns about those it cannot find. A GenBank file keeps none of it.
 - The in-app shortcut list and help still say the wheel zooms and a click on a track name hides it. The real behaviour is in [section 3](#c9-s3).
 - The Alignment view keeps its own window settings (panel open, width, guides); the view's range is not saved.
 
@@ -1815,7 +1816,7 @@ Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local 
 
 # Chapter 10: Protein, ORFs and codons
 
-> **Reading this as an agent?** Without a window: `oDNA-cli codon check|run PLASMID TARGETS.csv` (recode CDS), `oDNA-cli search PLASMID MOTIF --protein` (protein motif), `oDNA-cli export FILE proteins OUT` (all translations); `inspect` gives each CDS a `protein` field. [Section 10](#c10-s10) describes them.
+> **Reading this as an agent?** Without a window: `DNAtelier-cli codon check|run PLASMID TARGETS.csv` (recode CDS), `DNAtelier-cli search PLASMID MOTIF --protein` (protein motif), `DNAtelier-cli export FILE proteins OUT` (all translations); `inspect` gives each CDS a `protein` field. [Section 10](#c10-s10) describes them.
 
 <a id="c10-s1"></a>
 
@@ -1825,7 +1826,7 @@ Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local 
 - **The Protein view**: one protein, its letters, its mass and charge, and tracks under it.
 - **Detect ORFs**: finding the open reading frames of a sequence, annotated or not.
 - **Codon tools**: codon usage tables, **Recode** a gene for a host, and **Recode** it into another genetic code (the same window).
-- openDNA has **no** codon "harmonisation", host database or back-translation. It ships **no** codon usage table either (the published ones carry no licence): you import or make your own.
+- DNAtelier has **no** codon "harmonisation", host database or back-translation. It ships **no** codon usage table either (the published ones carry no licence): you import or make your own.
 
 <a id="c10-s2"></a>
 
@@ -1838,7 +1839,7 @@ Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local 
 - **Right-click a CDS** (Sequence, Map, Alignment view or Features table):
     - **Copy Translation**: the protein **without its final stop**, to the clipboard (`Translation of <label> copied (N aa).`)
     - **Show Translation** (checkable, per CDS; greyed when *CDS translations* is off). With several features selected: `Show Translation (N CDS)`.
-- **How a CDS is read**: its own `/transl_table` always wins over the setting; `/codon_start` (1–3) and simple `/transl_except` (such as selenocysteine) are honoured. A first codon that is a start codon of the table is drawn **M** when the 5′ end is complete. When openDNA cannot follow an annotation, it draws the CDS plainly and says `translation not reproducible: <why>` in the hover and in the Protein title.
+- **How a CDS is read**: its own `/transl_table` always wins over the setting; `/codon_start` (1–3) and simple `/transl_except` (such as selenocysteine) are honoured. A first codon that is a start codon of the table is drawn **M** when the 5′ end is complete. When DNAtelier cannot follow an annotation, it draws the CDS plainly and says `translation not reproducible: <why>` in the hover and in the Protein title.
 - **Hover a CDS**: name, location, `N bp (N/3 aa)`, qualifiers and the note.
 - **Select bases > right-click > Translate** opens a Protein tab on that stretch.
 
@@ -1896,7 +1897,7 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
 ## 5. The genetic code
 
 - **Where**: the second toolbar row, **Genetic code:** and a button such as **Code 1**. Click it for the list (`N – Name`, one checked), then your own codes, then **Manage codon tables…**.
-- **It is a setting, not part of the file.** It is kept in **Tools > Settings > General > Genetic code**, with **Allow alternative start codons** (off) and **Show the genetic code in the toolbar** (on); the code is `1 – Standard` by default, and every file opens with it (a new sequence too): the setting is global, so opening a second file puts the toolbar back on Code 1 for the first as well. An `.oDNA` project opens with the code it was saved with. A file carries only `/transl_table` for each CDS, which wins for that CDS. An `.oDNA` project carries the code in use.
+- **It is a setting, not part of the file.** It is kept in **Tools > Settings > General > Genetic code**, with **Allow alternative start codons** (off) and **Show the genetic code in the toolbar** (on); the code is `1 – Standard` by default, and every file opens with it (a new sequence too): the setting is global, so opening a second file puts the toolbar back on Code 1 for the first as well. A `.dnatelier` project opens with the code it was saved with. A file carries only `/transl_table` for each CDS, which wins for that CDS. A `.dnatelier` project carries the code in use.
 - **Codes**: every NCBI table (the toolbar, Settings, Recode CDS and the editor all list the same codes), plus:
     - **101 Syn61** and **102 Syn57**: recoded *E. coli* (some codons removed, shown as `X`)
     - **your own codes**: numbers 110–254 (145 at most)
@@ -1978,18 +1979,18 @@ One tool, **Tools > Recode CDS…**, works on the **selected CDS**.
 
 ## 10. For agents (command line)
 
-- `oDNA-cli codon check|run PLASMID TARGETS.csv [flags]`. `TARGETS.csv` has two columns, `id,feature`; the feature is a CDS name or `#INDEX`. **`check`** writes nothing; **`run`** writes one `<id>.gb` per row, `primers.csv`, `report.jsonl` and `settings.json` in a new folder (`--out`, default `PLASMID_codon`).
+- `DNAtelier-cli codon check|run PLASMID TARGETS.csv [flags]`. `TARGETS.csv` has two columns, `id,feature`; the feature is a CDS name or `#INDEX`. **`check`** writes nothing; **`run`** writes one `<id>.gb` per row, `primers.csv`, `report.jsonl` and `settings.json` in a new folder (`--out`, default `PLASMID_codon`).
 - Flags and defaults:
-    - `--usage` (a table name or a CSV file; default: the one chosen in openDNA)
+    - `--usage` (a table name or a CSV file; default: the one chosen in DNAtelier)
     - `--method "Frequency matched"` (or `"Highest frequency"`)
     - `--avoid` (a comma list of enzymes)
     - `--gc-low 35`, `--gc-high 65`, `--no-gc`, `--window 50`
     - `--max-run 5`, `--no-rbs`
     - `--seed 1`, `--tries 1` (1 to 50: seeds `seed` to `seed+N−1`, keeping the fewest unmet rules)
 - Per row: `codons`, `codons_changed`, `gc_before`, `gc_after`, `warnings`, `seed_used`, `sequence`, `genetic_code`, `strand`. The CDS's own table is used, as in the window.
-- `oDNA-cli search PLASMID QUERY --protein`: the protein motif search.
-- `oDNA-cli export FILE proteins OUT`: the translations as FASTA ([chapter 12](#chapter-12)).
-- `oDNA-cli inspect` and `feature`: every CDS carries `protein` (`frame`, `table`, `length` without the stop, `sequence` with `*` for a stop), or a `note` saying why not. **The command line reads a CDS more simply than the window** (no `/transl_except`, no start-codon M rule), so they may differ for such a CDS.
+- `DNAtelier-cli search PLASMID QUERY --protein`: the protein motif search.
+- `DNAtelier-cli export FILE proteins OUT`: the translations as FASTA ([chapter 12](#chapter-12)).
+- `DNAtelier-cli inspect` and `feature`: every CDS carries `protein` (`frame`, `table`, `length` without the stop, `sequence` with `*` for a stop), or a `note` saying why not. **The command line reads a CDS more simply than the window** (no `/transl_except`, no start-codon M rule), so they may differ for such a CDS.
 
 <a id="c10-s11"></a>
 
@@ -2107,8 +2108,8 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 - **Interface**: **Theme** (System, Light, Dark; also View > Theme), **Open files in tabs** (on; also View > Open Files in Tabs), **Show the start page at every startup** (off: once a day; also the box on the start page).
 - **Genetic code**: the table, **Allow alternative start codons**, **Show the genetic code in the toolbar** and the **Codon usage table** ([chapter 10, section 5](#c10-s5)); under **Saving GenBank files**, **Keep /translation up to date** (on; also the Feature menu).
 - **Display**: **Show a feature's name after hovering it for** 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.
-- **Updates**: ☑ **Look for a new version when openDNA starts (once a day)**. It asks GitHub for the latest release and sends nothing else. **Help > Check for Updates…** always works.
-- **Performance**: **CPU cores openDNA may use**, for the analyses that use several cores (Local Align, Folder Search). The default is one less than your processor has, at most 8.
+- **Updates**: ☑ **Look for a new version when DNAtelier starts (once a day)**. It asks GitHub for the latest release and sends nothing else. **Help > Check for Updates…** always works.
+- **Performance**: **CPU cores DNAtelier may use**, for the analyses that use several cores (Local Align, Folder Search). The default is one less than your processor has, at most 8.
 - **No options** (nothing to set): Features, Map, Sequence, Protein, Detect ORFs, Assembly, Digest, PCR, Recombineering, Spacer Finder, Synthesis, Terminal, History.
 
 <a id="c11-s5"></a>
@@ -2125,21 +2126,21 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 
 - **NCBI API key**: entered in the Import from NCBI window ([chapter 2](#chapter-2)). Letters and digits only; an empty key forgets it.
 - **IDT login** (the Synthesis tool): entered in that tool.
-- Both are kept in the **computer's secure store** (Windows Credential Manager, macOS Keychain, or Secret Service / KDE Wallet), never in a file. With no secure store available, the key is kept only until openDNA closes, and the window says so.
-- **Help > Run Setup Again…**: choose again whether openDNA appears in "Open with" for sequence files (Windows), how many CPU cores it may use, whether to set up pLannotate and the Terminal's tools now (several hundred MB), and whether to install ViennaRNA for the Synthesis tool's calculator. Nothing changes until OK.
-- **Help > File Associations…** manages which sequence files open with openDNA.
+- Both are kept in the **computer's secure store** (Windows Credential Manager, macOS Keychain, or Secret Service / KDE Wallet), never in a file. With no secure store available, the key is kept only until DNAtelier closes, and the window says so.
+- **Help > Run Setup Again…**: choose again whether DNAtelier appears in "Open with" for sequence files (Windows), how many CPU cores it may use, whether to set up pLannotate and the Terminal's tools now (several hundred MB), and whether to install ViennaRNA for the Synthesis tool's calculator. Nothing changes until OK.
+- **Help > File Associations…** manages which sequence files open with DNAtelier.
 
 <a id="c11-s7"></a>
 
 ## 7. Where it is stored
 
-- **The data folder**: `%APPDATA%\openDNA` on Windows (or the folder named by the `OPENDNA_DATA_DIR` variable). There is no menu entry that opens it, and no "reset everything": to start again, close openDNA and delete or rename the file you want to reset.
+- **The data folder**: `%APPDATA%\DNAtelier` on Windows (or the folder named by the `DNATELIER_DATA_DIR` variable). There is no menu entry that opens it, and no "reset everything": to start again, close DNAtelier and delete or rename the file you want to reset.
 - Three files, each for one kind of thing:
     - **`settings.ini`**: every choice you make, in Settings or in a menu (the theme, Open Files in Tabs, Keep /translation Up to Date), written as `<tool>/<key>` with the value (plus a format number).
     - **`window.ini`**: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, your answer to the file-association question).
     - **`recent.ini`**: recent files, recent background genomes and the Terminal's commands.
 - Beside them: `primers.tsv`, `parts.tsv` (your databases, chapters [5](#chapter-5) and [6](#chapter-6)), `enzyme_inventory.json`, `genetic_codes/` and `codon_usage/` (your codes and tables), `autosave/`.
-- **The local folder**: `%LOCALAPPDATA%\openDNA` on Windows (the same folder as the data folder on macOS and Linux): what is downloaded or belongs to this computer only, so it does not travel with a roaming profile: `genomes/`, `ncbi/`, `structures/`, `update/`, `logs/`, `vendor/`. Deleting it loses nothing that cannot be downloaded again.
+- **The local folder**: `%LOCALAPPDATA%\DNAtelier` on Windows (the same folder as the data folder on macOS and Linux): what is downloaded or belongs to this computer only, so it does not travel with a roaming profile: `genomes/`, `ncbi/`, `structures/`, `update/`, `logs/`, `vendor/`. Deleting it loses nothing that cannot be downloaded again.
 - **A value out of range** (a hand-edited file) is brought back: a number into its limits, an unknown choice to the default, unreadable text to the default. A tool cannot be broken by editing `settings.ini`.
 - **Help > Troubleshooting > Open Log Folder** opens `logs/`.
 
@@ -2147,11 +2148,11 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 
 ## 8. For agents (command line)
 
-- **There is no `oDNA-cli settings` command.** The commands read the saved settings and say so.
-- Each JSON answer has a `settings` block: `pcr_conditions`, `genetic_code_table`, `codon_usage_table`, `primer_binding` (seed, exact 3′, mismatches, minimum Tm), `primer_checks`, and for `annotate` and `checkup` their thresholds. Each value has a `source`: `default`, `saved in openDNA`, or `command line` (and `min` and `max` where the window has them). A batch also writes the block to `settings.json` in its output folder.
-- **A value given on the command line is for that run only**, never saved. One beyond the window's limits is used as given, with a warning: `<name> = <value> is outside what openDNA's windows accept (<min> to <max>): it is used as given, and the result is your responsibility.`
+- **There is no `DNAtelier-cli settings` command.** The commands read the saved settings and say so.
+- Each JSON answer has a `settings` block: `pcr_conditions`, `genetic_code_table`, `codon_usage_table`, `primer_binding` (seed, exact 3′, mismatches, minimum Tm), `primer_checks`, and for `annotate` and `checkup` their thresholds. Each value has a `source`: `default`, `saved in DNAtelier`, or `command line` (and `min` and `max` where the window has them). A batch also writes the block to `settings.json` in its output folder.
+- **A value given on the command line is for that run only**, never saved. One beyond the window's limits is used as given, with a warning: `<name> = <value> is outside what DNAtelier's windows accept (<min> to <max>): it is used as given, and the result is your responsibility.`
 - To fix a choice for several runs, change it in Settings (or pass the same flag each time).
-- The recipes (`oDNA-cli skills show <name>`) say which flag overrides which setting.
+- The recipes (`DNAtelier-cli skills show <name>`) say which flag overrides which setting.
 
 <a id="c11-s9"></a>
 
@@ -2170,7 +2171,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 ## 10. Good to know
 
 - A change made in Settings applies **after OK**, to every open file; the primer lists are matched again.
-- The settings are **not saved in a file or project** (except the genetic code, which an `.oDNA` project carries). Two people sharing a file do not share these choices.
+- The settings are **not saved in a file or project** (except the genetic code, which a `.dnatelier` project carries). Two people sharing a file do not share these choices.
 - Some in-app text is out of date: the Updates tooltip says *Tools > Check for Updates*, which is **Help > Check for Updates…**.
 - Features, History and several tools have no options at all, by design: what they offer is in the windows themselves.
 
@@ -2191,14 +2192,14 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 
 # Chapter 12: The command line for agents
 
-> **Reading this as an agent?** This whole chapter is for you. Read `oDNA-cli skills show index` first, then `skills show <name>` for the command you need: those recipes are the exact, tested source. This chapter is the map.
+> **Reading this as an agent?** This whole chapter is for you. Read `DNAtelier-cli skills show index` first, then `skills show <name>` for the command you need: those recipes are the exact, tested source. This chapter is the map.
 
 <a id="c12-s1"></a>
 
 ## 1. What it is
 
 - A command line with **no window**: it runs the **same functions** as the windows, so a result on the command line is the result the window would give.
-- Installed: **`oDNA-cli.exe <command>`**, in the install folder next to `openDNA.exe` (a console build of the same bundle).
+- Installed: **`DNAtelier-cli.exe <command>`**, in the install folder next to `DNAtelier.exe` (a console build of the same bundle).
 - From the repository, run from its root: `.venv\Scripts\python.exe -m app.cli <command>`.
 - **`skills list`** names every recipe; **`skills show <name>`** prints one (`skills show index` first).
 - Answers are **JSON** on standard output. Problems are on standard error: a line beginning `ERROR:` and exit code 1.
@@ -2327,7 +2328,7 @@ Two points that apply to all: a mutation always carries what it expects to find 
 - **The recipes are tested**: each `## Example` block in `app/agent/skills/<name>.md` is run by the project's tests, and the tests also check that every command has a recipe and a test. If you rely on a recipe's example, it works.
 - **Some Settings pages and messages are named differently** in the windows (for instance *Detect Features* in Settings and *Detect Common Features* in the window).
 - **Not on the command line**: the Alignment view itself (use `print`), reading the Protein view, or any editing of a sequence by hand: the tools that change a file write a **new** one.
-- **When something is not covered**, say so: do not invent a flag. `oDNA-cli <command> --help` lists the flags of a command.
+- **When something is not covered**, say so: do not invent a flag. `DNAtelier-cli <command> --help` lists the flags of a command.
 
 <a id="c12-s10"></a>
 

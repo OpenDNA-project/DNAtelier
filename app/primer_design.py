@@ -11,7 +11,7 @@ beyond the dimer ? limit.
 import bisect
 from types import SimpleNamespace
 
-from opendna_core import dimer, tm
+from dnatelier_core import dimer, tm
 
 from editor import reverse_complement
 from primer_panel import conditions, intrinsic_checks, limit, score, specificity_checks

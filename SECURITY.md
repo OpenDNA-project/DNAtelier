@@ -5,15 +5,15 @@
 Please report security problems **privately**, not in a public issue.
 
 1. Preferred: use GitHub's private vulnerability reporting. On the repository page open **Security > Report a vulnerability**
-   (https://github.com/OpenDNA-project/openDNA/security/advisories/new). Only the maintainer sees it.
+   (https://github.com/OpenDNA-project/DNAtelier/security/advisories/new). Only the maintainer sees it.
 2. Or write to `opendnaproject@gmail.com`. Do not send sequence files you cannot share; describe how to reproduce instead.
 
-Please include: the openDNA version (Help > About), what you did, what happened, and, if you can, a small file that triggers it.
+Please include: the DNAtelier version (Help > About), what you did, what happened, and, if you can, a small file that triggers it.
 This is a one-person, spare-time project: expect an acknowledgement within about a week and a fix or a clear answer as soon as it can be done. Please
 give a reasonable time to fix a problem before you publish it; you will be credited in the release notes if you wish.
 
 Examples of what is in scope: a crafted GenBank, FASTA, `.dna`, GFF / BED / VCF or BAM file that crashes the program or makes it run code or read
-files it should not; the 3D structure page or the NCBI import doing something unsafe with data from a server; openDNA sending data you did not
+files it should not; the 3D structure page or the NCBI import doing something unsafe with data from a server; DNAtelier sending data you did not
 expect (see [PRIVACY.md](PRIVACY.md)). Ordinary bugs (wrong result, crash with a normal file) are not vulnerabilities: use the issue templates.
 
 ## Supported versions
@@ -37,21 +37,21 @@ This is an early test version (0.1.x). Only the **latest release** is supported;
 
 ## The Windows exe is not code-signed
 
-The `oDNA_beta.exe` in the Releases is **unsigned** (a certificate costs money and is not in place for this test version), so Windows SmartScreen shows
+The `DNAtelier.exe` in the Releases is **unsigned** (a certificate costs money and is not in place for this test version), so Windows SmartScreen shows
 "Windows protected your PC" the first time. That warning is expected. To make sure the file is the one that was published:
 
-1. Download it only from https://github.com/OpenDNA-project/openDNA/releases (nowhere else; if you paid for it, you were scammed).
+1. Download it only from https://github.com/OpenDNA-project/DNAtelier/releases (nowhere else; if you paid for it, you were scammed).
 2. Each release lists a **SHA-256** checksum in its notes (and, when attached, in a `SHA256SUMS` file) for the file you download.
 3. Compute the checksum of your download and compare it, letter for letter:
 
    ```powershell
-   Get-FileHash .\oDNA_beta.exe -Algorithm SHA256
+   Get-FileHash .\DNAtelier.exe -Algorithm SHA256
    ```
 
-   or, in a command prompt, `certutil -hashfile oDNA_beta.exe SHA256`. If the release gives the checksum of a `.zip`, check the zip before you unpack it.
+   or, in a command prompt, `certutil -hashfile DNAtelier.exe SHA256`. If the release gives the checksum of a `.zip`, check the zip before you unpack it.
 4. If the values differ, do not run the file, and report it as above.
 
-The macOS and Linux downloads (`oDNA_beta-macos-arm64.zip`, `oDNA_beta-macos-x86_64.zip`, `oDNA_beta-linux-x86_64.AppImage`) are not signed either: macOS refuses to
+The macOS and Linux downloads (`DNAtelier-macos-arm64.zip`, `DNAtelier-macos-x86_64.zip`, `DNAtelier-linux-x86_64.AppImage`) are not signed either: macOS refuses to
 open the app the first time (right-click it, *Open*, then *Open* again, or System Settings > Privacy & Security > *Open Anyway*).
 Check them the same way before you unpack them, with `shasum -a 256 <file>` (macOS) or `sha256sum <file>` (Linux), against the
 `.sha256` file beside each download.

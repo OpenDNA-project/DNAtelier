@@ -1,4 +1,4 @@
-"""Count codon usage from NCBI RefSeq reference genomes -> app/codon_tables.json (the tables openDNA ships).
+"""Count codon usage from NCBI RefSeq reference genomes -> app/codon_tables.json (the tables DNAtelier ships).
 
 Why counted here: the published tables (Kazusa, HIVE-CUTs) grant no right to redistribute. NCBI places no restriction on
 GenBank/RefSeq data, and 64 codon frequencies are a computed fact, so each table is counted from the genome's CDS and its
@@ -128,7 +128,7 @@ def build(entry, cache):
     print(f"  {used} CDS, {total} codons ({rejected} rejected, {len(skip)} organelle sequences skipped)")
     today = datetime.date.today().isoformat()
     return {"name": name, "cds": used, "codons": total,
-            "source": f"Counted by openDNA from the CDS of NCBI RefSeq {acc} ({asm}), downloaded {today}.",
+            "source": f"Counted by DNAtelier from the CDS of NCBI RefSeq {acc} ({asm}), downloaded {today}.",
             "note": (f"Genome-wide counts over {used} CDS ({total} codons), genetic code {table}"
                      + (", longest isoform of each gene." if euk else ".")),
             "code": table,

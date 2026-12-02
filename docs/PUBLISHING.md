@@ -1,4 +1,4 @@
-# Publishing openDNA on GitHub
+# Publishing DNAtelier on GitHub
 
 A checklist for taking the project further. **Done so far:** the repository is public (since 0.7.0) under the AGPL-3.0 ([LICENSE](../LICENSE)), with CI and releases (v0.8.2 to v0.8.4). The sections below are the how-to for each step; read the ones about the past as the record of why.
 
@@ -9,7 +9,7 @@ A checklist for taking the project further. **Done so far:** the repository is p
   forks, and is not meant to. Notes: (1) on a **public** GitHub repository anyone can fork it whatever the licence says.
   (2) To keep one project, the other levers: the **name policy** ([TRADEMARKS.md](../TRADEMARKS.md): forks are welcome under a
   name and an icon of their own; the AGPL's section 7(e) lets the author decline trademark rights), welcoming pull requests,
-  and releases that work. A registered trademark on "openDNA" / "oDNA" would back the policy up; none is registered yet.
+  and releases that work. A registered trademark on "DNAtelier" would back the policy up; none is registered yet.
   (3) Contributions: decided. Contributors assign their copyright to the project owner, who stays the sole copyright holder and
   can change the licence later ([CONTRIBUTING.md](../CONTRIBUTING.md#copyright-of-contributions); the pull-request template asks
   them to tick that they agree). A signed agreement (for example through CLA Assistant) would be firmer than a checkbox.
@@ -46,8 +46,8 @@ git log --all --name-only --format= | sort -u | grep -i -E '\.(dna|gb|gbk|bam|fa
 The most common first issue on any repo is "it does not build". Do this once, in a throwaway folder:
 
 ```powershell
-git clone . ..\openDNA-clean
-cd ..\openDNA-clean
+git clone . ..\DNAtelier-clean
+cd ..\DNAtelier-clean
 uv venv --python 3.12 .venv; .venv\Scripts\activate
 uv pip install -r requirements-dev.txt
 maturin develop -m core/Cargo.toml --release
@@ -63,7 +63,7 @@ Tests that need your own files skip themselves when the files are absent, so a c
 With the [GitHub CLI](https://cli.github.com/) (`gh auth login` once):
 
 ```powershell
-gh repo create openDNA --private --source . --remote origin --description "Local DNA editor with Rust core and PySide6 GUI"
+gh repo create DNAtelier --private --source . --remote origin --description "Local DNA editor with Rust core and PySide6 GUI"
 git push -u origin main
 ```
 
@@ -75,7 +75,7 @@ repository settings, then make it public when ready: `gh repo edit --visibility 
 - The README is a showcase page: one section per feature, each with a picture. `python scripts/make_screenshots.py` makes
   every picture again from the real program and the sequences in `demo/`; redo them whenever the interface changes
   (`CONTRIBUTING.md` says how).
-- The README download links point at the releases page (`releases/latest`), because the file names carry the version (`oDNA_beta_X_Y_Z-setup.exe`).
+- The README download links point at the releases page (`releases/latest`), because the file names carry the version (`DNAtelier_X_Y_Z-setup.exe`).
 - Optional: a code of conduct. Skip it until someone asks (`CONTRIBUTING.md` and the issue templates are in place).
 
 ## 6. Continuous integration
@@ -85,7 +85,7 @@ repository settings, then make it public when ready: `gh repo edit --visibility 
 
 ## 7. Building the Windows installer
 
-One command builds the program as a folder, tests it, wraps it in the installer `dist\openDNA-setup.exe` (Inno Setup, per user, no
+One command builds the program as a folder, tests it, wraps it in the installer `dist\DNAtelier-setup.exe` (Inno Setup, per user, no
 administrator rights), and tests that (installs it into a temporary folder, starts it, uninstalls it). Install Inno Setup 6 first (`winget install JRSoftware.InnoSetup`); no Python is needed on the PC that runs the result:
 
 ```powershell
@@ -96,18 +96,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build_exe.ps1
 
 (`-ExecutionPolicy Bypass` is needed on a PC where PowerShell scripts are blocked, which is the Windows default for a normal user.
 Options: `-NoSmoke` skips the tests, `-NoInstaller` skips the installer (and the need for Inno Setup), `-Python <path>` or `$env:PYTHON` picks the interpreter; it must be the one that has
-`opendna_core` and PyInstaller.)
+`dnatelier_core` and PyInstaller.)
 
 What is where:
 
 | File | What it does |
 |---|---|
-| `packaging/openDNA.spec` | The PyInstaller recipe. Lists every data file the app reads (`parts.tsv`, `tools.toml`, `sponsors.json`, `vendor/3Dmol-min.js` and its licence, `LICENSE`, and `THIRD_PARTY_NOTICES.md` when present). Name, version, author and copyright of the Windows file properties come from `app/project.py`. No UPX packing (antivirus programs dislike it). |
-| `packaging/openDNA.ico`, `packaging/make_icon.py` | The icon (an open plasmid ring with a promoter and a terminator, on a light tile, 16 to 256 px) and the script that draws it with Qt. The same script writes the window icons and wordmarks in `app/logo/` and the SVGs in `docs/images/`. Re-run `python packaging/make_icon.py` only to change the picture. |
+| `packaging/DNAtelier.spec` | The PyInstaller recipe. Lists every data file the app reads (`parts.tsv`, `tools.toml`, `sponsors.json`, `vendor/3Dmol-min.js` and its licence, `LICENSE`, and `THIRD_PARTY_NOTICES.md` when present). Name, version, author and copyright of the Windows file properties come from `app/project.py`. No UPX packing (antivirus programs dislike it). |
+| `packaging/DNAtelier.ico`, `packaging/make_icon.py` | The icon (the A of the name drawn as two DNA strands with a base pair, on a light tile, 16 to 256 px) and the script that makes it, the window icons and the wordmarks in `app/logo/` from the drawings in `docs/images/` (`icon.svg`, `wordmark.svg`, `wordmark-dark.svg`). Re-run `python packaging/make_icon.py` only after changing a drawing. |
 | `scripts/build_exe.ps1` | Checks the setup, runs PyInstaller on the spec (folder layout), runs the smoke test, builds the installer, runs the installer smoke test, prints sizes and SHA-256. |
-| `packaging/openDNA.iss` | The Inno Setup script: per-user install in `%LOCALAPPDATA%\Programs\openDNA`, Start Menu entry, file types registered at install (`openDNA.exe --register-file-types`) and removed at uninstall. The updater runs it silently with `/RELAUNCH=1`, which starts the new version at the end. `unins000.exe` beside the exe is how a running copy knows it was installed (`updater.installed_copy`). User data is in `%APPDATA%\openDNA` and is never touched. |
-| `scripts/smoke_installer.ps1` | Installs `dist\openDNA-setup.exe` silently into a temporary folder, checks the uninstaller and the file-type registration, runs `smoke_exe.ps1` on the installed exe, uninstalls, checks that the exe and the registration are gone. |
-| `scripts/smoke_exe.ps1` | Starts the exe on a PATH that has only Windows on it (no Python, conda or Rust), with `demo/demo_vector.gb` on the command line. Passes when the window shows the file's name, the process is still alive 5 seconds later, no error dialog is showing, every bundled data file is inside the unpacked bundle, `opendna_core` is in it, and no DLL was loaded from Python, conda, Rust or MSYS. |
+| `packaging/DNAtelier.iss` | The Inno Setup script: per-user install in `%LOCALAPPDATA%\Programs\DNAtelier`, Start Menu entry, file types registered at install (`DNAtelier.exe --register-file-types`) and removed at uninstall. The updater runs it silently with `/RELAUNCH=1`, which starts the new version at the end. `unins000.exe` beside the exe is how a running copy knows it was installed (`updater.installed_copy`). User data is in `%APPDATA%\DNAtelier` and is never touched. |
+| `scripts/smoke_installer.ps1` | Installs `dist\DNAtelier-setup.exe` silently into a temporary folder, checks the uninstaller and the file-type registration, runs `smoke_exe.ps1` on the installed exe, uninstalls, checks that the exe and the registration are gone. |
+| `scripts/smoke_exe.ps1` | Starts the exe on a PATH that has only Windows on it (no Python, conda or Rust), with `demo/demo_vector.gb` on the command line. Passes when the window shows the file's name, the process is still alive 5 seconds later, no error dialog is showing, every bundled data file is inside the unpacked bundle, `dnatelier_core` is in it, and no DLL was loaded from Python, conda, Rust or MSYS. |
 | `tests/15_app_shell_online_infra/test_project.py` | Fails if the version differs between `app/project.py`, `core/Cargo.toml` and `core/pyproject.toml`, if a file the app reads with `Path(__file__).with_name(...)` is not in the spec, or if the icon is damaged. |
 
 If you add a file the app reads at run time, add it to `DATA` in the spec (and to `$expected` in `smoke_exe.ps1`). Forgetting it is the
@@ -126,7 +126,7 @@ while building; the release job joins them into one `SHA256SUMS` (`<hex>  <file 
 
 | System | Files | What the program updates itself with |
 |---|---|---|
-| Windows | `oDNA_beta_X_Y_Z-setup.exe` | the setup file, run silently |
+| Windows | `DNAtelier_X_Y_Z-setup.exe` | the setup file, run silently |
 | macOS | `-macos-arm64.dmg` / `-macos-x86_64.dmg` (first install), `-macos-<arch>.zip` | the zip: the `.app` is replaced in place |
 | Linux | `-linux-x86_64.AppImage` | the AppImage: the file named by `$APPIMAGE` is replaced |
 
@@ -136,7 +136,7 @@ replace themselves: they say where to download the new version. The release neve
 1. **Bump the version in three places** to the same value (say 0.1.1): `VERSION` in `app/project.py`, `version` in
    `core/Cargo.toml`, `version` in `core/pyproject.toml`. Building changes `core/Cargo.lock` too: commit it.
    `pytest tests/15_app_shell_online_infra/test_project.py` fails if the three differ.
-2. **Try it locally.** Run the build script (section 7) and install `dist\openDNA-setup.exe` yourself once.
+2. **Try it locally.** Run the build script (section 7) and install `dist\DNAtelier-setup.exe` yourself once.
 3. **Commit, push to `main`, wait for CI to go green** (section 6).
 4. **Tag and push the tag.** The tag must be `v` plus the version exactly, or the workflow stops at its first step:
 
@@ -189,7 +189,7 @@ When Defender flags a release:
 
 1. Note the detection name (Windows Security > Protection history).
 2. Submit the file to Microsoft: <https://www.microsoft.com/en-us/wdsi/filesubmission>. Sign in, choose *Software developer*, upload
-   `openDNA.exe`, tick that it is a false positive (the detection name goes in the box), and say it is open source with the
+   `DNAtelier.exe`, tick that it is a false positive (the detection name goes in the box), and say it is open source with the
    repository link and the tag. Answers usually come in a few days, and the fix reaches users through definition updates.
 3. For other vendors use their false-positive pages (VirusTotal lists which ones flagged the file and links to them).
 4. Put a line in the release notes while it lasts: how to verify the hash, and that the source and the build recipe are public.
@@ -198,14 +198,14 @@ Uploading to VirusTotal shares the file with the antivirus vendors: do it for a 
 
 ### Qt (LGPL): the installed folder
 
-openDNA's licence is AGPL-3.0, but the Qt libraries inside the exe (PySide6) are LGPL-3.0, and the LGPL asks that a user can
+DNAtelier's licence is AGPL-3.0, but the Qt libraries inside the exe (PySide6) are LGPL-3.0, and the LGPL asks that a user can
 **replace the Qt libraries with their own build** and still run the program. This is a pointer to that obligation, not legal advice;
 if the project grows, ask someone qualified. [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) says how to get the Qt source
 and how to replace Qt.
 
 A PyInstaller one-file exe packs the Qt DLLs inside the executable, so a user cannot just drop in another DLL. The Windows releases
-therefore no longer contain a one-file exe: the installer carries the one-folder layout (`packaging/openDNA.spec` with
-`OPENDNA_BUILD=folder`, which `scripts/build_exe.ps1` sets), where `_internal\PySide6` and `_internal\shiboken6` hold plain files:
+therefore no longer contain a one-file exe: the installer carries the one-folder layout (`packaging/DNAtelier.spec` with
+`DNATELIER_BUILD=folder`, which `scripts/build_exe.ps1` sets), where `_internal\PySide6` and `_internal\shiboken6` hold plain files:
 
 `-setup.exe` installs that folder per user, so Qt stays replaceable: the installed `_internal` folder (an update puts the release's Qt
 back). No portable zip is released: the installer is small, and the LGPL is met by the plain Qt files it installs, by the AppImage on Linux

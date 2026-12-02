@@ -140,13 +140,10 @@ def welcome():
     S.settle(1.0)
     links = next(w for w in dialog.findChildren(QLabel) if "User Guide" in w.text())
     q = dialog.quick
-    from PySide6.QtWidgets import QScrollArea
-    right = dialog.findChildren(QScrollArea)[0]
     annotate(dialog, "welcome_annotated", [
         (1, dialog.news, "tr"), (2, dialog.recent, "tr"),
         (3, q["choose_file"], "t"), (4, q["new_file"], "t"), (5, q["import_ncbi"], "t"), (6, q["demo"], "t"),
         (7, dialog.update_button, "R"), (8, dialog.tip, "tr"), (9, links, "R"),
-        (10, right, "tr"),
     ], raw="welcome", pad=0)
     dialog.close()
     win.window().close()

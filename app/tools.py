@@ -713,7 +713,7 @@ class DigestDialog(ToolDialog):
         crowded = cuts > MAX_DRAWN_CUTS
         self.crowded.setVisible(crowded)
         if crowded:
-            button_style.set_status(self.crowded, f"{'+'.join(names)} cuts this sequence {cuts:,} times: too many to draw without slowing openDNA down. The cut sites "
+            button_style.set_status(self.crowded, f"{'+'.join(names)} cuts this sequence {cuts:,} times: too many to draw without slowing DNAtelier down. The cut sites "
                                     f"are not shown on the sequence, map and genome view, and only the {MAX_DRAWN_CUTS:,} largest of the "
                                     f"{len(frags):,} fragments are listed (the gel shows them all). Untick enzymes to see their cuts again.", "warn")
         shown = (frags if names else [])[:MAX_DRAWN_CUTS]   # nothing ticked: the hint, not one "fragment" that is the whole sequence uncut

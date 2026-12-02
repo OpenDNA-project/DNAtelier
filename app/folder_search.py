@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from opendna_core import Fasta, align
+from dnatelier_core import Fasta, align
 
 import multigb
 import tool_settings

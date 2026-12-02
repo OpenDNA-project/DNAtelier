@@ -1,7 +1,7 @@
 """What the "?" and the cog next to a pane's view picker show, one entry per view of the picker (workspace.py: VIEWS and
 TAB_TOOLS). Edit the texts here.
 
-HELP[view]  - the quick guide: 6-9 bullet lines, plain language, taken from the guide (docs/guide/openDNA-guide.md).
+HELP[view]  - the quick guide: 6-9 bullet lines, plain language, taken from the guide (docs/guide/DNAtelier-guide.md).
 GUIDE[view] - the anchor of that view's section in the guide, for the "Read more" link.
 Every key gesture below is one the code handles (see also shortcuts.py, which lists them for Help > Keyboard Shortcuts).
 """
@@ -13,7 +13,7 @@ from PySide6.QtWidgets import QMessageBox
 import project
 import tool_settings
 
-GUIDE_URL = f"{project.REPO_URL}/blob/main/docs/guide/openDNA-guide.md"
+GUIDE_URL = f"{project.REPO_URL}/blob/main/docs/guide/DNAtelier-guide.md"
 MORE = "More: Help > Keyboard Shortcuts (F1) and the guide."
 
 HELP = {
@@ -45,7 +45,7 @@ HELP = {
         "Right-click a variant: Change the Sequence to Match, or Annotate This Variant. Reads are drawn under 30 kb; the settings (cog) set the thresholds.",
         "Right-click a track for its display, scale, colour and group; a signal for Bars, Line or Heatmap and Regions Above Threshold; an item for Add as Feature; a track for Copy to Features.",
         "Right-click a selection or the ruler: highlight it, recap every track there, export it as an image. To hide a track use its eye in the Tracks panel.",
-        "Tracks are not edited here and do not follow edits of the sequence; only an .oDNA project keeps them.",
+        "Tracks are not edited here and do not follow edits of the sequence; only a .dnatelier project keeps them.",
     ],
     "Features": [
         "Lists every feature: name, type, location, length, strand, and a box to show or hide it.",
@@ -155,7 +155,7 @@ HELP = {
     ],
 }
 
-# The section of the guide that recaps each view (anchors of docs/guide/openDNA-guide.md).
+# The section of the guide that recaps each view (anchors of docs/guide/DNAtelier-guide.md).
 GUIDE = {
     "Sequence": "c3-s2", "Map": "chapter-1", "Alignment": "c9-s2", "Features": "c5-s4", "Primers": "c6-s4", "Protein": "c10-s3",
     "PCR": "c6-s3", "Spacer Finder": "c8-s1", "Local Align": "c9-s9", "Detect ORFs": "c10-s7", "Digest": "c7-s5",

@@ -2,11 +2,11 @@
 stays alive, shows the file in its window, finds every data file it bundles, and has printed no Python error. The macOS / Linux
 counterpart of scripts/smoke_exe.ps1, run by scripts/build_unix.sh (and so by the release workflow).
 
-  python scripts/smoke_unix.py dist/openDNA/openDNA [--file demo/demo_vector.gb] [--seconds 8]
-  python scripts/smoke_unix.py dist/openDNA.app/Contents/MacOS/openDNA
+  python scripts/smoke_unix.py dist/DNAtelier/DNAtelier [--file demo/demo_vector.gb] [--seconds 8]
+  python scripts/smoke_unix.py dist/DNAtelier.app/Contents/MacOS/DNAtelier
 
 It runs headless (QT_QPA_PLATFORM=offscreen, a fresh data folder): no window appears on the build machine. The program writes what
-it shows into a report file (OPENDNA_SMOKE_REPORT, see main.write_smoke_report). Exit code 0 = passed.
+it shows into a report file (DNATELIER_SMOKE_REPORT, see main.write_smoke_report). Exit code 0 = passed.
 """
 import argparse
 import json
@@ -29,10 +29,10 @@ def main():
     program, file = args.program.resolve(), args.file.resolve()
     if not program.is_file() or not os.access(program, os.X_OK):
         sys.exit(f"FAIL: {program} is not an executable file")
-    with tempfile.TemporaryDirectory(prefix="opendna_smoke_") as tmp:
+    with tempfile.TemporaryDirectory(prefix="dnatelier_smoke_") as tmp:
         report = Path(tmp) / "report.json"
-        env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "QT_", "OPENDNA_"))}   # nothing from the build
-        env.update(QT_QPA_PLATFORM="offscreen", OPENDNA_DATA_DIR=str(Path(tmp) / "data"), OPENDNA_SMOKE_REPORT=str(report),
+        env = {k: v for k, v in os.environ.items() if not k.startswith(("PYTHON", "QT_", "DNATELIER_"))}   # nothing from the build
+        env.update(QT_QPA_PLATFORM="offscreen", DNATELIER_DATA_DIR=str(Path(tmp) / "data"), DNATELIER_SMOKE_REPORT=str(report),
                    HOME=str(Path(tmp) / "home"))
         Path(env["HOME"]).mkdir()
         log = open(Path(tmp) / "output.txt", "w+b")

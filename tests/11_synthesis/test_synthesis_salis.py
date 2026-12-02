@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from Bio.SeqUtils import MeltingTemp
 import synthesis_salis as S
-from opendna_core import salis_hairpin_gc, salis_repeats
+from dnatelier_core import salis_hairpin_gc, salis_repeats
 from user_error import UserError
 
 ROWS = json.loads((Path(__file__).parent / "data" / "salis_reference.json").read_text(encoding="utf-8"))["rows"]

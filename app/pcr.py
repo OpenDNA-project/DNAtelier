@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from html import escape
 
-from opendna_core import dimer
+from dnatelier_core import dimer
 
 import button_style
 from primer_db import add_primers

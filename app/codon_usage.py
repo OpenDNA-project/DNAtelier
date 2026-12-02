@@ -1,6 +1,6 @@
 """Codon usage tables: how often an organism uses each of the 64 codons (per thousand codons). No GUI code here.
 
-openDNA ships tables of its own (codon_tables.json beside this file, read-only): genome-wide counts made by scripts/codon_table_build.py
+DNAtelier ships tables of its own (codon_tables.json beside this file, read-only): genome-wide counts made by scripts/codon_table_build.py
 from the CDS of NCBI RefSeq reference genomes, each naming its assembly and download date. They are counted here because the well-known
 published tables (Kazusa, HIVE-CUTs ...) grant no right to redistribute them, while NCBI places no restriction on GenBank/RefSeq data.
 A built-in table is chosen independently of the genetic code, and cannot be edited or deleted: duplicate it to change it. You can also
@@ -127,7 +127,7 @@ def user_tables():
 
 @functools.lru_cache(maxsize=1)
 def builtin_tables():
-    """name -> table: the tables shipped with openDNA (read-only; empty when the data file is missing)."""
+    """name -> table: the tables shipped with DNAtelier (read-only; empty when the data file is missing)."""
     try:
         data = json.loads(Path(__file__).with_name("codon_tables.json").read_text(encoding="utf-8"))
         return {d["name"]: _table(d["name"], d["per_thousand"], d["source"], d.get("note", ""), d.get("code")) for d in data}
@@ -185,7 +185,7 @@ def set_active(name):
 
 
 def project_entry():
-    """The table in use, for an Open DNA Project (None when there is none)."""
+    """The table in use, for a DNAtelier Project (None when there is none)."""
     t = active()
     return None if t is None else {"name": t.name, "per_thousand": t.per_thousand, "source": t.source, "note": t.note}
 
@@ -220,8 +220,8 @@ def active():
 
 
 def active_source():
-    """Where `active()` comes from, for a settings report: the table chosen in openDNA, or the built-in default."""
-    return "openDNA settings" if active_name() in all_tables() else f"built-in default ({DEFAULT})"
+    """Where `active()` comes from, for a settings report: the table chosen in DNAtelier, or the built-in default."""
+    return "DNAtelier settings" if active_name() in all_tables() else f"built-in default ({DEFAULT})"
 
 
 # ---- scoring a coding sequence ---------------------------------------------------------------------------------------------

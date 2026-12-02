@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTextBrowser, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
-from opendna_core import dimer, hairpin, site_tm as duplex_tm, tm, tm_range
+from dnatelier_core import dimer, hairpin, site_tm as duplex_tm, tm, tm_range
 
 import button_style
 import tool_settings

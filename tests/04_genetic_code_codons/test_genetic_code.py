@@ -7,16 +7,16 @@ import os
 import tempfile
 from pathlib import Path
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 from Bio.Data import CodonTable
 from Bio.Seq import Seq
-import opendna_core as core
+import dnatelier_core as core
 import genetic_code
 import tool_settings
 from editor import Editor, reverse_complement
-from opendna_core import Document, find_protein, translate
+from dnatelier_core import Document, find_protein, translate
 from sequence_view import cds_codons, codons
 
 COMP = str.maketrans("ACGTacgt", "TGCAtgca")
@@ -115,7 +115,7 @@ def test_04_08_translation_tables_match_biopython():
     # An unknown table falls back to the standard code rather than failing.
     assert translate("TGA", 99) == "*"
     # --- Rust and Python agree on the data
-    from opendna_core import genetic_codes
+    from dnatelier_core import genetic_codes
     assert [t[0] for t in genetic_codes()] == IDS
     assert all(len(t[2]) == len(t[3]) == 64 for t in genetic_codes())
     # --- translation through the protein search (standard table) ---

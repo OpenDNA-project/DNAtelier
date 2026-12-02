@@ -16,14 +16,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DEMO, OUT = ROOT / "demo", ROOT / "docs" / "images"
 sys.path.insert(0, str(ROOT / "app"))
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_screens_"))   # before the app reads any setting
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_screens_"))   # before the app reads any setting
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
-from opendna_core import Document  # noqa: E402
+from dnatelier_core import Document  # noqa: E402
 
 app = QApplication.instance() or QApplication(sys.argv[:1])
-app.setApplicationName("openDNA")
+app.setApplicationName("DNAtelier")
 
 import main as M  # noqa: E402
 import theme  # noqa: E402
@@ -141,10 +141,11 @@ def reads_bam():
     """A fake BAM of pFG051 written like the unit tests write theirs (no bwa, no WSL): 150-bp reads at about 60x, 40 % of them
     from a clone that lacks 120 bases near 1,900, and a base changed in a third of the reads at one position."""
     import random
-    sys.path.insert(0, str(ROOT / "tests"))
-    import test_core_formats as T
+    sys.path[:0] = [str(ROOT / "tests"), str(ROOT / "tests" / "12_reads_variants")]
+    import bam_files
+    import test_bam_reads as T
     import runner
-    bam = Path(os.environ["OPENDNA_DATA_DIR"]) / "clone.bam"
+    bam = Path(os.environ["DNATELIER_DATA_DIR"]) / "clone.bam"
     doc = Document(str(DEMO / "pFG051_Chlor.gb"))
     ref, rng, n = doc.sequence().upper(), random.Random(55), doc.length
     gap0, gap1, snp, reads = 1850, 1970, 700, []
@@ -159,7 +160,7 @@ def reads_bam():
             ops = [(left, "M")]
         subs = {snp: "A" if ref[snp] != "A" else "G"} if rng.random() < 0.33 else {}
         reads.append(T.build_read(f"r{i}", pos, ops, ref, subs=subs, qual=[35] * 150, flag=16 * rng.randrange(2)))
-    T.write_bam(bam, [(runner.safe_name(doc.name), n)], reads)
+    bam_files.write_bam(bam, [(runner.safe_name(doc.name), n)], reads)
     return bam
 
 

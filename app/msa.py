@@ -10,7 +10,7 @@ of each row's base, so a click on a moved or inverted block still lands on the r
 from array import array
 from collections import Counter, namedtuple
 
-from opendna_core import msa as core_msa
+from dnatelier_core import msa as core_msa
 
 GAP = "-"
 MAX_BUILTIN = 200_000   # bp: as much as Quick Align takes as a query; a longer sequence is left to MAFFT / Clustal Omega

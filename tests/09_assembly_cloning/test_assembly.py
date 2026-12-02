@@ -7,10 +7,10 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
-from opendna_core import Document
+from dnatelier_core import Document
 import assembly as A
 from editor import primer_sequence
 import overhangs as OH

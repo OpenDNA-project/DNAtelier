@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
@@ -66,7 +66,7 @@ def test_15_14_ncbi_client_search_cache_rate_limit_and_errors(ncbi_net, monkeypa
     records = ncbi.search("nuccore", "U1.1", key="K")
     assert [(r.accession, r.length, r.topology, r.title) for r in records] == [("U1.1", 1834, "circular", "A made-up plasmid")]
     first = ncbi_net.requests[0][1]
-    assert first["tool"] == "openDNA" and first["api_key"] == "K" and "email" not in first and first["db"] == "nuccore"
+    assert first["tool"] == "DNAtelier" and first["api_key"] == "K" and "email" not in first and first["db"] == "nuccore"
     assert ncbi.search("nuccore", "nothing") == []
     with pytest.raises(NcbiError, match="Type an accession"):
         ncbi.search("nuccore", "  ")

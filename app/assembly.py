@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 from PySide6.QtGui import QColor
 
-from opendna_core import Document
+from dnatelier_core import Document
 
 import overhangs as OH
 from editor import complement, gc_percent, primer_bind_features, reverse_complement as rc

@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
-# Builds openDNA for macOS or Linux from packaging/openDNA.spec, smoke-tests it (scripts/smoke_unix.py) and prints the size and SHA-256
+# Builds DNAtelier for macOS or Linux from packaging/DNAtelier.spec, smoke-tests it (scripts/smoke_unix.py) and prints the size and SHA-256
 # of what it makes:
-#   macOS  dist/openDNA.app, zipped as dist/openDNA-macos.zip (what the program downloads to update itself) and put in
-#          dist/openDNA-macos.dmg (drag to Applications: the first install)
-#   Linux  the folder dist/openDNA packed as dist/openDNA-linux.AppImage (the installed, self-updating form; needs appimagetool: downloaded to build/ when it is not on PATH)
+#   macOS  dist/DNAtelier.app, zipped as dist/DNAtelier-macos.zip (what the program downloads to update itself) and put in
+#          dist/DNAtelier-macos.dmg (drag to Applications: the first install)
+#   Linux  the folder dist/DNAtelier packed as dist/DNAtelier-linux.AppImage (the installed, self-updating form; needs appimagetool: downloaded to build/ when it is not on PATH)
 # The macOS / Linux counterpart of scripts/build_exe.ps1.
 #
 #   pip install -r requirements-dev.txt   (and Pillow on macOS: PyInstaller makes the .icns icon with it)
 #   maturin develop -m core/Cargo.toml --release
 #   bash scripts/build_unix.sh [--no-smoke]
 #
-# Uses $PYTHON (default: python3), which must be the one where opendna_core and PyInstaller are installed.
+# Uses $PYTHON (default: python3), which must be the one where dnatelier_core and PyInstaller are installed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PYTHON="${PYTHON:-python3}"
@@ -29,26 +29,26 @@ step "Checking the setup ($OS)"
 "$PYTHON" -c "import sys; print('python', sys.version.split()[0], sys.executable)"
 "$PYTHON" -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
 "$PYTHON" -c "import PySide6; print('PySide6', PySide6.__version__)"
-"$PYTHON" -c "import opendna_core; print('opendna_core', opendna_core.__file__)" ||
-    { echo "opendna_core is not installed in this Python. Run: maturin develop -m core/Cargo.toml --release" >&2; exit 1; }
+"$PYTHON" -c "import dnatelier_core; print('dnatelier_core', dnatelier_core.__file__)" ||
+    { echo "dnatelier_core is not installed in this Python. Run: maturin develop -m core/Cargo.toml --release" >&2; exit 1; }
 [ "$OS" = macos ] && { "$PYTHON" -c "import PIL" || { echo "Pillow is needed for the macOS icon: pip install pillow" >&2; exit 1; }; }
 
 step "Building (PyInstaller, about 1-2 minutes)"
-rm -rf dist/openDNA dist/openDNA.app dist/openDNA-macos.zip dist/openDNA-macos.dmg dist/openDNA-linux.AppImage
-"$PYTHON" -m PyInstaller --noconfirm --clean --log-level WARN --workpath build/pyinstaller --distpath dist packaging/openDNA.spec
+rm -rf dist/DNAtelier dist/DNAtelier.app dist/DNAtelier-macos.zip dist/DNAtelier-macos.dmg dist/DNAtelier-linux.AppImage
+"$PYTHON" -m PyInstaller --noconfirm --clean --log-level WARN --workpath build/pyinstaller --distpath dist packaging/DNAtelier.spec
 
 if [ "$OS" = macos ]; then
-    PROGRAM=dist/openDNA.app/Contents/MacOS/openDNA
+    PROGRAM=dist/DNAtelier.app/Contents/MacOS/DNAtelier
     [ -x "$PROGRAM" ] || { echo "PyInstaller finished but $PROGRAM is not there" >&2; exit 1; }
-    rm -rf dist/openDNA   # (the folder the .app was made from)
+    rm -rf dist/DNAtelier   # (the folder the .app was made from)
 else
-    PROGRAM=dist/openDNA/openDNA
+    PROGRAM=dist/DNAtelier/DNAtelier
     [ -x "$PROGRAM" ] || { echo "PyInstaller finished but $PROGRAM is not there" >&2; exit 1; }
     # Next to the program, where the user sees them: how to run it, the licence, the notices.
-    cp packaging/LINUX_README.txt dist/openDNA/README.txt
-    cp LICENSE dist/openDNA/LICENSE
-    for f in THIRD_PARTY_NOTICES.md TRADEMARKS.md; do [ -f "$f" ] && cp "$f" dist/openDNA/; done
-    ls dist/openDNA/_internal/PySide6/Qt/lib/libQt6Core.so.6 >/dev/null 2>&1 || ls dist/openDNA/_internal/libQt6Core.so.6 >/dev/null ||
+    cp packaging/LINUX_README.txt dist/DNAtelier/README.txt
+    cp LICENSE dist/DNAtelier/LICENSE
+    for f in THIRD_PARTY_NOTICES.md TRADEMARKS.md; do [ -f "$f" ] && cp "$f" dist/DNAtelier/; done
+    ls dist/DNAtelier/_internal/PySide6/Qt/lib/libQt6Core.so.6 >/dev/null 2>&1 || ls dist/DNAtelier/_internal/libQt6Core.so.6 >/dev/null ||
         { echo "libQt6Core is not a plain file in the build, so Qt could not be replaced" >&2; exit 1; }
 fi
 
@@ -61,23 +61,23 @@ fi
 
 if [ "$OS" = linux ]; then
     step "Building the AppImage"
-    rm -rf dist/openDNA.AppDir
-    mkdir -p dist/openDNA.AppDir
-    cp -al dist/openDNA dist/openDNA.AppDir/openDNA   # hard links: no second copy of the bundle
-    cp app/logo/icon_256.png dist/openDNA.AppDir/openDNA.png
+    rm -rf dist/DNAtelier.AppDir
+    mkdir -p dist/DNAtelier.AppDir
+    cp -al dist/DNAtelier dist/DNAtelier.AppDir/DNAtelier   # hard links: no second copy of the bundle
+    cp app/logo/icon_256.png dist/DNAtelier.AppDir/DNAtelier.png
     printf '#!/bin/sh
 HERE="$(dirname "$(readlink -f "$0")")"
-exec "$HERE/openDNA/openDNA" "$@"
-' > dist/openDNA.AppDir/AppRun
-    chmod +x dist/openDNA.AppDir/AppRun
+exec "$HERE/DNAtelier/DNAtelier" "$@"
+' > dist/DNAtelier.AppDir/AppRun
+    chmod +x dist/DNAtelier.AppDir/AppRun
     printf '[Desktop Entry]
 Type=Application
-Name=openDNA
+Name=DNAtelier
 Comment=Offline DNA sequence editor
-Exec=openDNA %%F
-Icon=openDNA
+Exec=DNAtelier %%F
+Icon=DNAtelier
 Categories=Science;Education;
-' > dist/openDNA.AppDir/openDNA.desktop
+' > dist/DNAtelier.AppDir/DNAtelier.desktop
     TOOL="$(command -v appimagetool || true)"
     if [ -z "$TOOL" ]; then
         TOOL=build/appimagetool
@@ -86,29 +86,29 @@ Categories=Science;Education;
         chmod +x "$TOOL"
     fi
     # --appimage-extract-and-run: the build machine need not have FUSE
-    ARCH=x86_64 "$TOOL" --appimage-extract-and-run dist/openDNA.AppDir dist/openDNA-linux.AppImage
-    rm -rf dist/openDNA.AppDir
+    ARCH=x86_64 "$TOOL" --appimage-extract-and-run dist/DNAtelier.AppDir dist/DNAtelier-linux.AppImage
+    rm -rf dist/DNAtelier.AppDir
     if [ "$SMOKE" = 1 ]; then
         step "Smoke test (AppImage)"
-        APPIMAGE_EXTRACT_AND_RUN=1 "$PYTHON" scripts/smoke_unix.py dist/openDNA-linux.AppImage
+        APPIMAGE_EXTRACT_AND_RUN=1 "$PYTHON" scripts/smoke_unix.py dist/DNAtelier-linux.AppImage
     fi
 fi
 
 # Packed last, after the smoke test, so the archive is of what was tested.
 step "Packing"
 if [ "$OS" = macos ]; then
-    ARCHIVE=dist/openDNA-macos.zip
-    ditto -c -k --sequesterRsrc --keepParent dist/openDNA.app "$ARCHIVE"   # keeps the bundle's symlinks and attributes (zip -r does not)
+    ARCHIVE=dist/DNAtelier-macos.zip
+    ditto -c -k --sequesterRsrc --keepParent dist/DNAtelier.app "$ARCHIVE"   # keeps the bundle's symlinks and attributes (zip -r does not)
     # The disk image for the first install: the app and a shortcut to Applications to drag it onto.
     rm -rf dist/dmg
     mkdir dist/dmg
-    ditto dist/openDNA.app dist/dmg/openDNA.app
+    ditto dist/DNAtelier.app dist/dmg/DNAtelier.app
     ln -s /Applications dist/dmg/Applications
-    hdiutil create -quiet -volname openDNA -srcfolder dist/dmg -ov -format UDZO dist/openDNA-macos.dmg
+    hdiutil create -quiet -volname DNAtelier -srcfolder dist/dmg -ov -format UDZO dist/DNAtelier-macos.dmg
     rm -rf dist/dmg
-    OUTPUTS="$ARCHIVE dist/openDNA-macos.dmg"
+    OUTPUTS="$ARCHIVE dist/DNAtelier-macos.dmg"
 else
-    OUTPUTS=dist/openDNA-linux.AppImage
+    OUTPUTS=dist/DNAtelier-linux.AppImage
 fi
 for f in $OUTPUTS; do
     echo "$f  $(du -h "$f" | cut -f1)"

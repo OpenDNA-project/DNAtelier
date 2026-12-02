@@ -5,13 +5,13 @@ The only tests that build a real widget (offscreen); the rest of the suite stays
 import os
 import tempfile
 
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
 import pytest
 from PySide6.QtCore import QPoint, QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 
-from opendna_core import Document
+from dnatelier_core import Document
 from editor import Editor
 from sequence_view import SequenceView, edit_menu
 

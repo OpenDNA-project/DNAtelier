@@ -81,11 +81,11 @@ def store():
 
 
 # The layout of settings.ini. Bump it when a saved key is renamed or changes meaning, and convert the older layout in stamp_format.
-FORMAT, FORMAT_KEY = 2, "openDNA/format"
+FORMAT, FORMAT_KEY = 2, "DNAtelier/format"
 
 
 def stamp_format():
-    """Bring the saved files of an older layout up to FORMAT, then write the layout number (never lowering one a newer openDNA wrote)."""
+    """Bring the saved files of an older layout up to FORMAT, then write the layout number (never lowering one a newer DNAtelier wrote)."""
     s = store()
     try:
         saved = int(s.value(FORMAT_KEY, 0))
@@ -189,7 +189,7 @@ PERFORMANCE = "Performance"
 CPUS = os.cpu_count() or 1
 DEFAULT_CORES = max(1, min(8, CPUS - 1))   # one core left free so the window and the rest of the PC stay responsive
 register(PERFORMANCE, [
-    Param("cores", "CPU cores openDNA may use", DEFAULT_CORES, 1, CPUS, suffix=f" of {CPUS}",
+    Param("cores", "CPU cores DNAtelier may use", DEFAULT_CORES, 1, CPUS, suffix=f" of {CPUS}",
           tip="For the analyses that run on several cores at once (Local Align, Folder Search). The installer asks it too."),
 ])
 

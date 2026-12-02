@@ -29,7 +29,7 @@ pub struct FaiEntry {
     pub line_width: u64,
 }
 
-/// An open FASTA file plus its index. This is what Python sees as `opendna_core.Fasta`.
+/// An open FASTA file plus its index. This is what Python sees as `dnatelier_core.Fasta`.
 pub struct IndexedFasta {
     file: File, // private: only code in this file touches the file handle
     pub entries: Vec<FaiEntry>, // Vec<T> = growable list of T, like a Python list with one type
@@ -107,7 +107,7 @@ impl IndexedFasta {
     }
 
     /// Is sequence `name` circular? FASTA has no topology of its own, so: the tag `[topology=circular]` or
-    /// `[topology=linear]` in its header wins (what openDNA and NCBI write); without a tag, a file of one
+    /// `[topology=linear]` in its header wins (what DNAtelier and NCBI write); without a tag, a file of one
     /// sequence is circular and a file of several (contigs, chromosomes) is linear.
     pub fn circular(&mut self, name: &str) -> io::Result<bool> {
         let Some(e) = self.entries.iter().find(|e| e.name == name) else {

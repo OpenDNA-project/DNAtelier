@@ -1,5 +1,5 @@
 name: Request a feature
-description: Suggest something openDNA could do, or do better.
+description: Suggest something DNAtelier could do, or do better.
 title: "[Feature]: "
 labels: ["enhancement", "needs-triage"]
 body:

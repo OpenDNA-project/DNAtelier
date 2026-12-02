@@ -9,8 +9,8 @@ from Bio.Seq import Seq
 
 ROOT = Path(__file__).resolve().parents[2]
 
-import opendna_core as core
-from opendna_core import Document
+import dnatelier_core as core
+from dnatelier_core import Document
 
 COMP = str.maketrans("ACGTacgt", "TGCAtgca")
 

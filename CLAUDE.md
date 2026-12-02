@@ -1,12 +1,12 @@
-# Working on openDNA
+# Working on DNAtelier
 
 ## Python: use the repo-local `.venv`
 
-The tests need PySide6 **and** `opendna_core`, the compiled Rust core. Only the `.venv` at the repo
+The tests need PySide6 **and** `dnatelier_core`, the compiled Rust core. Only the `.venv` at the repo
 root has both (Python 3.12, created with `uv`). On this machine it is:
 
 ```
-D:\GitHub_Projects\openDNA\.venv\Scripts\python.exe
+D:\GitHub_Projects\DNAtelier\.venv\Scripts\python.exe
 ```
 
 Call that interpreter by its full path (from the repo root: `.venv\Scripts\python.exe`). A bare
@@ -25,7 +25,7 @@ in ways that look like broken code rather than a missing environment.
 .venv\Scripts\python.exe -m pyflakes app tests
 
 # the Rust side (from core/, as CI does); PYO3_PYTHON must name the venv's interpreter
-cd core && PYO3_PYTHON="D:\GitHub_Projects\openDNA\.venv\Scripts\python.exe" cargo test
+cd core && PYO3_PYTHON="D:\GitHub_Projects\DNAtelier\.venv\Scripts\python.exe" cargo test
 ```
 
 The suite is about 300 tests (Python and Rust). Only the tests of category 16 (`tests/16_windows_widgets/`) build a window or widget, offscreen
@@ -59,7 +59,7 @@ uv pip install --python .venv\Scripts\python.exe -r requirements.txt pytest pyte
 Then rebuild the core (below). Do not run `uv init` in the repo: it creates a stub `pyproject.toml`
 pinned to a newer Python.
 
-### Rebuilding `opendna_core`
+### Rebuilding `dnatelier_core`
 
 It is compiled from `core/` into the environment, so after any change under `core/src` it must be
 rebuilt or Python keeps importing the old module and the change appears to do nothing:
@@ -69,10 +69,10 @@ rebuilt or Python keeps importing the old module and the change appears to do no
 ```
 
 `maturin develop` insists on a virtualenv: set `VIRTUAL_ENV` to the `.venv` path first (that is all
-`openDNA-test.bat` does before calling it). CI builds a wheel instead — see
+`DNAtelier-test.bat` does before calling it). CI builds a wheel instead — see
 `.github/workflows/ci.yml`.
 
-`D:\GitHub_Projects\openDNA-test.bat` — one directory **above** the repo, so not version-controlled —
+`D:\GitHub_Projects\DNAtelier-test.bat` — one directory **above** the repo, so not version-controlled —
 is the dev launcher: it rebuilds the core and opens the app on `demo/BW25113_2026.gb`. It locates the
 repo and `.venv` relative to itself; keep it and this file in agreement.
 
@@ -181,16 +181,16 @@ three files and the user's data, `local_dir()` (not roaming) the downloads, logs
 - **A download, a log or an installed tool**: a folder of `storage.local_dir()` (add its name to `storage.LOCAL`).
 - **Secrets** (API keys, logins): `secret_store`, never a file.
 - **What belongs to one open file** (hidden primers and sites, display switches, tracks): an attribute of the `Editor`, gone when the file
-  closes; `exports.project_meta` saves it in an `.oDNA` project.
+  closes; `exports.project_meta` saves it in a `.dnatelier` project.
 - **A value given on the command line**: `tool_settings.override`, never written.
 
 Never open a new `.ini` or JSON file for settings, and never write the program's name into a path, a registry key or a keyring
-entry: use `project.NAME` (renaming the program is `docs/RENAME.md`). When a saved key is renamed, changes meaning or moves to another
+entry: use `project.NAME`. When a saved key is renamed, changes meaning or moves to another
 file, raise `tool_settings.FORMAT` and convert the older layout in `stamp_format`.
 
 ## The command line for agents
 
-`app/cli.py` (`.venv\Scripts\python.exe -m app.cli ...`; installed as `oDNA-cli.exe`, a console build of the same bundle, see `packaging/openDNA.spec`)
+`app/cli.py` (`.venv\Scripts\python.exe -m app.cli ...`; installed as `DNAtelier-cli.exe`, a console build of the same bundle, see `packaging/DNAtelier.spec`)
 runs the same functions as the windows with no window: `inspect`, `feature`, `region`, `skills`; the batches `kld`, `pcr`, `recombineering`, `codon`, `gibson`
 (each `check` then `run`, a table of rows in, files out); the read-only analyses in `app/cli_tools.py` (`sites`, `guides`, `repeats`, `search`, `align`, `msa`,
 `checkup`, `annotate`, `variants`, one JSON answer, no `check`/`run`); `export`, `order` (files) and `ncbi` (the only one that uses the network). Each function has
@@ -216,7 +216,7 @@ Run `/simplify` and then `/code-review` on the change before pushing any PR, and
 
 ### Issue tracker
 
-Issues and specs are GitHub issues on `OpenDNA-project/openDNA`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues and specs are GitHub issues on `OpenDNA-project/DNAtelier`, via the `gh` CLI. See `docs/agents/issue-tracker.md`.
 
 ### Triage labels
 

@@ -10,4 +10,4 @@
 ## Copyright
 
 - [ ] I have read **Copyright of contributions** in [CONTRIBUTING.md](../CONTRIBUTING.md). I assign the copyright of this
-      contribution to the project owner, and I agree that openDNA, this contribution included, may be relicensed without asking me.
+      contribution to the project owner, and I agree that DNAtelier, this contribution included, may be relicensed without asking me.

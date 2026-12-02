@@ -6,7 +6,7 @@ from Bio.Seq import Seq
 
 ROOT = Path(__file__).resolve().parents[2]
 
-from opendna_core import Document
+from dnatelier_core import Document
 import enzymes
 import tools
 from enzymes import Enzyme

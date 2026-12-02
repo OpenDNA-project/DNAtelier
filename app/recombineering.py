@@ -3,7 +3,7 @@ replaces a region of the genome, or check a finished fragment (or a primer pair)
 from uikit import plural
 from types import SimpleNamespace
 
-from opendna_core import find_motif, find_primers
+from dnatelier_core import find_motif, find_primers
 
 import primer_db
 from assembly import anneal_len, snapshot

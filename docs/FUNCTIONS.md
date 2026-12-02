@@ -32,7 +32,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `detect(editor, kinds=None, run=None)` — Hits of library parts on the sequence: SimpleNamespace(name, kind, start, end, strand, identity, protein, source, collection, organism, strength, units, measured, known, reversed, covered), sorted by start. `reversed`: the file's feature of the same type on exactly these bases but in the other direction (or None). `known`: a feature of the same type already covers exactly the same bases (on the same strand for a CDS); `covered`: one covers most of them. `measured`: the strength its source reports, as text ("TS 98 (E. coli)"), or "". `kinds`: only parts of these types. `run(work)`: how the search itself (Rust, it lets go of Python's lock) is run, e.g. in a thread behind a busy dialog; by default, here.
 - `plannotate_hits(editor, rows)` — pLannotate's rows (plannotate_tool.annotate) as hits shaped like detect()'s, `origin` THEIRS, `source` "pLannotate: <its database>" (snapgene, fpbase, swissprot, Rfam). A fragment keeps pLannotate's own mark, "(fragment)", after the name.
 - `same_thing(own, theirs)` — The two tools found the same feature: mostly the same bases, the same type (or one of them only says misc_feature), and the same strand for a coding sequence (other parts are annotated on either strand).
-- `merge(own, theirs)` — One list, by position, of what openDNA's Features Database found (`own`) and what pLannotate found (`theirs`). A feature both found in the same place is one entry, `origin` BOTH, with the Features Database's name and the other tool's hit in `also`; the rest keep their own `origin`. Nothing is dropped: two features of one tool that overlap stay two.
+- `merge(own, theirs)` — One list, by position, of what DNAtelier's Features Database found (`own`) and what pLannotate found (`theirs`). A feature both found in the same place is one entry, `origin` BOTH, with the Features Database's name and the other tool's hit in `also`; the rest keep their own `origin`. Nothing is dropped: two features of one tool that overlap stay two.
 - `detect_all(editor, kinds=None, run=None)` — (hits, state): detect()'s hits merged with pLannotate's (merge) when the setting is on and pLannotate is installed. `state.text` says what happened to pLannotate: not asked for (`state.name` "off"), not installed ("missing"), failed ("error", with the reason), or ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect().
 - `note_for(h)` — The /note of a feature added from a hit: who found it, in which database, with what identity.
 - `overlap(a, b)` — (no description)
@@ -250,20 +250,20 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_variants(args)` — (no description)
 - `doc_editor(doc)` — What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection, tracks or primer sites. A module that reads one more attribute needs it here (tests/14_agent_cli/test_agent_cli.py runs every command).
 - `tool_settings_block(tool, flags, args)` — {key: {value, source, min, max}} for the settings of `tool` that have a command-line flag (`flags`: key -> flag; the value is `args.<key>`). A value given on the command line is used for the length of the block only (tool_settings.override: it is never saved); otherwise the user's saved value.
-- `hit_fields(h, n)` — One hit of the Detect Features list as the command line prints it. `found_by`: openDNA, pLannotate or both (then `plannotate` is its own hit).
+- `hit_fields(h, n)` — One hit of the Detect Features list as the command line prints it. `found_by`: DNAtelier, pLannotate or both (then `plannotate` is its own hit).
 - `cmd_annotate(args)` — (no description)
 - `cmd_checkup(args)` — (no description)
 - `cmd_gibson(args)` — (no description)
 - `cmd_ncbi(args)` — (no description)
-- `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks openDNA reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
-- `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or an Open DNA Project with its display, tracks, their order, groups, look and highlighted regions, read as the window reads them), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
+- `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
+- `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, read as the window reads them), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
 - `spans_of(editor, text)` — [(start, end)] (0-based, end excluded) of START..END or a feature's name (cli.target_range): two parts through the origin.
 - `named(regions)` — [(name, start, end)] of highlights (track_layout.Region), an unnamed one named by its place.
 - `cmd_recap(args)` — Every loaded track over regions (track_recap: what Recap Tracks Here shows): the place given, the regions of a BED file, else the project's highlighted regions.
 - `cmd_print(args)` — The Alignment view over START..END as an image file (genome_view.write_region: what Export This Region as Image writes).
 - `cmd_track_features(args)` — A track's items as features of the sequence, written to a new GenBank file (track_features: what Copy to Features adds).
 - `cmd_signal_regions(args)` — The stretches where a signal (bigWig, bedGraph, wig) is at least a threshold, as JSON and optionally BED (track_features: what Regions Above Threshold finds).
-- `cmd_wsltools(args)` — The tools that run beside openDNA (inside WSL on Windows): pLannotate and the Terminal's. `install` is what the Windows installer's optional task runs; it installs WSL itself never (that needs an administrator and a restart: the user does it).
+- `cmd_wsltools(args)` — The tools that run beside DNAtelier (inside WSL on Windows): pLannotate and the Terminal's. `install` is what the Windows installer's optional task runs; it installs WSL itself never (that needs an administrator and a restart: the user does it).
 - `register(sub, cli)` — Add the commands to the argument parser `sub`; `cli` is the cli module.
 
 ## app/code_switch.py
@@ -298,7 +298,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `write_csv(table, path, code=None)` — Write `table` as CSV. `code` (a genetic_code TABLES entry) travels in the same file: its name in `# code:`, its letters in the `aa` column and its start codons in `start`, so one file carries both. Without it the standard table's letters are written, as before, and the file says nothing about a code.
 - `folder()` — (no description)
 - `user_tables()` — (no description)
-- `builtin_tables()` — name -> table: the tables shipped with openDNA (read-only; empty when the data file is missing).
+- `builtin_tables()` — name -> table: the tables shipped with DNAtelier (read-only; empty when the data file is missing).
 - `is_builtin(name)` — (no description)
 - `all_tables()` — name -> table: the tables you made or imported, then the built-in ones.
 - `save_user(table)` — Save `table` under its name (a table of that name is replaced). Raises ValueError for an empty name or a file that cannot be written.
@@ -306,10 +306,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `duplicate(table, name)` — (no description)
 - `active_name()` — (no description)
 - `set_active(name)` — (no description)
-- `project_entry()` — The table in use, for an Open DNA Project (None when there is none).
+- `project_entry()` — The table in use, for a DNAtelier Project (None when there is none).
 - `adopt(entry)` — Use the codon usage table a project was saved with; one that is missing here is added, and one of the same name with other numbers is kept beside it as "name (from project)". Returns a sentence for the status bar ('' when nothing changed).
 - `active()` — The table in use: the one chosen in Settings, or the built-in DEFAULT when none is chosen or the chosen one is gone.
-- `active_source()` — Where `active()` comes from, for a settings report: the table chosen in openDNA, or the built-in default.
+- `active_source()` — Where `active()` comes from, for a settings report: the table chosen in DNAtelier, or the built-in default.
 - `adaptiveness(table, code=None)` — codon -> w, its frequency over the highest frequency of the codons of the same amino acid (0 for a codon never used, and the stops, Met and Trp, which have no synonym, are left out of the index).
 - `cai(seq, table, code=None)` — The codon adaptation index of the coding sequence `seq` (0-1, geometric mean of w over its codons that have synonyms), or None when it has none. A codon the table never uses counts as 0.01 (Sharp & Li's floor) so one such codon does not give 0.
 - `rare_codons(seq, table, code=None, limit=RARE)` — [(codon number from 1, codon)] of the codons of `seq` the table uses less than `limit` times as much as the best synonym.
@@ -338,8 +338,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/cut_sites.py
 
 - `cut_places(nuclease, start, strand)` — (top-strand cut, bottom-strand cut) of the site that starts at `start` (on the top strand): each the gap between two bases, counted as the base after it. Cas9 cuts both strands in the same place, `cut_from_pam` bases inside the protospacer; Cas12a cuts the strand with the PAM `cuts[0]` bases after the PAM and the other strand `cuts[1]` bases after it (a 5' overhang).
-- `cas9_qualifier(nuclease)` — The value of the /OpenDNA_cas9 qualifier: what is needed to know the PAM, protospacer and cut from the feature's location. `key=value` pairs, no quotes or line breaks, so it is valid GenBank text as it is.
-- `parse_cas9(value)` — The Nuclease a /OpenDNA_cas9 value describes, or None if it is not a usable one (damaged by hand).
+- `cas9_qualifier(nuclease)` — The value of the /DNAtelier_cas9 qualifier: what is needed to know the PAM, protospacer and cut from the feature's location. `key=value` pairs, no quotes or line breaks, so it is valid GenBank text as it is.
+- `parse_cas9(value)` — The Nuclease a /DNAtelier_cas9 value describes, or None if it is not a usable one (damaged by hand).
 - `cas9_of(feature)` — The Nuclease of a feature saved as a guide site, or None for any other feature.
 - `runs(cells)` — [(start, end)] of the consecutive stretches of a list of positions.
 - `site_cells(feature, length)` — The bases of a feature in top-strand order, left to right (a site across the origin of a circle: the end, then the start).
@@ -424,7 +424,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/exports.py
 
-- `is_project(path)` — Is `path` an Open DNA Project (by its extension, whatever the case)?
+- `is_project(path)` — Is `path` a DNAtelier Project (by its extension, whatever the case)?
 - `seq_id(editor)` — The sequence's name with no spaces (FASTA / GFF / table2asn ids).
 - `sequence_fasta(editor)` — The whole sequence as FASTA, its topology in the header (what Export > FASTA and table2asn write).
 - `fasta_text(name, seq, header_extra='', width=70)` — (no description)
@@ -440,7 +440,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `proteins_fasta(editor)` — (no description)
 - `translate(seq, table=None)` — Amino acids of `seq` (frame +1), with the genetic code chosen in Tools > Settings (`table` overrides it).
 - `project_meta(editor, project_path, layout=None)` — (no description)
-- `save_project(editor, path, layout=None)` — Write the document and its in-memory extras as an Open DNA Project (.oDNA). `layout`: the window's tabs.
+- `save_project(editor, path, layout=None)` — Write the document and its in-memory extras as a DNAtelier Project (.dnatelier). `layout`: the window's tabs.
 - `read_project(path, folder)` — Unpack project `path` into `folder`: (GenBank file path, metadata dict). OSError when it is not a project.
 - `open_project(path)` — (Document, metadata) of project `path` (the GenBank part is read from a temporary folder).
 - `project_tracks(meta, project_path)` — [(saved entry, where its file is now or None)] of every track, alignment and signal a project lists.
@@ -484,7 +484,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `open_report(kind='bug', summary='', details=None, opener=None)` — Help > Report a Problem... Opens the prefilled form in the browser and returns the address.
 - `open_feature(summary='', opener=None)` — Help > Request a Feature...
 - `open_log_folder(opener=None)` — Help > Open Log Folder. Returns the folder.
-- `setup_logging(hooks=True, qt_handler=True, show_dialog=None, opener=None, clipboard=None, level=logging.INFO)` — Start logging to <data folder>/logs/opendna.log and (optionally) install the error hooks. Call once, right after the QApplication is created. `show_dialog(summary, details)`, `opener(url)` and `clipboard` replace the real dialog, browser and clipboard (tests). Calling it again first undoes the previous call. Returns the log file path.
+- `setup_logging(hooks=True, qt_handler=True, show_dialog=None, opener=None, clipboard=None, level=logging.INFO)` — Start logging to <data folder>/logs/dnatelier.log and (optionally) install the error hooks. Call once, right after the QApplication is created. `show_dialog(summary, details)`, `opener(url)` and `clipboard` replace the real dialog, browser and clipboard (tests). Calling it again first undoes the previous call. Returns the log file path.
 - `teardown_logging()` — Undo setup_logging(): remove the file handler (closing the file), the hooks and the Qt message handler.
 
 ## app/file_assoc.py
@@ -494,15 +494,15 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `launcher(dev=False)` — The program to start, as a list: [the exe] when frozen (sys.executable is the exe itself even for a one-file PyInstaller build, not the temporary unpack folder); for developers only (dev=True) [pythonw.exe, main.py]; None when there is nothing to register.
 - `command_for(launch)` — (no description)
 - `has_legacy(registry=None)` — (no description)
-- `remove_legacy(registry=None)` — Deletes what the program registered under its old names. A UserChoice that named the old ProgID is left alone (Windows owns it): it then falls back to asking, and the user picks openDNA once.
-- `status(exts=None, registry=None, launch=None)` — {extension: NONE | THIS | OTHER}. THIS: the extension offers openDNA and the command is the one of the running exe; OTHER: it offers openDNA but the stored command is another path (the exe moved, or an older copy registered itself); NONE: not offered. `launch`: the program list to compare with (default: launcher(), the running exe).
-- `missing_types(registry=None, launch=None)` — The extensions not offered to Windows yet, as one text ("odna,..."): what a question about new file types is remembered by.
+- `remove_legacy(registry=None)` — Deletes what the program registered under its old names. A UserChoice that named the old ProgID is left alone (Windows owns it): it then falls back to asking, and the user picks DNAtelier once.
+- `status(exts=None, registry=None, launch=None)` — {extension: NONE | THIS | OTHER}. THIS: the extension offers DNAtelier and the command is the one of the running exe; OTHER: it offers DNAtelier but the stored command is another path (the exe moved, or an older copy registered itself); NONE: not offered. `launch`: the program list to compare with (default: launcher(), the running exe).
+- `missing_types(registry=None, launch=None)` — The extensions not offered to Windows yet, as one text ("dnatelier,..."): what a question about new file types is remembered by.
 - `is_registered_for_current_exe(registry=None, launch=None)` — True when every extension the program opens is registered for this very exe path.
 - `is_stale(registry=None, launch=None)` — True when something is registered for another path than the running exe (the exe moved or was replaced).
-- `is_default_for(ext, registry=None)` — True when the user has chosen openDNA for this extension in Windows (reads UserChoice; never writes it).
+- `is_default_for(ext, registry=None)` — True when the user has chosen DNAtelier for this extension in Windows (reads UserChoice; never writes it).
 - `register(exts=None, registry=None, launch=None, dev=False)` — Writes the registration for `exts` (default: every extension of FILE_TYPES). Calling it again just refreshes the paths, so it is also the "the exe moved" repair. Raises RuntimeError when there is no exe to register (running from source without dev=True) and OSError when the registry refuses. Returns the list of extensions registered.
 - `unregister(registry=None)` — Removes what register() created, and only that: the ProgID tree, the Applications key, the Capabilities key, our value in RegisteredApplications, and our value under each extension's OpenWithProgids (the key is deleted too only if it is then empty, so a .gb key that other programs use keeps everything of theirs). Never touches UserChoice (the user's own choice stays: Windows falls back to asking). Returns True if something was removed.
-- `open_default_apps_settings(opener=None)` — Opens Windows Settings at this app's Default apps page (Windows 11: its own page; older: the general page, where the user searches for openDNA). `opener(uri)` is injectable for tests. Returns True if something was opened.
+- `open_default_apps_settings(opener=None)` — Opens Windows Settings at this app's Default apps page (Windows 11: its own page; older: the general page, where the user searches for DNAtelier). `opener(uri)` is injectable for tests. Returns True if something was opened.
 - `open_settings(path=None)` — Where the answers to the question are kept: the file_assoc group of window.ini (`path`: another .ini file, for tests).
 - `should_ask(settings=None, registry=None, launch=None, windows=None, frozen=None)` — Whether to put the question to the user now: None (no), "first" (never asked, nothing registered) or "stale" (it was registered, the user said Yes, and the exe has since moved). The table:
 - `register_now(parent=None, registry=None, settings=None, launch=None, dev=False)` — Registers every extension, remembers that the user wants it (so a moved exe is offered a repair later), and shows what to click in Windows Settings. Returns True on success; on failure shows why and returns False.
@@ -541,14 +541,14 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/genetic_code.py
 
 - `listed()` — The one list of codes every dropdown offers: [(id, label)] of every table in id order, the NCBI tables, then the recoded ones and yours (callers draw a separator where `is_custom` starts).
-- `reset()` — A file opens with the standard code unless it says otherwise (an Open DNA Project then `adopt`s its own): the setting goes back to 1.
+- `reset()` — A file opens with the standard code unless it says otherwise (a DNAtelier Project then `adopt`s its own): the setting goes back to 1.
 - `removed_codons(table)` — The codons the code `table` (an id) does not use any more, in TCAG order.
 - `is_custom(table)` — (no description)
 - `recoded(base, removed)` — (aas, starts) of NCBI table `base` with the `removed` codons not used any more.
 - `folder()` — (no description)
 - `save_code(name, aas, starts, id=None, note='')` — Add a code of yours (or change it, given its `id`) and use its id; ValueError with a sentence when it cannot be saved.
 - `delete_code(id)` — Delete a code of yours; the setting goes back to the standard code if it was the one in use.
-- `project_entry()` — The genetic code in use, for an Open DNA Project: its id and name, and its letters when it is one of yours (the others are the same on every machine).
+- `project_entry()` — The genetic code in use, for a DNAtelier Project: its id and name, and its letters when it is one of yours (the others are the same on every machine).
 - `adopt(entry)` — Use the genetic code a project was saved with; a code of yours that is missing here is added (matched by name: the ids differ between machines). Returns a sentence for the status bar ('' when nothing changed or the entry is unusable).
 - `describe(label)` — The read-only line under the table choice: its stop and start codons (RNA letters are not used: this is DNA).
 - `table_id()` — NCBI id of the table chosen in the settings (1 = standard).
@@ -653,8 +653,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `new_window()` — A window (a FileHost) with one empty page, shown. Returns the page.
 - `open_handed_over(files)` — Files another launch of the program handed to this running one: opened as View > Open Files in Tabs says (tabs of the window last used, or a window each), and that window shown in front.
 - `start_up_questions(win, force_welcome=False)` — Over the open window, one after the other (never three dialogs at once): the welcome page (always with force_welcome, the --welcome option), then the question about opening sequence files with this program, then (when updates are switched on) the silent update check.
-- `write_smoke_report(win, path)` — For the smoke test of a build: the window's title, the file and sequence it shows, and the bundled files it cannot find, as JSON in `path`. (Only when OPENDNA_SMOKE_REPORT is set: nothing is written otherwise.)
-- `app_icon()` — The window and taskbar icon: every size drawn for itself (packaging/make_icon.py makes app/logo/icon_*.png).
+- `write_smoke_report(win, path)` — For the smoke test of a build: the window's title, the file and sequence it shows, and the bundled files it cannot find, as JSON in `path`. (Only when DNATELIER_SMOKE_REPORT is set: nothing is written otherwise.)
+- `app_icon()` — The window and taskbar icon: one picture per size (packaging/make_icon.py makes app/logo/icon_*.png).
 
 ## app/map_view.py
 
@@ -743,7 +743,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `assess(overhangs)` — Checks for the overhangs of one assembly: [(name, level, text)] with level ok / warn / bad / info.
 - `junction_checks(overhang, others)` — The checks of one overhang among the `others` of the same assembly, for its junction's card: [(short name, level, text)].
 - `junction_level(overhang, others)` — ok / warn / bad for one junction's overhang among the `others` of the same assembly.
-- `preference(overhang, chosen)` — Penalty for picking `overhang` after the ones in `chosen` (lower is better): used when openDNA chooses overhangs itself.
+- `preference(overhang, chosen)` — Penalty for picking `overhang` after the ones in `chosen` (lower is better): used when DNAtelier chooses overhangs itself.
 
 ## app/parts_library.py
 
@@ -774,7 +774,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/plannotate_run.py
 
-- `rows_from(records, length)` — openDNA's view of pLannotate's rows (dicts with its column names): [{name, kind, start, end, strand, identity, match, database, fragment, note}]. start 0-based, end exclusive and past `length` for a feature across the origin (pLannotate gives qstart > qend there), as openDNA's own hits do; strand 1 or -1; identity and match in 0..1.
+- `rows_from(records, length)` — DNAtelier's view of pLannotate's rows (dicts with its column names): [{name, kind, start, end, strand, identity, match, database, fragment, note}]. start 0-based, end exclusive and past `length` for a feature across the origin (pLannotate gives qstart > qend there), as DNAtelier's own hits do; strand 1 or -1; identity and match in 0..1.
 - `run(sequence, circular, cores)` — (no description)
 - `status()` — One line for the caller: `ready VERSION`, or `nodb VERSION` when `plannotate setupdb` has not been run.
 - `main(argv)` — (no description)
@@ -783,7 +783,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `env_lookup()` — bash that sets E to the folder of the pLannotate environment and puts its programs first on PATH (blastn, diamond and cmscan are found by name); E stays empty when there is none.
 - `status()` — SimpleNamespace(state, version, text). state: "ready"; "no_database" (installed, `plannotate setupdb` not run); "missing" (WSL works, pLannotate is not installed); "no_wsl". Takes a second or two (it starts WSL).
-- `tools_state()` — (status(), {tool: installed}) of pLannotate and the Terminal's tools (oDNA-cli wsltools, Help > Run Setup Again), asked in one WSL start. Without WSL every tool is False.
+- `tools_state()` — (status(), {tool: installed}) of pLannotate and the Terminal's tools (DNAtelier-cli wsltools, Help > Run Setup Again), asked in one WSL start. Without WSL every tool is False.
 - `install_script(plannotate=True, terminal=True)` — bash that installs pLannotate (conda package, then its databases with `plannotate setupdb`) and/or the Terminal's tools. Each part is tried even when the other failed; the exit status is that of the worst.
 - `install(plannotate=True, terminal=True, out=None)` — Run the install in the foreground, its text going to the file `out` (default: standard error). Returns the exit code.
 - `annotate(sequence, circular, run=None)` — pLannotate's annotations of `sequence`: [{name, kind, start, end, strand, identity, match, database, fragment, note}] (see plannotate_run.rows_from), the same call returning the same rows from a cache. `run(work)`: how the search is run (in a thread behind a busy dialog); by default, here. Raises PlannotateError (a message for the user).
@@ -928,9 +928,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `diagram(pipeline, options, inputs)` — The flow chart of a pipeline as the Terminal draws it: [(kind, text)] in order, kind "input", "step", "skipped" (a choice that does nothing, e.g. cleanup off) or "output". Read from tools.toml alone, so a new pipeline gets its diagram with no code: a step that is one {choice} becomes "<option label>: <choice>", each tool of `needs` in a step becomes "<tool> <subcommand>", the other choices of the step are added in brackets, `open` is the output, and steps that only set variables are left out.
 - `tools_in(text, tools)` — [(tool, subcommand or None)] for each of `tools` that starts a command in the bash `text` (not a word inside one: `quast -o quast` is one quast). Used for the tools a run checks first and for the diagram's boxes.
 - `build(pipeline, options, files, threads, folder, marks=False)` — (bash command, tools it uses) for a run: steps joined with &&, run in `folder` in a subshell (so the session's own directory and variables stay as they were). `files`: {placeholder: path or ""}. `marks`: print "__STEP__ i" after step i, which the Terminal turns into the diagram's progress.
-- `install(tools, env=ENV, after='')` — bash that installs `tools` from bioconda into the conda env `env` (opendna-tools by default; created if missing), installing Miniforge into ~/miniforge3 first when no conda is found. `after`: a command run when that worked, with $E the env's folder.
-- `terminal_tools()` — The tools the pipelines call (their `needs` in tools.toml): what `install` puts in the opendna-tools environment.
-- `installed_tools_script(tools)` — bash that prints, one per line, which of `tools` the opendna-tools environment has (a look into its bin folder).
+- `install(tools, env=ENV, after='')` — bash that installs `tools` from bioconda into the conda env `env` (dnatelier-tools by default; created if missing), installing Miniforge into ~/miniforge3 first when no conda is found. `after`: a command run when that worked, with $E the env's folder.
+- `terminal_tools()` — The tools the pipelines call (their `needs` in tools.toml): what `install` puts in the dnatelier-tools environment.
+- `installed_tools_script(tools)` — bash that prints, one per line, which of `tools` the dnatelier-tools environment has (a look into its bin folder).
 - `session_setup(folder)` — What the session runs first: its PID (for Stop), tools on PATH, the `need` and `open` commands, the start folder.
 - `wrap(command)` — A user's line as the session runs it: eval (a syntax error must not end the shell), no stdin (a program waiting for input would read the next commands), then the exit status after a marker.
 - `stop_children(pid, keep)` — bash that stops every program the session started (all descendants of its shell), not the shell and not `keep` (the cat that carries the session's output).
@@ -959,7 +959,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `backend()` — The name of the secure store in use ('Windows Credential Manager', ...), or None when there is none.
 - `secure()` — (no description)
-- `save(name, values)` — Store the dict `values` under `name`. Returns True when it went to the secure store, False when it is only held until openDNA closes.
+- `save(name, values)` — Store the dict `values` under `name`. Returns True when it went to the secure store, False when it is only held until DNAtelier closes.
 - `load(name)` — The dict stored under `name` (from the secure store, else from this run), or {}.
 - `forget(name)` — (no description)
 
@@ -996,7 +996,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/single_instance.py
 
-- `send_to_running(files, timeout=1000, answer_timeout=10000)` — True if a running openDNA took `files` (full paths; it opens them and shows its window), False if none is running (or it did not answer: then this launch starts a program of its own, as before). Waits for the answer: a launch that ended first could take the message with it.
+- `send_to_running(files, timeout=1000, answer_timeout=10000)` — True if a running DNAtelier took `files` (full paths; it opens them and shows its window), False if none is running (or it did not answer: then this launch starts a program of its own, as before). Waits for the answer: a launch that ended first could take the message with it.
 
 ## app/sourcefiles.py
 
@@ -1009,7 +1009,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/sponsors.py
 
-- `load(today=None)` — (slots, contact, heading) from sponsors.json; empty slots if it is missing or broken. A slot whose "until" date (YYYY-MM-DD) has passed is emptied, so a time-limited slot (the naming vote) goes away by itself. The heading is SPONSORED unless the file says otherwise (a vote is not an ad).
+- `load(today=None)` — (slots, contact, heading) from sponsors.json; empty slots if it is missing or broken. A slot whose "until" date (YYYY-MM-DD) has passed is emptied, so a time-limited slot goes away by itself. The heading is SPONSORED unless the file says otherwise.
 - `settings()` — (no description)
 - `every_start()` — The user ticked "Show at every startup" (off by default: the page opens once a day).
 - `due()` — Show the page at startup? At the first start of the day, or at every start if the user asked for it.
@@ -1027,7 +1027,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `window_state(group=None)` — window.ini: what the interface remembers between sessions that is not a choice (window size, column widths, the search bar's and dialogs' last choices, the updater's and the start page's dates), one group per part.
 - `recent_store()` — recent.ini: history (recent files, recent background genomes, the Terminal's commands).
 - `copy_previous(new, previous, move=False)` — Bring the folder of the program's previous name (beside `new`) to `new`, once: only while `new` does not exist. Copied (the old version keeps working) or, with `move`, moved (downloads: no second copy of a genome). Returns True when it did.
-- `prepare()` — At start, before anything reads or makes the folders: the previous name's folders come along (project.PREVIOUS_NAME), and the downloads, logs and tools an older version kept in data_dir() move to local_dir(). Nothing with OPENDNA_DATA_DIR.
+- `prepare()` — At start, before anything reads or makes the folders: the previous name's folders come along (project.PREVIOUS_NAME), and the downloads, logs and tools an older version kept in data_dir() move to local_dir(). Nothing with DNATELIER_DATA_DIR.
 
 ## app/structure.py
 
@@ -1101,7 +1101,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `page_layout()` — [(group, [page names])] as the Settings list shows them: the new-tab picker's groups, then General (and any tool whose page is nowhere else).
 - `Param(key, label, default, minimum=None, maximum=None, step=None, suffix='', tip='', choices=None, info=None, browse=None, shown=True)` — One setting. Its type follows `default`: bool -> checkbox, int / float -> spin box, str with `choices` (a list, or {saved value: label}) -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it). `info`: optional function of the chosen value giving a small read-only line shown under the drop-down (e.g. the stop and start codons of the selected genetic code). `shown`: False for a choice made elsewhere (a menu, its own window): saved and read like the others, no row on a Settings page.
 - `store()` — (no description)
-- `stamp_format()` — Bring the saved files of an older layout up to FORMAT, then write the layout number (never lowering one a newer openDNA wrote).
+- `stamp_format()` — Bring the saved files of an older layout up to FORMAT, then write the layout number (never lowering one a newer DNAtelier wrote).
 - `register(tool, params, check=None)` — Declare a tool's settings. `check(values)`: for settings that limit each other; it changes `values` ({key: value}) in place to bring them back in range and returns a sentence saying what it changed ("" when nothing), or raises UserError for a value it cannot fix (Settings then stays open).
 - `override(values)` — For the length of the block, `value` answers `values` ({(tool, key): value}) instead of what is saved; nothing is written to the settings file.
 - `value(tool, key)` — (no description)
@@ -1145,7 +1145,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `names_match(a, b)` — (no description)
 - `match_contig(seqs, *names)` — The sequence of a track file (`seqs`) that is the open one, or None: the same name as one of `names` (the document's name, the FASTA record), else the same name once "chr" and the case are ignored ("chr1" is "1") if only one fits.
-- `mismatches(editor, track, seqid, length=None, path='', signal=None)` — Plain sentences, empty when the track fits. `track`: a opendna_core Track (None for a BAM, then `length` is the length of its reference `seqid`). `signal`: a opendna_core Signal (then `track` is None): a bigWig states its sequence's length, a bedGraph or wig only reaches as far as its last value.
+- `mismatches(editor, track, seqid, length=None, path='', signal=None)` — Plain sentences, empty when the track fits. `track`: a dnatelier_core Track (None for a BAM, then `length` is the length of its reference `seqid`). `signal`: a dnatelier_core Signal (then `track` is None): a bigWig states its sequence's length, a bedGraph or wig only reaches as far as its last value.
 
 ## app/track_features.py
 
@@ -1178,7 +1178,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `resolve(base, rel)` — `rel` (a URL, an absolute path or a path relative to the file `base`) as a URL or a path.
 - `stanzas(text)` — [{key: value}] of a hub file: blank lines between stanzas, `#` comments, indentation ignored.
 - `open_hub(source)` — The hub at `source`: a hub.txt as a URL or a path, or a folder holding hub.txt.
-- `hub_tracks(hub, genome)` — Every track of `genome` that has data, in the order of the trackDb, with its group, label, colour and whether it starts hidden; the types openDNA does not read are listed with `why`.
+- `hub_tracks(hub, genome)` — Every track of `genome` that has data, in the order of the trackDb, with its group, label, colour and whether it starts hidden; the types DNAtelier does not read are listed with `why`.
 - `local_names(tracks)` — {track name: file name} for copying `tracks` into one folder: the file's own name, the track's name before it when two files share a name.
 - `copy_file(location, path, progress=None)` — Copy (or download) the file at `location` (a URL or a path) to `path`, through a temporary file (a stopped or failed copy leaves no half file). `progress(done, total)` (total None when a server does not say) is told after each chunk and may return False to stop: copy_file then returns False. A server silent for STALL seconds raises OSError.
 - `start(transfers, workers=WORKERS)` — Run `transfers` on `workers` threads, the rest waiting their turn. Returns the threads (daemon: one stuck on a silent server never keeps the program from closing).
@@ -1260,7 +1260,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/updater.py
 
-- `release_asset(tag, system=None)` — The file this system installs, in the release of `tag` (what release.yml publishes); its checksum is a line of CHECKSUMS. Windows oDNA_beta_0_7_0-setup.exe, macOS oDNA_beta_0_7_0-macos-arm64.zip (or x86_64), Linux oDNA_beta_0_7_0-linux-x86_64.AppImage.
+- `release_asset(tag, system=None)` — The file this system installs, in the release of `tag` (what release.yml publishes); its checksum is a line of CHECKSUMS. Windows DNAtelier_0_7_0-setup.exe, macOS DNAtelier_0_7_0-macos-arm64.zip (or x86_64), Linux DNAtelier_0_7_0-linux-x86_64.AppImage.
 - `parse_version(text)` — (0, 10, 0) for "v0.10.0" / "0.10.0"; None for anything else, notably "0.2.0-beta1" (a prerelease) or "latest".
 - `is_newer(candidate, current)` — True when `candidate` is a higher version than `current` (numbers compared one by one: 0.10.0 > 0.9.0; 1.0 == 1.0.0).
 - `check_url(url)` — Raise UpdateError unless `url` is HTTPS on one of ALLOWED_HOSTS (no login part, no odd port).
@@ -1278,7 +1278,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `install_update(download, relaunch=None)` — Install the verified `download` and start the new version. The caller quits right after this returns. UpdateError (with everything put back as it was) when it cannot. Windows: runs the installer. macOS: unpacks the zip and swaps the .app. Linux: swaps the AppImage.
 - `cleanup_old(current_exe=None, wait=0.0)` — Delete what an update leaves behind. Call at start-up. The old program (or the installer) may still be quitting when the new one starts, so with `wait` seconds it keeps trying. True when nothing is left. Does nothing from source.
 - `cleanup_old_in_background()` — cleanup_old() for the start-up, without delaying the window (it may wait for the old process to exit).
-- `check_enabled()` — The setting "look for a new version when openDNA starts" (Tools > Settings > Updates), on by default.
+- `check_enabled()` — The setting "look for a new version when DNAtelier starts" (Tools > Settings > Updates), on by default.
 - `skipped_version()` — (no description)
 - `skip_version(version)` — (no description)
 - `mark_checked(now=None)` — (no description)
@@ -1342,9 +1342,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `open_tool(window, choice)` — Open the tab tool named by a picker choice ("Assembly", or "Assembly: Golden Gate"); False when it is not a tab tool.
 - `grouped_views()` — [(group, [view names, or SEPARATOR])]: Views, Annotations as written in GROUPS, then every other view as a Tool.
 - `split(direction, sizes, *children)` — (no description)
-- `pane(view, state=None)` — A pane's layout entry. `state`: what its view says about itself (get_state / set_state of the view: the Digest's ticked enzymes, the Sequence's letter size...), kept in an Open DNA Project.
+- `pane(view, state=None)` — A pane's layout entry. `state`: what its view says about itself (get_state / set_state of the view: the Digest's ticked enzymes, the Sequence's letter size...), kept in a DNAtelier Project.
 
-## opendna_core (the Rust core)
+## dnatelier_core (the Rust core)
 
 - `from_gb(index, f, circle)` — `circle`: the length of the circular sequence the feature is on, 0 on a line (see `locations`): the text is the usual GenBank location (a feature across the origin as `join(a..n,1..b)`), the spans are as held (one span that passes `n`).
 - `new_sequence(name, bases, circular)` — `Document.from_fasta(path, name)`: one sequence of a (multi-)FASTA file. File → New: `Document.new_sequence("pMine", "ACGT...", circular=True)`, unsaved.
@@ -1386,7 +1386,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `sequences()` — Python: `fa.sequences()` -> list of (name, length) tuples.
 - `circular(name)` — Python: `fa.circular("chr1")` -> bool: the header tag `[topology=circular|linear]`, else a one-sequence file is circular.
 - `search(name, motif)` — Python: `fa.search("chr1", "GAATTC")` -> [(start, strand)], both strands, exact.
-- `search_motif()` — Python: `fa.search_motif("chr1", "GARTTC", max_mismatches=0, iupac=True, both=True, limit=100000)` -> [(start, end, strand, mismatches)], like `opendna_core.find_motif` on that sequence.
+- `search_motif()` — Python: `fa.search_motif("chr1", "GARTTC", max_mismatches=0, iupac=True, both=True, limit=100000)` -> [(start, end, strand, mismatches)], like `dnatelier_core.find_motif` on that sequence.
 - `fetch(name, start, end)` — Python: `fa.fetch("chr1", start, end)` -> str of bases, 0-based half-open.
 - `sequences()` — [(sequence name, number of items)]
 - `notes()` — What the file held that was not read (lines that are not valid, counted, the first one named), as sentences; [] when all was read.
@@ -1413,22 +1413,22 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `has_depth(seq)` — True when wide-window coverage of `seq` is ready (else `coverage` of a wide window first streams the whole sequence's reads: call it from a background thread).
 - `to_gb((kind, location, qualifiers)` — Python tuple -> gb-io feature; a location that does not parse becomes ValueError.
 - `quick_align(template, query, circular, max_hits, time_limit, threads)` — `align(template, query, circular, max_hits=10, time_limit=0, threads=0)`: (hits, notes). The hits are the best non-overlapping local alignments of `query` on `template`, either strand (strand -1: the query's reverse complement matches the top strand), best first; the notes say what a search limit left out. `time_limit` in seconds (0 = none); `threads` (0 = every CPU core). See align.rs.
-- `tm(seq, na_mm, mg_mm, dntp_mm, primer_nm)` — `opendna_core.tm("ACGT...")`: melting temperature in °C (None if not plain ACGT). `#[pyfunction]` = a module-level Python function rather than a method.
-- `site_tm(primer, target, na_mm, mg_mm, dntp_mm, primer_nm)` — `opendna_core.site_tm(primer, target)`: Tm in °C of `primer` annealed where the sequence reads `target` (in the primer's sense, as long as it): its mismatches lower it. None as for `tm`, or when the lengths differ.
-- `tm_range(seq, na_mm, mg_mm, dntp_mm, primer_nm)` — `opendna_core.tm_range("ARGT...")`: (lowest, highest) Tm in °C of a primer with IUPAC codes (a mixture of oligos).
-- `find_primers()` — `opendna_core.find_primers(template, circular, primers, max_mismatches, seed, exact_3p)`: binding sites of every primer on a sequence string, as one list of (start, end, strand, mismatches) per primer. Takes a copy of the sequence (not a Document), so it can run in a background thread while the document is being edited.
-- `find_motif()` — `opendna_core.find_motif(seq, motif, max_mismatches=0, iupac=True, both=True, circular=False, limit=100000)`: where a DNA motif occurs (IUPAC letters allowed, up to `max_mismatches` positions differing, on the top strand and with `both` as its reverse complement), as (start, end, strand, mismatches) in order of position; see search.rs. Takes a copy of the sequence. A letter of `motif` that cannot be searched for (not a base, or an IUPAC code with `iupac` off) is a ValueError.
-- `find_motifs(seq, motifs, circular)` — `opendna_core.find_motifs(seq, motifs, circular=False)`: for each motif (IUPAC letters), its exact places on both strands as (start, strand) in order of position, all found in one pass (`find_motif` with no mismatches and no limit; the enzymes' sites).
-- `enzyme_cuts(seq, enzymes, Vec<(i64, i64)` — `opendna_core.enzyme_cuts(seq, enzymes, circular=False)`: for each (site, [(top, bottom) cut offsets]), its sorted distinct (top, bottom) cut positions; see search.rs `find_cuts` (the app's `enzymes.find_cuts`).
-- `find_protein(seq, query, max_mismatches, limit, table)` — `opendna_core.find_protein(seq, query, max_mismatches=0, limit=100000)`: where an amino-acid motif occurs in the translations of a DNA sequence in the three frames of both strands, as (start, end, strand, mismatches, frame) with the DNA positions on the top strand, in order of position; see search.rs.
-- `genetic_codes()` — `opendna_core.genetic_codes()`: every embedded NCBI translation table as (id, name, amino acids, starts), the two strings being NCBI's 64-letter ones in TCAG order (see code.rs).
-- `register_genetic_code(id, name, aas, starts)` — `opendna_core.register_genetic_code(id, name, aas, starts)`: add or replace a code of id 100 or more (a recoded organism's, or one the user wrote), in the same 64-letter form as `genetic_codes()`; 'X' in `aas` marks a codon the organism no longer uses. Every function that takes a `table` then accepts that id.
-- `translate(seq, table)` — `opendna_core.translate(seq, table=1)`: amino acids of `seq` read from its first base ('X' for a codon with an N, '*' for a stop). An unknown table id falls back to the standard code.
-- `find_guide_sites()` — `opendna_core.find_guide_sites(template, circular, guides, pam, max_mismatches, pam_first)`: (sites, skipped). `sites` is, for each guide (protospacer + PAM, or PAM + protospacer for a Cas12a-type nuclease: `pam_first`) on either strand with at most `max_mismatches` mismatches in the protospacer, a list of (start, end, strand, mismatches, mask). `mask` bit i = guide base i (0 = 5' end) mismatches. `end` may pass the length on a circular template. `skipped` is, for each guide, the count of places that would be sites if an unknown base N of the DNA in the PAM were any base. Takes a copy of the sequence, like `find_primers`, so it can run in a background thread. All guides must have the same length (1 to 64), else ValueError.
-- `find_parts()` — `opendna_core.find_parts(template, circular, parts, coding, min_dna, min_protein)`: where known parts occur (see annotate.rs), as (part index, start, end, strand, identity 0..1, found as protein?). `end` may pass the origin of a circular template.
-- `dimer(a, b, na_mm, mg_mm, dntp_mm)` — `opendna_core.dimer(a, b)`: (ΔG of the most stable dimer, ΔG of the most stable 3'-end dimer) in kcal/mol at 37 °C; same sequence twice = self-dimer.
-- `hairpin(seq, na_mm, mg_mm, dntp_mm)` — `opendna_core.hairpin(seq)`: (ΔG of the most stable hairpin, ΔG of the most stable hairpin involving the 3' end), kcal/mol at 37 °C.
-- `salis_repeats(seq, k_low)` — `opendna_core.salis_repeats(seq, k_low)`: the Synthesis Success Calculator's maximal repeats as (length, found_as_inverted, sorted 0-based starts). `seq` must be upper-case A/C/G/T.
-- `salis_hairpin_gc(seq)` — `opendna_core.salis_hairpin_gc(seq)`: (highest stem GC fraction among the calculator's rule-based hairpins, 0.0 if none; (start, end) of that hairpin's stem-loop-stem, or None). `seq` must be upper-case A/C/G/T.
+- `tm(seq, na_mm, mg_mm, dntp_mm, primer_nm)` — `dnatelier_core.tm("ACGT...")`: melting temperature in °C (None if not plain ACGT). `#[pyfunction]` = a module-level Python function rather than a method.
+- `site_tm(primer, target, na_mm, mg_mm, dntp_mm, primer_nm)` — `dnatelier_core.site_tm(primer, target)`: Tm in °C of `primer` annealed where the sequence reads `target` (in the primer's sense, as long as it): its mismatches lower it. None as for `tm`, or when the lengths differ.
+- `tm_range(seq, na_mm, mg_mm, dntp_mm, primer_nm)` — `dnatelier_core.tm_range("ARGT...")`: (lowest, highest) Tm in °C of a primer with IUPAC codes (a mixture of oligos).
+- `find_primers()` — `dnatelier_core.find_primers(template, circular, primers, max_mismatches, seed, exact_3p)`: binding sites of every primer on a sequence string, as one list of (start, end, strand, mismatches) per primer. Takes a copy of the sequence (not a Document), so it can run in a background thread while the document is being edited.
+- `find_motif()` — `dnatelier_core.find_motif(seq, motif, max_mismatches=0, iupac=True, both=True, circular=False, limit=100000)`: where a DNA motif occurs (IUPAC letters allowed, up to `max_mismatches` positions differing, on the top strand and with `both` as its reverse complement), as (start, end, strand, mismatches) in order of position; see search.rs. Takes a copy of the sequence. A letter of `motif` that cannot be searched for (not a base, or an IUPAC code with `iupac` off) is a ValueError.
+- `find_motifs(seq, motifs, circular)` — `dnatelier_core.find_motifs(seq, motifs, circular=False)`: for each motif (IUPAC letters), its exact places on both strands as (start, strand) in order of position, all found in one pass (`find_motif` with no mismatches and no limit; the enzymes' sites).
+- `enzyme_cuts(seq, enzymes, Vec<(i64, i64)` — `dnatelier_core.enzyme_cuts(seq, enzymes, circular=False)`: for each (site, [(top, bottom) cut offsets]), its sorted distinct (top, bottom) cut positions; see search.rs `find_cuts` (the app's `enzymes.find_cuts`).
+- `find_protein(seq, query, max_mismatches, limit, table)` — `dnatelier_core.find_protein(seq, query, max_mismatches=0, limit=100000)`: where an amino-acid motif occurs in the translations of a DNA sequence in the three frames of both strands, as (start, end, strand, mismatches, frame) with the DNA positions on the top strand, in order of position; see search.rs.
+- `genetic_codes()` — `dnatelier_core.genetic_codes()`: every embedded NCBI translation table as (id, name, amino acids, starts), the two strings being NCBI's 64-letter ones in TCAG order (see code.rs).
+- `register_genetic_code(id, name, aas, starts)` — `dnatelier_core.register_genetic_code(id, name, aas, starts)`: add or replace a code of id 100 or more (a recoded organism's, or one the user wrote), in the same 64-letter form as `genetic_codes()`; 'X' in `aas` marks a codon the organism no longer uses. Every function that takes a `table` then accepts that id.
+- `translate(seq, table)` — `dnatelier_core.translate(seq, table=1)`: amino acids of `seq` read from its first base ('X' for a codon with an N, '*' for a stop). An unknown table id falls back to the standard code.
+- `find_guide_sites()` — `dnatelier_core.find_guide_sites(template, circular, guides, pam, max_mismatches, pam_first)`: (sites, skipped). `sites` is, for each guide (protospacer + PAM, or PAM + protospacer for a Cas12a-type nuclease: `pam_first`) on either strand with at most `max_mismatches` mismatches in the protospacer, a list of (start, end, strand, mismatches, mask). `mask` bit i = guide base i (0 = 5' end) mismatches. `end` may pass the length on a circular template. `skipped` is, for each guide, the count of places that would be sites if an unknown base N of the DNA in the PAM were any base. Takes a copy of the sequence, like `find_primers`, so it can run in a background thread. All guides must have the same length (1 to 64), else ValueError.
+- `find_parts()` — `dnatelier_core.find_parts(template, circular, parts, coding, min_dna, min_protein)`: where known parts occur (see annotate.rs), as (part index, start, end, strand, identity 0..1, found as protein?). `end` may pass the origin of a circular template.
+- `dimer(a, b, na_mm, mg_mm, dntp_mm)` — `dnatelier_core.dimer(a, b)`: (ΔG of the most stable dimer, ΔG of the most stable 3'-end dimer) in kcal/mol at 37 °C; same sequence twice = self-dimer.
+- `hairpin(seq, na_mm, mg_mm, dntp_mm)` — `dnatelier_core.hairpin(seq)`: (ΔG of the most stable hairpin, ΔG of the most stable hairpin involving the 3' end), kcal/mol at 37 °C.
+- `salis_repeats(seq, k_low)` — `dnatelier_core.salis_repeats(seq, k_low)`: the Synthesis Success Calculator's maximal repeats as (length, found_as_inverted, sorted 0-based starts). `seq` must be upper-case A/C/G/T.
+- `salis_hairpin_gc(seq)` — `dnatelier_core.salis_hairpin_gc(seq)`: (highest stem GC fraction among the calculator's rule-based hairpins, 0.0 if none; (start, end) of that hairpin's stem-loop-stem, or None). `seq` must be upper-case A/C/G/T.
 - `multiple_alignment(seqs, circular, reference)` — `msa(seqs, circular, reference=0)`: (rows, positions, block_of, blocks, notes), the alignment of `seqs` anchored on `seqs[reference]`: per row its aligned text, per column (packed i32 bytes) the 0-based position of its base (-1: gap) and its block (-1: none), the row's blocks and its notes. See msa.rs.
-- `opendna_core(m, PyModule>)` — The module itself: `import opendna_core`. The function name must match the module name.
+- `dnatelier_core(m, PyModule>)` — The module itself: `import dnatelier_core`. The function name must match the module name.

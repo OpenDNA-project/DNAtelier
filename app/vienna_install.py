@@ -1,7 +1,7 @@
 """ViennaRNA on demand. The Synthesis tab folds DNA hairpins with ViennaRNA (Lorenz et al., Algorithms Mol Biol 2011), whose licence does not
-let openDNA redistribute it for a fee and asks commercial products to ask its authors, so it is not bundled. This installs it on the user's
+let DNAtelier redistribute it for a fee and asks commercial products to ask its authors, so it is not bundled. This installs it on the user's
 request: the official wheel for this Python and this system is fetched from PyPI (https://pypi.org/project/ViennaRNA/), checked against the
-SHA-256 PyPI lists for it and unpacked into the openDNA data folder (vendor/viennarna). Nothing of the user's sequences is sent. A copy
+SHA-256 PyPI lists for it and unpacked into the DNAtelier data folder (vendor/viennarna). Nothing of the user's sequences is sent. A copy
 installed with `pip install ViennaRNA` is used just the same."""
 import hashlib
 import importlib

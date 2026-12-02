@@ -7,7 +7,7 @@ import os
 import tempfile
 from pathlib import Path
 
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parent.parent
 
 from Bio import SeqIO

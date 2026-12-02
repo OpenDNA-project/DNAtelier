@@ -462,7 +462,7 @@ def selection_menu(parent, editor, global_pos):
 def isolate_selection(window, editor):
     """The selected bases as a new, linear, unsaved sequence in a new window, like another .gb file. Features that overlap the
     selection come along, the ones it cuts clipped to it (Document.copy_features, as Copy does)."""
-    from opendna_core import Document
+    from dnatelier_core import Document
     name = f"{editor.doc.name} {editor.start + 1}-{(editor.end - 1) % editor.length + 1}"
     doc = Document.new_sequence(name, editor.selected_sequence(), False)
     feats = editor.doc.copy_features(editor.start, editor.end)

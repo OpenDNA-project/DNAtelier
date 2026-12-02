@@ -1,6 +1,6 @@
 """Documents and the files behind them, without a window: saving never damages a file, corrupt files are refused, editing is
 exact through undo / redo (bases, features, edited-base ranges, primer steps of the History), copy keeps annotations, the text
-exports and the Open DNA Project file, and the gene groups of the features."""
+exports and the DNAtelier Project file, and the gene groups of the features."""
 
 import os
 import random
@@ -9,10 +9,10 @@ import time
 from pathlib import Path
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
-from opendna_core import Document
+from dnatelier_core import Document
 import primer_db
 import selftest
 from editor import MAX_SITES, Editor, reverse_complement

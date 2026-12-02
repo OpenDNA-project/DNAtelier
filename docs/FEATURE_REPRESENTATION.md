@@ -39,7 +39,7 @@ flowchart LR
     DNA["SnapGene .dna XML"] -->|"dna_file.rs:276 parse_range: two Ranges for a wrap"| SEQ
     SEQ["gb_io Seq: features as Location trees (join(a..n,1..b) kept)"] -->|"document.rs:347@2335d08 new (Document::new)"| MEM["record.features: raw join trees"]
     MEM -->|"lib.rs:54@2335d08 Feature::from_gb: spans = locations::spans (parts as written)"| PY["Python Feature.spans = [(4799,4862),(0,20)]"]
-    PY -->|"units.py:51@2335d08 spans: opendna_core.unwrap_spans on every read"| ONE["one stretch (4799,4882), made again by each reader"]
+    PY -->|"units.py:51@2335d08 spans: dnatelier_core.unwrap_spans on every read"| ONE["one stretch (4799,4882), made again by each reader"]
 ```
 
 AFTER: the conversion happens once, when the document is made.
@@ -55,7 +55,7 @@ flowchart LR
     PY -->|"units.py:51 spans: list(f.spans)"| USE["readers use it as it is"]
 ```
 
-`.oDNA` project files are a zip of `sequence.gb` (GenBank text) and `project.json` (`exports.py:175 project_meta`, `exports.py:200 save_project`, `exports.py:226 open_project`): the
+`.dnatelier` project files are a zip of `sequence.gb` (GenBank text) and `project.json` (`exports.py:175 project_meta`, `exports.py:200 save_project`, `exports.py:226 open_project`): the
 features are read by the same `Document::open` (`document.rs:386`). FASTA has no features (`exports.py:48 sequence_fasta`).
 GFF3 and BED are written from the features (section 1.2), never read back as features (loaded GFF/BED are tracks, not features).
 
@@ -204,7 +204,7 @@ range that goes round more than one turn is refused.
 | `locations.rs:335 clip_window` | pieces of a range, the part before the window start comes last | one piece per lap of the window, result unwrapped on a circle of the window's width; fuzzy text is clipped and shifted too |
 | `locations.rs:183 shift` | `after_insert(loc, 0, k)` used as a shift | its own function |
 | `locations.rs:240@2335d08 unwrap_spans`, `:231@2335d08 through_origin`, `:218@2335d08 after_insert_at_origin` | public, used by Python and the edits | removed |
-| `lib.rs:1121@2335d08 unwrap_spans` (`opendna_core.unwrap_spans`) | Python function | removed |
+| `lib.rs:1121@2335d08 unwrap_spans` (`dnatelier_core.unwrap_spans`) | Python function | removed |
 | `lib.rs:56 Feature::from_gb` | text = tree text; spans = parts as written | text = `unwrap_out`; spans as held |
 | `document.rs:347 new` (`Document::new`) | stored the trees | `wrap_in` on a circular record |
 | `document.rs:486 genbank_record` | clone | clone + `unwrap_out` of every feature |

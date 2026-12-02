@@ -56,7 +56,7 @@ class PipelineDiagram(QWidget):
         super().__init__()
         self.nodes = []
         self.progress = None   # None: idle; 0..1: share of the run's steps finished (1: done, all boxes green)
-        self.setToolTip("The steps the selected pipeline runs, from its inputs to the result opened in openDNA. "
+        self.setToolTip("The steps the selected pipeline runs, from its inputs to the result opened in DNAtelier. "
                         "A dashed step is switched off by the current options.")
 
     def set_nodes(self, nodes):
@@ -298,7 +298,7 @@ class Terminal(QWidget):
         super().__init__()
         self.window, self.pid, self.busy, self.run, self.buffer, self.closing = window, None, False, None, "", False
         self.ref_key = None   # what $REF was last written from (see send)
-        self.scratch = Path(tempfile.mkdtemp(prefix="opendna_terminal_"))
+        self.scratch = Path(tempfile.mkdtemp(prefix="dnatelier_terminal_"))
         self.diagram = PipelineDiagram()
         self.list = QListWidget()
         self.forms = QStackedWidget()

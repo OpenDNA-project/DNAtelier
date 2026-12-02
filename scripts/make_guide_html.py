@@ -1,4 +1,4 @@
-"""Build docs/guide/openDNA-guide.html (one page, pictures embedded, contents panel) from docs/guide/openDNA-guide.md.
+"""Build docs/guide/DNAtelier-guide.html (one page, pictures embedded, contents panel) from docs/guide/DNAtelier-guide.md.
 
 Needs the `markdown` package. The Markdown file is the one source of the guide; the pictures come from scripts/make_guide_images.py.
 Run: .venv\\Scripts\\python.exe scripts/make_guide_html.py
@@ -26,17 +26,17 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 
 
 def main():
-    md = (GUIDE / "openDNA-guide.md").read_text(encoding="utf-8").replace("\r\n", "\n")
+    md = (GUIDE / "DNAtelier-guide.md").read_text(encoding="utf-8").replace("\r\n", "\n")
     m = re.search(r"## Contents\n\n(.*?)\n(?=\n---)", md, re.S)
     toc, body = m.group(0), md.replace(m.group(0), "")
     conv = lambda t: markdown.markdown(t, extensions=["tables"])
-    html = (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>openDNA guide</title>"
+    html = (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>DNAtelier guide</title>"
             f"<style>{CSS}</style><div class=wrap><nav>{conv(toc)}</nav><main>{conv(body)}</main></div>")
     html = re.sub(r'src="(images/[^"]+)"', lambda g: 'src="data:image/png;base64,' + base64.b64encode((GUIDE / g.group(1)).read_bytes()).decode() + '"', html)
     ids = set(re.findall(r'id="([^"]+)"', html))
     missing = sorted({t for t in re.findall(r'href="#([^"]+)"', html) if t not in ids})
-    (GUIDE / "openDNA-guide.html").write_text(html, encoding="utf-8")
-    print(f"openDNA-guide.html: {len(ids)} anchors, {len(missing)} links without a target", missing[:10])
+    (GUIDE / "DNAtelier-guide.html").write_text(html, encoding="utf-8")
+    print(f"DNAtelier-guide.html: {len(ids)} anchors, {len(missing)} links without a target", missing[:10])
 
 
 if __name__ == "__main__":

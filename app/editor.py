@@ -16,7 +16,7 @@ from PySide6.QtCore import QEvent, QMimeData, QObject, QRegularExpression, Qt, Q
 from PySide6.QtGui import QColor, QFont, QFontDatabase, QKeySequence, QRegularExpressionValidator
 from PySide6.QtWidgets import QApplication, QMenu, QToolTip
 
-from opendna_core import find_primers
+from dnatelier_core import find_primers
 
 import multigb
 
@@ -39,8 +39,8 @@ PRIMER_KIND = "primer_bind"
 # recomputed on the current sequence (see Editor.match_primers).
 HIDDEN_KINDS = {"source", PRIMER_KIND}
 # A GenBank COMMENT holding the primers and sites hidden in the file (other programs show it as a line of text, nothing more)
-DISPLAY_NOTE = "openDNA-display:"
-CLIP_MIME = "application/x-opendna-clip"  # copied bases + features, JSON
+DISPLAY_NOTE = "DNAtelier-display:"
+CLIP_MIME = "application/x-dnatelier-clip"  # copied bases + features, JSON
 # Qualifiers searched by Find / the genome view's locus box.
 NAME_KEYS = {"label", "gene", "locus_tag", "old_locus_tag", "product", "gene_synonym", "protein_id", "note"}
 MAX_SITES = 50               # per primer and sequence DRAWN and listed; more means it is not specific anyway (the primers panel and the status bar say so)
@@ -423,7 +423,7 @@ class Editor(QObject):
         self.untranslated = set()    # (location, label) of CDSs whose translation is off
         self.primer_sites, self.site_by_key, self.primer_lanes = [], {}, {}
         # Primers of the database not drawn on this file (still in the database, still listed greyed in the Primers view).
-        self.hidden_primers = set()   # (for this session only; an .oDNA project keeps them)
+        self.hidden_primers = set()   # (for this session only; a .dnatelier project keeps them)
         # Sites shown or hidden by hand: {primer name: {"sequence": upper-case, "sites": {site_key: shown}}}, under the binding
         # rule (seed, exact 3′, mismatches) `site_rule` they were made with; another rule finds other sites, so it starts afresh.
         self.site_rule, self.site_choices = None, {}
@@ -1279,7 +1279,7 @@ class Editor(QObject):
     def copy_mime(self):
         """Clipboard content for a copy: the bases as plain text (for any other program),
         plus the bases and features as JSON under CLIP_MIME, so pasting in another
-        openDNA window, even one in another running copy of the app, keeps them."""
+        DNAtelier window, even one in another running copy of the app, keeps them."""
         self.copy()
         return self._clip_mime()
 
@@ -1535,7 +1535,7 @@ class Editor(QObject):
         return {entry.name + suffix: kind for suffix, kind in ENTRY_ROWS[entry.kind]}
 
     def _layout_changed(self, edited=True):
-        """The track layout changed: the Alignment views follow. A change made by hand in a project (.oDNA, which keeps the layout;
+        """The track layout changed: the Alignment views follow. A change made by hand in a project (.dnatelier, which keeps the layout;
         a GenBank file does not) is something new to save."""
         self.tracks_changed.emit()
         from exports import is_project   # (here: exports imports this module)

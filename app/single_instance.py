@@ -1,4 +1,4 @@
-"""One openDNA process per user (per data folder): a second launch (a double-click on a file in the file manager) hands its files to
+"""One DNAtelier process per user (per data folder): a second launch (a double-click on a file in the file manager) hands its files to
 the one that is running over a local socket and ends; the running one opens them as View > Open Files in Tabs says."""
 import hashlib
 import json
@@ -18,7 +18,7 @@ def _name():
 
 
 def send_to_running(files, timeout=1000, answer_timeout=10_000):
-    """True if a running openDNA took `files` (full paths; it opens them and shows its window), False if none is running (or it did
+    """True if a running DNAtelier took `files` (full paths; it opens them and shows its window), False if none is running (or it did
     not answer: then this launch starts a program of its own, as before). Waits for the answer: a launch that ended first could
     take the message with it."""
     socket = QLocalSocket()

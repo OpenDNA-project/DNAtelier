@@ -6,9 +6,9 @@ import tempfile
 from pathlib import Path
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
-from opendna_core import Document
+from dnatelier_core import Document
 import cas9
 import primer_panel
 import reference

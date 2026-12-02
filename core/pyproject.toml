@@ -1,11 +1,11 @@
 # Lets `pip install ./core` (or `maturin develop`) compile the Rust crate into an importable
-# Python module named `opendna_core`.
+# Python module named `dnatelier_core`.
 [build-system]
 requires = ["maturin>=1.7,<2"]
 build-backend = "maturin"
 
 [project]
-name = "opendna_core"
+name = "dnatelier_core"
 version = "0.9.3"
 requires-python = ">=3.11"   # the app reads tool settings with tomllib (3.11+); the compiled module itself is abi3-py310
 

@@ -6,10 +6,10 @@ from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
-from opendna_core import Document
+from dnatelier_core import Document
 import primer_db
 import track_layout
 from editor import Editor
@@ -137,7 +137,7 @@ def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers():
     assert (sig.style("s").render, sig.style("s").summary, sig.style("s").range, sig.style("s").low, sig.style("s").high) == ("heatmap", "max", "fixed", -2, 5.5)
     assert (sig.style("t").render, sig.style("t").range, sig.style("t").low) == ("bars", "auto", 0.0)   # (values it cannot read: defaults)
     # a project keeps the layout: a change by hand there is something to save; loading a track is not (a GenBank file: neither)
-    for path, marked in (("w.oDNA", True), ("w.gb", False)):
+    for path, marked in (("w.dnatelier", True), ("w.gb", False)):
         doc = Document.new_sequence("w", "ACGT" * 25, False)
         doc.modified = False
         proj = Editor(doc, path)

@@ -6,7 +6,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-import opendna_core as core
+import dnatelier_core as core
 
 COMP = str.maketrans("ACGTacgt", "TGCAtgca")
 

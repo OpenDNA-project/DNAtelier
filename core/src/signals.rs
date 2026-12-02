@@ -374,7 +374,7 @@ mod tests {
 
     #[test]
     fn t03_14_bedgraph_and_wig_bins_by_hand() {
-        let dir = std::env::temp_dir().join(format!("opendna_signals_{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("dnatelier_signals_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // c: [0,100) = 1, [100,200) = 3, nothing in [200,500), [500,600) = 2
         let bg = write(&dir, "a.bedGraph", "track type=bedGraph\nc\t0\t100\t1\nc\t100\t200\t3\nc\t500\t600\t2\nc\tx\t1\t1\n");

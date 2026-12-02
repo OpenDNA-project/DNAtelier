@@ -2,7 +2,7 @@
 `python plannotate_run.py IN.json OUT.json`.
 
 It calls pLannotate's own function, `plannotate.annotate.annotate`, and hands back the rows it returns, with positions as
-openDNA draws them. Nothing of pLannotate is copied or changed here. It imports nothing of openDNA and nothing outside the
+DNAtelier draws them. Nothing of pLannotate is copied or changed here. It imports nothing of DNAtelier and nothing outside the
 standard library (but pLannotate, inside the function that runs it), so the environment needs no other package.
 """
 import json
@@ -11,9 +11,9 @@ import sys
 
 
 def rows_from(records, length):
-    """openDNA's view of pLannotate's rows (dicts with its column names): [{name, kind, start, end, strand, identity, match,
+    """DNAtelier's view of pLannotate's rows (dicts with its column names): [{name, kind, start, end, strand, identity, match,
     database, fragment, note}]. start 0-based, end exclusive and past `length` for a feature across the origin (pLannotate gives
-    qstart > qend there), as openDNA's own hits do; strand 1 or -1; identity and match in 0..1."""
+    qstart > qend there), as DNAtelier's own hits do; strand 1 or -1; identity and match in 0..1."""
     out = []
     for r in records:
         start, end = int(r["qstart"]), int(r["qend"])

@@ -1,12 +1,12 @@
 name: Ask a question
-description: You are not sure how something works in openDNA.
+description: You are not sure how something works in DNAtelier.
 title: "[Question]: "
 labels: ["question", "needs-triage"]
 body:
   - type: markdown
     attributes:
       value: |
-        Please look at the [user guide](https://github.com/OpenDNA-project/openDNA/blob/main/docs/guide/openDNA-guide.md) and the [tutorial](https://github.com/OpenDNA-project/openDNA/blob/main/docs/TUTORIAL.md) first.
+        Please look at the [user guide](https://github.com/OpenDNA-project/DNAtelier/blob/main/docs/guide/DNAtelier-guide.md) and the [tutorial](https://github.com/OpenDNA-project/DNAtelier/blob/main/docs/TUTORIAL.md) first.
         Do not paste private sequences.
   - type: textarea
     id: question
@@ -18,5 +18,5 @@ body:
   - type: input
     id: version
     attributes:
-      label: openDNA version
+      label: DNAtelier version
       description: Shown in Help > About and Licence.

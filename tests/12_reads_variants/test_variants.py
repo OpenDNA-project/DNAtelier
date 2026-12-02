@@ -8,9 +8,9 @@ from pathlib import Path
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
-from opendna_core import Document
+from dnatelier_core import Document
 from assembly_panel import FragmentEditor
 from variants import annotate_variants, apply_variants, can_apply, change_text, short_text, variant_feature
 

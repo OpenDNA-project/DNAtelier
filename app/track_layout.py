@@ -1,5 +1,5 @@
 """The order, groups and look of the Alignment view's tracks for one open file (`Editor.track_layout`), kept apart from Qt so
-it can be tested and saved in a project (.oDNA).
+it can be tested and saved in a project (.dnatelier).
 
 A row is a line of the view, named by a key: a built-in track ("GC %", "Bases", "Features", "Primers", "Query hits"), a
 loaded track (its name), or one of a BAM file's three rows (its name, "<name> variants", "<name> reads"): the Editor keeps the

@@ -16,10 +16,10 @@ import os
 import random
 import tempfile
 
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
-import opendna_core as core
-from opendna_core import Document
+import dnatelier_core as core
+from dnatelier_core import Document
 import cli
 import exports
 import track_features

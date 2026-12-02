@@ -1,4 +1,4 @@
-"""Check, on every sequence of the paper, that openDNA's Synthesis Success Calculator gives exactly the original's numbers.
+"""Check, on every sequence of the paper, that DNAtelier's Synthesis Success Calculator gives exactly the original's numbers.
 
     .venv/Scripts/python.exe scripts/salis_verify.py [--workers 2] [--only NAME ...]
 

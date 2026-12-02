@@ -1,12 +1,12 @@
-"""pLannotate, the plasmid annotator of the Barrick lab, used beside openDNA's own Features Database. It is a separate tool, not
-part of openDNA: it is installed by itself (conda, from bioconda, with its own databases) in its own environment, and openDNA calls
+"""pLannotate, the plasmid annotator of the Barrick lab, used beside DNAtelier's own Features Database. It is a separate tool, not
+part of DNAtelier: it is installed by itself (conda, from bioconda, with its own databases) in its own environment, and DNAtelier calls
 pLannotate's own function in it (plannotate_run.py), so what comes back is exactly what pLannotate finds.
 
     McGuffie MJ, Barrick JE. pLannotate: engineered plasmid annotation. Nucleic Acids Res 49(W1), W516-W522 (2021).
     doi:10.1093/nar/gkab374, https://github.com/barricklab/pLannotate (GPL-3.0)
 
 Where it runs is the same as the Terminal's tools (runner.py): inside WSL on Windows, bash elsewhere, in the conda environment
-`opendna-plannotate`. Installing WSL itself is left to the user (it needs an administrator and a restart).
+`dnatelier-plannotate`. Installing WSL itself is left to the user (it needs an administrator and a restart).
 """
 import hashlib
 import json
@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import runner
 
-ENV = "opendna-plannotate"
+ENV = "dnatelier-plannotate"
 NAME = "pLannotate"
 CITATION = "McGuffie MJ, Barrick JE. pLannotate: engineered plasmid annotation. Nucleic Acids Res 49(W1), W516-W522 (2021)."
 DOI = "10.1093/nar/gkab374"
@@ -85,11 +85,11 @@ def _state_from(out):
     return SimpleNamespace(state="no_wsl", version="", text=WSL_HELP)
 
 
-TOOLS_MARK = "__opendna_tools__"   # between the status line and the list of installed tools in tools_state's output
+TOOLS_MARK = "__dnatelier_tools__"   # between the status line and the list of installed tools in tools_state's output
 
 
 def tools_state():
-    """(status(), {tool: installed}) of pLannotate and the Terminal's tools (oDNA-cli wsltools, Help > Run Setup Again), asked in one
+    """(status(), {tool: installed}) of pLannotate and the Terminal's tools (DNAtelier-cli wsltools, Help > Run Setup Again), asked in one
     WSL start. Without WSL every tool is False."""
     tools = runner.terminal_tools()
     try:
@@ -136,7 +136,7 @@ def annotate(sequence, circular, run=None):
 
 
 def _search(sequence, circular):
-    with tempfile.TemporaryDirectory(prefix="opendna_plannotate_") as folder:
+    with tempfile.TemporaryDirectory(prefix="dnatelier_plannotate_") as folder:
         job, result = Path(folder) / "job.json", Path(folder) / "result.json"
         job.write_text(json.dumps({"sequence": sequence, "circular": bool(circular)}), encoding="utf-8")
         script = env_lookup() + (f'[ -n "$E" ] || {{ echo "{NAME} is not installed" >&2; exit 3; }}; python {shlex.quote(runner.shell_path(HELPER))} '

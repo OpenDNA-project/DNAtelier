@@ -1,6 +1,6 @@
 # Every external program runs through the Terminal
 
-openDNA runs external command-line programs (mappers, assemblers, multiple aligners) only through
+DNAtelier runs external command-line programs (mappers, assemblers, multiple aligners) only through
 the Terminal tab: one persistent bash session per document (in WSL on Windows), fed through a pipe,
 with pipelines being forms that type their commands into it. We chose this over the earlier
 one-dialog-per-tool approach (`RunDialog`, Map Reads) so the user always sees, can copy and can edit

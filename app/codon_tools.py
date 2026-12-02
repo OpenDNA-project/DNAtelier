@@ -69,7 +69,7 @@ def feature_source(doc, f, allow_exceptions=False):
         return "This CDS is made of several parts (a join): select one piece of DNA to work on instead."
     plan = genetic_code.cds_plan(doc, f)
     if (plan.exceptions and not allow_exceptions) or plan.why:
-        return "This CDS has a /transl_except or an annotation openDNA cannot follow in full (see its tooltip)."
+        return "This CDS has a /transl_except or an annotation DNAtelier cannot follow in full (see its tooltip)."
     return stretch_source(doc, first - 1, last, f.strand, f.label, plan.table, plan.frame, plan.exceptions, f.index)
 
 

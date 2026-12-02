@@ -6,7 +6,7 @@ Each version is "## x.y.z (date)" with the bold labels Features, Bugfixes and UI
 import re
 from pathlib import Path
 
-# next to this file in the bundled exe (packaging/openDNA.spec), at the repo root from source
+# next to this file in the bundled exe (packaging/DNAtelier.spec), at the repo root from source
 FILE = next((p for p in (Path(__file__).with_name("CHANGELOG.md"), Path(__file__).parent.parent / "CHANGELOG.md") if p.is_file()), None)
 CATEGORIES = ("Features", "Bugfixes", "UI/UX")
 

@@ -1,6 +1,6 @@
 """The primer database: every primer you create or import, independent of any sequence
 file. Stored as a tab-separated file in the app's data folder
-(%APPDATA%/openDNA/primers.tsv on Windows; OPENDNA_DATA_DIR overrides
+(%APPDATA%/DNAtelier/primers.tsv on Windows; DNATELIER_DATA_DIR overrides
 it, e.g. for tests). Export/import as TSV, CSV or FASTA.
 
 Names are unique: the same name with a different sequence is refused, never overwritten.
@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
 
-from opendna_core import BINDING_SEED, EXACT_3P
+from dnatelier_core import BINDING_SEED, EXACT_3P
 import fileio
 from storage import data_dir
 import tool_settings

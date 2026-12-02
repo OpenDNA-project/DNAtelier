@@ -1,7 +1,7 @@
-"""Help > Run Setup Again: the installer's choices (packaging/openDNA.iss) for a user who installed an older version or skipped them,
+"""Help > Run Setup Again: the installer's choices (packaging/DNAtelier.iss) for a user who installed an older version or skipped them,
 without reinstalling. Each row shows the current state; nothing changes until OK. The work is done by what the installer's command
 lines run: file_assoc.register (--register-file-types), the Performance setting `cores` (--set-cores), and the install of
-pLannotate and the Terminal's tools (oDNA-cli wsltools install, offered only when WSL works, as the installer's WslReady). One choice the
+pLannotate and the Terminal's tools (DNAtelier-cli wsltools install, offered only when WSL works, as the installer's WslReady). One choice the
 installer does not make: ViennaRNA, which the Synthesis tab's calculator needs and which is downloaded on request (vienna_install)."""
 import sys
 import threading
@@ -30,12 +30,12 @@ def run(parent):
     if sys.platform == "win32":   # elsewhere there is no "Open with" registry to write
         found = set(file_assoc.status().values()) if file_assoc.supported() else set()
         offered = found == {file_assoc.THIS}
-        note = ("Only the installed openDNA.exe can offer itself, not openDNA run from source." if not file_assoc.supported()
+        note = ("Only the installed DNAtelier.exe can offer itself, not DNAtelier run from source." if not file_assoc.supported()
                 else "Now: offered." if offered
-                else "Now: offered for another copy of openDNA (OK makes it this one)." if file_assoc.OTHER in found
+                else "Now: offered for another copy of DNAtelier (OK makes it this one)." if file_assoc.OTHER in found
                 else "Now: offered for some file types only (OK adds the others)." if file_assoc.THIS in found
                 else "Now: not offered.")
-        assoc = QCheckBox('Offer openDNA in "Open with" for sequence files', checked=offered, enabled=file_assoc.supported())
+        assoc = QCheckBox('Offer DNAtelier in "Open with" for sequence files', checked=offered, enabled=file_assoc.supported())
         form.addRow(assoc)
         form.addRow("", QLabel(note))
 

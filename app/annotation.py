@@ -8,7 +8,7 @@ The search itself is in Rust (core/src/annotate.rs).
 
 pLannotate (McGuffie & Barrick 2021, plannotate_tool.py), when it is installed, searches the same sequence with its own databases,
 and its features are listed beside the Features Database's: one list, each feature saying who found it (the column "Found by":
-openDNA, pLannotate, or both when they found the same thing in the same place) and in which database.
+DNAtelier, pLannotate, or both when they found the same thing in the same place) and in which database.
 """
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView, QDialog, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
-from opendna_core import Document, find_parts
+from dnatelier_core import Document, find_parts
 
 import button_style
 import genes
@@ -47,7 +47,7 @@ tool_settings.register(TOOL, [
                         tip="pLannotate, the Barrick lab's plasmid annotator, is a separate tool that you install once (Install pLannotate). "
                             "Its features are listed beside the Features Database's, each marked with who found it."),
 ])
-OWN, THEIRS, BOTH = "openDNA", "pLannotate", "openDNA + pLannotate"   # the "Found by" values
+OWN, THEIRS, BOTH = "DNAtelier", "pLannotate", "DNAtelier + pLannotate"   # the "Found by" values
 PROTEIN_DATABASES = {"fpbase", "swissprot"}   # pLannotate's searches that compare proteins (DIAMOND), not DNA (BLAST)
 
 
@@ -130,7 +130,7 @@ def same_thing(own, theirs):
 
 
 def merge(own, theirs):
-    """One list, by position, of what openDNA's Features Database found (`own`) and what pLannotate found (`theirs`). A feature both found in
+    """One list, by position, of what DNAtelier's Features Database found (`own`) and what pLannotate found (`theirs`). A feature both found in
     the same place is one entry, `origin` BOTH, with the Features Database's name and the other tool's hit in `also`; the rest keep
     their own `origin`. Nothing is dropped: two features of one tool that overlap stay two."""
     out, alone = list(own), []
@@ -286,10 +286,10 @@ class InstallDialog(QDialog):
 
 
 INSTALL_QUESTION = (
-    "Install pLannotate, the plasmid annotator of the Barrick lab (McGuffie & Barrick, Nucleic Acids Res 2021, doi:10.1093/nar/gkab374), beside openDNA?\n\n"
-    "It is a separate tool: it goes into its own conda environment ('opendna-plannotate') {where}, with its databases and the programs it "
+    "Install pLannotate, the plasmid annotator of the Barrick lab (McGuffie & Barrick, Nucleic Acids Res 2021, doi:10.1093/nar/gkab374), beside DNAtelier?\n\n"
+    "It is a separate tool: it goes into its own conda environment ('dnatelier-plannotate') {where}, with its databases and the programs it "
     "uses (BLAST+, DIAMOND, Infernal). That downloads about 250 MB of databases and several hundred MB of programs, and takes a few "
-    "minutes. openDNA then lists what it finds beside its own Features Database, each marked with who found it.")
+    "minutes. DNAtelier then lists what it finds beside its own Features Database, each marked with who found it.")
 
 
 class DetectDialog(ToolDialog):
@@ -393,7 +393,7 @@ class DetectDialog(ToolDialog):
         new = sum(not h.known and h.reversed is None for h in self.hits)
         other_way = sum(h.reversed is not None for h in self.hits)
         by = {o: sum(h.origin == o for h in self.hits) for o in (OWN, THEIRS, BOTH)}
-        who = f" ({by[OWN]} by openDNA, {by[THEIRS]} by pLannotate, {by[BOTH]} by both)" if plannotate.name == "ran" else ""
+        who = f" ({by[OWN]} by DNAtelier, {by[THEIRS]} by pLannotate, {by[BOTH]} by both)" if plannotate.name == "ran" else ""
         problem = {"missing": " pLannotate is not installed.", "error": f" pLannotate: {plannotate.text}"}.get(plannotate.name, "")
         turns = f" {other_way} annotated the other way (Add turns the ticked ones round)." if other_way else ""
         button_style.set_status(self.info, f"{plural(len(self.hits), 'feature')} found{who}, {new} not annotated yet (ticked).{turns}{problem}",

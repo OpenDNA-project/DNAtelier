@@ -39,7 +39,7 @@ class HubDialog(QDialog):
         self.summary = QLabel(wordWrap=True)
         # Where the tracks go: on the sequence that is open, or on the hub's own genome, fetched and opened with them.
         self.on_file = QRadioButton("Show the tracks on the open file", checked=True)
-        self.with_genome = QRadioButton("Import the hub's genome with the tracks (opens in a new tab, saved as a new .oDNA project)")
+        self.with_genome = QRadioButton("Import the hub's genome with the tracks (opens in a new tab, saved as a new .dnatelier project)")
         self.on_file.toggled.connect(lambda *_: self._folder_state())
         self.folder = QLineEdit()
         self.folder.textChanged.connect(lambda *_: self._count())
@@ -255,7 +255,7 @@ class HubDialog(QDialog):
             item = QTreeWidgetItem([t.label, t.kind, "hidden" if t.hidden else "shown"])
             item.setData(0, Qt.UserRole, i)
             item.setToolTip(0, t.url)
-            if t.why:   # a type openDNA does not read: listed, never ticked
+            if t.why:   # a type DNAtelier does not read: listed, never ticked
                 item.setFlags(Qt.NoItemFlags)
                 item.setText(2, "not read")
                 item.setToolTip(2, t.why)
@@ -269,7 +269,7 @@ class HubDialog(QDialog):
         self._count()
 
     def chosen(self):
-        """The tracks ticked (those openDNA reads)."""
+        """The tracks ticked (those DNAtelier reads)."""
         out = []
         for i in range(self.tree.topLevelItemCount()):
             top = self.tree.topLevelItem(i)
@@ -295,4 +295,4 @@ class HubDialog(QDialog):
         self.summary.setText(
             f"{plural(len(self.tracks), 'track')} with data, {len(chosen)} ticked; {sum(t.hidden for t in chosen)} of them start hidden "
             "(as the hub has them): tick them in the Tracks panel to show them."
-            + (f" {plural(len(unread), 'track')} of a type openDNA does not read: listed, not loaded." if unread else ""))
+            + (f" {plural(len(unread), 'track')} of a type DNAtelier does not read: listed, not loaded." if unread else ""))

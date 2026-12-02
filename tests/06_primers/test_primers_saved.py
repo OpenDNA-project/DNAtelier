@@ -5,10 +5,10 @@ import tempfile
 from pathlib import Path
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
-from opendna_core import Document
+from dnatelier_core import Document
 import primer_db
 from editor import Editor, primer_sequence
 from sample_files import DNA_FILE as PLASMID_DNA

@@ -7,12 +7,12 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 from Bio import SeqIO
-import opendna_core as core
-from opendna_core import Document
+import dnatelier_core as core
+from dnatelier_core import Document
 import cas9
 import cut_sites as cs
 import exports
@@ -260,7 +260,7 @@ def test_10_03_a_saved_guide_site_is_read_back_and_round_trips_in_the_file():
     assert cs.cas9_layout(SP, [r.start + i for i in range(23)], -1, len(seq)).gaps == [r.cut]
 
     # --- the file: byte for byte, and a plain misc_feature to another reader ---
-    tmp = Path(tempfile.mkdtemp(prefix="opendna_guide_"))
+    tmp = Path(tempfile.mkdtemp(prefix="dnatelier_guide_"))
     doc, lead, n = guide_doc(1)
     p1, p2 = tmp / "a.gb", tmp / "b.gb"
     doc.save_genbank(str(p1))
@@ -291,15 +291,19 @@ def test_10_03_a_saved_guide_site_is_read_back_and_round_trips_in_the_file():
     assert cs.feature_layout([f for f in Document(str(rpath)).features() if f.kind == "misc_feature"][0],
                              len(rdoc.sequence(0, None))).pam == [(rlead, rlead + 3)]
 
-    # --- a guide saved before the rename to openDNA still works, and exports leave the key out ---
-    old = tmp / "old.gb"
-    old.write_text(text.replace("/OpenDNA_cas9=", "/OpenGenEdit_cas9="), encoding="utf-8")
-    old_ed = Editor(Document(str(old)), old)
-    (f,) = [f for f in old_ed.features if f.kind == "misc_feature"]
-    assert [k for k, _ in f.qualifiers if k.endswith("_cas9")] == ["OpenGenEdit_cas9"], "the old file is read as it was written"
-    layout = cs.feature_layout(f, old_ed.length)
-    assert layout is not None and layout.gaps == [lead + 20 - 3]
-    assert "OpenGenEdit_cas9" not in exports.tbl_text(old_ed) and "OpenGenEdit_cas9" not in exports.gff3_text(old_ed)
+    # --- a guide saved under an earlier name of the program is read as today's key and saved so; exports leave the key out ---
+    for old_key in ("OpenDNA_cas9", "OpenGenEdit_cas9"):
+        old = tmp / "old.gb"
+        old.write_text(text.replace(f"/{cs.CAS9_KEY}=", f"/{old_key}="), encoding="utf-8")
+        assert old_key in old.read_text(encoding="utf-8")
+        old_ed = Editor(Document(str(old)), old)
+        (f,) = [f for f in old_ed.features if f.kind == "misc_feature"]
+        assert [k for k, _ in f.qualifiers if k.endswith("_cas9")] == [cs.CAS9_KEY], "the old key is read as today's"
+        layout = cs.feature_layout(f, old_ed.length)
+        assert layout is not None and layout.gaps == [lead + 20 - 3]
+        assert "_cas9" not in exports.tbl_text(old_ed) and "_cas9" not in exports.gff3_text(old_ed)
+        old_ed.doc.save_genbank(str(old))
+        assert old_key not in old.read_text(encoding="utf-8") and f"/{cs.CAS9_KEY}=" in old.read_text(encoding="utf-8")
     new_ed = Editor(back, p1)
     assert cs.CAS9_KEY not in exports.tbl_text(new_ed) and cs.CAS9_KEY not in exports.gff3_text(new_ed)
     assert GUIDE in exports.tbl_text(new_ed), "the plain note stays"

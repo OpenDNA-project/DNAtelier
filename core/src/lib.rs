@@ -26,7 +26,7 @@ use gb_io::seq::Topology;
 use pyo3::prelude::*;
 use std::path::PathBuf;
 
-/// Python class `opendna_core.Document(path)`: an editable GenBank or .dna file.
+/// Python class `dnatelier_core.Document(path)`: an editable GenBank or .dna file.
 /// All positions are 0-based, end-exclusive (Python slicing convention).
 #[pyclass]
 struct Document {
@@ -514,7 +514,7 @@ impl Document {
     }
 }
 
-/// Python class `opendna_core.Fasta(path)`.
+/// Python class `dnatelier_core.Fasta(path)`.
 ///
 /// `#[pyclass]` is a PyO3 macro: it generates the code that makes this struct a Python type.
 #[pyclass]
@@ -554,7 +554,7 @@ impl Fasta {
     }
 
     /// Python: `fa.search_motif("chr1", "GARTTC", max_mismatches=0, iupac=True, both=True, limit=100000)`
-    /// -> [(start, end, strand, mismatches)], like `opendna_core.find_motif` on that sequence.
+    /// -> [(start, end, strand, mismatches)], like `dnatelier_core.find_motif` on that sequence.
     #[pyo3(signature = (name, motif, max_mismatches=0, iupac=true, both=true, limit=100_000))]
     fn search_motif(
         &mut self,
@@ -580,7 +580,7 @@ impl Fasta {
     }
 }
 
-/// Python class `opendna_core.Track(path)`: a GFF3/GTF/BED annotation file, indexed.
+/// Python class `dnatelier_core.Track(path)`: a GFF3/GTF/BED annotation file, indexed.
 #[pyclass]
 struct Track {
     inner: tracks::Track,
@@ -664,7 +664,7 @@ impl Track {
     }
 }
 
-/// Python class `opendna_core.Signal(path)`: a value along the sequence from a bigWig, bedGraph or wig file (see signals.rs).
+/// Python class `dnatelier_core.Signal(path)`: a value along the sequence from a bigWig, bedGraph or wig file (see signals.rs).
 #[pyclass]
 struct Signal {
     inner: signals::Signal,
@@ -720,7 +720,7 @@ fn is_bigwig(path: PathBuf) -> bool {
     signals::is_bigwig(&path)
 }
 
-/// Python class `opendna_core.Bam(path)`: a sorted BAM file with its .bai/.csi index
+/// Python class `dnatelier_core.Bam(path)`: a sorted BAM file with its .bai/.csi index
 /// (written next to it if missing).
 #[pyclass]
 struct Bam {
@@ -848,7 +848,7 @@ fn quick_align(py: Python<'_>, template: &str, query: &str, circular: bool, max_
     (hits, notes)
 }
 
-/// `opendna_core.tm("ACGT...")`: melting temperature in °C (None if not plain ACGT).
+/// `dnatelier_core.tm("ACGT...")`: melting temperature in °C (None if not plain ACGT).
 /// `#[pyfunction]` = a module-level Python function rather than a method.
 #[pyfunction]
 #[pyo3(signature = (seq, na_mm=50.0, mg_mm=1.5, dntp_mm=0.6, primer_nm=50.0))]
@@ -856,7 +856,7 @@ fn tm(seq: &str, na_mm: f64, mg_mm: f64, dntp_mm: f64, primer_nm: f64) -> Option
     primers::tm(seq.as_bytes(), &primers::Conditions { na_mm, mg_mm, dntp_mm, primer_nm })
 }
 
-/// `opendna_core.site_tm(primer, target)`: Tm in °C of `primer` annealed where the sequence reads `target` (in the primer's sense,
+/// `dnatelier_core.site_tm(primer, target)`: Tm in °C of `primer` annealed where the sequence reads `target` (in the primer's sense,
 /// as long as it): its mismatches lower it. None as for `tm`, or when the lengths differ.
 #[pyfunction]
 #[pyo3(signature = (primer, target, na_mm=50.0, mg_mm=1.5, dntp_mm=0.6, primer_nm=50.0))]
@@ -864,14 +864,14 @@ fn site_tm(primer: &str, target: &str, na_mm: f64, mg_mm: f64, dntp_mm: f64, pri
     primers::site_tm(primer.as_bytes(), target.as_bytes(), &primers::Conditions { na_mm, mg_mm, dntp_mm, primer_nm })
 }
 
-/// `opendna_core.tm_range("ARGT...")`: (lowest, highest) Tm in °C of a primer with IUPAC codes (a mixture of oligos).
+/// `dnatelier_core.tm_range("ARGT...")`: (lowest, highest) Tm in °C of a primer with IUPAC codes (a mixture of oligos).
 #[pyfunction]
 #[pyo3(signature = (seq, na_mm=50.0, mg_mm=1.5, dntp_mm=0.6, primer_nm=50.0))]
 fn tm_range(seq: &str, na_mm: f64, mg_mm: f64, dntp_mm: f64, primer_nm: f64) -> Option<(f64, f64)> {
     primers::tm_range(seq.as_bytes(), &primers::Conditions { na_mm, mg_mm, dntp_mm, primer_nm })
 }
 
-/// `opendna_core.find_primers(template, circular, primers, max_mismatches, seed, exact_3p)`:
+/// `dnatelier_core.find_primers(template, circular, primers, max_mismatches, seed, exact_3p)`:
 /// binding sites of every primer on a sequence string, as one list of
 /// (start, end, strand, mismatches) per primer. Takes a copy of the sequence (not a
 /// Document), so it can run in a background thread while the document is being edited.
@@ -909,7 +909,7 @@ fn find_primers(
     })
 }
 
-/// `opendna_core.find_motif(seq, motif, max_mismatches=0, iupac=True, both=True, circular=False, limit=100000)`: where a DNA
+/// `dnatelier_core.find_motif(seq, motif, max_mismatches=0, iupac=True, both=True, circular=False, limit=100000)`: where a DNA
 /// motif occurs (IUPAC letters allowed, up to `max_mismatches` positions differing, on the top strand and with `both` as its
 /// reverse complement), as (start, end, strand, mismatches) in order of position; see search.rs. Takes a copy of the sequence.
 /// A letter of `motif` that cannot be searched for (not a base, or an IUPAC code with `iupac` off) is a ValueError.
@@ -934,7 +934,7 @@ fn find_motif(
     }))
 }
 
-/// `opendna_core.find_motifs(seq, motifs, circular=False)`: for each motif (IUPAC letters), its exact places on both strands as
+/// `dnatelier_core.find_motifs(seq, motifs, circular=False)`: for each motif (IUPAC letters), its exact places on both strands as
 /// (start, strand) in order of position, all found in one pass (`find_motif` with no mismatches and no limit; the enzymes' sites).
 #[pyfunction]
 #[pyo3(signature = (seq, motifs, circular=false))]
@@ -948,7 +948,7 @@ fn find_motifs(py: Python<'_>, seq: &str, motifs: Vec<String>, circular: bool) -
     })
 }
 
-/// `opendna_core.enzyme_cuts(seq, enzymes, circular=False)`: for each (site, [(top, bottom) cut offsets]), its sorted distinct
+/// `dnatelier_core.enzyme_cuts(seq, enzymes, circular=False)`: for each (site, [(top, bottom) cut offsets]), its sorted distinct
 /// (top, bottom) cut positions; see search.rs `find_cuts` (the app's `enzymes.find_cuts`).
 #[pyfunction]
 #[pyo3(signature = (seq, enzymes, circular=false))]
@@ -959,7 +959,7 @@ fn enzyme_cuts(py: Python<'_>, seq: &str, enzymes: Vec<(String, Vec<(i64, i64)>)
     })
 }
 
-/// `opendna_core.find_protein(seq, query, max_mismatches=0, limit=100000)`: where an amino-acid motif occurs in the
+/// `dnatelier_core.find_protein(seq, query, max_mismatches=0, limit=100000)`: where an amino-acid motif occurs in the
 /// translations of a DNA sequence in the three frames of both strands, as (start, end, strand, mismatches, frame) with the
 /// DNA positions on the top strand, in order of position; see search.rs.
 #[pyfunction]
@@ -974,14 +974,14 @@ fn find_protein(py: Python<'_>, seq: &str, query: &str, max_mismatches: usize, l
     })
 }
 
-/// `opendna_core.genetic_codes()`: every embedded NCBI translation table as (id, name, amino acids, starts), the two
+/// `dnatelier_core.genetic_codes()`: every embedded NCBI translation table as (id, name, amino acids, starts), the two
 /// strings being NCBI's 64-letter ones in TCAG order (see code.rs).
 #[pyfunction]
 fn genetic_codes() -> Vec<(u8, String, String, String)> {
     code::TABLES.iter().map(|t| (t.id, t.name.to_string(), t.aas.to_string(), t.starts.to_string())).collect()
 }
 
-/// `opendna_core.register_genetic_code(id, name, aas, starts)`: add or replace a code of id 100 or more (a recoded organism's, or
+/// `dnatelier_core.register_genetic_code(id, name, aas, starts)`: add or replace a code of id 100 or more (a recoded organism's, or
 /// one the user wrote), in the same 64-letter form as `genetic_codes()`; 'X' in `aas` marks a codon the organism no longer uses.
 /// Every function that takes a `table` then accepts that id.
 #[pyfunction]
@@ -989,7 +989,7 @@ fn register_genetic_code(id: u8, name: &str, aas: &str, starts: &str) -> PyResul
     code::register(id, name, aas, starts).map_err(pyo3::exceptions::PyValueError::new_err)
 }
 
-/// `opendna_core.translate(seq, table=1)`: amino acids of `seq` read from its first base ('X' for a codon with an N,
+/// `dnatelier_core.translate(seq, table=1)`: amino acids of `seq` read from its first base ('X' for a codon with an N,
 /// '*' for a stop). An unknown table id falls back to the standard code.
 #[pyfunction]
 #[pyo3(signature = (seq, table=1))]
@@ -997,7 +997,7 @@ fn translate(seq: &str, table: u8) -> String {
     String::from_utf8(code::by_id_or_standard(table).translate(seq.as_bytes())).unwrap_or_default()
 }
 
-/// `opendna_core.find_guide_sites(template, circular, guides, pam, max_mismatches, pam_first)`: (sites, skipped).
+/// `dnatelier_core.find_guide_sites(template, circular, guides, pam, max_mismatches, pam_first)`: (sites, skipped).
 /// `sites` is, for each guide (protospacer + PAM, or PAM + protospacer for a Cas12a-type nuclease: `pam_first`) on either
 /// strand with at most `max_mismatches` mismatches in the protospacer, a list of (start, end, strand, mismatches, mask).
 /// `mask` bit i = guide base i (0 = 5' end) mismatches. `end` may pass the length on a circular template.
@@ -1030,7 +1030,7 @@ fn find_guide_sites(
     Ok((sites, found.skipped))
 }
 
-/// `opendna_core.find_parts(template, circular, parts, coding, min_dna, min_protein)`:
+/// `dnatelier_core.find_parts(template, circular, parts, coding, min_dna, min_protein)`:
 /// where known parts occur (see annotate.rs), as (part index, start, end, strand,
 /// identity 0..1, found as protein?). `end` may pass the origin of a circular template.
 #[pyfunction]
@@ -1055,7 +1055,7 @@ fn find_parts(
     })
 }
 
-/// `opendna_core.dimer(a, b)`: (ΔG of the most stable dimer, ΔG of the most stable
+/// `dnatelier_core.dimer(a, b)`: (ΔG of the most stable dimer, ΔG of the most stable
 /// 3'-end dimer) in kcal/mol at 37 °C; same sequence twice = self-dimer.
 #[pyfunction]
 #[pyo3(signature = (a, b, na_mm=50.0, mg_mm=1.5, dntp_mm=0.6))]
@@ -1064,7 +1064,7 @@ fn dimer(a: &str, b: &str, na_mm: f64, mg_mm: f64, dntp_mm: f64) -> (f64, f64) {
     primers::dimer_dg(a.as_bytes(), b.as_bytes(), &c)
 }
 
-/// `opendna_core.hairpin(seq)`: (ΔG of the most stable hairpin, ΔG of the most stable
+/// `dnatelier_core.hairpin(seq)`: (ΔG of the most stable hairpin, ΔG of the most stable
 /// hairpin involving the 3' end), kcal/mol at 37 °C.
 #[pyfunction]
 #[pyo3(signature = (seq, na_mm=50.0, mg_mm=1.5, dntp_mm=0.6))]
@@ -1073,14 +1073,14 @@ fn hairpin(seq: &str, na_mm: f64, mg_mm: f64, dntp_mm: f64) -> (f64, f64) {
     primers::hairpin_dg(seq.as_bytes(), &c)
 }
 
-/// `opendna_core.salis_repeats(seq, k_low)`: the Synthesis Success Calculator's maximal repeats as
+/// `dnatelier_core.salis_repeats(seq, k_low)`: the Synthesis Success Calculator's maximal repeats as
 /// (length, found_as_inverted, sorted 0-based starts). `seq` must be upper-case A/C/G/T.
 #[pyfunction]
 fn salis_repeats(py: Python<'_>, seq: &str, k_low: usize) -> Vec<(usize, bool, Vec<usize>)> {
     py.allow_threads(|| salis::maximal_repeats(seq.as_bytes(), k_low).into_iter().map(|r| (r.len, r.invert, r.starts)).collect())
 }
 
-/// `opendna_core.salis_hairpin_gc(seq)`: (highest stem GC fraction among the calculator's rule-based hairpins, 0.0 if
+/// `dnatelier_core.salis_hairpin_gc(seq)`: (highest stem GC fraction among the calculator's rule-based hairpins, 0.0 if
 /// none; (start, end) of that hairpin's stem-loop-stem, or None). `seq` must be upper-case A/C/G/T.
 #[pyfunction]
 fn salis_hairpin_gc(py: Python<'_>, seq: &str) -> (f64, Option<(usize, usize)>) {
@@ -1117,9 +1117,9 @@ fn multiple_alignment(py: Python<'_>, seqs: Vec<String>, circular: Vec<bool>, re
     Ok((rows, pack(a.positions), pack(a.block_of), blocks, a.notes))
 }
 
-/// The module itself: `import opendna_core`. The function name must match the module name.
+/// The module itself: `import dnatelier_core`. The function name must match the module name.
 #[pymodule]
-fn opendna_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn dnatelier_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // The primer-binding defaults, declared here only: the Settings page reads them.
     m.add("BINDING_SEED", primers::SEED)?;
     m.add("EXACT_3P", primers::EXACT_3P)?;

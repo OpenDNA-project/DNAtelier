@@ -443,7 +443,7 @@ class DisplayPanel(QScrollArea):
         self.sites_warning.setVisible(bool(withheld))
         if withheld:
             button_style.set_status(self.sites_warning,
-                                    f"{withheld:,} sites match these criteria: too many to draw without slowing openDNA down, so none are drawn. "
+                                    f"{withheld:,} sites match these criteria: too many to draw without slowing DNAtelier down, so none are drawn. "
                                     f"Narrow the criteria (the arrow beside the switch, e.g. at most a few sites per enzyme) to {MAX_DRAWN_CUTS:,} or fewer.",
                                     "warn")
         self.criteria_form.set_filter(ed.enzyme_filter)   # mirrored, not sent back

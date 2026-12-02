@@ -1,11 +1,11 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""PyInstaller recipe for dist/openDNA.exe (one file, no console window) and, with OPENDNA_BUILD=folder, dist/openDNA-folder/.
-On macOS it builds dist/openDNA.app, on Linux the folder dist/openDNA/ (the program and its libraries as plain files; no one-file
+"""PyInstaller recipe for dist/DNAtelier.exe (one file, no console window) and, with DNATELIER_BUILD=folder, dist/DNAtelier-folder/.
+On macOS it builds dist/DNAtelier.app, on Linux the folder dist/DNAtelier/ (the program and its libraries as plain files; no one-file
 build there: a folder starts faster and its Qt files can be replaced, as the LGPL asks).
 
 Build it with  powershell scripts/build_exe.ps1  on Windows, or  bash scripts/build_unix.sh  on macOS and Linux (both check the setup
 and smoke-test the result).
-By hand, from the repository root:  python -m PyInstaller --noconfirm --clean --workpath build/pyinstaller --distpath dist packaging/openDNA.spec
+By hand, from the repository root:  python -m PyInstaller --noconfirm --clean --workpath build/pyinstaller --distpath dist packaging/DNAtelier.spec
 
 Why a committed spec: the data files the program reads at run time are listed here, so the bundle never depends on what happened
 to be lying around. The program finds them with Path(__file__).with_name(...) (flat modules in the bundle root), so each file is
@@ -45,17 +45,16 @@ DATA = [
     (ROOT / "LICENSE", "."),                   # AGPL-3.0
     (ROOT / "CHANGELOG.md", "."),              # changelog.py: the startup page's news and the full changelog
 ]
-# main.py: window icon (all sizes); sponsors.py: the wordmark on the welcome page. Drawn by packaging/make_icon.py.
+# main.py: window icon (all sizes); sponsors.py: the wordmark on the welcome page. Made by packaging/make_icon.py.
 DATA += [(APP / "logo" / f"icon_{size}.png", "logo") for size in (16, 24, 32, 48, 64, 128, 256)]
 DATA += [(APP / "logo" / "wordmark.png", "logo"), (APP / "logo" / "wordmark_dark.png", "logo")]
-DATA += [(p, ".") for p in sorted(APP.glob("contest_*.png"))]   # sponsors.json: the naming vote's pictures
 # Optional files: bundled when present (a notice file written later must not break an older checkout).
 for name in ("THIRD_PARTY_NOTICES.md", "TRADEMARKS.md"):   # (Help > About names both)
     if (ROOT / name).exists():
         DATA.append((ROOT / name, "."))
 missing = [str(src) for src, _ in DATA if not src.exists()]
 if missing:
-    raise SystemExit("openDNA.spec: missing data file(s): " + ", ".join(missing))
+    raise SystemExit("DNAtelier.spec: missing data file(s): " + ", ".join(missing))
 datas = [(str(src), dest) for src, dest in DATA]
 # keyring (the IDT login of the Synthesis tab) finds its system backends through the package's entry points: the metadata and the backend modules
 # must travel with the exe, or it falls back to keeping the login in memory only.
@@ -101,23 +100,23 @@ a = Analysis(
     noarchive=False,
     optimize=0,
 )
-# oDNA-cli.exe (Windows folder build only): the same program as a console program, for agents and scripts (app/cli.py). A windowed
-# exe prints nothing a shell can read; this one has stdout, stderr and exit codes. It shares the libraries of openDNA.exe (MERGE).
-FOLDER = os.environ.get("OPENDNA_BUILD") == "folder" or not WINDOWS   # macOS and Linux: always a folder (a .app is one)
+# DNAtelier-cli.exe (Windows folder build only): the same program as a console program, for agents and scripts (app/cli.py). A windowed
+# exe prints nothing a shell can read; this one has stdout, stderr and exit codes. It shares the libraries of DNAtelier.exe (MERGE).
+FOLDER = os.environ.get("DNATELIER_BUILD") == "folder" or not WINDOWS   # macOS and Linux: always a folder (a .app is one)
 CLI = FOLDER and WINDOWS
 if CLI:
     cli_a = Analysis(
         [str(APP / "cli.py")], pathex=[str(APP)], binaries=[], datas=datas, hiddenimports=[], hookspath=[], hooksconfig={},
         runtime_hooks=[], excludes=["tkinter", "pytest", "Bio", "numpy"], noarchive=False, optimize=0,
     )
-    MERGE((a, project.NAME, project.NAME), (cli_a, "oDNA-cli", "oDNA-cli"))
+    MERGE((a, project.NAME, project.NAME), (cli_a, "DNAtelier-cli", "DNAtelier-cli"))
 pyz = PYZ(a.pure)
 
-# Two layouts from this one recipe. Default: one file, dist/openDNA.exe. OPENDNA_BUILD=folder: dist/openDNA-folder/ (the exe
+# Two layouts from this one recipe. Default: one file, dist/DNAtelier.exe. DNATELIER_BUILD=folder: dist/DNAtelier-folder/ (the exe
 # plus an _internal folder where the Qt DLLs are plain files). The folder exists so that a user can replace Qt, which the LGPL asks
 # for and a one-file exe cannot offer (docs/PUBLISHING.md, "Qt (LGPL)"). scripts/build_exe.ps1 runs PyInstaller once for each.
 # The icon: the .ico on Windows; on macOS the 256 px picture, which PyInstaller turns into an .icns (with Pillow); Linux has none.
-ICON = str(ROOT / "packaging" / "openDNA.ico") if WINDOWS else str(APP / "logo" / "icon_256.png") if MACOS else None
+ICON = str(ROOT / "packaging" / "DNAtelier.ico") if WINDOWS else str(APP / "logo" / "icon_256.png") if MACOS else None
 
 exe = EXE(
     pyz,
@@ -145,7 +144,7 @@ exe = EXE(
 
 if CLI:
     cli_exe = EXE(
-        PYZ(cli_a.pure), cli_a.scripts, [], exclude_binaries=True, name="oDNA-cli", icon=ICON, version=version_info,
+        PYZ(cli_a.pure), cli_a.scripts, [], exclude_binaries=True, name="DNAtelier-cli", icon=ICON, version=version_info,
         debug=False, strip=False, upx=False, console=True,
     )
 
@@ -162,13 +161,13 @@ if FOLDER:
     )
 
 if MACOS:
-    # dist/openDNA.app: what a Mac user drags to Applications. Not signed (that needs a paid Apple developer account): the first
+    # dist/DNAtelier.app: what a Mac user drags to Applications. Not signed (that needs a paid Apple developer account): the first
     # start is through right-click > Open, as the release notes say.
     app = BUNDLE(
         coll,
         name=project.NAME + ".app",
         icon=ICON,
-        bundle_identifier="org.opendna-project.opendna",
+        bundle_identifier="org.dnatelier-project.dnatelier",
         version=project.VERSION,
         info_plist={
             "CFBundleName": project.NAME,

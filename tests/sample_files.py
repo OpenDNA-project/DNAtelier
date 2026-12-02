@@ -17,7 +17,7 @@ import tempfile
 from pathlib import Path
 
 DEMO = Path(__file__).resolve().parent.parent / "demo"
-_folder = Path(tempfile.mkdtemp(prefix="opendna_samples_"))
+_folder = Path(tempfile.mkdtemp(prefix="dnatelier_samples_"))
 
 
 def _copy(name):

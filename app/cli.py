@@ -1,11 +1,11 @@
 """Command line for agents (and scripts): the same functions as the windows, with no window.
 
-    oDNA-cli.exe <command> ...                      (installed: next to openDNA.exe)
+    DNAtelier-cli.exe <command> ...                      (installed: next to DNAtelier.exe)
     .venv\\Scripts\\python.exe -m app.cli <command>  (from the repository, run from its root)
 
 Commands: `skills list|show NAME` (the recipes in app/agent/), `inspect FILE`, `feature FILE NAME`, `region FILE START END`;
 batches with a table, `check` then `run`: `kld`, `pcr`, `recombineering`, `codon`, `gibson`; read-only analyses (app/cli_tools.py): `sites`, `guides`,
-`repeats`, `search`, `align`, `msa`, `checkup`, `annotate`, `variants`, `synthesis`; files: `export`, `order`; network: `ncbi`, `hub` (a UCSC track hub); tracks: `recap`, `print`, `track-features`, `signal-regions`; optional tools beside openDNA (pLannotate, the Terminal's): `wsltools`.
+`repeats`, `search`, `align`, `msa`, `checkup`, `annotate`, `variants`, `synthesis`; files: `export`, `order`; network: `ncbi`, `hub` (a UCSC track hub); tracks: `recap`, `print`, `track-features`, `signal-regions`; optional tools beside DNAtelier (pLannotate, the Terminal's): `wsltools`.
 Everything prints JSON (skills print Markdown). An error is one line `ERROR: ...` on stderr and exit code 1, never a traceback.
 Positions are 1-based and inclusive, as in the GenBank file and HGVS (`region f.gb 10 20` is bases 10 to 20).
 """
@@ -42,7 +42,7 @@ def qt_setup():
 
 def file_records(path):
     """[name] of the records of a FASTA file or of a GenBank file with several LOCUS lines; None for an ordinary one-record file."""
-    from opendna_core import Fasta
+    from dnatelier_core import Fasta
     import multigb
     from reference import is_fasta_file
     if is_fasta_file(path):
@@ -60,7 +60,7 @@ def said(doc, path):
 def load(path):
     """The Document of a file. A file of several records (multi-FASTA, multi-record GenBank) is read one record at a time: `FILE#NAME`
     (the file need not be split); a bare file name is accepted when it holds exactly one record."""
-    from opendna_core import Document
+    from dnatelier_core import Document
     import multigb
     from reference import is_fasta_file
     path = str(path)
@@ -168,7 +168,7 @@ def given(value, default, limits=None, name="this value"):
     if limits:
         out["min"], out["max"] = limits
         if value is not None and not limits[0] <= value <= limits[1]:
-            out["warning"] = (f"{name} = {value} is outside what openDNA's windows accept ({limits[0]} to {limits[1]}): it is used as given, "
+            out["warning"] = (f"{name} = {value} is outside what DNAtelier's windows accept ({limits[0]} to {limits[1]}): it is used as given, "
                               "and the result is your responsibility.")
     return out
 
@@ -189,7 +189,7 @@ def effective_settings(extra):
     import tool_settings
     from primer_db import BINDING, PCR
     saved = tool_settings.store()
-    sourced = lambda tool, keys: {k: {"value": tool_settings.value(tool, k), "source": "saved in openDNA" if saved.contains(f"{tool}/{k}") else "default"}
+    sourced = lambda tool, keys: {k: {"value": tool_settings.value(tool, k), "source": "saved in DNAtelier" if saved.contains(f"{tool}/{k}") else "default"}
                                   for k in keys}
     usage = codon_usage.active()
     seed, mismatches = primer_panel.homology_settings()
@@ -197,11 +197,11 @@ def effective_settings(extra):
     return {
         **extra,
         "pcr_conditions": sourced(PCR, primer_panel.conditions()),
-        "genetic_code_table": {"value": genetic_code.table_id(), "source": "openDNA settings"},
+        "genetic_code_table": {"value": genetic_code.table_id(), "source": "DNAtelier settings"},
         "codon_usage_table": {"value": usage.name, "source": codon_usage.active_source()},
         "primer_binding": sourced(BINDING, ("seed", "exact_3p", "mismatches", "min_tm")),
-        "primer_checks": {"homology_seed": {"value": seed, "source": "openDNA settings"}, "homology_mismatches": {"value": mismatches, "source": "openDNA settings"},
-                          "background_genome": {"value": genome, "source": "openDNA settings (Primers > Options)" if genome else "none set: no genome check"}},
+        "primer_checks": {"homology_seed": {"value": seed, "source": "DNAtelier settings"}, "homology_mismatches": {"value": mismatches, "source": "DNAtelier settings"},
+                          "background_genome": {"value": genome, "source": "DNAtelier settings (Primers > Options)" if genome else "none set: no genome check"}},
     }
 
 
@@ -263,7 +263,7 @@ def run_rows(rows, row_fn, key):
                 rec = row_fn(row)
             except Exception as e:   # one row's unforeseen failure must not end the batch
                 rec = {"id": row["id"], key: row.get(key, ""), "status": "error", "detail": traceback.format_exc(),
-                       "error": f"Unexpected {type(e).__name__}: {e} (a bug in openDNA: please report it with this row)"}
+                       "error": f"Unexpected {type(e).__name__}: {e} (a bug in DNAtelier: please report it with this row)"}
         if rec["status"] == "ok" and row.get("file_note"):
             rec.setdefault("warnings", []).append(row["file_note"])
         records.append(rec)
@@ -468,7 +468,7 @@ def rec_row(genome, row, args, folder, cassettes, out_dir):
     """One recombineering design: the cassette (a GenBank file, or `none` for a deletion) replaces a region of the genome."""
     import recombineering as R
     from assembly import transfer_primers
-    from opendna_core import Document
+    from dnatelier_core import Document
     from types import SimpleNamespace
     rec = {"id": row["id"], "region": row["region"], "cassette": row["cassette"], "status": "error"}
     writing = out_dir is not None and not args.primers_only   # (only a written genome needs the recombinant: a bacterial genome is costly to copy)
@@ -546,7 +546,7 @@ def cmd_skills(args):
 
 
 def parser():
-    p = argparse.ArgumentParser(prog="oDNA-cli", description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = argparse.ArgumentParser(prog="DNAtelier-cli", description=__doc__.split("\n\n")[0], formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = p.add_subparsers(dest="command", required=True)
     s = sub.add_parser("skills", help="the recipes for agents: `skills list`, `skills show index` first")
     s.add_argument("action", choices=["list", "show"])

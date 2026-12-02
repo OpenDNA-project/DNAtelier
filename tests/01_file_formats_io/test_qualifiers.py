@@ -22,10 +22,10 @@ import tempfile
 from pathlib import Path
 import pytest
 
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
-from opendna_core import Document
+from dnatelier_core import Document
 from genbank_check import bio_qualifiers, bio_read
 from sample_files import EDGE_CASES
 

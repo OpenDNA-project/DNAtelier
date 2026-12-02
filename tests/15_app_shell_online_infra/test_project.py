@@ -12,12 +12,12 @@ import tempfile
 import tomllib
 from pathlib import Path
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import project
 
-SPEC = (ROOT / "packaging" / "openDNA.spec").read_text(encoding="utf-8")
+SPEC = (ROOT / "packaging" / "DNAtelier.spec").read_text(encoding="utf-8")
 LABEL_CALLS = {"QPushButton", "addButton", "addAction", "QAction", "addMenu", "setWindowTitle"}   # their first text is a label
 TITLED = {"QMessageBox", "QInputDialog", "QFileDialog"}   # QMessageBox.warning(parent, "Title", ...): the second argument
 
@@ -56,7 +56,7 @@ def test_15_15_release_metadata_and_exe_recipe_are_consistent():
     pyproject = tomllib.loads((ROOT / "core" / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     assert project.VERSION == cargo == pyproject, (project.VERSION, cargo, pyproject)
     # --- version looks like a release number ---
-    # The exe's file version (packaging/openDNA.spec) and the release tag (v + VERSION) both rely on major.minor.patch.
+    # The exe's file version (packaging/DNAtelier.spec) and the release tag (v + VERSION) both rely on major.minor.patch.
     assert re.fullmatch(r"\d+\.\d+\.\d+", project.VERSION), project.VERSION
     # --- links are built from the repository name ---
     owner, name = project.REPO.split("/")
@@ -68,7 +68,7 @@ def test_15_15_release_metadata_and_exe_recipe_are_consistent():
     for url in (project.REPO_URL, project.ISSUES_URL, project.RELEASES_URL, project.LATEST_RELEASE_API):
         assert url.startswith("https://") and " " not in url
     # --- name and author are filled in ---
-    assert project.NAME == "openDNA"      # the exe, the settings keys and the release asset are all called this
+    assert project.NAME == "DNAtelier"      # the exe, the settings keys and the release asset are all called this
     assert project.AUTHOR.strip()
     # --- updates switch is a bool ---
     assert isinstance(project.UPDATES_ENABLED, bool)
@@ -99,17 +99,17 @@ def test_15_15_release_metadata_and_exe_recipe_are_consistent():
         wanted.update(re.findall(r'Path\(__file__\)\.with_name\("([^"]+)"\)', text))
     assert {"parts", "sponsors.json", "tools.toml", "vendor"} <= wanted, wanted   # the scan itself still finds them
     for name in wanted:
-        assert f'"{name}"' in SPEC, f"app reads {name} but packaging/openDNA.spec does not bundle it"
+        assert f'"{name}"' in SPEC, f"app reads {name} but packaging/DNAtelier.spec does not bundle it"
     # Run the spec's data section (everything before the version info, which needs PyInstaller) and read its real `datas`:
     # a name only in a comment or an excludes list is no longer enough. Each file the app reads must land beside the modules
     # (its own name, folder ".") or be the folder a list entry is copied into.
     head, marker, _ = SPEC.partition('# Windows "Details"')
     assert marker, "the spec's data section is no longer followed by the version info: update this split"
     ns = {"SPECPATH": str(ROOT / "packaging"), "__name__": "spec_data"}
-    exec(compile(head, "openDNA.spec", "exec"), ns)
+    exec(compile(head, "DNAtelier.spec", "exec"), ns)
     for name in wanted:
         assert any((Path(src).name == name and dest == ".") or dest == name for src, dest in ns["datas"]), \
-            f"app reads {name} but packaging/openDNA.spec's datas does not bundle it"
+            f"app reads {name} but packaging/DNAtelier.spec's datas does not bundle it"
     # The protein viewer's library is reached through the vendor folder.
     assert 'APP / "vendor" / "3Dmol-min.js"' in SPEC and 'APP / "vendor" / "3Dmol.LICENSE"' in SPEC
 
@@ -120,7 +120,7 @@ def test_15_15_release_metadata_and_exe_recipe_are_consistent():
         assert (ROOT / rel).exists(), rel
 
     # --- icon is a multi-size ico ---
-    data = (ROOT / "packaging" / "openDNA.ico").read_bytes()
+    data = (ROOT / "packaging" / "DNAtelier.ico").read_bytes()
     reserved, kind, count = struct.unpack_from("<HHH", data)
     assert (reserved, kind) == (0, 1)
     sizes = set()
@@ -151,21 +151,21 @@ def test_15_17_previous_name_data_comes_along_and_old_layout_is_converted(tmp_pa
     window size into a group, file_assoc.ini into window.ini."""
     import storage
     import tool_settings
-    old, new = tmp_path / "openDNA", tmp_path / "DNAtelier"
+    old, new = tmp_path / "OldName", tmp_path / "DNAtelier"
     (old / "logs").mkdir(parents=True)
     (old / "primers.tsv").write_text("name\tsequence\n", encoding="utf-8")
-    assert storage.copy_previous(new, "openDNA") is True
+    assert storage.copy_previous(new, "OldName") is True
     assert (new / "primers.tsv").read_text(encoding="utf-8") == "name\tsequence\n" and (new / "logs").is_dir()
     assert (old / "primers.tsv").exists(), "the old folder is left as it was"
     (new / "primers.tsv").write_text("changed", encoding="utf-8")
-    assert storage.copy_previous(new, "openDNA") is False and (new / "primers.tsv").read_text(encoding="utf-8") == "changed", "never copies over the new folder"
-    assert storage.copy_previous(tmp_path / "elsewhere" / "DNAtelier", "openDNA") is False, "nothing to copy when there is no old folder"
-    (tmp_path / "local" / "openDNA" / "genomes").mkdir(parents=True)
-    assert storage.copy_previous(tmp_path / "local" / "DNAtelier", "openDNA", move=True) is True
-    assert (tmp_path / "local" / "DNAtelier" / "genomes").is_dir() and not (tmp_path / "local" / "openDNA").exists(), "downloads move, no second copy"
+    assert storage.copy_previous(new, "OldName") is False and (new / "primers.tsv").read_text(encoding="utf-8") == "changed", "never copies over the new folder"
+    assert storage.copy_previous(tmp_path / "elsewhere" / "DNAtelier", "OldName") is False, "nothing to copy when there is no old folder"
+    (tmp_path / "local" / "OldName" / "genomes").mkdir(parents=True)
+    assert storage.copy_previous(tmp_path / "local" / "DNAtelier", "OldName", move=True) is True
+    assert (tmp_path / "local" / "DNAtelier" / "genomes").is_dir() and not (tmp_path / "local" / "OldName").exists(), "downloads move, no second copy"
 
     data = tmp_path / "data"
-    monkeypatch.setenv("OPENDNA_DATA_DIR", str(data))
+    monkeypatch.setenv("DNATELIER_DATA_DIR", str(data))
     monkeypatch.setattr(tool_settings, "_cache", {})
     storage.settings_store().setValue(tool_settings.FORMAT_KEY, 1)
     window = storage.window_state()
@@ -192,21 +192,21 @@ def test_15_17_previous_name_data_comes_along_and_old_layout_is_converted(tmp_pa
 
 
 def test_15_16_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):
-    """The welcome page's slots (the naming vote is the first user) show up to four, and a slot with an "until" date is empty after it;
-    the page opens at the first start of the day, or at every start when the user asks."""
+    """The welcome page's slots show up to four, and a slot with an "until" date is empty after it; the shipped file names only
+    pictures that exist; the page opens at the first start of the day, or at every start when the user asks."""
     from datetime import date
     import json
     import sponsors
-    slots, _, heading = sponsors.load(date(2026, 12, 31))
-    assert len(slots) == 4 and heading and all(s.get("name") for s in slots)
-    for s in slots:
-        assert s["url"].startswith("https://") and " " not in s["url"] and s["button"] and s["sends"]
+    for s in sponsors.load()[0]:   # the shipped file
         for key in ("image", "image_dark"):
             assert key not in s or (sponsors.FILE.parent / s[key]).is_file(), s[key]
-    assert sponsors.load(date(2027, 1, 1))[0] == [{}, {}, {}, {}]   # one day after the last "until"
     f = tmp_path / "s.json"
-    f.write_text(json.dumps({"slots": [{"name": "A"}]}), encoding="utf-8")
+    five = [{"name": n, "until": "2026-12-31"} for n in "ABCDE"]
+    f.write_text(json.dumps({"slots": five, "heading": "VOTE"}), encoding="utf-8")
     monkeypatch.setattr(sponsors, "FILE", f)
+    assert sponsors.load(date(2026, 12, 31)) == (five[:4], "", "VOTE")   # the last day of "until"; a fifth slot is not shown
+    assert sponsors.load(date(2027, 1, 1))[0] == [{}, {}, {}, {}]   # one day after
+    f.write_text(json.dumps({"slots": [{"name": "A"}]}), encoding="utf-8")
     assert sponsors.load() == ([{"name": "A"}, {}, {}], "", "SPONSORED")   # no "until": never expires; padded to three, old default
     # It opens by itself once a day by default; ticking "Show at every startup" opens it at each start.
     assert sponsors.due() and not sponsors.every_start()

@@ -218,7 +218,7 @@ def _codons(doc, f, spec):
     """(coding-order plasmid indices, codon table, the protein) of a CDS read as annotated, or UserError."""
     plan = genetic_code.cds_plan(doc, f)
     if plan.why or plan.exceptions:
-        raise UserError(f"{spec!r}: {f.label!r} has an annotation openDNA cannot follow ({plan.why or '/transl_except'}): use c. or o. positions.")
+        raise UserError(f"{spec!r}: {f.label!r} has an annotation DNAtelier cannot follow ({plan.why or '/transl_except'}): use c. or o. positions.")
     if plan.frame:
         raise UserError(f"{spec!r}: {f.label!r} has /codon_start={plan.frame + 1}: use c. or o. positions.")
     idx = coding_positions(f, doc.length if doc.circular else 0)

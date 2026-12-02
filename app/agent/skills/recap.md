@@ -1,6 +1,6 @@
 # recap: what every track holds at a place
 
-**Use when:** the user has tracks on a sequence (an Open DNA Project with its tracks, or a sequence and track files) and wants to know what they say at a place or at several places: which annotation items are there, the level of each signal (RNA-seq, insertion density...), the read depth. The same numbers as the window's right-click > Recap Tracks Here.
+**Use when:** the user has tracks on a sequence (a DNAtelier Project with its tracks, or a sequence and track files) and wants to know what they say at a place or at several places: which annotation items are there, the level of each signal (RNA-seq, insertion density...), the read depth. The same numbers as the window's right-click > Recap Tracks Here.
 
 ## 1. Recap a place
 
@@ -8,7 +8,7 @@
 recap SOURCE START..END [--track FILE ...]
 ```
 
-`SOURCE` is an Open DNA Project (`.oDNA`: its tracks are loaded, in its order and groups) or a sequence file; `--track` adds a track file (GFF, GTF, BED, bigBed, VCF, bigWig, bedGraph, wig, BAM), as many as needed. The place is `START..END` (1-based, inclusive) or a feature's name.
+`SOURCE` is a DNAtelier Project (`.dnatelier`: its tracks are loaded, in its order and groups) or a sequence file; `--track` adds a track file (GFF, GTF, BED, bigBed, VCF, bigWig, bedGraph, wig, BAM), as many as needed. The place is `START..END` (1-based, inclusive) or a feature's name.
 
 Instead of a place: `--regions places.bed` recaps each region of a BED file; with neither, the project's highlighted regions.
 

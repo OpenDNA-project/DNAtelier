@@ -15,10 +15,10 @@ import tempfile
 from pathlib import Path
 import pytest
 
-os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
+os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
-from opendna_core import Document
+from dnatelier_core import Document
 import exports
 import multigb
 import units
@@ -40,7 +40,7 @@ def documents(path, kind):
 
 def test_01_03_the_export_formats_write_the_coordinates_each_one_expects(tmp_path):
     """The text exports of a document (GFF3, BED, NCBI feature table with minus-strand parts as start > stop, proteins of a CDS
-    on each strand, GFF3 phases of multi-part CDS, FASTA wrapped at 70, the submission pair). The project file (.oDNA) is in
+    on each strand, GFF3 phases of multi-part CDS, FASTA wrapped at 70, the submission pair). The project file (.dnatelier) is in
     test_project_file.py."""
     ed = Editor(Document(str(DEMO)), DEMO)
     # --- GFF3, BED, feature table, proteins
@@ -69,7 +69,7 @@ def test_01_03_the_export_formats_write_the_coordinates_each_one_expects(tmp_pat
     # complement(20..34), and the bases at each GFF3 line are the CDS on its strand
     sid = exports.seq_id(built)
     body = [l for l in exports.gff3_text(built).splitlines() if not l.startswith("#")]
-    assert body == [f"{sid}\topenDNA\tCDS\t3\t17\t.\t+\t0\tID=f0;Name=fwd", f"{sid}\topenDNA\tCDS\t20\t34\t.\t-\t0\tID=f1;Name=rev"]
+    assert body == [f"{sid}\tDNAtelier\tCDS\t3\t17\t.\t+\t0\tID=f0;Name=fwd", f"{sid}\tDNAtelier\tCDS\t20\t34\t.\t-\t0\tID=f1;Name=rev"]
     # the CDS phase of each part is counted from the bases of the parts read before it (the rightmost first on the minus strand), a CDS
     # through the origin is read as one stretch: join(56..60,1..7) is 5 + 7 bases, so its second line starts one base into a codon
     circle = Editor(Document.new_sequence("c", "ACGT" * 15, True), "c.gb")

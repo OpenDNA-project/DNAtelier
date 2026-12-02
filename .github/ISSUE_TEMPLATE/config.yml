@@ -3,10 +3,10 @@
 blank_issues_enabled: false
 contact_links:
   - name: Read the user guide and tutorial
-    url: https://github.com/OpenDNA-project/openDNA/blob/main/docs/guide/openDNA-guide.md
+    url: https://github.com/OpenDNA-project/DNAtelier/blob/main/docs/guide/DNAtelier-guide.md
     about: Most "how do I..." questions are answered there.
   # Add these once they exist (the links are fixed addresses of this repository, no email):
   # - name: Ask the community
-  #   url: https://github.com/OpenDNA-project/openDNA/discussions        # after Settings > General > Features > Discussions
+  #   url: https://github.com/OpenDNA-project/DNAtelier/discussions        # after Settings > General > Features > Discussions
   # - name: Report a security problem privately
-  #   url: https://github.com/OpenDNA-project/openDNA/security/policy    # after adding a SECURITY.md
+  #   url: https://github.com/OpenDNA-project/DNAtelier/security/policy    # after adding a SECURITY.md

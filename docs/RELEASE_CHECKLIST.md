@@ -8,7 +8,7 @@ What changed is in `CHANGELOG.md` (rename `## Unreleased` to the version at rele
 
 ## Try by hand before publishing
 
-Setup: rebuild the core and start from source (`D:\GitHub_Projects\openDNA-test.bat` does both, on `demo/BW25113_2026.gb`). Also have a plasmid with a
+Setup: rebuild the core and start from source (`D:\GitHub_Projects\DNAtelier-test.bat` does both, on `demo/BW25113_2026.gb`). Also have a plasmid with a
 feature across base 1 (`demo/pFG051_Chlor.gb`, then Edit > Set Origin to Selection Start in the middle of a feature).
 
 ### The window never freezes (genome open)
@@ -39,11 +39,19 @@ feature across base 1 (`demo/pFG051_Chlor.gb`, then Edit > Set Origin to Selecti
   set them back: sites return. The Synthesis table: three columns, no scrollbar, tooltips say what each counts.
 
 ### Settings and setup
-10. Settings > General > Performance shows "CPU cores openDNA may use" with your core count; change it, close, reopen: kept.
+10. Settings > General > Performance shows "CPU cores DNAtelier may use" with your core count; change it, close, reopen: kept.
 11. Help > Run Setup Again: the dialog shows the current state of each choice; Cancel changes nothing; tick "Open with" and press OK (from the installed
     copy only: from source it says it does not apply).
 12. **Installer** (after the build, step 2 of the release): install over 0.8.4. The new "CPU cores" page appears with min(8, cores - 1), or your saved value;
     a number outside 1..cores is refused. After the install, Settings shows that value. Let the 0.8.4 copy update itself to 0.8.5 instead: no page, your value kept.
+
+### The first release under the name DNAtelier (untried: the installer was not built or run when this was written)
+- Install the new installer over an installed openDNA: one entry in Apps, the program is in `...\Programs\DNAtelier`, the openDNA folder and
+  its Start menu shortcut are gone, "Open with" lists DNAtelier and no longer openDNA. `%APPDATA%\openDNA` and `%LOCALAPPDATA%\openDNA` are untouched.
+- Let an installed openDNA 0.9.4 update itself: it closes, DNAtelier is installed in its place and starts, with fresh settings.
+- Open a `.oDNA` project and a GenBank file with guides, units and hidden items saved by openDNA: all shown; after Save the file holds
+  only DNAtelier's markers, and a project is offered as `.dnatelier`.
+- macOS and Linux: the updated copy keeps the file name it had (`openDNA.app`, the AppImage's name): say so in the release notes.
 
 ### Earlier pre-release work (unchanged from the last checklist, still untried)
 13. Start-up: no import error; status bar tip; welcome page slots.
@@ -51,7 +59,7 @@ feature across base 1 (`demo/pFG051_Chlor.gb`, then Edit > Set Origin to Selecti
 15. Detect Common Features with and without pLannotate (install button, "Found by", credit line).
 16. Synthesis tab on a 500 bp and a 2 kb piece (window stays responsive); without ViennaRNA a clear message. IDT with fake credentials: a readable error.
 17. Circular origin: Find a query through base 1; protein motif through the origin; Variants pane with a deletion through the origin is one row.
-18. Command line: run each recipe example once (`oDNA-cli skills show index`, then the examples); `align` with `--time-limit 0.001` gives a warning.
+18. Command line: run each recipe example once (`DNAtelier-cli skills show index`, then the examples); `align` with `--time-limit 0.001` gives a warning.
 
 ## Publish (when you give the go)
 Version bump to 0.8.5 in `app/project.py`, `core/Cargo.toml`, `core/pyproject.toml` (+ `Cargo.lock`), tests, commit, push `main`, wait for CI, tag

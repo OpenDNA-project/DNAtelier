@@ -1,4 +1,4 @@
-"""openDNA main window: one file per window, shown in tabs of split panes where any
+"""DNAtelier main window: one file per window, shown in tabs of split panes where any
 view or tool can go (see workspace.py).
 
 Run:  python app/main.py [file.gb | file.dna | genome.fa]
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QDialog, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
-from opendna_core import Document, Fasta
+from dnatelier_core import Document, Fasta
 
 from display_panel import DisplayPanel
 from history_panel import HistoryPanel, side_panel_width
@@ -112,8 +112,8 @@ def _follow_settings(tool):
 
 tool_settings.notifier.changed.connect(_follow_settings)
 
-OPEN_FILTER = ("Sequence files (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *.fa *.fasta *.fna *.fas *.oDNA *.odp);;"
-               "Open DNA Project (*.oDNA *.odp);;All files (*)")
+OPEN_FILTER = ("Sequence files (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *.fa *.fasta *.fna *.fas *.dnatelier *.oDNA *.odp);;"
+               "DNAtelier Project (*.dnatelier *.oDNA *.odp);;All files (*)")
 TRACK_FILTER = ("Tracks (*.gff *.gff3 *.gtf *.bed *.bb *.bigbed *.bw *.bigwig *.bedgraph *.bg *.bdg *.wig *.vcf *.vcf.gz *.bam);;"
                 "Alignments (*.bam);;Variants (*.vcf *.vcf.gz);;All files (*)")
 AUTOSAVE_MS = 60_000
@@ -171,9 +171,9 @@ MENU_TIPS = {
     "Update /translation Now": "Recompute the /translation of every CDS from its own bases",
     "Reset View Tabs": "Put the tabs and panes back as a file first opens",
     "Display Filter (Side Panel)": "Choose which feature types the views draw",
-    "Citations…": "The papers and tools openDNA relies on, to cite",
+    "Citations…": "The papers and tools DNAtelier relies on, to cite",
     "Run Setup Again…": "Redo the first-start choices",
-    "File Associations…": "Choose which file types open with openDNA",
+    "File Associations…": "Choose which file types open with DNAtelier",
     "Self-Test…": "Check that the program's calculations still give the expected answers",
     "Performance Timings…": "How long the slow steps took in this session",
     "Copy Diagnostics": "Copy the versions and the last log lines, to paste in a bug report",
@@ -318,7 +318,7 @@ class MainWindow(QMainWindow):
         self._fill_recent_menu()
         action(file, "&Save", QKeySequence.Save, self.save)
         save_as = action(file, "Save &as…", None, self.save_as)
-        action(file, "Save as &Project (.oDNA)…", None, self.save_project_as)
+        action(file, "Save as &Project (.dnatelier)…", None, self.save_project_as)
         # QKeySequence.SaveAs has no key on Windows: Ctrl+Shift+S everywhere (once, where the platform's own is the same)
         save_as.setShortcuts(list(dict.fromkeys([*QKeySequence.keyBindings(QKeySequence.SaveAs), QKeySequence("Ctrl+Shift+S")])))
         file.addSeparator()
@@ -352,7 +352,7 @@ class MainWindow(QMainWindow):
         exp = self.menuBar().addMenu("E&xport")
         self.export_whole = exp.addMenu("&Whole File")
         self.export_whole.addAction(QAction("&GenBank (.gb)…", self, triggered=self.export_genbank))
-        self.export_whole.addAction(QAction("Open DNA &Project (.oDNA: Tracks, Alignments, Display)…", self,
+        self.export_whole.addAction(QAction("DNAtelier &Project (.dnatelier: Tracks, Alignments, Display)…", self,
                                             triggered=self.export_project))
         self.export_whole.addAction(QAction("NCBI &Submission (.fsa + .tbl for table2asn)…", self,
                                             triggered=self.export_submission))
@@ -689,7 +689,7 @@ class MainWindow(QMainWindow):
         # A .dna file is never changed, and an unsaved sequence or a project has no GenBank file to add to: save one first.
         if ed.untitled or (ed.path.suffix.lower() == ".dna" or exports.is_project(ed.path)):
             why = ("is not saved yet" if ed.untitled else
-                   "is a .dna file, which openDNA never changes" if ed.path.suffix.lower() == ".dna" else "is a project")
+                   "is a .dna file, which DNAtelier never changes" if ed.path.suffix.lower() == ".dna" else "is a project")
             if QMessageBox.question(self, title, f"{ed.path.name} {why}. Save it as a GenBank file first? The new chromosome is "
                                     "then added to that file.", QMessageBox.Save | QMessageBox.Cancel) != QMessageBox.Save:
                 return False
@@ -941,7 +941,7 @@ class MainWindow(QMainWindow):
                 view.set_size(letters)
 
     def _apply_project(self, meta, path):
-        """What an Open DNA Project holds besides the GenBank part: display, tracks and BAM files, the DNA lock."""
+        """What a DNAtelier Project holds besides the GenBank part: display, tracks and BAM files, the DNA lock."""
         ed = self.editor
         ed.apply_project_display(meta)
         missing = []
@@ -1114,7 +1114,7 @@ class MainWindow(QMainWindow):
         """Put a Document in this window. `untitled`: made in memory (e.g. a PCR product);
         `path` is only the suggested file name, Save asks where to save. `record`: the
         sequence of the FASTA file `path` that `doc` holds. `layout`: the tabs to open with
-        (an Open DNA Project's own); everything else opens with the standard ones. `display` False: the caller sets the display
+        (a DNAtelier Project's own); everything else opens with the standard ones. `display` False: the caller sets the display
         options itself (another record of the file keeps the file's: laying a genome out twice took most of the switch)."""
         if display:
             genetic_code.reset()   # a file opens with the standard code; a project then adopts its own (load)
@@ -1444,17 +1444,17 @@ class MainWindow(QMainWindow):
             return self._save_file_as()
         project = exports.is_project(ed.path)
         suggested = str(ed.path.with_suffix(exports.PROJECT_EXT if project else ".gb"))
-        filters = ["GenBank (*.gb *.gbk)", "Open DNA Project, GenBank + tracks and display (*.oDNA)"]
+        filters = ["GenBank (*.gb *.gbk)", "DNAtelier Project, GenBank + tracks and display (*.dnatelier)"]
         path, _ = QFileDialog.getSaveFileName(self, "Save as", suggested, ";;".join(filters[::-1] if project else filters))
         return self._write(Path(path)) if path else False
 
     def save_project_as(self):
-        """File > Save as Project: the file with its tracks, their order and looks, the highlights and the display, as .oDNA."""
+        """File > Save as Project: the file with its tracks, their order and looks, the highlights and the display, as .dnatelier."""
         ed = self.editor
         if ed.multi_genbank:
             return self._save_file_as()
         suggested = str(ed.path.with_suffix(exports.PROJECT_EXT))
-        path, _ = QFileDialog.getSaveFileName(self, "Save as Project", suggested, "Open DNA Project (*.oDNA)")
+        path, _ = QFileDialog.getSaveFileName(self, "Save as Project", suggested, "DNAtelier Project (*.dnatelier)")
         if not path:
             return False
         return self._write(Path(path) if exports.is_project(path) else Path(path + exports.PROJECT_EXT))
@@ -1625,7 +1625,7 @@ class MainWindow(QMainWindow):
         return path and self._export(path, lambda: ed.doc.write_genbank(str(path), ed.file_primer_features()))
 
     def export_project(self):
-        path = self._export_path("Export Open DNA Project", "oDNA", "Open DNA Project (*.oDNA)")
+        path = self._export_path("Export DNAtelier Project", "dnatelier", "DNAtelier Project (*.dnatelier)")
         return path and self._export(path, lambda: exports.save_project(self.editor, path, self.workspace.dump()))
 
     def export_submission(self):
@@ -1837,7 +1837,7 @@ class MainWindow(QMainWindow):
 
     def _import_hub_genome(self, hub, genome, got, copied, said):
         """The hub's genome (`got`: the FASTA file the dialog wrote and its sequences) opened in a new tab, the tracks loaded on it,
-        and the whole saved as a new .oDNA project (File > Save as Project asks where)."""
+        and the whole saved as a new .dnatelier project (File > Save as Project asks where)."""
         fasta, lengths = got
         page = self.open_path(str(fasta))
         if page is None:
@@ -2224,7 +2224,7 @@ def start_up_questions(win, force_welcome=False):
         then_associations()
 
 
-# Files the program reads from its own folder at run time (the DATA of packaging/openDNA.spec): a build that misses one fails on that
+# Files the program reads from its own folder at run time (the DATA of packaging/DNAtelier.spec): a build that misses one fails on that
 # feature only, so the smoke test asks the program itself whether it finds them.
 BUNDLED_FILES = ("parts/ncbi_vectors.tsv", "parts/engineering_proteins.tsv", "tools.toml", "sponsors.json", "vendor/3Dmol-min.js",
                  "vendor/3Dmol.LICENSE", "logo/icon_256.png", "logo/wordmark.png", "logo/wordmark_dark.png")
@@ -2232,7 +2232,7 @@ BUNDLED_FILES = ("parts/ncbi_vectors.tsv", "parts/engineering_proteins.tsv", "to
 
 def write_smoke_report(win, path):
     """For the smoke test of a build: the window's title, the file and sequence it shows, and the bundled files it cannot find, as
-    JSON in `path`. (Only when OPENDNA_SMOKE_REPORT is set: nothing is written otherwise.)"""
+    JSON in `path`. (Only when DNATELIER_SMOKE_REPORT is set: nothing is written otherwise.)"""
     import json
     here = Path(__file__).parent
     ed = win.editor
@@ -2246,7 +2246,7 @@ def write_smoke_report(win, path):
 
 
 def app_icon():
-    """The window and taskbar icon: every size drawn for itself (packaging/make_icon.py makes app/logo/icon_*.png)."""
+    """The window and taskbar icon: one picture per size (packaging/make_icon.py makes app/logo/icon_*.png)."""
     icon = QIcon()
     for png in Path(__file__).with_name("logo").glob("icon_*.png"):
         icon.addFile(str(png))
@@ -2254,7 +2254,7 @@ def app_icon():
 
 
 if __name__ == "__main__":
-    if sys.argv[1:2] in (["--register-file-types"], ["--unregister-file-types"]):   # run by the installer (packaging/openDNA.iss): no window
+    if sys.argv[1:2] in (["--register-file-types"], ["--unregister-file-types"]):   # run by the installer (packaging/DNAtelier.iss): no window
         try:
             file_assoc.register() if sys.argv[1] == "--register-file-types" else file_assoc.unregister()
         except (OSError, RuntimeError):
@@ -2275,7 +2275,7 @@ if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setWindowIcon(app_icon())
     limit_tall_boxes(app)
-    app.setApplicationName(project.NAME)   # the data folder is then %APPDATA%\openDNA whether run from source or as the exe
+    app.setApplicationName(project.NAME)   # the data folder is then %APPDATA%\DNAtelier whether run from source or as the exe
     storage.prepare()   # before anything reads (or makes) the data folders
     tool_settings.stamp_format()
     # Already running: this launch only hands its files over (full paths: they are relative to where it was started) and ends.
@@ -2292,8 +2292,8 @@ if __name__ == "__main__":
     QTimer.singleShot(0, lambda: start_up_questions(win, force_welcome=WELCOME_FLAG in sys.argv[1:]))
     for path in files:   # the first into the empty window, the others as the tabs / windows setting says
         win.open_path(path)
-    if os.environ.get("OPENDNA_SMOKE_REPORT"):   # the smoke test of a build (scripts/smoke_unix.py) reads what the program shows
-        QTimer.singleShot(1500, lambda: write_smoke_report(win, os.environ["OPENDNA_SMOKE_REPORT"]))
+    if os.environ.get("DNATELIER_SMOKE_REPORT"):   # the smoke test of a build (scripts/smoke_unix.py) reads what the program shows
+        QTimer.singleShot(1500, lambda: write_smoke_report(win, os.environ["DNATELIER_SMOKE_REPORT"]))
     code = app.exec()
     feedback.teardown_logging()
     sys.exit(code)

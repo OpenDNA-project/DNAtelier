@@ -10,11 +10,11 @@ from pathlib import Path
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
-import opendna_core
-from opendna_core import Document
+import dnatelier_core
+from dnatelier_core import Document
 import checkup
 import codon_tools as ct
 import codon_usage as cu
@@ -86,7 +86,7 @@ def test_04_01_recoding_preserves_the_protein_and_obeys_the_constraints():
             src = ct.cds_source(ed)
             result = ct.recode(src.seq, genetic_code.codon_map(src.table), uneven_table(), method=method)
             assert result.seq != src.seq and len(result.seq) == len(src.seq), (strand, method)
-            assert opendna_core.translate(result.seq, src.table) == opendna_core.translate(src.seq, src.table), (strand, method)
+            assert dnatelier_core.translate(result.seq, src.table) == dnatelier_core.translate(src.seq, src.table), (strand, method)
 
     # --- forbidden sites, the GC window, the run limit and the RBS ---
     # both strands (the CDS read as stored on the top strand or as the reverse complement) and a second genetic table
@@ -116,20 +116,20 @@ def test_04_01_recoding_preserves_the_protein_and_obeys_the_constraints():
             assert max(len(run) for run in re.findall(r"A+|C+|G+|T+", result.seq)) <= 5, where
             windows = [ct.gc(result.seq[i:i + 50]) for i in range(len(result.seq) - 49)]
             assert min(windows) >= lo and max(windows) <= hi, where
-            assert opendna_core.translate(result.seq, table) == opendna_core.translate(src.seq, table), where
+            assert dnatelier_core.translate(result.seq, table) == dnatelier_core.translate(src.seq, table), where
 
     # --- the RBS rule on a made-up gene: Arg-Arg is read AGG AGG when the table prefers AGG, and the rule removes that Shine-Dalgarno ---
     greedy = flat(AGG=40, AGA=1, CGT=1, CGC=1, CGA=1, CGG=1)
     rbs_gene = "GCT" + "CGTCGT" + "GCT"
     assert ct.RBS in ct.recode(rbs_gene, genetic_code.codon_map(1), greedy, method=ct.HIGHEST, rbs=False, max_run=99).seq
     kept = ct.recode(rbs_gene, genetic_code.codon_map(1), greedy, method=ct.HIGHEST, rbs=True, max_run=99)
-    assert ct.RBS not in kept.seq and opendna_core.translate(kept.seq, 1) == "ARRA"
+    assert ct.RBS not in kept.seq and dnatelier_core.translate(kept.seq, 1) == "ARRA"
 
     # --- a rule that cannot be met: Met-Trp has one codon each, so ATGTGG cannot be silently removed ---
     site = Enzyme("Impossible", "ATGTGG", ((1, 5),), False)
     result = ct.recode("GCT" + "ATGTGG" + "GCT", genetic_code.codon_map(1), uneven_table(), avoid=[site], rbs=False)
     assert result.unmet == ["Impossible site at bases 4–9"]
-    assert opendna_core.translate(result.seq, 1) == "AMWA"
+    assert dnatelier_core.translate(result.seq, 1) == "AMWA"
 
 
 def test_04_02_codon_choice_follows_the_table_and_the_edit_is_one_undo_step():
@@ -374,7 +374,7 @@ def test_04_07_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tm
     # --- tables of yours live in the data folder ---
     mine = cu.duplicate(flat("Original"), "Recoded host")
     cu.save_user(mine)
-    assert (cu.folder() / "Recoded_host.json").is_file() and cu.folder().parent == Path(os.environ["OPENDNA_DATA_DIR"])
+    assert (cu.folder() / "Recoded_host.json").is_file() and cu.folder().parent == Path(os.environ["DNATELIER_DATA_DIR"])
     assert list(cu.user_tables()) == ["Recoded host"] and cu.all_tables()["Recoded host"].note == "Copy of Original."
     with pytest.raises(ValueError, match="needs a name"):
         cu.save_user(cu.duplicate(mine, "  "))
@@ -423,14 +423,14 @@ def test_04_07_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tm
 
     # --- recoded genetic codes: the removed codons read as X, and codes of yours live in the data folder ---
     assert genetic_code.removed_codons(101) == ["TCA", "TCG", "TAG"] and len(genetic_code.removed_codons(102)) == 7
-    assert opendna_core.translate("ATGTCGTAGTCATAA", 101) == "MXXX*"   # TCG, TAG, TCA are not used; TAA still stops
+    assert dnatelier_core.translate("ATGTCGTAGTCATAA", 101) == "MXXX*"   # TCG, TAG, TCA are not used; TAA still stops
     assert genetic_code.table_id() in genetic_code.TABLES
     aas, starts = genetic_code.recoded(11, ["AGA"])
     code_id = genetic_code.save_code("Test recoded host", aas, starts, note="made in a test")
     try:
         assert code_id >= genetic_code.FIRST_USER and f"{code_id} – Test recoded host" in genetic_code.LABELS
         assert (genetic_code.folder() / f"{code_id}.json").is_file()
-        assert opendna_core.translate("AGAAGG", code_id) == "XR"   # AGA removed, AGG still arginine in table 11
+        assert dnatelier_core.translate("AGAAGG", code_id) == "XR"   # AGA removed, AGG still arginine in table 11
         with pytest.raises(ValueError, match="already a genetic code"):
             genetic_code.save_code("test RECODED host", aas, starts)
         with pytest.raises(ValueError, match="built-in"):

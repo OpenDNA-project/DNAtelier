@@ -1,5 +1,5 @@
 """File writers behind the Export menu (no Qt here, so tests call them directly), and the
-Open DNA Project file.
+DNAtelier Project file.
 
 - FASTA / plain text of the sequence or the selection;
 - features as GFF3 (https://github.com/The-Sequence-Ontology/Specifications/blob/master/gff3.md)
@@ -8,7 +8,7 @@ Open DNA Project file.
   (.tbl), the input of NCBI's table2asn (https://www.ncbi.nlm.nih.gov/genbank/feature_table/);
 - the proteins of the CDS features (standard genetic code) as FASTA.
 
-Open DNA Project file (.oDNA): a zip holding `sequence.gb` (the document, as Save writes it)
+DNAtelier Project file (.dnatelier): a zip holding `sequence.gb` (the document, as Save writes it)
 and `project.json`, what a GenBank file cannot hold and the program otherwise keeps only in
 memory: the loaded tracks and BAM files (their paths, absolute and relative to the project,
 since BAM files can be gigabytes) and how the Alignment view shows them (order, groups, colours: track_layout), the DNA lock, the display options and the state of the panes' views (the layout's `state` entries:
@@ -21,21 +21,21 @@ import tempfile
 import zipfile
 from pathlib import Path
 
-from cut_sites import CAS9_KEYS
+from cut_sites import CAS9_KEY
 import units
-from units import TU_KEYS
+from units import TU_KEY
 from editor import COLOR_KEYS, HIDDEN_KINDS
 import fileio
 import codon_usage
 import genetic_code
 from sequence_view import cds_codons
 
-PROJECT_EXT = ".oDNA"
-PROJECT_EXTS = (".odna", ".odp")   # what a project is called (lower case): ".odp" is what earlier versions wrote, still opened
+PROJECT_EXT = ".dnatelier"
+PROJECT_EXTS = (".dnatelier", ".odna", ".odp")   # what a project is called (lower case): the last two are what earlier versions wrote, still opened
 
 
 def is_project(path):
-    """Is `path` an Open DNA Project (by its extension, whatever the case)?"""
+    """Is `path` a DNAtelier Project (by its extension, whatever the case)?"""
     return str(path).lower().endswith(PROJECT_EXTS)
 PROJECT_VERSION = 1
 
@@ -74,7 +74,7 @@ def gff3_text(editor):
     for f in _listed(editor):
         attrs = [f"ID=f{f.index}", f"Name={_gff_escape(f.label)}"]
         attrs += [f"{_gff_escape(k)}={_gff_escape(v)}" for k, v in f.qualifiers
-                  if v is not None and k not in COLOR_KEYS and k not in ("label", "translation", *CAS9_KEYS, *TU_KEYS)]
+                  if v is not None and k not in COLOR_KEYS and k not in ("label", "translation", CAS9_KEY, TU_KEY)]
         strand = "+" if f.strand > 0 else "-" if f.strand < 0 else "."
         pieces = gff_pieces(f, editor.length, editor.circular)
         phases = cds_phases(pieces, f.strand, f.qualifiers) if f.kind == "CDS" else ["."] * len(pieces)
@@ -83,10 +83,10 @@ def gff3_text(editor):
             # being to the right of base k (n at the origin of a circle: GFF3 has no position 0). One base is also start = end, so the line
             # says `interbase=1`, which our reader (and any that looks) takes as a site.
             k = units.site_boundary(f, editor.length, editor.circular)
-            lines.append("\t".join([sid, "openDNA", f.kind, str(k), str(k), ".", strand, ".", ";".join(attrs + ["interbase=1"])]))
+            lines.append("\t".join([sid, "DNAtelier", f.kind, str(k), str(k), ".", strand, ".", ";".join(attrs + ["interbase=1"])]))
             continue
         for (s, e), phase in zip(pieces, phases):
-            lines.append("\t".join([sid, "openDNA", f.kind, str(s + 1), str(e), ".", strand, phase, ";".join(attrs)]))
+            lines.append("\t".join([sid, "DNAtelier", f.kind, str(s + 1), str(e), ".", strand, phase, ";".join(attrs)]))
     return "\n".join(lines) + "\n"
 
 
@@ -124,7 +124,7 @@ def tbl_omitted(editor):
     return [f.label for f in _listed(editor) if units.is_site(f)]
 
 
-TBL_SKIP = set(COLOR_KEYS) | {"label", "translation", *CAS9_KEYS, *TU_KEYS}   # program-specific, or computed by table2asn
+TBL_SKIP = set(COLOR_KEYS) | {"label", "translation", CAS9_KEY, TU_KEY}   # program-specific, or computed by table2asn
 
 
 def tbl_text(editor):
@@ -218,7 +218,7 @@ def project_meta(editor, project_path, layout=None):
 
 
 def save_project(editor, path, layout=None):
-    """Write the document and its in-memory extras as an Open DNA Project (.oDNA). `layout`: the window's tabs."""
+    """Write the document and its in-memory extras as a DNAtelier Project (.dnatelier). `layout`: the window's tabs."""
     path = Path(path)
     with tempfile.TemporaryDirectory() as tmp:
         gb = Path(tmp) / "sequence.gb"
@@ -239,13 +239,13 @@ def read_project(path, folder):
             with z.open("sequence.gb") as src, open(gb, "wb") as dst:
                 shutil.copyfileobj(src, dst)
     except (zipfile.BadZipFile, KeyError, ValueError) as e:
-        raise OSError(f"not an Open DNA Project ({e})") from None
+        raise OSError(f"not a DNAtelier Project ({e})") from None
     return gb, meta
 
 
 def open_project(path):
     """(Document, metadata) of project `path` (the GenBank part is read from a temporary folder)."""
-    from opendna_core import Document
+    from dnatelier_core import Document
     with tempfile.TemporaryDirectory() as tmp:
         gb, meta = read_project(path, tmp)
         return Document(str(gb)), meta

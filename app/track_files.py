@@ -12,7 +12,7 @@ from types import SimpleNamespace
 
 from PySide6.QtGui import QColor
 
-from opendna_core import Bam, Signal, Track, is_bigwig
+from dnatelier_core import Bam, Signal, Track, is_bigwig
 import track_check
 import track_import
 

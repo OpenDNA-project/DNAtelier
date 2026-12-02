@@ -20,7 +20,7 @@ A CDS that carries /transl_table=N always uses table N; /codon_start is honoured
 import json
 from types import SimpleNamespace
 
-from opendna_core import genetic_codes, register_genetic_code
+from dnatelier_core import genetic_codes, register_genetic_code
 
 import fileio
 import tool_settings
@@ -87,7 +87,7 @@ def listed():
 
 
 def reset():
-    """A file opens with the standard code unless it says otherwise (an Open DNA Project then `adopt`s its own): the setting goes back to 1."""
+    """A file opens with the standard code unless it says otherwise (a DNAtelier Project then `adopt`s its own): the setting goes back to 1."""
     if table_id() != 1:
         tool_settings.set_value(TOOL, "table", DEFAULT_LABEL)
         tool_settings.notifier.changed.emit(TOOL)
@@ -159,7 +159,7 @@ def delete_code(id):
 
 
 def project_entry():
-    """The genetic code in use, for an Open DNA Project: its id and name, and its letters when it is one of yours (the others are
+    """The genetic code in use, for a DNAtelier Project: its id and name, and its letters when it is one of yours (the others are
     the same on every machine)."""
     t = TABLES[table_id()]
     return {"id": t.id, "name": t.name, **({"aas": t.aas, "starts": t.starts} if t.id >= FIRST_USER else {})}

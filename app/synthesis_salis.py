@@ -32,7 +32,7 @@ from bisect import bisect
 from collections import deque
 from pathlib import Path
 
-import opendna_core
+import dnatelier_core
 from editor import complement, reverse_complement
 from user_error import UserError
 
@@ -40,7 +40,7 @@ CITATION_SHORT = "Salis, ACS Synth Biol 2020"
 CITATION = ("Halper SM, Hossain A, Salis HM. Synthesis success calculator: predicting the rapid synthesis of DNA fragments "
             "with machine learning. ACS Synth Biol 2020;9(7):1563-1571. doi:10.1021/acssynbio.9b00460")
 FEATURES = ("longest_repeat", "repeat_9_metric", "richest_hairpin", "GC_short_l", "GC_term_l", "Tm_low", "Tm_high", "total_GC", "size")
-VIENNA_HELP = "ViennaRNA is not installed. Install it with:  pip install ViennaRNA   (openDNA does not bundle it)"
+VIENNA_HELP = "ViennaRNA is not installed. Install it with:  pip install ViennaRNA   (DNAtelier does not bundle it)"
 
 _MODEL = None
 
@@ -144,7 +144,7 @@ def _repeat_features(seq, places=None):
     """longest_repeat (longest repeat over 11 bases, else 0) and repeat_9_metric (9 per base beyond the 8th,
     for every copy of every repeat of 9+ bases, over the size). `places` (a dict), when given, gets where each is."""
     longest, total = 0, 0
-    repeats = opendna_core.salis_repeats(seq, 9)
+    repeats = dnatelier_core.salis_repeats(seq, 9)
     for length, _inverted, starts in repeats:
         total += 9 * (length - 8) * len(starts)
         if length > 11 and length >= longest:
@@ -313,7 +313,7 @@ def features(seq, progress=None, cancelled=None, places=None):
     short_l, term_l, tm_low, tm_high, total_gc = _window_features(seq, places)
     folded = {}
     vienna = _vienna_richest(seq, progress, cancelled, folded)
-    rule, rule_at = opendna_core.salis_hairpin_gc(seq)
+    rule, rule_at = dnatelier_core.salis_hairpin_gc(seq)
     richest = max(vienna, rule)
     if places is not None:   # (where the richest one is: the fold's, unless the rule-based one is richer)
         places["richest_hairpin"] = folded["richest_hairpin"] if vienna >= rule else ([rule_at] if rule_at else [])

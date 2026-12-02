@@ -26,8 +26,8 @@ def match_contig(seqs, *names):
 
 
 def mismatches(editor, track, seqid, length=None, path="", signal=None):
-    """Plain sentences, empty when the track fits. `track`: a opendna_core Track (None for a BAM, then `length` is the length of
-    its reference `seqid`). `signal`: a opendna_core Signal (then `track` is None): a bigWig states its sequence's length, a
+    """Plain sentences, empty when the track fits. `track`: a dnatelier_core Track (None for a BAM, then `length` is the length of
+    its reference `seqid`). `signal`: a dnatelier_core Signal (then `track` is None): a bigWig states its sequence's length, a
     bedGraph or wig only reaches as far as its last value."""
     out = []
     here = editor.fasta_record or editor.doc.name

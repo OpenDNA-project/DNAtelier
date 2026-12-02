@@ -9,7 +9,7 @@ import re
 import tempfile
 from pathlib import Path
 
-from opendna_core import Document
+from dnatelier_core import Document
 
 import fileio
 from reference import genbank_records, is_fasta_file
@@ -63,7 +63,7 @@ def read_record(path, name):
     """The Document of record `name` of the file."""
     for found, lines in _chunks(path):
         if found == name:
-            handle, tmp = tempfile.mkstemp(suffix=".gb", prefix="opendna_record_")
+            handle, tmp = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_record_")
             with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
                 out.writelines(lines)
             try:
@@ -97,7 +97,7 @@ def forget_siblings(editor):
 
 def save_document(path, name, doc, primers=None):
     """Write `doc` (the record `name` of the multi-record file `path`) into the file, the other records unchanged."""
-    handle, tmp_name = tempfile.mkstemp(suffix=".gb", prefix="opendna_save_")
+    handle, tmp_name = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_save_")
     os.close(handle)
     tmp = Path(tmp_name)
     try:
@@ -125,7 +125,7 @@ def record_name(name, taken=()):
 
 def renamed_genbank(doc, name, primers=None):
     """The GenBank text of `doc` (one record) with `name` as its LOCUS name; the document itself is not changed."""
-    handle, tmp_name = tempfile.mkstemp(suffix=".gb", prefix="opendna_add_")
+    handle, tmp_name = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_add_")
     os.close(handle)
     tmp = Path(tmp_name)
     try:

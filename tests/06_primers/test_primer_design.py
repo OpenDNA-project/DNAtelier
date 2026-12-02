@@ -8,10 +8,10 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
-from opendna_core import Document
+from dnatelier_core import Document
 import primer_db
 import primer_panel as PP
 import tool_settings
@@ -157,7 +157,7 @@ def test_06_33_hairpin_and_dimer_energies_agree_with_primer3():
     tolerance of Primer3's thal (the Rust port follows a newer thal than primer3-py ships, so the tolerance is not zero).
     Needs primer3-py (a test-only dependency): without it the test is reported as skipped."""
     primer3 = pytest.importorskip("primer3")   # a test-only dependency (pip install primer3-py)
-    from opendna_core import dimer, hairpin
+    from dnatelier_core import dimer, hairpin
     p3 = dict(mv_conc=50, dv_conc=1.5, dntp_conc=0.6, dna_conc=50, temp_c=37)   # the conditions the app passes (50 nM primer)
     salt = dict(na_mm=50.0, mg_mm=1.5, dntp_mm=0.6)
     # Primer3 is the oracle, but not an exact one: primer3-py ships thal of Primer3 2.6.1, and the core follows the main branch, which
@@ -410,7 +410,7 @@ def test_06_20_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it(tmp_
 def test_06_21_designed_pairs_are_listed_best_first_and_scored_by_the_pair_rule(tmp_path):
     """The pairs `design` lists are best first, and each penalty is its two primers' penalties, the Tm difference and how far
     their 3' cross-dimer falls below the dimer limit."""
-    from opendna_core import dimer
+    from dnatelier_core import dimer
     from primer_design import design, salt
     ed = Editor(Document.new_sequence("r", random_dna(1500, 8), False), tmp_path / "r.gb")
     pairs = design(ed, 600, 800, window=40, count=10, tm_tolerance=5)

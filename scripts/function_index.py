@@ -87,7 +87,7 @@ def page():
         for sig, doc in found:
             lines.append(f"- `{sig}` — {doc or '(no description)'}")
         lines.append("")
-    lines.append("## opendna_core (the Rust core)\n")
+    lines.append("## dnatelier_core (the Rust core)\n")
     for sig, doc in rust_functions():
         lines.append(f"- `{sig}` — {doc or '(no description)'}")
     return "\n".join(lines) + "\n"

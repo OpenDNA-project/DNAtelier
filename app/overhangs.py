@@ -116,7 +116,7 @@ def junction_level(overhang, others):
 
 def preference(overhang, chosen):
     """Penalty for picking `overhang` after the ones in `chosen` (lower is better): used when
-    openDNA chooses overhangs itself."""
+    DNAtelier chooses overhangs itself."""
     pen = 100 * (overhang == rc(overhang)) + 5 * is_weak(overhang)
     pen += 0 if (len(overhang) != 4 or overhang in VALIDATED) else 3
     for q in chosen:

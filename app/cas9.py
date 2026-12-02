@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QVBoxLayout, QWidget,
 )
 
-import opendna_core as core
+import dnatelier_core as core
 
 import button_style
 import units

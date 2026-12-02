@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
     QMessageBox, QSizePolicy, QTabWidget, QVBoxLayout, QWidget,
 )
 
-from opendna_core import align
+from dnatelier_core import align
 
 import tool_settings
 

@@ -3,7 +3,7 @@
   "name": "E. coli K-12 MG1655",
   "cds": 4297,
   "codons": 1331587,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000005845.2 (ASM584v2), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000005845.2 (ASM584v2), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 4297 CDS (1331587 codons), genetic code 11.",
   "code": 11,
   "per_thousand": {
@@ -77,7 +77,7 @@
   "name": "B. subtilis 168",
   "cds": 4237,
   "codons": 1234831,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000009045.1 (ASM904v1), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000009045.1 (ASM904v1), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 4237 CDS (1234831 codons), genetic code 11.",
   "code": 11,
   "per_thousand": {
@@ -151,7 +151,7 @@
   "name": "S. cerevisiae S288C",
   "cds": 6002,
   "codons": 2931214,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000146045.2 (R64), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000146045.2 (R64), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 6002 CDS (2931214 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -225,7 +225,7 @@
   "name": "S. pombe 972h-",
   "cds": 5112,
   "codons": 2381116,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000002945.2 (ASM294v3), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000002945.2 (ASM294v3), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 5112 CDS (2381116 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -299,7 +299,7 @@
   "name": "P. pastoris (K. phaffii) GS115",
   "cds": 5032,
   "codons": 2400529,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000027005.1 (ASM2700v1), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000027005.1 (ASM2700v1), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 5032 CDS (2400529 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -373,7 +373,7 @@
   "name": "Human (H. sapiens GRCh38)",
   "cds": 20009,
   "codons": 11686289,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001405.40 (GRCh38.p14), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000001405.40 (GRCh38.p14), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 20009 CDS (11686289 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -447,7 +447,7 @@
   "name": "Mouse (M. musculus GRCm39)",
   "cds": 22099,
   "codons": 12209851,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001635.27 (GRCm39), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000001635.27 (GRCm39), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 22099 CDS (12209851 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -521,7 +521,7 @@
   "name": "Rat (R. norvegicus mRatBN7.2)",
   "cds": 22065,
   "codons": 12021105,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_015227675.2 (mRatBN7.2), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_015227675.2 (mRatBN7.2), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 22065 CDS (12021105 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -595,7 +595,7 @@
   "name": "Chinese hamster (CHO, CriGri-PICRH-1.0)",
   "cds": 21593,
   "codons": 11727278,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_003668045.3 (CriGri-PICRH-1.0), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_003668045.3 (CriGri-PICRH-1.0), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 21593 CDS (11727278 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -669,7 +669,7 @@
   "name": "Zebrafish (D. rerio GRCz11)",
   "cds": 26262,
   "codons": 15083672,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000002035.6 (GRCz11), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000002035.6 (GRCz11), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 26262 CDS (15083672 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -743,7 +743,7 @@
   "name": "D. melanogaster (Release 6)",
   "cds": 13930,
   "codons": 7441835,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001215.4 (Release_6_plus_ISO1_MT), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000001215.4 (Release_6_plus_ISO1_MT), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 13930 CDS (7441835 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -817,7 +817,7 @@
   "name": "C. elegans (WBcel235)",
   "cds": 19954,
   "codons": 8185698,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000002985.6 (WBcel235), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000002985.6 (WBcel235), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 19954 CDS (8185698 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {
@@ -891,7 +891,7 @@
   "name": "Arabidopsis thaliana (TAIR10.1)",
   "cds": 27167,
   "codons": 11083115,
-  "source": "Counted by openDNA from the CDS of NCBI RefSeq GCF_000001735.4 (TAIR10.1), downloaded 2026-12-01.",
+  "source": "Counted by DNAtelier from the CDS of NCBI RefSeq GCF_000001735.4 (TAIR10.1), downloaded 2026-12-01.",
   "note": "Genome-wide counts over 27167 CDS (11083115 codons), genetic code 1, longest isoform of each gene.",
   "code": 1,
   "per_thousand": {

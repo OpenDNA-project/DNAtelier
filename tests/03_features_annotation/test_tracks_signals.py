@@ -6,7 +6,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 
-import opendna_core as core
+import dnatelier_core as core
 
 
 @pytest.fixture(scope="module")
@@ -23,7 +23,7 @@ def track_of_many(tmp_path_factory):
 
 def test_03_09_signal_files_bigwig_bedgraph_and_wig_read_the_same_values(tmp_path):
     """A signal track reads the same values from a bigWig (through the bigtools library, the demo hub's plus.bw: 10 over [0,2000),
-    30 over [2000,4000), 20 to 5,936) as from a bedGraph and a wig of the same values (read by openDNA's own parser): bin means and
+    30 over [2000,4000), 20 to 5,936) as from a bedGraph and a wig of the same values (read by DNAtelier's own parser): bin means and
     highest values agree at every zoom, and a file is told apart by its contents and name (track_kind)."""
     import track_files
     bw = ROOT / "demo" / "hub" / "pBAD30_eilR" / "plus.bw"

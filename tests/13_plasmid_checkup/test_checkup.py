@@ -8,11 +8,11 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
-from opendna_core import Document
+from dnatelier_core import Document
 import checkup as C
 import exports
 import genetic_code
@@ -313,8 +313,9 @@ def test_13_05_library_parts_on_a_real_plasmid():
 
 def test_13_06_unit_features_keep_their_geometry_and_survive_a_file_round_trip(tmp_path):
     """A transcription unit written as a feature: its +1, its thin promoter piece and thick transcript, on both strands
-    and across the origin (a plain mRNA is not a unit); its own display switch; and a file saved before the rename to
-    openDNA (/OpenGenEdit_tu) still reads as the same units, while exports leave the program's qualifier out."""
+    and across the origin (a plain mRNA is not a unit); its own display switch; and a file saved under an earlier
+    name of the program (/OpenDNA_tu, /OpenGenEdit_tu) reads as the same units and is saved with today's key, while exports leave the
+    program's qualifier out."""
     ed = construct([("Pcons", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("gfp", "CDS", gene(), 1),
                     ("T1", "terminator", T1, 1), (None, "", filler(150, 30), 1), ("Prev", "promoter", PROMOTER, -1),
                     (None, "", filler(100, 31), 1)])
@@ -342,7 +343,7 @@ def test_13_06_unit_features_keep_their_geometry_and_survive_a_file_round_trip(t
     assert sum(units.is_tu(f) for f in ed.shown) == 2
     ed.set_display(units=False)
     assert not any(units.is_tu(f) for f in ed.shown)
-    assert exports.project_meta(ed, "x.oDNA")["display"]["units"] is False
+    assert exports.project_meta(ed, "x.dnatelier")["display"]["units"] is False
     ed.set_display(hidden_kinds={"mRNA"}, units=True)
     assert sum(units.is_tu(f) for f in ed.shown) == 2, "hiding the mRNA type leaves units to their own switch"
 
@@ -350,14 +351,18 @@ def test_13_06_unit_features_keep_their_geometry_and_survive_a_file_round_trip(t
     new, old = tmp_path / "new.gb", tmp_path / "old.gb"
     ed.doc.save_genbank(str(new))
     text = new.read_text(encoding="utf-8")
-    assert "/OpenDNA_tu=" in text and "OpenGenEdit" not in text, "new files carry the new key"
-    old.write_text(text.replace("/OpenDNA_tu=", "/OpenGenEdit_tu="), encoding="utf-8")
-    back = Editor(Document(str(old)), old)
+    assert "/DNAtelier_tu=" in text and "OpenGenEdit" not in text, "new files carry the new key"
     before = [units.geometry(f, ed.length, True) for f in ed.features if units.is_tu(f)]
-    after = [units.geometry(f, back.length, True) for f in back.features if units.is_tu(f)]
-    assert len(after) == 2 and after == before, "the old units read back exactly as the new ones"
+    for old_key in ("OpenDNA_tu", "OpenGenEdit_tu"):   # what earlier names of the program wrote: read as today's key, and saved so
+        old.write_text(text.replace("/DNAtelier_tu=", f"/{old_key}="), encoding="utf-8")
+        assert old_key in old.read_text(encoding="utf-8")
+        back = Editor(Document(str(old)), old)
+        after = [units.geometry(f, back.length, True) for f in back.features if units.is_tu(f)]
+        assert len(after) == 2 and after == before, "the old units read back exactly as the new ones"
+        back.doc.save_genbank(str(old))
+        assert old_key not in old.read_text(encoding="utf-8") and "/DNAtelier_tu=" in old.read_text(encoding="utf-8")
     assert sum(units.is_tu(f) for f in back.shown) == 2
     back.set_display(units=False)
     assert not any(units.is_tu(f) for f in back.shown)
     assert units.TU_KEY not in exports.gff3_text(ed), "the program's own qualifier stays out of exports"
-    assert "OpenGenEdit_tu" not in exports.gff3_text(back) and "OpenGenEdit_tu" not in exports.tbl_text(back)
+    assert "_tu=" not in exports.gff3_text(back) and "_tu" not in exports.tbl_text(back)

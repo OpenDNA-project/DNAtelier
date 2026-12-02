@@ -157,7 +157,7 @@ pub fn hairpin_rule_best_gc(seq: &[u8]) -> f64 {
 }
 
 /// `hairpin_rule_best_gc` and where that hairpin is: (start, end) of its stem-loop-stem, None when there is none.
-/// The first window that reaches the best value is kept (the value is the original's; the place is openDNA's addition).
+/// The first window that reaches the best value is kept (the value is the original's; the place is DNAtelier's addition).
 pub fn hairpin_rule_best(seq: &[u8]) -> (f64, Option<(usize, usize)>) {
     let mut best = (0.0, None);
     for loop_ in 3..=48 {

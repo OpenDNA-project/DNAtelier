@@ -3,17 +3,16 @@
 Change a value here, not in the places that show it. VERSION must equal the version in core/Cargo.toml and core/pyproject.toml
 (tests/15_app_shell_online_infra/test_project.py checks it).
 """
-NAME = "openDNA"   # also the data folders, the keyring entries and the Windows registration: to rename, see docs/RENAME.md
+NAME = "DNAtelier"   # also the data folders, the keyring entries and the Windows registration
 # The name before NAME, while users of it may still upgrade: its data folders and keyring entries are brought to NAME's at start
 # (storage.prepare, secret_store.load). Empty: nothing to bring.
 PREVIOUS_NAME = ""
-# The file name of the released program (openDNA.exe is renamed to this in the release, and the installer is EXE_NAME-setup.exe).
-# Only the downloaded file is renamed: NAME (the settings, the window titles, the data folder) stays.
-EXE_NAME = "oDNA_beta"
+# The file name of the released downloads (EXE_NAME_<version>-setup.exe and the like, see updater.release_asset).
+EXE_NAME = "DNAtelier"
 VERSION = "0.9.3"
 AUTHOR = "Antoine Champie"
 CONTACT_EMAIL = "opendnaproject@gmail.com"   # the project-only address (empty: not shown)
-REPO = "OpenDNA-project/openDNA"   # owner/name on GitHub
+REPO = "OpenDNA-project/DNAtelier"   # owner/name on GitHub
 REPO_URL = f"https://github.com/{REPO}"
 RELEASES_URL = f"{REPO_URL}/releases"
 ISSUES_URL = f"{REPO_URL}/issues"
@@ -26,5 +25,5 @@ FILE_TYPES = {
     ".gb": "GenBank file", ".gbk": "GenBank file", ".gbff": "GenBank file", ".genbank": "GenBank file", ".ape": "GenBank file", ".embl": "EMBL file",
     ".dna": ".dna file",
     ".fa": "FASTA file", ".fasta": "FASTA file", ".fna": "FASTA file", ".fas": "FASTA file",
-    ".odna": "openDNA project",   # (not the .odp of older versions: that one is OpenDocument's)
+    ".dnatelier": "DNAtelier project",
 }

@@ -1,6 +1,6 @@
-# wsltools: the optional tools that run beside openDNA
+# wsltools: the optional tools that run beside DNAtelier
 
-**Use when:** the user wants pLannotate (the Barrick lab's plasmid annotator, used by `annotate` when it is installed) or the Terminal's bioinformatics tools (fastp, bwa, minimap2, samtools, unicycler, mafft...) set up, or `annotate` said pLannotate is `missing`. On Windows they run inside WSL; elsewhere in bash. Each is a separate program in its own conda environment, never part of openDNA.
+**Use when:** the user wants pLannotate (the Barrick lab's plasmid annotator, used by `annotate` when it is installed) or the Terminal's bioinformatics tools (fastp, bwa, minimap2, samtools, unicycler, mafft...) set up, or `annotate` said pLannotate is `missing`. On Windows they run inside WSL; elsewhere in bash. Each is a separate program in its own conda environment, never part of DNAtelier.
 
 ## Command
 

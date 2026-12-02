@@ -1,4 +1,4 @@
-"""The quick local aligner (`opendna_core.align`), the Local Align query text and junction descriptions, and Folder Search.
+"""The quick local aligner (`dnatelier_core.align`), the Local Align query text and junction descriptions, and Folder Search.
 
 The aligner is checked on planted queries with exact expected coordinates: strands, indels, max_hits, overhangs, partial
 matches, the origin of a circle, and structural-variant queries ([A] + 200 unmatched bases + [B] + [C inverted] + [D]).
@@ -12,10 +12,10 @@ from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
-import opendna_core as core
-from opendna_core import Document
+import dnatelier_core as core
+from dnatelier_core import Document
 from folder_search import PER_FILE, hits_text, notes_summary, search_folder
 from local_align import MAX_QUERY, QueryError, clean_query, junction_text, summarize
 
@@ -25,7 +25,7 @@ COMP_BASE = dict(zip("ACGT", "TGCA"))
 
 
 def align(*args, **kw):
-    """The hits of `opendna_core.align` (its notes are checked where a limit is reached)."""
+    """The hits of `dnatelier_core.align` (its notes are checked where a limit is reached)."""
     hits, _notes = core.align(*args, **kw)
     return hits
 

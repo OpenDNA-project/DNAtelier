@@ -7,7 +7,7 @@ import tempfile
 from pathlib import Path
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import parts_library as pl
 import tool_settings
@@ -168,7 +168,7 @@ def test_03_06_importing_a_file_takes_a_part_through_the_origin_and_names_the_mu
     """Import adds a feature across the origin of a circular file as the one stretch it is, and says which features of several
     parts (introns and exons) it did not take, instead of skipping them without a word."""
     import random
-    from opendna_core import Document
+    from dnatelier_core import Document
     import annotation
 
     rng = random.Random(4)

@@ -42,14 +42,14 @@ def test_11_12_the_idt_login_and_screening_requests_have_the_shape_the_open_clie
 
     def post(url, data, headers, timeout=idt.TIMEOUT):
         calls.append((url, data, headers))
-        return '{"access_token": "TOK", "expires_in": 3600}' if url == idt.TOKEN_URL else '[[{"Name": "openDNA", "Score": 4.5}, {"Name": "openDNA", "Score": 8}]]'
+        return '{"access_token": "TOK", "expires_in": 3600}' if url == idt.TOKEN_URL else '[[{"Name": "DNAtelier", "Score": 4.5}, {"Name": "DNAtelier", "Score": 8}]]'
 
     monkeypatch.setattr(idt, "post", post)
     result = idt.screen(SEQ, CREDS)
     (url1, form, h1), (url2, body, h2) = calls
     assert url1 == idt.TOKEN_URL and h1["Authorization"] == "Basic " + base64.b64encode(b"client-123:s3cret-456").decode()
     assert dict(urllib.parse.parse_qsl(form.decode())) == {"grant_type": "password", "scope": "test", "username": "someone@lab.org", "password": "p4ss-w0rd"}
-    assert url2 == idt.SCREEN_URL and h2["Authorization"] == "Bearer TOK" and json.loads(body) == [{"Name": "openDNA", "Sequence": SEQ}]
+    assert url2 == idt.SCREEN_URL and h2["Authorization"] == "Bearer TOK" and json.loads(body) == [{"Name": "DNAtelier", "Sequence": SEQ}]
     assert result["score"] == 12.5 and len(result["rows"]) == 2 and json.loads(result["raw"])[0][1]["Score"] == 8
 
 
@@ -100,14 +100,14 @@ def test_11_16_logins_go_to_the_systems_secure_store_or_stay_in_memory_never_in_
     good = FakeKeyring("keyring.backends.Windows")
     monkeypatch.setattr(secret_store, "keyring", good)
     assert secret_store.backend() == "Windows Credential Manager" and secret_store.secure()
-    assert secret_store.save("idt", values) is True and json.loads(good.store[("openDNA", "idt")]) == values
+    assert secret_store.save("idt", values) is True and json.loads(good.store[("DNAtelier", "idt")]) == values
     assert secret_store.load("idt") == values
     secret_store.forget("idt")
     assert secret_store.load("idt") == {} and good.store == {}
 
     for kr in (FakeKeyring("keyring.backends.fail"), None, FakeKeyring("keyring.backends.Windows", fail_writes=True)):
         monkeypatch.setattr(secret_store, "keyring", kr)
-        assert secret_store.save("idt", values) is False   # (held until openDNA closes)
+        assert secret_store.save("idt", values) is False   # (held until DNAtelier closes)
         assert secret_store.load("idt") == values
         secret_store.forget("idt")
         assert secret_store.load("idt") == {}

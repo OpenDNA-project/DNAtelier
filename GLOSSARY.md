@@ -1,4 +1,4 @@
-# openDNA
+# DNAtelier
 
 A desktop sequence editor and viewer for molecular biology: plasmids, genomes, reads and the
 analyses run on them.
@@ -29,7 +29,7 @@ With one page it looks and works like the window-per-file mode.
 
 **Terminal**:
 The view where command-line programs run against the current document and other files, in one
-persistent shell. Everything external openDNA runs goes through it.
+persistent shell. Everything external DNAtelier runs goes through it.
 _Avoid_: console, shell tab
 
 **Pipeline**:

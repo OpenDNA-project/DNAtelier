@@ -1,7 +1,7 @@
-"""Self-update of an installed openDNA: look for a newer GitHub release, download it, check it, install it and restart.
+"""Self-update of an installed DNAtelier: look for a newer GitHub release, download it, check it, install it and restart.
 The installed copy is what updates (see installed_copy()); the portable builds only point to the release page.
-  Windows  the installer (oDNA_beta_X-setup.exe) is run silently: it closes openDNA, replaces the files and starts the new one.
-  macOS    the zipped openDNA.app of the release replaces the running .app (the old one is kept as .old until the next start).
+  Windows  the installer (DNAtelier_X-setup.exe) is run silently: it closes DNAtelier, replaces the files and starts the new one.
+  macOS    the zipped DNAtelier.app of the release replaces the running .app (the old one is kept as .old until the next start).
   Linux    the AppImage of the release replaces the running AppImage file.
 The steps, each usable without Qt (the dialog at the end only wires them together):
   check()            ask GitHub for the latest release (never raises: the answer says what went wrong).
@@ -48,7 +48,7 @@ from storage import local_dir, window_state
 
 def release_asset(tag, system=None):
     """The file this system installs, in the release of `tag` (what release.yml publishes); its checksum is a line of CHECKSUMS.
-    Windows oDNA_beta_0_7_0-setup.exe, macOS oDNA_beta_0_7_0-macos-arm64.zip (or x86_64), Linux oDNA_beta_0_7_0-linux-x86_64.AppImage."""
+    Windows DNAtelier_0_7_0-setup.exe, macOS DNAtelier_0_7_0-macos-arm64.zip (or x86_64), Linux DNAtelier_0_7_0-linux-x86_64.AppImage."""
     base = f"{project.EXE_NAME}_{str(tag).lstrip('vV').replace('.', '_')}"
     system = system or sys.platform
     if system == "win32":
@@ -68,7 +68,7 @@ MAX_EXE = 1_000_000_000            # bytes: stops a wrong URL from filling the d
 CHECK_EVERY = 24 * 3600            # seconds between two automatic checks
 TOOL = "Updates"                   # its tab in Tools > Settings
 tool_settings.register(TOOL, [
-    tool_settings.Param("check", "Look for a new version when openDNA starts (once a day)", True,
+    tool_settings.Param("check", "Look for a new version when DNAtelier starts (once a day)", True,
                         tip="Asks GitHub for the latest release, nothing else is sent. Tools > Check for Updates always works."),
 ])
 RETRIES = 5                        # antivirus scanners often hold a freshly written file for a second or two
@@ -311,7 +311,7 @@ def installed_copy():
     if sys.platform == "win32":
         return exe if exe.with_name("unins000.exe").is_file() else None
     if sys.platform == "darwin":
-        app = exe.parents[2] if len(exe.parents) > 2 else exe     # X.app/Contents/MacOS/openDNA
+        app = exe.parents[2] if len(exe.parents) > 2 else exe     # X.app/Contents/MacOS/DNAtelier
         return app if app.suffix == ".app" else None
     appimage = os.environ.get("APPIMAGE")
     return Path(appimage) if appimage and Path(appimage).is_file() else None
@@ -329,14 +329,14 @@ def download_folder():
 def install_blocker():
     """Why this run cannot update itself (a sentence), or None: only an installed copy updates itself."""
     if not is_frozen():
-        return ("openDNA is running from its source code, which cannot replace itself. Update with git, or download "
+        return ("DNAtelier is running from its source code, which cannot replace itself. Update with git, or download "
                 f"the installer from {project.RELEASES_URL}.")
     target = installed_copy()
     if target is None:
-        return ("This copy of openDNA was not set up by the installer (it is a portable build), so it does not update itself. "
+        return ("This copy of DNAtelier was not set up by the installer (it is a portable build), so it does not update itself. "
                 f"Download the new version from {project.RELEASES_URL}.")
     if sys.platform != "win32" and not os.access(target.parent, os.W_OK):
-        return f"openDNA cannot replace itself in {target.parent} (no write access). Download the new version from {project.RELEASES_URL}."
+        return f"DNAtelier cannot replace itself in {target.parent} (no write access). Download the new version from {project.RELEASES_URL}."
     return None
 
 
@@ -381,7 +381,7 @@ def relaunch(exe):
 
 def _run_installer(setup):
     """Windows: start the downloaded installer without windows. It closes this program, replaces the files and starts the new version
-    (/RELAUNCH=1, see packaging/openDNA.iss). The caller quits right after."""
+    (/RELAUNCH=1, see packaging/DNAtelier.iss). The caller quits right after."""
     if setup.suffix == ".new":      # Windows only runs a file that ends in .exe
         _retry(lambda: os.replace(setup, setup.with_suffix("")), "rename the installer")
         setup = setup.with_suffix("")
@@ -398,7 +398,7 @@ def _unpack_app(archive, current):
         result = subprocess.run(["ditto", "-x", "-k", str(archive), str(staging)], capture_output=True, text=True)
         apps = list(staging.glob("*.app"))
         if result.returncode or len(apps) != 1:
-            raise UpdateError(f"The downloaded archive could not be unpacked: {result.stderr.strip() or 'no openDNA.app in it'}")
+            raise UpdateError(f"The downloaded archive could not be unpacked: {result.stderr.strip() or 'no DNAtelier.app in it'}")
         new = current.with_name(current.name + ".new")
         _remove(new)
         os.replace(apps[0], new)
@@ -497,7 +497,7 @@ def _state():
 
 
 def check_enabled():
-    """The setting "look for a new version when openDNA starts" (Tools > Settings > Updates), on by default."""
+    """The setting "look for a new version when DNAtelier starts" (Tools > Settings > Updates), on by default."""
     return bool(tool_settings.value(TOOL, "check"))
 
 

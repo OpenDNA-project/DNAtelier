@@ -36,7 +36,7 @@ def test_14_45_pipelines_build_valid_bash(tmp_path):
     # the diagram comes from tools.toml alone: choices named, tools with their subcommand, cleanup off shown as skipped
     assert runner.diagram(align, dict(nano, cleanup="none"), ["reads1", "reference"]) == [
         ("input", "Reads"), ("input", "Reference"), ("skipped", "Read cleanup: none"), ("step", "Aligner: minimap2_ont"),
-        ("step", "samtools sort"), ("step", "samtools index"), ("step", "samtools flagstat"), ("output", "Open in openDNA")]
+        ("step", "samtools sort"), ("step", "samtools index"), ("step", "samtools flagstat"), ("output", "Open in DNAtelier")]
     asm = runner.pipelines()["assemble"]
     assert [t for k, t in runner.diagram(asm, runner.options_for(asm, "Hybrid (Illumina + Nanopore)"), ["long"]) if k == "step"] == [
         "Read cleanup: auto", "unicycler (Unicycler mode: normal)", "quast"]   # quast once: '-o quast' is not a second step
@@ -45,7 +45,7 @@ def test_14_45_pipelines_build_valid_bash(tmp_path):
         for preset in pipeline["presets"]:
             command, _ = runner.build(pipeline, runner.options_for(pipeline, preset), files, 2, tmp_path)
             assert not re.search(r"(?<!\$)\{\w+\}", command), (key, preset, command)
-    assert "install" in runner.install(["mafft", "clustalo"]) and "create -y -n opendna-tools" in runner.install(["mafft"])
+    assert "install" in runner.install(["mafft", "clustalo"]) and "create -y -n dnatelier-tools" in runner.install(["mafft"])
     assert runner.default_output(align, "pUC 19", str(reads), None) == str(tmp_path / "pUC_19_my reads.bam")
     assert runner.run_folder(tmp_path / "x.bam").name == "x_run"
 

@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
     QPushButton, QSplitter, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
-from opendna_core import Document
+from dnatelier_core import Document
 
 import button_style
 import idt
@@ -139,7 +139,7 @@ class SalisSection(Section):
         self.install_button = self.button("Install ViennaRNA…", self.install)
         online.mark(self.install_button, "nothing of your sequence: it downloads the ViennaRNA package (about 2 to 14 MB) from pypi.org")
         self.install_button.setToolTip(self.install_button.toolTip() + "\n\nThe hairpin folding of the calculator needs ViennaRNA (Lorenz et al., University of Vienna). "
-                                       "openDNA does not ship it; this fetches the official package into openDNA's data folder.")
+                                       "DNAtelier does not ship it; this fetches the official package into DNAtelier's data folder.")
         self.install_button.hide()
         self.places, self.pinned = {}, None   # where each measure was counted (from the last run); the row clicked
         # The nine measures side by side, ROWS to a column of (Measured, Value) pairs, so all show at once; what each counts is its tooltip.
@@ -277,7 +277,7 @@ class IdtSection(Section):
             self.product.addItem(f"{name} (score under {cutoff:g})", cutoff)
         form.addRow("Judge the score for", self.product)
         store = secret_store.backend()
-        self.remember = QCheckBox(f"Remember these in {store}" if store else "Keep these until openDNA closes (this system has no secure storage)")
+        self.remember = QCheckBox(f"Remember these in {store}" if store else "Keep these until DNAtelier closes (this system has no secure storage)")
         saved = secret_store.load(self.KEY)
         self.remember.setChecked(bool(store) and bool(saved))
         self.remember.setToolTip("Passwords are never written to a file: they go to the system's own store (Windows Credential Manager, macOS Keychain, "
@@ -349,7 +349,7 @@ class IdtSection(Section):
             return
         if self.remember.isChecked():
             if not secret_store.save(self.KEY, values) and secret_store.secure():
-                button_style.set_status(self.status, "Could not store the login securely; it is kept until openDNA closes.", "warn")
+                button_style.set_status(self.status, "Could not store the login securely; it is kept until DNAtelier closes.", "warn")
         else:
             secret_store.forget(self.KEY)
         token, stop = self.busy("Asking IDT…", False)

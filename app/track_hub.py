@@ -7,7 +7,7 @@ means nothing; `include other.txt` reads another file in place). A track with a 
 (a composite, a super track, a view) that others name as their `parent`. Settings a track does not give are its parent's (type,
 color, itemRgb), as in the UCSC browser.
 
-openDNA reads the bigWig and bigBed tracks; any other type (bam, vcfTabix, hic...) is listed with the reason it is not read,
+DNAtelier reads the bigWig and bigBed tracks; any other type (bam, vcfTabix, hic...) is listed with the reason it is not read,
 never dropped silently. The tracks are always copied (never read from the server: an edit must land on the user's own copy).
 """
 import posixpath
@@ -23,7 +23,7 @@ from pathlib import Path
 import twobit
 from user_error import UserError
 
-READ = ("bigWig", "bigBed")   # the track types openDNA reads
+READ = ("bigWig", "bigBed")   # the track types DNAtelier reads
 UCSC_2BIT = "https://hgdownload.soe.ucsc.edu/goldenPath/{0}/bigZips/{0}.2bit"   # a genome the hub names without a twoBitPath (hg38, mm10...)
 
 
@@ -95,7 +95,7 @@ class HubTrack:
     hidden: bool          # off when the hub opens (visibility hide, an `off` subtrack, a super track not shown)
     color: str = None     # "#rrggbb" from `color`, None: none given
     item_rgb: bool = False   # bigBed items carry their own colours
-    why: str = ""         # why openDNA does not read it ("" when it does)
+    why: str = ""         # why DNAtelier does not read it ("" when it does)
 
     @property
     def file_name(self):
@@ -135,7 +135,7 @@ def _trackdb(location, seen=None):
 
 def hub_tracks(hub, genome):
     """Every track of `genome` that has data, in the order of the trackDb, with its group, label, colour and whether it starts
-    hidden; the types openDNA does not read are listed with `why`."""
+    hidden; the types DNAtelier does not read are listed with `why`."""
     if genome not in hub.genomes:
         raise UserError(f"the hub has no genome {genome!r} (it has: {', '.join(hub.genomes)})")
     all_ = [s for s in _trackdb(hub.genomes[genome]) if "track" in s]
@@ -174,7 +174,7 @@ def hub_tracks(hub, genome):
             group=(container.get("shortLabel") or container["track"].split()[0]) if container else hub.label,
             hidden=off(s), color="#%02x%02x%02x" % tuple(min(255, int(v)) for v in rgb.groups()) if rgb else None,
             item_rgb=(setting(s, "itemRgb") or "").lower() == "on",
-            why="" if kind[0] in READ else f"type {kind[0] or 'not given'}: openDNA reads bigWig and bigBed tracks"))
+            why="" if kind[0] in READ else f"type {kind[0] or 'not given'}: DNAtelier reads bigWig and bigBed tracks"))
     return out
 
 

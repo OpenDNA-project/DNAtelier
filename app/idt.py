@@ -89,5 +89,5 @@ def screen(seq, creds):
     """Ask IDT about `seq` (bases only): log in, send it, parse the answer. UserError for anything the user can fix or should know."""
     check_length(seq)
     bearer = token(creds)
-    body = json.dumps([{"Name": "openDNA", "Sequence": seq}]).encode()
+    body = json.dumps([{"Name": "DNAtelier", "Sequence": seq}]).encode()
     return parse(post(SCREEN_URL, body, {"Authorization": f"Bearer {bearer}", "Content-Type": "application/json"}))

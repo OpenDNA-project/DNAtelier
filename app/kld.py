@@ -133,7 +133,7 @@ def design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GRO
     expected = linear
     if len(product) != len(expected) or product not in expected + expected:
         raise ValueError("The primers do not rebuild the edited sequence (unexpected: please report it).")
-    from opendna_core import Document
+    from dnatelier_core import Document
     template = Document.new_sequence("product", expected, True)   # the plasmid the primers amplify: where else they could prime
     scores = {}
     for name, seq, an in rows:
@@ -153,7 +153,7 @@ def with_primers(doc, r):
     panel's "Save as New File" and the command line write. A plasmid whose bases are not `r.product` is replaced by it (never expected)."""
     from assembly import transfer_primers
     if doc.sequence().upper() != r.product:
-        from opendna_core import Document
+        from dnatelier_core import Document
         doc = Document.new_sequence(doc.name, r.product, True)
     transfer_primers(doc, [SimpleNamespace(fwd=(n, s) if n.endswith("F") else None, rev=(n, s) if n.endswith("R") else None)
                            for n, s, _ in r.rows])

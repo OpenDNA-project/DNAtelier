@@ -1,6 +1,6 @@
 """Passwords and API secrets, kept as safely as the system allows: the Windows Credential Manager, the macOS Keychain, or the Linux Secret
 Service (GNOME Keyring, KWallet), through the `keyring` package. Never a file: where the system offers no secure store (a bare Linux, or
-`keyring` missing) a secret lives in memory until openDNA closes, and `secure()` says so for the tab to tell the user."""
+`keyring` missing) a secret lives in memory until DNAtelier closes, and `secure()` says so for the tab to tell the user."""
 import json
 
 import project
@@ -38,7 +38,7 @@ def secure():
 
 
 def save(name, values):
-    """Store the dict `values` under `name`. Returns True when it went to the secure store, False when it is only held until openDNA closes."""
+    """Store the dict `values` under `name`. Returns True when it went to the secure store, False when it is only held until DNAtelier closes."""
     if backend() is not None:
         try:
             keyring.set_password(SERVICE, name, json.dumps(values))

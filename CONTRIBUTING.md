@@ -1,10 +1,10 @@
 # Contributing
 
-Thank you for testing openDNA. It is an early test version made by one person, so reports from real use are the most useful thing you can give.
+Thank you for testing DNAtelier. It is an early test version made by one person, so reports from real use are the most useful thing you can give.
 
 ## Bugs, questions and feature requests
 
-Use **GitHub Issues** with the templates: https://github.com/OpenDNA-project/openDNA/issues/new/choose
+Use **GitHub Issues** with the templates: https://github.com/OpenDNA-project/DNAtelier/issues/new/choose
 
 For a bug, say: the version (Help > About), what you did, what you expected, what happened, and a small file that shows it if you can (never a file
 you cannot share). Security problems go through [SECURITY.md](SECURITY.md), not an issue.
@@ -18,15 +18,15 @@ based on a paper or a dataset, add it to Help > Citations (`app/citations.py`).
 
 ### Copyright of contributions
 
-openDNA has one copyright holder, Antoine Champie (the project owner), so that the project can change its licence later without
+DNAtelier has one copyright holder, Antoine Champie (the project owner), so that the project can change its licence later without
 having to find and ask every contributor. By submitting a contribution (a pull request, a patch, or code, text, images or data sent
 in any other way), you:
 
 1. **assign** to the project owner all copyright and related rights in your contribution, worldwide, for the full term of those
    rights and at no charge;
 2. **waive**, or where a waiver is not possible agree not to assert, any right that cannot be assigned (such as moral rights in some
-   countries) against the project owner and anyone who receives openDNA from the project owner;
-3. agree that the project owner may publish, license and **relicense** openDNA, your contribution included, under any terms,
+   countries) against the project owner and anyone who receives DNAtelier from the project owner;
+3. agree that the project owner may publish, license and **relicense** DNAtelier, your contribution included, under any terms,
    including a licence other than the AGPL, without asking you or telling you first;
 4. confirm that the contribution is your own work and that you have the right to make this assignment. If an employer or a
    university may own what you write, get its written permission first. Code or data by others may be included only under a
@@ -42,7 +42,7 @@ is a work in progress. Tag each place the feature shows with the helpers of that
 every tag of it goes. `SHOW_TAGS = False` hides them all.
 
 **Your own fork** is welcome too, under the same licence; give it a name and an icon of its own, as [TRADEMARKS.md](TRADEMARKS.md)
-explains (the names "openDNA" and "oDNA" stay with this project).
+explains (the name "DNAtelier" stays with this project).
 
 ### Run from source
 
@@ -66,15 +66,15 @@ The sequences in `demo/` are real: two plasmids, the *E. coli* BW25113 genome an
 
 ### Build the exe
 
-A standalone `dist\openDNA.exe` (one file, about 39 MB, runs on a PC without Python): after
+A standalone `dist\DNAtelier.exe` (one file, about 39 MB, runs on a PC without Python): after
 `pip install -r requirements-dev.txt` and `maturin develop -m core/Cargo.toml --release`, run
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/build_exe.ps1
 ```
 
-It builds from the committed recipe `packaging/openDNA.spec`, prints the size and SHA-256, and smoke-tests the exe: it starts it,
-opens a demo file and checks that it stays alive (`-NoSmoke` skips that). It also builds the installer `dist\openDNA-setup.exe` and tests it
+It builds from the committed recipe `packaging/DNAtelier.spec`, prints the size and SHA-256, and smoke-tests the exe: it starts it,
+opens a demo file and checks that it stays alive (`-NoSmoke` skips that). It also builds the installer `dist\DNAtelier-setup.exe` and tests it
 (`-NoInstaller` skips that). Releases are built from a `v*` tag by
 `.github/workflows/release.yml` into a draft GitHub release, under the name in `app/project.py` (`EXE_NAME`); see
 [docs/PUBLISHING.md](docs/PUBLISHING.md).
@@ -91,14 +91,14 @@ simulated reads, so it needs bwa and samtools the way *Tools > Map Reads* does. 
 The compiled core can be used on its own (positions are 0-based, end-exclusive; `.dna` files are read-only):
 
 ```python
-from opendna_core import Document
+from dnatelier_core import Document
 doc = Document("demo/pFG051_Chlor.dna")   # or .gb; the format is detected from the content
 doc.features_in(100, 500); doc.primers()
 doc.insert(120, "GATTACA"); doc.delete(10, 20); doc.undo(); doc.redo()
 i = doc.set_feature(None, "misc_feature", "complement(10..30)", [("label", "site")])  # None = new
 doc.delete_feature(i); doc.reverse_complement()
 doc.binding_sites("gaattcAGCGGATAACAATTTCACACAGGA", 1)  # [(start, end, strand, mismatches)]
-from opendna_core import tm; tm("AGCGGATAACAATTTCACACAGGA", na_mm=50, mg_mm=1.5)
+from dnatelier_core import tm; tm("AGCGGATAACAATTTCACACAGGA", na_mm=50, mg_mm=1.5)
 doc.save_genbank("pFG051_edited.gb")
 ```
 
@@ -134,5 +134,5 @@ CI runs `cargo test`, `pyflakes app tests` and `pytest` on every pull request.
 - Python: PySide6, no extra dependencies without a reason. Reuse what exists: new tools embed the existing sequence view and open as workspace tabs,
   they do not get a copy of it.
 - Anything that talks to the internet must be listed in [PRIVACY.md](PRIVACY.md) and tell the user what is sent before it is sent.
-- `core/vendor/gb-io` is a patched copy of a third-party crate: mark changes "openDNA patch".
+- `core/vendor/gb-io` is a patched copy of a third-party crate: mark changes "DNAtelier patch".
 - No emojis in code, docs or messages.

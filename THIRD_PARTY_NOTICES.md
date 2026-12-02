@@ -1,11 +1,11 @@
 # Third-party notices
 
-openDNA is Copyright (C) 2026 Antoine Champie and is licensed under the GNU Affero General Public License, version 3
+DNAtelier is Copyright (C) 2026 Antoine Champie and is licensed under the GNU Affero General Public License, version 3
 ([LICENSE](LICENSE)). It contains, links to, or is built with the third-party components below, each under its own licence.
-Those licences are, as far as we can tell, compatible with distributing openDNA under the AGPL-3.0; this file is a good-faith
+Those licences are, as far as we can tell, compatible with distributing DNAtelier under the AGPL-3.0; this file is a good-faith
 list of notices, not legal advice. If you find a component that is missing or wrong here, please open an issue.
 
-How to read the "where" column: *bundled* = its code or data is inside this repository or inside the Windows `openDNA.exe`;
+How to read the "where" column: *bundled* = its code or data is inside this repository or inside the Windows `DNAtelier.exe`;
 *linked* = comes from a package installed at build time and ends up in the exe; *build* = used to build, not shipped;
 *test* = used only by the tests, not shipped.
 
@@ -13,7 +13,7 @@ How to read the "where" column: *bundled* = its code or data is inside this repo
 
 | Component | Version | Licence | URL | Where |
 |---|---|---|---|---|
-| PySide6-Essentials / shiboken6 (Qt for Python), with the Qt 6 libraries | 6.12.0 | LGPL-3.0 (also offered under GPL-2.0 / GPL-3.0; openDNA uses it under the LGPL-3.0) | https://doc.qt.io/qtforpython-6/ | linked, in the exe |
+| PySide6-Essentials / shiboken6 (Qt for Python), with the Qt 6 libraries | 6.12.0 | LGPL-3.0 (also offered under GPL-2.0 / GPL-3.0; DNAtelier uses it under the LGPL-3.0) | https://doc.qt.io/qtforpython-6/ | linked, in the exe |
 | PyO3 | 0.23.5 | MIT or Apache-2.0 | https://github.com/pyo3/pyo3 | linked (Rust to Python glue) |
 | maturin | 1.15.0 (1.7 or newer, below 2) | MIT or Apache-2.0 | https://github.com/PyO3/maturin | build |
 | gb-io (patched copy) | 0.9.0 | MIT, Copyright (c) 2018 David Leslie | https://github.com/dlesl/gb-io | bundled in `core/vendor/gb-io/` (licence: `core/vendor/gb-io/LICENSE`) |
@@ -22,10 +22,10 @@ How to read the "where" column: *bundled* = its code or data is inside this repo
 | 3Dmol.js | 2.4.2 | BSD-3-Clause (it incorporates code from GLmol, Three.js and jQuery) | https://3dmol.org/ | bundled in `app/vendor/3Dmol-min.js` (licence: `app/vendor/3Dmol.LICENSE`) |
 | PyInstaller | 6.22.3 | GPL-2.0-or-later with a special exception that allows the programs it builds to be distributed under other licences | https://pyinstaller.org/ | build (its bootloader is inside the exe) |
 | Python (CPython) and the libraries it ships with (OpenSSL, zlib, libffi, expat, ...) | 3.13 | PSF-2.0 and the licences of those libraries | https://www.python.org/ | inside the exe |
-| DM Sans (font) | static Medium and Bold instances of the Google Fonts release | SIL Open Font License 1.1, Copyright 2014 The DM Sans Project Authors | https://github.com/googlefonts/dm-fonts | build: in `packaging/fonts/` (licence: `packaging/fonts/OFL.txt`), used by `packaging/make_icon.py`; the wordmark images carry outlines of its letters, the font itself is not in the exe |
+| Nunito (font) | the variable font of the Google Fonts release, ExtraBold and lighter instances | SIL Open Font License 1.1, Copyright 2014 The Nunito Project Authors | https://github.com/googlefonts/nunito | not in the repository or the exe: the wordmark drawings (`docs/images/wordmark*.svg`) and the images made from them carry outlines of its letters |
 | pytest, Biopython, pyflakes | current | MIT; Biopython licence (BSD-3-Clause style); MIT | https://pytest.org/ , https://biopython.org/ , https://github.com/PyCQA/pyflakes | test |
-| Synthesis Success Calculator (Halper SM, Hossain A, Salis HM, ACS Synth Biol 2020;9(7):1563-1571, doi:10.1021/acssynbio.9b00460) | master, 2020 | GPL-3.0 (Copyright (c) Sean Halper, Ayaan Hossain, Howard Salis; the repository's README offers "MIT or GPLv3", its LICENSE file is the GPLv3) | https://github.com/hsalis/SalisLabCode | ported: `app/synthesis_salis.py` and `core/src/salis.rs` follow `seq_eval.py`, `RepeatFinder.py` and `PyVRNA.py`; the trained forest (`SSC_forest.pkl`) is bundled as `app/salis_forest.json.gz`. openDNA is AGPL-3.0, which GPL-3.0 code may be combined with |
-| Primer3 `thal` (thermodynamic alignment of hairpins and primer dimers: `src/thal.c`, `thal.h`, `thal_params.c`, `thal_default_params.h`) | main branch, December 2026 (the release is 2.6.1) | GPL-2.0-or-later ("version 2 of the License, or (at your option) any later version"). Copyright (c) 1996-2012 Whitehead Institute for Biomedical Research, Steve Rozen and Helen Skaletsky (thal.h: 1996-2018, with Andreas Untergasser) | https://github.com/primer3-org/primer3 , https://primer3.org/ | ported: `core/src/thal.rs` is a Rust port of `thal.c` (algorithm, constants and the SantaLucia and Hicks 2004 parameter tables); used by `core/src/primers.rs` for the hairpin and primer-dimer free energies. openDNA is AGPL-3.0, which GPL-2.0-or-later code may be combined with (see below) |
+| Synthesis Success Calculator (Halper SM, Hossain A, Salis HM, ACS Synth Biol 2020;9(7):1563-1571, doi:10.1021/acssynbio.9b00460) | master, 2020 | GPL-3.0 (Copyright (c) Sean Halper, Ayaan Hossain, Howard Salis; the repository's README offers "MIT or GPLv3", its LICENSE file is the GPLv3) | https://github.com/hsalis/SalisLabCode | ported: `app/synthesis_salis.py` and `core/src/salis.rs` follow `seq_eval.py`, `RepeatFinder.py` and `PyVRNA.py`; the trained forest (`SSC_forest.pkl`) is bundled as `app/salis_forest.json.gz`. DNAtelier is AGPL-3.0, which GPL-3.0 code may be combined with |
+| Primer3 `thal` (thermodynamic alignment of hairpins and primer dimers: `src/thal.c`, `thal.h`, `thal_params.c`, `thal_default_params.h`) | main branch, December 2026 (the release is 2.6.1) | GPL-2.0-or-later ("version 2 of the License, or (at your option) any later version"). Copyright (c) 1996-2012 Whitehead Institute for Biomedical Research, Steve Rozen and Helen Skaletsky (thal.h: 1996-2018, with Andreas Untergasser) | https://github.com/primer3-org/primer3 , https://primer3.org/ | ported: `core/src/thal.rs` is a Rust port of `thal.c` (algorithm, constants and the SantaLucia and Hicks 2004 parameter tables); used by `core/src/primers.rs` for the hairpin and primer-dimer free energies. DNAtelier is AGPL-3.0, which GPL-2.0-or-later code may be combined with (see below) |
 | primer3-py | 2.4.0 | GPL-2.0-or-later | https://github.com/libnano/primer3-py | test: the oracle that `tests/06_primers/test_primer_design.py` compares the ported energies with (skipped when it is not installed); it bundles Primer3 2.6.1 |
 | ViennaRNA | 2.8.0 (the user installs it: `pip install ViennaRNA`) | ViennaRNA Package licence: research, educational and commercial use and modification are allowed, but it may not be redistributed for a fee; credit to the authors and the Institute for Theoretical Chemistry, University of Vienna; commercial products must contact the authors | https://www.tbi.univie.ac.at/RNA/ | NOT bundled: imported only when installed, for the DNA hairpin folds of the Synthesis Success Calculator (Lorenz R et al., Algorithms Mol Biol 2011;6:26) |
 | keyring (with jaraco.classes, jaraco.context, jaraco.functools, more-itertools; pywin32-ctypes on Windows; SecretStorage and jeepney on Linux) | 25.7.0 | MIT (SecretStorage and jeepney: BSD-3-Clause and MIT; pywin32-ctypes: BSD-3-Clause) | https://github.com/jaraco/keyring | linked: keeps the Synthesis tab's IDT login in the Windows Credential Manager, macOS Keychain or Linux Secret Service |
@@ -44,7 +44,7 @@ doi:10.1093/bioinformatics/btu829.
 ### gb-io (MIT), patched
 
 `core/vendor/gb-io` is a copy of gb-io 0.9.0 with a few changes of ours (the GenBank writer's line wrapping, an optional blank after `ORIGIN`
-so an empty record can be re-read, the gap letter `-`, and the end of a location). Every change is marked "openDNA patch" in the source.
+so an empty record can be re-read, the gap letter `-`, and the end of a location). Every change is marked "DNAtelier patch" in the source.
 The original MIT licence and copyright (c) 2018 David Leslie stay in `core/vendor/gb-io/LICENSE`. The patch is built in through
 `[patch.crates-io]` in `core/Cargo.toml`.
 
@@ -57,7 +57,7 @@ Copyright (c) 1996-2012 Whitehead Institute for Biomedical Research, Steve Rozen
 Software Foundation, "either version 2 of the License, or (at your option) any later version". `thal.c` and `thal.h` carry that
 notice; `thal_params.c`, `thal_default_params.h` and `thal_draw.c` carry none of their own (they were split out of `thal.c`; the
 repository's licence for them is the same). We use the "or any later version" option to distribute the port under the GNU Affero General
-Public License, version 3, as the rest of openDNA, which the GPL-2.0-or-later allows (by choosing version 3 of the GPL, which section 13 of the AGPL
+Public License, version 3, as the rest of DNAtelier, which the GPL-2.0-or-later allows (by choosing version 3 of the GPL, which section 13 of the AGPL
 and of the GPL lets be combined). The notice of `thal.c` is kept in the header of `core/src/thal.rs`. The thermodynamic parameters are those of SantaLucia J Jr and
 Hicks D, Annu Rev Biophys Biomol Struct 33:415-440 (2004); the salt correction and duplex initiation those of SantaLucia J Jr,
 PNAS 95:1460-1465 (1998). Primer3: Untergasser A et al., Nucleic Acids Res 40:e115 (2012), doi:10.1093/nar/gks596; Koressaar T, Remm M,
@@ -74,16 +74,16 @@ the third-party code inside Qt, such as FreeType, HarfBuzz, libpng, zlib and ICU
   their own copies in their `dist-info` folders when installed with pip.
 - Source code of Qt and PySide6 (we do not modify them): Qt https://download.qt.io/official_releases/qt/ ; Qt for Python
   https://code.qt.io/cgit/pyside/pyside-setup.git/ (tag `v6.12.0`) and https://pypi.org/project/PySide6-Essentials/#files (source and wheels).
-- Using a different Qt: the LGPL lets you replace the Qt libraries with your own build of Qt/PySide6 and run openDNA with them. In the installed
+- Using a different Qt: the LGPL lets you replace the Qt libraries with your own build of Qt/PySide6 and run DNAtelier with them. In the installed
   program (Windows, from `-setup.exe`) and in the Linux AppImage (extract it with `--appimage-extract`), Qt is plain files (Windows: `_internal\PySide6` and `_internal\shiboken6`
-  in the install folder, `%LOCALAPPDATA%\Programs\openDNA`), and the `README.txt` beside them says how to swap them for another PySide6
-  version (an update puts the release's Qt back). You can also **rebuild openDNA from its source** (public, AGPL-3.0) against any
+  in the install folder, `%LOCALAPPDATA%\Programs\DNAtelier`), and the `README.txt` beside them says how to swap them for another PySide6
+  version (an update puts the release's Qt back). You can also **rebuild DNAtelier from its source** (public, AGPL-3.0) against any
   PySide6 version you like: `pip install PySide6-Essentials==<version>` and follow the build steps in the README.
   Help > About shows the Qt version in use.
 
 ## Rust crates
 
-openDNA's core (`core/`) is Rust and uses the crates below (the full dependency tree for the Windows build, read from `cargo metadata`
+DNAtelier's core (`core/`) is Rust and uses the crates below (the full dependency tree for the Windows build, read from `cargo metadata`
 on `core/Cargo.lock`: 71 crates besides our own). Many are only used while compiling (procedural macros, build scripts) and are not in the
 final binary. MIT, Apache-2.0 and the like ask that copyright and licence notices are kept; each crate's repository (last column) holds its
 licence file and copyright line, and `cargo` stores them in `~/.cargo/registry` after a build. "A OR B" means the crate may be used under either.
@@ -175,7 +175,7 @@ licence file and copyright line, and `cargo` stores them in `~/.cargo/registry` 
   licence, https://biopython.org/; its restriction data is itself derived from REBASE, http://rebase.neb.com/) and copies no text, comment or file of REBASE or of a
   supplier's catalogue; only commercially sold enzymes, one name per site-and-cut (isoschizomers are listed as aliases). Biopython is a development-only
   dependency: the app does not import it, and `scripts/build_enzymes.py` regenerates the table.
-- **Gel ladders** (`app/tools.py`): "typical" band sets of common ladder types, written for openDNA; not any manufacturer's exact list.
+- **Gel ladders** (`app/tools.py`): "typical" band sets of common ladder types, written for DNAtelier; not any manufacturer's exact list.
 - **Golden Gate overhangs** (`app/overhangs.py`): the 25 high-fidelity overhangs and the junction sets of the 12- and 24-fragment cassettes from
   Potapov et al., ACS Synth Biol 7, 2665-2674 (2018), doi:10.1021/acssynbio.8b00333 (supplementary tables). Facts published in a paper, cited in Help > Citations.
 - **Demo files** (`demo/demo_*.gb`): random sequences generated by `scripts/make_demo_files.py`. They are not real parts.
@@ -183,10 +183,10 @@ licence file and copyright line, and `cargo` stores them in `~/.cargo/registry` 
   *E. coli* BW25113 genome built by the author, who owns them and releases them with the program under the same licence. They are shipped so that
   the tools can be tried on real constructs rather than on random DNA; the `.dna` file is there so the .dna reader can be exercised on a real
   file. No third party holds rights in them.
-- **pLannotate** (GPL-3.0, Barrick lab, https://github.com/barricklab/pLannotate): not part of openDNA and not shipped with it. When the user installs it (Detect Features >
-  Install pLannotate, or `oDNA-cli wsltools install`) conda puts it, its databases (snapgene-derived features, FPbase, Swiss-Prot, Rfam; each with its own terms, see its
-  repository) and the programs it uses in a separate environment, and openDNA calls it as a separate program (`app/plannotate_run.py` imports it only inside that
-  environment). Its features are listed beside openDNA's own, each marked as pLannotate's. Please cite McGuffie MJ, Barrick JE. pLannotate: engineered plasmid
+- **pLannotate** (GPL-3.0, Barrick lab, https://github.com/barricklab/pLannotate): not part of DNAtelier and not shipped with it. When the user installs it (Detect Features >
+  Install pLannotate, or `DNAtelier-cli wsltools install`) conda puts it, its databases (snapgene-derived features, FPbase, Swiss-Prot, Rfam; each with its own terms, see its
+  repository) and the programs it uses in a separate environment, and DNAtelier calls it as a separate program (`app/plannotate_run.py` imports it only inside that
+  environment). Its features are listed beside DNAtelier's own, each marked as pLannotate's. Please cite McGuffie MJ, Barrick JE. pLannotate: engineered plasmid
   annotation. Nucleic Acids Res 49(W1), W516-W522 (2021), doi:10.1093/nar/gkab374 (Help > Citations).
 - **Data fetched while the program runs** (only when you use the feature; see [PRIVACY.md](PRIVACY.md)): NCBI records (public; per-record terms),
   AlphaFold DB models (CC BY 4.0, EMBL-EBI and Google DeepMind; please cite Jumper et al. 2021 and Varadi et al. 2022), RCSB PDB files (CC0), ESM Atlas
@@ -195,7 +195,7 @@ licence file and copyright line, and `cargo` stores them in `~/.cargo/registry` 
 ## Names
 
 SnapGene, BLAST, AlphaFold, ESMFold, Addgene, NEB, Qt, GitHub, Windows and other names in this repository are trademarks of their owners and are used only
-to say what a file format, a method or a service is. openDNA is an independent project: it is not affiliated with, endorsed by or sponsored by any of them.
+to say what a file format, a method or a service is. DNAtelier is an independent project: it is not affiliated with, endorsed by or sponsored by any of them.
 
-The project's own names, "openDNA" and "oDNA", and its wordmark and icon: how they may be used, and why a modified version
+The project's own name, "DNAtelier", and its wordmark and icon: how they may be used, and why a modified version
 takes another name, is in [TRADEMARKS.md](TRADEMARKS.md).

@@ -3,7 +3,7 @@ from pathlib import Path
 
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
-from opendna_core import Document, Fasta
+from dnatelier_core import Document, Fasta
 
 from storage import recent_store
 

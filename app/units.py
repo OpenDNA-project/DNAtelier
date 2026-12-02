@@ -6,7 +6,7 @@ truth and these are the few ways to read it: `pieces` when the parts must lie in
 `extent` for the hull. Never take min/max of `f.spans` anywhere else (a test enforces it).
 
 Transcription units as features: an mRNA feature from a promoter to the end of its terminator, with a program-specific
-qualifier (like the Cas9 guides' OpenDNA_cas9) that tells the views to draw it as a unit rather than an arrow:
+qualifier (like the Cas9 guides' DNAtelier_cas9) that tells the views to draw it as a unit rather than an arrow:
 
     ───────━━━━━━━━━━━━━━━━━━━━━━━━━━┫      (minus strand: mirrored)
     promoter  +1 (transcription start)   terminator
@@ -20,8 +20,7 @@ here.
 """
 from types import SimpleNamespace
 
-TU_KEY = "OpenDNA_tu"
-TU_KEYS = (TU_KEY, "OpenGenEdit_tu")   # read both: files saved before the rename to openDNA carry the old key
+TU_KEY = "DNAtelier_tu"
 KIND = "mRNA"
 
 
@@ -32,7 +31,7 @@ def tu_qualifier(tss, ending, stopped, exact=False):
 
 def tu_of(feature):
     """SimpleNamespace(tss, ending, stopped) of a feature saved as a unit, or None."""
-    value = next((v for k, v in feature.qualifiers if k in TU_KEYS), None)
+    value = next((v for k, v in feature.qualifiers if k == TU_KEY), None)
     if value is None:
         return None
     fields = dict(part.split("=", 1) for part in value.split(";") if "=" in part)
@@ -45,7 +44,7 @@ def tu_of(feature):
 
 
 def is_tu(feature):
-    return any(k in TU_KEYS for k, _ in feature.qualifiers)
+    return any(k == TU_KEY for k, _ in feature.qualifiers)
 
 
 def spans(f, n, circular):

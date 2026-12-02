@@ -11,11 +11,11 @@ from collections import Counter
 from pathlib import Path
 import pytest
 
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 from Bio import SeqIO
-from opendna_core import Document, Fasta
+from dnatelier_core import Document, Fasta
 import primer_db
 import units
 from editor import arrow, is_directional, reverse_complement

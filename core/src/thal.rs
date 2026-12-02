@@ -21,7 +21,7 @@
 //! `thal.h` carries the same notice (Copyright (c) 1996 - 2018 Whitehead Institute for Biomedical Research,
 //! Steve Rozen, Andreas Untergasser and Helen Skaletsky; GPL version 2 or later). `thal_params.c` and
 //! `thal_default_params.h` carry no notice of their own (they were split out of `thal.c`). This port is
-//! distributed with openDNA under the GNU Affero General Public License, version 3 (see THIRD_PARTY_NOTICES.md),
+//! distributed with DNAtelier under the GNU Affero General Public License, version 3 (see THIRD_PARTY_NOTICES.md),
 //! which code under "GPL version 2 or later" may be combined with.
 //!
 //! References: SantaLucia J Jr, Hicks D (2004) Annu Rev Biophys Biomol Struct 33:415-440 (parameters);

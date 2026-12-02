@@ -8,7 +8,7 @@ import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
@@ -208,7 +208,7 @@ def test_05_04_pdb_entries_and_the_model_read_from_a_pdb_text(net):
     text (first model, ligands without water, helices and sheets from alpha carbons) and the protein's residues found on chains
     with their own numbering, a missing residue and a substitution."""
     # --- PDB search
-    assert structure.USER_AGENT.startswith("openDNA/") and structure.USER_AGENT != "openDNA"
+    assert structure.USER_AGENT.startswith("DNAtelier/") and structure.USER_AGENT != "DNAtelier"
     hits = structure.search_pdb(PROTEIN)
     assert [h.entry for h in hits] == ["1ABC", "2XYZ"]
     first = hits[0]

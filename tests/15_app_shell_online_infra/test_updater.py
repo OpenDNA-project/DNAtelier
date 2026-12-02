@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["OPENDNA_DATA_DIR"] = tempfile.mkdtemp(prefix="opendna_test_")
+os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
@@ -31,8 +31,8 @@ BASE = f"https://github.com/{project.REPO}/releases/download/v0.2.0"
 def release(tag="v0.2.0", assets=True, **extra):
     """The JSON GitHub gives for releases/latest."""
     data = {"tag_name": tag, "html_url": f"{project.REPO_URL}/releases/tag/{tag}", "body": "Fixes things.\n\n**Downloads.** a table of files, and a warning about signing.", "draft": False, "prerelease": False,
-            "assets": [{"name": updater.release_asset(tag), "browser_download_url": f"{BASE}/openDNA.exe"},
-                       {"name": updater.CHECKSUMS, "browser_download_url": f"{BASE}/openDNA.exe.sha256"},
+            "assets": [{"name": updater.release_asset(tag), "browser_download_url": f"{BASE}/DNAtelier.exe"},
+                       {"name": updater.CHECKSUMS, "browser_download_url": f"{BASE}/DNAtelier.exe.sha256"},
                        {"name": "other.zip", "browser_download_url": f"{BASE}/other.zip"}] if assets else []}
     data.update(extra)
     return json.dumps(data)
@@ -43,7 +43,7 @@ class Fake:
 
     def __init__(self, latest=None, checksum=None, exe=EXE_BYTES, error=None):
         self.latest = release() if latest is None else latest
-        self.checksum = f"{DIGEST}  openDNA.exe\n" if checksum is None else checksum
+        self.checksum = f"{DIGEST}  DNAtelier.exe\n" if checksum is None else checksum
         self.exe, self.error, self.requests = exe, error, []
 
     def __call__(self, url, timeout=30, sink=None, progress=None, cancel=None):
@@ -87,7 +87,7 @@ def sandbox(monkeypatch):
 
 
 def update(**kw):
-    values = dict(version="0.2.0", tag="v0.2.0", asset_url=f"{BASE}/openDNA.exe", sha256_url=f"{BASE}/openDNA.exe.sha256",
+    values = dict(version="0.2.0", tag="v0.2.0", asset_url=f"{BASE}/DNAtelier.exe", sha256_url=f"{BASE}/DNAtelier.exe.sha256",
                   notes="Notes", page_url=f"{project.REPO_URL}/releases/tag/v0.2.0")
     values.update(kw)
     return Update(**values)
@@ -102,7 +102,7 @@ def fresh_dir(parent, name):
 def installed_in(folder):
     """A 'running exe' and a downloaded new one in a new folder."""
     folder.mkdir()
-    current, new = folder / "openDNA.exe", folder / "openDNA.exe.new"
+    current, new = folder / "DNAtelier.exe", folder / "DNAtelier.exe.new"
     current.write_bytes(b"OLD")
     new.write_bytes(b"NEW")
     return current, new
@@ -165,7 +165,7 @@ def test_15_22_release_check_offers_only_a_newer_complete_release(monkeypatch):
     result = updater.check("0.1.0", Fake())
     u = result.update
     assert result.error is None and u.version == "0.2.0" and u.tag == "v0.2.0" and u.notes == "Fixes things."
-    assert u.asset_url == f"{BASE}/openDNA.exe" and u.sha256_url == f"{BASE}/openDNA.exe.sha256"
+    assert u.asset_url == f"{BASE}/DNAtelier.exe" and u.sha256_url == f"{BASE}/DNAtelier.exe.sha256"
     assert u.page_url == f"{project.REPO_URL}/releases/tag/v0.2.0"
     assert updater.check_for_update("0.1.0", Fake()) == u
 
@@ -195,8 +195,8 @@ def test_15_22_release_check_offers_only_a_newer_complete_release(monkeypatch):
         assert result.update is None and missing in result.error and result.page_url, missing
 
     # --- assets on other hosts or other repositories are refused; a page link off GitHub falls back to the releases page
-    for url in ("https://evil.example.com/openDNA.exe", "http://github.com/x/openDNA.exe",
-                "https://github.com/someone/else/releases/download/v9/openDNA.exe"):
+    for url in ("https://evil.example.com/DNAtelier.exe", "http://github.com/x/DNAtelier.exe",
+                "https://github.com/someone/else/releases/download/v9/DNAtelier.exe"):
         data = json.loads(release())
         data["assets"][0]["browser_download_url"] = url
         result = updater.check("0.1.0", Fake(json.dumps(data)))
@@ -251,9 +251,9 @@ def test_15_23_download_comes_only_from_github_and_is_kept_only_when_it_matches_
 
     # --- a redirect to another host is refused
     handler = updater._SafeRedirects()
-    request = updater.urllib.request.Request("https://github.com/a/b/releases/download/v1/openDNA.exe")
+    request = updater.urllib.request.Request("https://github.com/a/b/releases/download/v1/DNAtelier.exe")
     with pytest.raises(UpdateError):
-        handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example.com/openDNA.exe")
+        handler.redirect_request(request, None, 302, "Found", {}, "https://evil.example.com/DNAtelier.exe")
     assert handler.redirect_request(request, None, 302, "Found", {}, "https://objects.githubusercontent.com/x") is not None
     # ... and fetch() really uses that guard: the opener it builds carries _SafeRedirects (no network: the opener is recorded, then stopped)
     seen = []
@@ -264,11 +264,11 @@ def test_15_23_download_comes_only_from_github_and_is_kept_only_when_it_matches_
     with monkeypatch.context() as patch:
         patch.setattr(updater.urllib.request, "build_opener", recorder)
         with pytest.raises(UpdateError):
-            updater.fetch("https://github.com/a/b/releases/download/v1/openDNA.exe")
+            updater.fetch("https://github.com/a/b/releases/download/v1/DNAtelier.exe")
     assert any(h is updater._SafeRedirects or isinstance(h, updater._SafeRedirects) for h in seen), seen
 
     # --- checksum file forms
-    NAME = "oDNA_beta_0_2_0-setup.exe"
+    NAME = "DNAtelier_0_2_0-setup.exe"
     assert updater.parse_checksum(f"{DIGEST}  {NAME}\n", NAME) == DIGEST
     assert updater.parse_checksum(f"{DIGEST} *{NAME}", NAME) == DIGEST
     assert updater.parse_checksum(DIGEST + "\n", NAME) == DIGEST
@@ -276,15 +276,15 @@ def test_15_23_download_comes_only_from_github_and_is_kept_only_when_it_matches_
     assert updater.parse_checksum(f"{'a' * 64}  other.zip\n{DIGEST}  {NAME}\n", NAME) == DIGEST
     assert updater.parse_checksum((DIGEST + "\r\n").encode("utf-16"), NAME) == DIGEST          # PowerShell's > writes UTF-16 with a BOM
     assert updater.parse_checksum(b"\xef\xbb\xbf" + DIGEST.encode(), NAME) == DIGEST
-    for bad in ("", "hello", "abc  openDNA.exe", f"{DIGEST}  other.zip", DIGEST[:-1], DIGEST + "0"):
+    for bad in ("", "hello", "abc  DNAtelier.exe", f"{DIGEST}  other.zip", DIGEST[:-1], DIGEST + "0"):
         assert updater.parse_checksum(bad, NAME) is None, bad
 
     # --- verifies and returns the new exe
     folder = fresh_dir(tmp_path, "ok")
     seen = []
     path = updater.download_update(update(), folder, progress=lambda d, t: seen.append((d, t)), fetch=Fake())
-    assert path == folder / ".openDNA-update-openDNA.exe.new" and path.read_bytes() == EXE_BYTES     # PREFIX + the name in the URL
-    assert not (folder / ".openDNA-update-openDNA.exe.part").exists()
+    assert path == folder / ".DNAtelier-update-DNAtelier.exe.new" and path.read_bytes() == EXE_BYTES     # PREFIX + the name in the URL
+    assert not (folder / ".DNAtelier-update-DNAtelier.exe.part").exists()
     assert seen[-1] == (len(EXE_BYTES), len(EXE_BYTES))
 
     # --- a checksum mismatch is refused and the file deleted
@@ -305,7 +305,7 @@ def test_15_23_download_comes_only_from_github_and_is_kept_only_when_it_matches_
 
     # --- addresses off GitHub are refused before any request
     folder = fresh_dir(tmp_path, "offgithub")
-    for bad in (update(asset_url="https://evil.example.com/openDNA.exe"), update(sha256_url="http://github.com/x.sha256")):
+    for bad in (update(asset_url="https://evil.example.com/DNAtelier.exe"), update(sha256_url="http://github.com/x.sha256")):
         fake = Fake()
         with pytest.raises(UpdateError, match="Refused"):
             updater.download_update(bad, folder, fetch=fake)
@@ -341,14 +341,14 @@ def test_15_24_install_swaps_relaunches_and_cleans_up(tmp_path, monkeypatch):
     current, new = installed_in(tmp_path / "swap")
     started = []
     updater._swap(new, current, relaunch=started.append)
-    assert current.read_bytes() == b"NEW" and (current.parent / "openDNA.exe.old").read_bytes() == b"OLD"
+    assert current.read_bytes() == b"NEW" and (current.parent / "DNAtelier.exe.old").read_bytes() == b"OLD"
     assert not new.exists() and started == [current]
 
     # --- replaces a stale old file
     current, new = installed_in(tmp_path / "stale")
-    (current.parent / "openDNA.exe.old").write_bytes(b"ANCIENT")
+    (current.parent / "DNAtelier.exe.old").write_bytes(b"ANCIENT")
     updater._swap(new, current, relaunch=lambda p: None)
-    assert (current.parent / "openDNA.exe.old").read_bytes() == b"OLD"
+    assert (current.parent / "DNAtelier.exe.old").read_bytes() == b"OLD"
 
     # --- an installed Linux copy swaps in over the AppImage named by $APPIMAGE
     current, new = installed_in(tmp_path / "running")
@@ -360,21 +360,21 @@ def test_15_24_install_swaps_relaunches_and_cleans_up(tmp_path, monkeypatch):
     assert current.read_bytes() == b"NEW"
 
     # --- a macOS .app is a folder: swapped as a whole, a stale .old folder replaced
-    app, new_app = tmp_path / "Apps" / "openDNA.app", tmp_path / "Apps" / "openDNA.app.new"
-    for folder, text in ((app, b"OLD"), (new_app, b"NEW"), (app.with_name("openDNA.app.old"), b"ANCIENT")):
+    app, new_app = tmp_path / "Apps" / "DNAtelier.app", tmp_path / "Apps" / "DNAtelier.app.new"
+    for folder, text in ((app, b"OLD"), (new_app, b"NEW"), (app.with_name("DNAtelier.app.old"), b"ANCIENT")):
         (folder / "Contents").mkdir(parents=True)
         (folder / "Contents" / "version").write_bytes(text)
     started = []
     updater._swap(new_app, app, relaunch=started.append)
     assert (app / "Contents" / "version").read_bytes() == b"NEW" and not new_app.exists() and started == [app]
-    assert (app.with_name("openDNA.app.old") / "Contents" / "version").read_bytes() == b"OLD"
-    assert updater.cleanup_old(app) is True and not app.with_name("openDNA.app.old").exists() and app.is_dir()
+    assert (app.with_name("DNAtelier.app.old") / "Contents" / "version").read_bytes() == b"OLD"
+    assert updater.cleanup_old(app) is True and not app.with_name("DNAtelier.app.old").exists() and app.is_dir()
 
     # --- Windows runs the installer silently from the data folder (a downloaded .new is renamed to .exe first), and the
     # download that is left behind is removed at the next start
     installed = tmp_path / "winapp"
     installed.mkdir()
-    (installed / "openDNA.exe").write_bytes(b"OLD")
+    (installed / "DNAtelier.exe").write_bytes(b"OLD")
     (installed / "unins000.exe").write_bytes(b"x")
     setup = local_dir() / "update" / f"{updater.PREFIX}{project.EXE_NAME}_0_2_0-setup.exe.new"
     setup.parent.mkdir(exist_ok=True)
@@ -383,12 +383,12 @@ def test_15_24_install_swaps_relaunches_and_cleans_up(tmp_path, monkeypatch):
     with monkeypatch.context() as win:
         win.setattr(sys, "frozen", True, raising=False)
         win.setattr(sys, "platform", "win32")
-        win.setattr(sys, "executable", str(installed / "openDNA.exe"))
+        win.setattr(sys, "executable", str(installed / "DNAtelier.exe"))
         win.setattr(updater, "_spawn", lambda args, cwd: spawned.append(args))
         updater.install_update(setup, relaunch=lambda p: pytest.fail("the installer starts the new version"))
         run = setup.with_suffix("")
         assert spawned == [[str(run), "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/CLOSEAPPLICATIONS", "/RELAUNCH=1"]]
-        assert run.read_bytes() == b"SETUP" and not setup.exists() and (installed / "openDNA.exe").read_bytes() == b"OLD"
+        assert run.read_bytes() == b"SETUP" and not setup.exists() and (installed / "DNAtelier.exe").read_bytes() == b"OLD"
         (setup.parent / f"{updater.PREFIX}{project.EXE_NAME}_0_1_0-setup.exe.part").write_bytes(b"half")
         (installed / "notes.txt").write_bytes(b"mine")
         (installed / f"{project.EXE_NAME}_0_9_0-setup.exe.part").write_bytes(b"theirs")     # not ours: a browser download
@@ -402,22 +402,22 @@ def test_15_24_install_swaps_relaunches_and_cleans_up(tmp_path, monkeypatch):
         patch.setattr(updater.subprocess, "Popen", lambda args, **kw: seen.update(args=args, **kw))
         patch.setenv("_MEIPASS2", "C:/temp/_MEI1")
         patch.setenv("_PYI_APPLICATION_HOME_DIR", "C:/temp/_MEI1")
-        updater.relaunch(tmp_path / "openDNA.exe")
+        updater.relaunch(tmp_path / "DNAtelier.exe")
     env = seen["env"]
-    assert seen["args"] == [str(tmp_path / "openDNA.exe")] and env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
+    assert seen["args"] == [str(tmp_path / "DNAtelier.exe")] and env["PYINSTALLER_RESET_ENVIRONMENT"] == "1"
     assert "_MEIPASS2" not in env and not any(k.startswith("_PYI") for k in env)
 
     # --- cleanup_old deletes the leftovers only
     current, _ = installed_in(tmp_path / "leftovers")
     for suffix in (".old", ".part"):
-        (current.parent / ("openDNA.exe" + suffix)).write_bytes(b"x")
+        (current.parent / ("DNAtelier.exe" + suffix)).write_bytes(b"x")
     assert updater.cleanup_old(current) is True
-    assert [p.name for p in current.parent.iterdir()] == ["openDNA.exe"] and current.read_bytes() == b"OLD"
+    assert [p.name for p in current.parent.iterdir()] == ["DNAtelier.exe"] and current.read_bytes() == b"OLD"
     assert updater.cleanup_old(current) is True                          # nothing to do is fine
 
     # --- does nothing from source, and waits for a held file
     current, _ = installed_in(tmp_path / "held")
-    old = current.parent / "openDNA.exe.old"
+    old = current.parent / "DNAtelier.exe.old"
     old.write_bytes(b"x")
     assert updater.cleanup_old() is True and old.exists()                 # not frozen, no exe given: not touched
     real = Path.unlink
@@ -469,8 +469,8 @@ def test_15_25_install_refuses_or_rolls_back_leaving_the_old_program(tmp_path, m
         assert updater.installed_copy() == current.resolve() and updater.install_blocker() is None
         (tmp_path / "Apps").mkdir(exist_ok=True)
         frozen.setattr(sys, "platform", "darwin")
-        frozen.setattr(sys, "executable", str(tmp_path / "Apps" / "openDNA.app" / "Contents" / "MacOS" / "openDNA"))
-        assert updater.installed_copy() == (tmp_path / "Apps" / "openDNA.app").resolve() and updater.install_blocker() is None
+        frozen.setattr(sys, "executable", str(tmp_path / "Apps" / "DNAtelier.app" / "Contents" / "MacOS" / "DNAtelier"))
+        assert updater.installed_copy() == (tmp_path / "Apps" / "DNAtelier.app").resolve() and updater.install_blocker() is None
         frozen.setattr(sys, "platform", "linux")
         frozen.setenv("APPIMAGE", str(current))
         assert updater.installed_copy() == current and updater.install_blocker() is None
@@ -497,7 +497,7 @@ def test_15_25_install_refuses_or_rolls_back_leaving_the_old_program(tmp_path, m
         fail_replace(patch, lambda s, d: s == new)
         with pytest.raises(UpdateError, match="administrator"):
             updater._swap(new, current, relaunch=lambda p: pytest.fail("must not start"))
-    assert current.read_bytes() == b"OLD" and new.read_bytes() == b"NEW" and not (current.parent / "openDNA.exe.old").exists()
+    assert current.read_bytes() == b"OLD" and new.read_bytes() == b"NEW" and not (current.parent / "DNAtelier.exe.old").exists()
 
     # --- a folder that cannot be written: retried, then points to the releases page
     current, new = installed_in(tmp_path / "readonly")
@@ -530,7 +530,7 @@ def test_15_25_install_refuses_or_rolls_back_leaving_the_old_program(tmp_path, m
         raise OSError("not a valid Win32 application")
     with pytest.raises(UpdateError, match="old one was kept"):
         updater._swap(new, current, relaunch=broken)
-    assert current.read_bytes() == b"OLD" and new.read_bytes() == b"NEW" and not (current.parent / "openDNA.exe.old").exists()
+    assert current.read_bytes() == b"OLD" and new.read_bytes() == b"NEW" and not (current.parent / "DNAtelier.exe.old").exists()
 
 
 def test_15_26_automatic_check_obeys_the_switches_runs_once_a_day_and_remembers_a_skip(monkeypatch):
@@ -582,16 +582,16 @@ def test_15_26_automatic_check_obeys_the_switches_runs_once_a_day_and_remembers_
 def test_15_28_a_macos_update_zip_is_unpacked_and_swapped_in(tmp_path, monkeypatch):
     """The macOS update arrives as a zip made by ditto: installing it unpacks the .app and swaps it in over the running one, and
     the downloaded zip is removed. Runs only where ditto exists (macOS); elsewhere it is reported as skipped."""
-    app = tmp_path / "Apps" / "openDNA.app"
+    app = tmp_path / "Apps" / "DNAtelier.app"
     (app / "Contents").mkdir(parents=True)
     (app / "Contents" / "version").write_bytes(b"OLD")
-    (tmp_path / "zipsrc" / "openDNA.app" / "Contents").mkdir(parents=True)
-    (tmp_path / "zipsrc" / "openDNA.app" / "Contents" / "version").write_bytes(b"ZIPPED")
+    (tmp_path / "zipsrc" / "DNAtelier.app" / "Contents").mkdir(parents=True)
+    (tmp_path / "zipsrc" / "DNAtelier.app" / "Contents" / "version").write_bytes(b"ZIPPED")
     archive = app.parent / f"{updater.PREFIX}{project.EXE_NAME}_0_2_0-macos-arm64.zip.new"
-    subprocess.run(["ditto", "-c", "-k", "--keepParent", str(tmp_path / "zipsrc" / "openDNA.app"), str(archive)], check=True)
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", str(tmp_path / "zipsrc" / "DNAtelier.app"), str(archive)], check=True)
     with monkeypatch.context() as mac:
         mac.setattr(sys, "frozen", True, raising=False)
         mac.setattr(sys, "platform", "darwin")
-        mac.setattr(sys, "executable", str(app / "Contents" / "MacOS" / "openDNA"))
+        mac.setattr(sys, "executable", str(app / "Contents" / "MacOS" / "DNAtelier"))
         updater.install_update(archive, relaunch=lambda p: None)
     assert (app / "Contents" / "version").read_bytes() == b"ZIPPED" and not archive.exists()

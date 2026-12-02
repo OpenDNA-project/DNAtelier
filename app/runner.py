@@ -3,7 +3,7 @@ paths between Windows and WSL, what `open` does with a file, and the QC summary 
 
 On Windows the session runs in WSL (`wsl -e bash`), with Windows paths turned into /mnt/<drive>/…
 paths; elsewhere in bash directly. Tools are looked up first in a dedicated conda env
-(opendna-tools, see install()), then on the normal PATH.
+(dnatelier-tools, see install()), then on the normal PATH.
 
 Each pipeline run gets a folder next to its output (<out>_run/) with its inputs, the exact command
 (command.txt), the log (log.txt) and the tools' own reports, so it can be re-run by hand.
@@ -21,13 +21,13 @@ from multigb import GENBANK_EXT
 from sourcefiles import FASTA_EXT as _FASTA, OPEN_FILTER
 
 RECIPES = Path(__file__).with_name("tools.toml")
-ENV = "opendna-tools"
+ENV = "dnatelier-tools"
 # Where the tools env usually is (Miniforge, Miniconda, Mambaforge); searched before PATH.
 CONDA_BASES = ("miniforge3", "miniconda3", "mambaforge")
 TOOL_DIRS = [f"$HOME/{base}/envs/{ENV}/bin" for base in CONDA_BASES]
 FASTQ_FILTER = "Reads (*.fastq *.fq *.fastq.gz *.fq.gz *.fasta *.fa *.fa.gz);;All files (*)"
 TRACK_EXT = (".bam", ".vcf", ".vcf.gz", ".gff", ".gff3", ".gtf", ".bed")
-SEQ_FILTER = OPEN_FILTER   # the sequence files openDNA opens (reference, files to align)
+SEQ_FILTER = OPEN_FILTER   # the sequence files DNAtelier opens (reference, files to align)
 FASTA_EXT = tuple(_FASTA)
 SEQ_EXT = FASTA_EXT + tuple(GENBANK_EXT) + (".dna",)
 MSA_SNIFF_LIMIT = 50_000_000   # bytes: a bigger FASTA is not read to look for an alignment
@@ -97,7 +97,7 @@ def diagram(pipeline, options, inputs):
         if ASSIGN_ONLY.match(step):
             continue
         if step.lstrip().startswith("open "):
-            nodes.append(("output", "Open in openDNA"))
+            nodes.append(("output", "Open in DNAtelier"))
             continue
         used = [k for k in PLACEHOLDER.findall(step) if "choices" in opts.get(k, {})]
         if step.strip() in (f"{{{k}}}" for k in used):
@@ -140,7 +140,7 @@ def build(pipeline, options, files, threads, folder, marks=False):
 
 
 def install(tools, env=ENV, after=""):
-    """bash that installs `tools` from bioconda into the conda env `env` (opendna-tools by default; created if missing), installing
+    """bash that installs `tools` from bioconda into the conda env `env` (dnatelier-tools by default; created if missing), installing
     Miniforge into ~/miniforge3 first when no conda is found. `after`: a command run when that worked, with $E the env's folder."""
     names = " ".join(shlex.quote(t) for t in tools)
     miniforge = "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-$(uname -m).sh"
@@ -157,12 +157,12 @@ def install(tools, env=ENV, after=""):
 
 
 def terminal_tools():
-    """The tools the pipelines call (their `needs` in tools.toml): what `install` puts in the opendna-tools environment."""
+    """The tools the pipelines call (their `needs` in tools.toml): what `install` puts in the dnatelier-tools environment."""
     return sorted({tool for p in pipelines().values() for tool in p.get("needs", [])})
 
 
 def installed_tools_script(tools):
-    """bash that prints, one per line, which of `tools` the opendna-tools environment has (a look into its bin folder)."""
+    """bash that prints, one per line, which of `tools` the dnatelier-tools environment has (a look into its bin folder)."""
     dirs = " ".join(f'"{d}"' for d in TOOL_DIRS)
     return f'for t in {" ".join(tools)}; do for d in {dirs}; do [ -x "$d/$t" ] && {{ echo $t; break; }}; done; done'
 

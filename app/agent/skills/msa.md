@@ -17,7 +17,7 @@ Each block is a stretch of the sequence (`start`..`end`, 1-based; `end` < `start
 
 ## Limits
 
-Sequences up to 200,000 bp each. Everything is aligned to the first sequence: a stretch two other sequences share but the first lacks is shown as an insertion in each, side by side, aligned with each other. For a reference-free alignment of many divergent sequences the user needs MAFFT or Clustal Omega (openDNA's Terminal tab).
+Sequences up to 200,000 bp each. Everything is aligned to the first sequence: a stretch two other sequences share but the first lacks is shown as an insertion in each, side by side, aligned with each other. For a reference-free alignment of many divergent sequences the user needs MAFFT or Clustal Omega (DNAtelier's Terminal tab).
 
 ## Example
 

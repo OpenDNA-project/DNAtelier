@@ -8,7 +8,7 @@ import random
 import sys
 from pathlib import Path
 
-from opendna_core import Document
+from dnatelier_core import Document
 
 rng = random.Random(5)
 

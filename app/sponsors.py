@@ -34,7 +34,7 @@ FILE = Path(__file__).with_name("sponsors.json")
 DEMO_NAME = "pBAD30_eilR.gb"
 DEMO = next((p for p in (Path(__file__).with_name("demo") / DEMO_NAME, Path(__file__).parent.parent / "demo" / DEMO_NAME)
              if p.exists()), None)
-USER_GUIDE_URL = f"{project.REPO_URL}/blob/main/docs/guide/openDNA-guide.md"
+USER_GUIDE_URL = f"{project.REPO_URL}/blob/main/docs/guide/DNAtelier-guide.md"
 TIPS = [
     "Ctrl+G goes to a position; Ctrl+T makes a feature from the selected bases.",
     "Right-click selected bases to add a forward or reverse primer there.",
@@ -57,12 +57,12 @@ TIPS = [
     "Ctrl+Shift+L locks and unlocks the DNA, so the bases cannot be changed by accident.",
     "Ctrl+Shift+B opens Local Align.",
     "With two or more files open, Ctrl+Tab cycles between them and Ctrl+1 to 9 jumps to one.",
-    "oDNA-cli runs openDNA's functions with no window, so an AI agent such as Claude Code can design primers and edit plasmids for you.",
-    "To set up an agent, tell it: run oDNA-cli.exe, then `skills show index`. It finds the recipes itself.",
-    "Put that sentence in a CLAUDE.md in your working folder and every Claude Code session knows how to reach openDNA.",
+    "DNAtelier-cli runs DNAtelier's functions with no window, so an AI agent such as Claude Code can design primers and edit plasmids for you.",
+    "To set up an agent, tell it: run DNAtelier-cli.exe, then `skills show index`. It finds the recipes itself.",
+    "Put that sentence in a CLAUDE.md in your working folder and every Claude Code session knows how to reach DNAtelier.",
     "Ask an agent in plain words: \"Which enzymes cut pUC19 once?\" or \"Make T50A in eilR; show me the primers first.\"",
     "For batches (KLD, PCR, Gibson), the agent runs a check that writes nothing, shows its settings and waits for your OK.",
-    "oDNA-cli never overwrites your files: results go to a new folder or file, and one bad row does not stop the others.",
+    "DNAtelier-cli never overwrites your files: results go to a new folder or file, and one bad row does not stop the others.",
 ]
 
 
@@ -71,8 +71,8 @@ MAX_SLOTS = 4
 
 def load(today=None):
     """(slots, contact, heading) from sponsors.json; empty slots if it is missing or broken. A slot whose "until" date
-    (YYYY-MM-DD) has passed is emptied, so a time-limited slot (the naming vote) goes away by itself. The heading is
-    SPONSORED unless the file says otherwise (a vote is not an ad)."""
+    (YYYY-MM-DD) has passed is emptied, so a time-limited slot goes away by itself. The heading is
+    SPONSORED unless the file says otherwise."""
     today = (today or date.today()).isoformat()
     try:
         data = json.loads(FILE.read_text(encoding="utf-8"))
@@ -319,7 +319,7 @@ class SponsorsDialog(QDialog):
 
     def open_demo(self):
         """The demo plasmid as a new unsaved file: Save asks where, so the bundled copy is never overwritten."""
-        from opendna_core import Document
+        from dnatelier_core import Document
         self.accept()
         self.parent().open_untitled(Document(str(DEMO)), Path(DEMO_NAME))
 
@@ -405,7 +405,7 @@ class SponsorsDialog(QDialog):
         row.addWidget(label, 1)
         if slot.get("button") and slot.get("url"):
             button = QPushButton(slot["button"], clicked=lambda _=False, u=slot["url"]: QDesktopServices.openUrl(QUrl(u)))
-            online.mark(button, slot.get("sends", "opens a web page in your browser; nothing is sent by openDNA itself"))
+            online.mark(button, slot.get("sends", "opens a web page in your browser; nothing is sent by DNAtelier itself"))
             box.addWidget(button)
         return card
 
