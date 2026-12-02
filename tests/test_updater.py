@@ -138,7 +138,8 @@ def test_release_check_offers_only_a_newer_complete_release(monkeypatch):
     assert updater.parse_version("1.2.3-rc1") is None and updater.parse_version("1.2.3+build") is None
 
     # --- each system installs its own file of the release (macOS by processor); the checksum adds .sha256
-    base = f"{project.EXE_NAME}_0_7_0"
+    base = "DNAtelier_0_7_0"   # the releases this version updates from are DNAtelier's, not named as its own files
+    assert project.UPDATE_NAME == "DNAtelier" != project.EXE_NAME and project.REPO == "OpenDNA-project/DNAtelier"
     assert updater.release_asset("v0.7.0", "win32") == f"{base}-setup.exe"
     assert updater.release_asset("0.7.0", "linux") == f"{base}-linux-x86_64.AppImage"
     with monkeypatch.context() as mac:
@@ -157,7 +158,7 @@ def test_release_check_offers_only_a_newer_complete_release(monkeypatch):
     with monkeypatch.context() as mac:
         mac.setattr(platform, "machine", lambda: "arm64")
         for system, suffix in (("win32", "-setup.exe"), ("darwin", "-macos-${{ matrix.arch }}.zip"), ("linux", "-linux-x86_64.AppImage")):
-            name = updater.release_asset("v0.7.0", system).replace(f"{project.EXE_NAME}_0_7_0", "")
+            name = updater.release_asset("v0.7.0", system).replace(f"{project.UPDATE_NAME}_0_7_0", "")
             stem, extension = suffix.rsplit(".", 1)
             assert name == suffix.replace("${{ matrix.arch }}", "arm64"), system
             assert stem in workflow and extension in workflow, (system, suffix)

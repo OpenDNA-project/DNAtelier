@@ -7,10 +7,13 @@ NAME = "openDNA"
 # The file name of the released program (openDNA.exe is renamed to this in the release, and the installer is EXE_NAME-setup.exe).
 # Only the downloaded file is renamed: NAME (the settings, the window titles, the data folder) stays.
 EXE_NAME = "oDNA_beta"
+# The program continues under the name DNAtelier: this last openDNA looks for its updates among DNAtelier's releases (REPO below),
+# whose files are named after it (updater.release_asset). Installing one replaces openDNA.
+UPDATE_NAME = "DNAtelier"
 VERSION = "0.9.3"
 AUTHOR = "Antoine Champie"
 CONTACT_EMAIL = ""   # a project-only address, to be filled in by the author before the first release (empty: not shown)
-REPO = "OpenDNA-project/openDNA"   # owner/name on GitHub
+REPO = "OpenDNA-project/DNAtelier"   # owner/name on GitHub
 REPO_URL = f"https://github.com/{REPO}"
 RELEASES_URL = f"{REPO_URL}/releases"
 ISSUES_URL = f"{REPO_URL}/issues"

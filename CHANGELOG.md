@@ -5,6 +5,10 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Features**
+- Changed: openDNA continues under the name **DNAtelier**. This is the last openDNA: its next update installs DNAtelier in its place. DNAtelier starts with fresh settings; your saved primers, settings and downloaded genomes are not carried over and stay, untouched, in the openDNA data folders.
+- Changed: the links to the project, its releases and its issues go to the DNAtelier repository.
+
 ## 0.9.3 (2026-11-30)
 
 **Bugfixes**

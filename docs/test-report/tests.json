@@ -5356,7 +5356,7 @@
     },
     {
      "input": "release_asset('v0.7.0', 'win32' / 'linux' / 'darwin' with machine arm64 and x86_64); a Linux copy checking a release that only has the Windows installer",
-     "expected": "oDNA_beta_0_7_0-setup.exe / -linux-x86_64.AppImage / -macos-arm64.zip and -macos-x86_64.zip; no update for the Linux copy"
+     "expected": "DNAtelier_0_7_0-setup.exe (the releases are DNAtelier's: `UPDATE_NAME`, not this program's `EXE_NAME`, and `REPO` is the DNAtelier repository) / -linux-x86_64.AppImage / -macos-arm64.zip and -macos-x86_64.zip; no update for the Linux copy"
     },
     {
      "input": "the names release_asset gives for win32, darwin (arm64) and linux, against the text of .github/workflows/release.yml",

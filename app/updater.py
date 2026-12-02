@@ -48,8 +48,9 @@ from primer_db import data_dir, window_state
 
 def release_asset(tag, system=None):
     """The file this system installs, in the release of `tag` (what release.yml publishes); its checksum is a line of CHECKSUMS.
-    Windows oDNA_beta_0_7_0-setup.exe, macOS oDNA_beta_0_7_0-macos-arm64.zip (or x86_64), Linux oDNA_beta_0_7_0-linux-x86_64.AppImage."""
-    base = f"{project.EXE_NAME}_{str(tag).lstrip('vV').replace('.', '_')}"
+    Windows DNAtelier_1_0_0-setup.exe, macOS DNAtelier_1_0_0-macos-arm64.zip (or x86_64), Linux DNAtelier_1_0_0-linux-x86_64.AppImage:
+    the releases are DNAtelier's (project.UPDATE_NAME), not named as this program's own files (project.EXE_NAME)."""
+    base = f"{project.UPDATE_NAME}_{str(tag).lstrip('vV').replace('.', '_')}"
     system = system or sys.platform
     if system == "win32":
         return base + "-setup.exe"
