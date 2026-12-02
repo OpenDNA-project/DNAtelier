@@ -151,8 +151,12 @@ def test_06_16_primer_check_levels_follow_their_limits(checks):
     html = PP.checks_html([("Tm", "ok", "60.0 °C"), ("GC", "bad", "10 %")])
     assert PP.MARKS["ok"][0] in html and PP.MARKS["bad"][0] in html and "60.0 °C" in html
 
-    # --- the hairpin and dimer ΔG against Primer3 (thal), on a fixed list: the free energies behind those levels ---
-    primer3 = pytest.importorskip("primer3")   # a test-only dependency (pip install primer3-py); everything above has run
+
+def test_06_33_hairpin_and_dimer_energies_agree_with_primer3():
+    """The hairpin and self-dimer energies behind the check levels, on 16 single oligos and 4 pairs, are within a per-case
+    tolerance of Primer3's thal (the Rust port follows a newer thal than primer3-py ships, so the tolerance is not zero).
+    Needs primer3-py (a test-only dependency): without it the test is reported as skipped."""
+    primer3 = pytest.importorskip("primer3")   # a test-only dependency (pip install primer3-py)
     from opendna_core import dimer, hairpin
     p3 = dict(mv_conc=50, dv_conc=1.5, dntp_conc=0.6, dna_conc=50, temp_c=37)   # the conditions the app passes (50 nM primer)
     salt = dict(na_mm=50.0, mg_mm=1.5, dntp_mm=0.6)

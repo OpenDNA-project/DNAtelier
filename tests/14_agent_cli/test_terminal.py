@@ -10,17 +10,19 @@ import runner  # noqa: E402
 
 
 def bash_syntax_ok(text):
-    bash = shutil.which("bash")
-    if bash is None:
-        pytest.skip("no bash to check the syntax with")
-    done = subprocess.run([bash, "-n", "-c", text], capture_output=True, text=True)
+    done = subprocess.run([shutil.which("bash"), "-n", "-c", text], capture_output=True, text=True)
     return done.returncode == 0, done.stderr
 
 
-def test_14_45_pipelines_build_valid_bash(tmp_path):
+def pipeline_files(tmp_path):
+    """The reads file (its name has a space) and the files a pipeline is built from."""
     reads = tmp_path / "my reads_R1.fq"
-    files = {"reads1": str(reads), "reads2": "", "long": "", "ref": str(tmp_path / "ref.fa"),
-             "seqs": str(tmp_path / "s.fa"), "out": str(tmp_path / "out.bam")}
+    return reads, {"reads1": str(reads), "reads2": "", "long": "", "ref": str(tmp_path / "ref.fa"),
+                   "seqs": str(tmp_path / "s.fa"), "out": str(tmp_path / "out.bam")}
+
+
+def test_14_45_pipelines_build_valid_bash(tmp_path):
+    reads, files = pipeline_files(tmp_path)
     align = runner.pipelines()["align"]
     command, used = runner.build(align, runner.options_for(align, "Illumina paired-end"), files, 6, tmp_path / "run")
     assert used == ["fastp", "bwa", "samtools"]                        # only the tools this preset calls are checked
@@ -38,16 +40,11 @@ def test_14_45_pipelines_build_valid_bash(tmp_path):
     asm = runner.pipelines()["assemble"]
     assert [t for k, t in runner.diagram(asm, runner.options_for(asm, "Hybrid (Illumina + Nanopore)"), ["long"]) if k == "step"] == [
         "Read cleanup: auto", "unicycler (Unicycler mode: normal)", "quast"]   # quast once: '-o quast' is not a second step
-    # every preset of every pipeline: no placeholder left, and bash accepts it
+    # every preset of every pipeline: no placeholder left (that bash accepts it is test_14_47)
     for key, pipeline in runner.pipelines().items():
         for preset in pipeline["presets"]:
             command, _ = runner.build(pipeline, runner.options_for(pipeline, preset), files, 2, tmp_path)
             assert not re.search(r"(?<!\$)\{\w+\}", command), (key, preset, command)
-            ok, err = bash_syntax_ok(command)
-            assert ok, (key, preset, err)
-    ok, err = bash_syntax_ok(runner.session_setup(tmp_path) + runner.wrap("echo 'it''s' | wc -c") + runner.stop_children(42, 43)
-                             + "\n" + runner.install(["mafft"]))
-    assert ok, err
     assert "install" in runner.install(["mafft", "clustalo"]) and "create -y -n opendna-tools" in runner.install(["mafft"])
     assert runner.default_output(align, "pUC 19", str(reads), None) == str(tmp_path / "pUC_19_my reads.bam")
     assert runner.run_folder(tmp_path / "x.bam").name == "x_run"
@@ -80,3 +77,18 @@ def test_14_46_open_paths_and_summary(tmp_path, monkeypatch):
                                         "QUAST: 3 contigs, 4,641,652 bp, N50 4,600,000 bp"]
     assert runner.reports(tmp_path) == [str(tmp_path / "quast" / "report.html")]
     assert runner.summary(tmp_path / "quast") == []                   # nothing known there: no lines
+
+
+@pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to check the syntax with")
+def test_14_47_bash_accepts_every_pipeline_preset_and_the_helper_scripts(tmp_path):
+    """The command of every preset of every pipeline, and the setup, wrap, stop and install scripts joined, pass `bash -n` (the
+    syntax check; nothing is run). Needs bash: where there is none (Windows without Git Bash or WSL) it is reported as skipped."""
+    _, files = pipeline_files(tmp_path)
+    for key, pipeline in runner.pipelines().items():
+        for preset in pipeline["presets"]:
+            command, _ = runner.build(pipeline, runner.options_for(pipeline, preset), files, 2, tmp_path)
+            ok, err = bash_syntax_ok(command)
+            assert ok, (key, preset, err)
+    ok, err = bash_syntax_ok(runner.session_setup(tmp_path) + runner.wrap("echo 'it''s' | wc -c") + runner.stop_children(42, 43)
+                             + chr(10) + runner.install(["mafft"]))
+    assert ok, err
