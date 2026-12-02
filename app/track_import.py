@@ -27,7 +27,7 @@ def read_color(raw):
     if numbers:
         rgb = [int(n) for n in numbers.groups()]
         return "#%02x%02x%02x" % tuple(rgb) if all(n <= 255 for n in rgb) else None
-    if text.isdigit():
+    if text.isdigit() and len(text) < 3:   # (six digits are a colour in hexadecimal: 000000 is black)
         return "#%02x%02x%02x" % ARTEMIS[int(text)] if int(text) < len(ARTEMIS) else None
     hexa = re.fullmatch(r"(?:#|0x)?([0-9a-f]{6}|[0-9a-f]{3})", text)
     text = "#" + hexa.group(1) if hexa else text   # (Qt reads #RRGGBB, #RGB and the colour names)

@@ -82,7 +82,9 @@ def classify(read, limits, mode=None):
     if elsewhere:
         return "elsewhere"
     forward, mate_forward = strand > 0, not flags & MATE_REVERSE
-    left_fwd, right_fwd = (forward, mate_forward) if start <= mate_start else (mate_forward, forward)
+    # (two reads that start at the same base: the forward one is the left one, or one of a normal pair would look outward)
+    left = start < mate_start or (start == mate_start and forward)
+    left_fwd, right_fwd = (forward, mate_forward) if left else (mate_forward, forward)
     orientation = {(True, False): "LR", (True, True): "LL", (False, False): "RR", (False, True): "RL"}[(left_fwd, right_fwd)]
     if orientation != "LR":
         return orientation

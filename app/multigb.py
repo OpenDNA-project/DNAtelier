@@ -101,8 +101,9 @@ def save_document(path, name, doc, primers=None):
     os.close(handle)
     tmp = Path(tmp_name)
     try:
-        doc.save_genbank(str(tmp), primers)
+        doc.write_genbank(str(tmp), primers)
         write_record(path, name, tmp.read_text(encoding="utf-8"))
+        doc.modified = False   # only now: a file that could not be written leaves the record unsaved
     finally:
         tmp.unlink(missing_ok=True)
 

@@ -421,9 +421,14 @@ impl Window {
                 // A "<" / ">" marker stays only on an end that was not cut.
                 .map(|(a, b, cut_a, cut_b)| Location::Range((a, Before(before.0 && !cut_a)), (b, After(after.0 && !cut_b))))
                 .collect(),
-            Location::Between(a, b) => {
-                let k = self.laps(*a, *a).into_iter().find(|k| *a >= self.start + k * self.n && *a <= self.start + k * self.n + self.len);
-                k.map(|k| Location::Between(a - self.start - k * self.n, b - self.start - k * self.n)).into_iter().collect()
+            Location::Between(a, _) => {
+                // A site is ONE boundary: the gap after base `a` (the origin of a circle is `n`). It is kept when the window holds it,
+                // its two ends included; on a whole turn of a circle those two ends are one boundary, the new origin.
+                let k = a + 1;
+                let at = self.laps(k, k).into_iter().map(|lap| k - self.start - lap * self.n).find(|j| (0..=self.len).contains(j));
+                at.map(|j| if self.n > 0 && self.len == self.n && (j == 0 || j == self.len) { Location::Between(self.n - 1, 0) } else { Location::Between(j - 1, j) })
+                    .into_iter()
+                    .collect()
             }
             Location::Complement(inner) => {
                 let parts = self.parts(inner);
@@ -760,5 +765,24 @@ mod tests {
         // A window shorter than the circle that a feature wraps round: two parts in reading order.
         assert_eq!(spans(&clip_window(&r(12, 32), 10, 5, 20).unwrap()).0, vec![(2, 7)]);
         assert_eq!(unwrap_out(&clip_window(&r(12, 32), 10, 5, 20).unwrap(), 5).to_gb_format(), "join(3..5,1..2)");
+    }
+
+    /// A site between two bases follows a new origin and a copy like any feature: it is one boundary, kept at both ends of the window.
+    #[test]
+    fn t01_47_a_site_between_two_bases_follows_a_new_origin_and_a_copy() {
+        let clip = |text: &str, start: i64, len: i64, n: i64| clip_window(&gb(text), start, len, n).map(|l| l.to_gb_format());
+        // a 20-base circle that now starts at base 6 (0-based 5)
+        assert_eq!(clip("20^1", 5, 20, 20).as_deref(), Some("15^16")); // the old origin
+        assert_eq!(clip("5^6", 5, 20, 20).as_deref(), Some("20^1")); // the new origin
+        assert_eq!(clip("10^11", 5, 20, 20).as_deref(), Some("5^6"));
+        assert_eq!(clip("2^3", 5, 20, 20).as_deref(), Some("17^18"));
+        assert_eq!(clip("complement(20^1)", 5, 20, 20).as_deref(), Some("complement(15^16)"));
+        // a copy of bases 6..15 of a line: the sites at its two ends are kept, the next one out is not
+        assert_eq!(clip("5^6", 5, 10, 0).as_deref(), Some("0^1"));
+        assert_eq!(clip("15^16", 5, 10, 0).as_deref(), Some("10^11"));
+        assert_eq!(clip("16^17", 5, 10, 0), None);
+        assert_eq!(clip("4^5", 5, 10, 0), None);
+        // a copy through the origin of a circle keeps the origin's site
+        assert_eq!(clip("20^1", 15, 10, 20).as_deref(), Some("5^6"));
     }
 }

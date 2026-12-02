@@ -520,7 +520,8 @@ fn redundant(a: &Hit, b: &Hit, n: usize) -> bool {
 /// `time_limit` (seconds, 0 = none): candidate places not yet aligned when it runs out are left out, the
 /// ones with fewest seeds. The places are aligned on `threads` threads (0 = every CPU core).
 pub fn align(template: &[u8], query: &[u8], circular: bool, max_hits: usize, time_limit: f64, threads: usize) -> (Vec<Hit>, Vec<String>) {
-    let deadline = (time_limit > 0.0).then(|| Instant::now() + Duration::from_secs_f64(time_limit));
+    // a limit too long to count (or not a number) is no limit
+    let deadline = Duration::try_from_secs_f64(time_limit).ok().filter(|d| !d.is_zero()).and_then(|d| Instant::now().checked_add(d));
     let (template, query) = (clean(template), clean(query));
     let (n, m) = (template.len(), query.len());
     let mut notes = Vec::new();

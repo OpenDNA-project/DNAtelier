@@ -862,6 +862,12 @@ def test_06_11_a_primer_pairs_pcr_product():
     f, r = site_named(ed, "F"), site_named(ed, "R")
     assert r.mismatches == 1 and (f.strand, r.strand) == (1, -1)
     assert tools.pcr_product(ed, f, r).sequence() == template[50:100] + mutated
+    # two sites that overlap so far that the product is shorter than the mismatched primer: an error that is said, not a crash
+    ed = editor_with(template, False, [("F", template[100:124]), ("R", rc(mutate(template[84:108], [8])))])
+    f, r = site_named(ed, "F"), site_named(ed, "R")
+    assert r.mismatches == 1 and tools.product_range(ed, f, r) == (100, 108)
+    with pytest.raises(ValueError, match="longer than the product"):
+        tools.pcr_product(ed, f, r)
 
 
 def test_06_12_non_specific_priming_in_the_sequence(monkeypatch):

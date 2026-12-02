@@ -341,6 +341,12 @@ def test_12_01_bam_reads_pileup_coverage_and_variants_match_a_model(hand_bam, ra
     assert [(p, r, n, d) for p, k, r, a, n, d in snps] == model_snps(reads, ref_a, 5, 0.3, 10, 20)
     counts = model_pileup(reads, 0, 0, 2000, 10, 20)
     assert all(counts[p]["ACGT".index(a)] == n for p, k, r, a, n, d in snps)
+    # --- the colour of a pair: two reads that cover the same 100 bases (same start) are a normal pair, both of them ---
+    import alignments
+    pair = lambda strand, mate_reverse, start, mate: (start, start + 100, strand, 60, "", "", "", "", alignments.PAIRED | (alignments.MATE_REVERSE if mate_reverse else 0), mate, False, 100)
+    colour = lambda *r: alignments.classify(pair(*r), (50, 500), alignments.COLOR_MODES[0])
+    assert colour(1, True, 100, 100) == "normal" and colour(-1, False, 100, 100) == "normal"
+    assert colour(-1, False, 100, 300) == "RL" and colour(1, True, 300, 100) == "RL" and colour(1, False, 100, 100) == "LL"
 
 
 def test_12_02_bam_variants_leave_nothing_out_near_the_ends_and_read_the_origin_of_a_circle(tmp_path, ref_a):

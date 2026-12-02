@@ -562,7 +562,7 @@ class GenomeCanvas(QWidget):
             p.setPen(QPen(hl, 1, Qt.DashLine))
             p.drawRect(QRectF(self.x(a), top + 1, max(2.0, self.x(b) - self.x(a)), self.ruler_base - 10))
         p.setClipRect(QRectF(self.left - 4, 0, self.width(), self.height()))  # not over the track names
-        for s, e in ed.search_spans[:3000]:   # what the search bar found
+        for s, e in ed.hits_between(vs, ve):   # what the search bar found
             if e > vs and s < ve:
                 p.fillRect(QRectF(self.x(max(s, vs)), top, max(2.0, self.x(min(e, ve)) - self.x(max(s, vs))), bottom - top), theme.hit_color())
         if ed.end > ed.start:

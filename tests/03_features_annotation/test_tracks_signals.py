@@ -128,7 +128,7 @@ def test_03_08_tracks_gff_bed_parsing_query_density_and_search(track_of_many, tm
     import track_import
     for raw, want in [("#257215", "#257215"), ("#2a1", "#22aa11"), ("B91515", "#b91515"), ("0xB91515", "#b91515"), ("185,21,21", "#b91515"),
                       ("185 21 21", "#b91515"), ("rgb(185, 21, 21)", "#b91515"), ("darkgreen", "#006400"), ("2", "#ff0000"),
-                      ("17", "#ffbfbf"), ("18", None), ("300,0,0", None), ("green-ish", None)]:
+                      ("17", "#ffbfbf"), ("18", None), ("300,0,0", None), ("green-ish", None), ("000000", "#000000"), ("112233", "#112233")]:
         assert track_import.read_color(raw) == want, raw
     assert track_import.colors_of(ring) == ({"#B91515": "#b91515"}, "")
     bed = tmp_path / "mixed.bed"

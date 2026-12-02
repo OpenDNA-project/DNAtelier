@@ -1218,7 +1218,7 @@ class MainWindow(QMainWindow):
 
     def confirm_all_saved(self):
         """False if the user cancels while any open window has unsaved changes (each one asks)."""
-        return all(w.confirm_discard() for w in self.open_windows() if w.editor.doc.modified)
+        return all(w.confirm_discard() for w in self.open_windows())
 
     def close_for_update(self):
         """The new version is in place and started: close this window and the others without asking again."""
@@ -1373,13 +1373,13 @@ class MainWindow(QMainWindow):
         refreshed = self._refresh_before_save()
         try:
             run_busy(self, f"Saving {ed.path.name}…", lambda: multigb.save_record_of(ed))
+            multigb.forget_siblings(ed)
+            for name, doc in self.record_docs.items():   # records edited, then switched away from: saved with it
+                if doc.modified:
+                    multigb.save_document(ed.path, name, doc)
         except OSError as e:
             QMessageBox.critical(self, "Save Failed", f"{ed.path}\n\n{e}")
             return False
-        multigb.forget_siblings(ed)
-        for name, doc in self.record_docs.items():   # records edited, then switched away from: saved with it
-            if doc.modified:
-                multigb.save_document(ed.path, name, doc)
         ed.changed.emit()
         self._drop_autosave()
         add_recent(ed.path)

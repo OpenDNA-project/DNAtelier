@@ -5,6 +5,9 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QLineEdit, QSizePolicy, QWidget
 
 
+DIGITS = "0123456789"   # (str.isdigit also takes characters like "²", which int() refuses)
+
+
 def grouped(digits):
     """'1234567' (or 1234567) -> '1,234,567' ('' stays '')."""
     return f"{int(digits):,}" if str(digits) else ""
@@ -18,13 +21,13 @@ class _Box(QLineEdit):
         self.textEdited.connect(self._typed)
 
     def value(self):
-        digits = "".join(c for c in self.text() if c.isdigit())
+        digits = "".join(c for c in self.text() if c in DIGITS)
         return int(digits) if digits else None
 
     def _typed(self, text):
         """Only digits, grouped as they are typed, the cursor staying after the same digit."""
-        digits = "".join(c for c in text if c.isdigit())
-        left = sum(c.isdigit() for c in text[:self.cursorPosition()])   # digits before the cursor stay before it
+        digits = "".join(c for c in text if c in DIGITS)
+        left = sum(c in DIGITS for c in text[:self.cursorPosition()])   # digits before the cursor stay before it
         self.setText(grouped(digits))
         self.setCursorPosition(len(grouped(digits[:left])))
         self.owner.edited.emit()

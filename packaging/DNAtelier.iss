@@ -1,13 +1,13 @@
 ; Inno Setup script for the Windows installer (dist\DNAtelier-setup.exe), built by scripts\build_exe.ps1 from the folder build
 ; dist\DNAtelier-folder (packaging\DNAtelier.spec with DNATELIER_BUILD=folder). By hand:
-;   ISCC /DAppVersion=0.7.0 packaging\DNAtelier.iss
+;   ISCC /DAppVersion=1.0.0 packaging\DNAtelier.iss
 ;
 ; Per-user install (no administrator rights, nothing outside the user's own profile and registry hive), so the program can
 ; replace its own files when it updates itself: app\updater.py runs this installer silently with /RELAUNCH=1. The presence of
 ; unins000.exe beside DNAtelier.exe is how the program knows it is an installed copy (updater.installed_copy). User data is in
 ; %APPDATA%\DNAtelier (downloads and logs in %LOCALAPPDATA%\DNAtelier), not here: an update or an uninstall never touches it.
 #ifndef AppVersion
-  #error Pass the version: ISCC /DAppVersion=0.7.0 packaging\DNAtelier.iss
+  #error Pass the version: ISCC /DAppVersion=1.0.0 packaging\DNAtelier.iss
 #endif
 
 [Setup]
@@ -16,8 +16,8 @@ AppName=DNAtelier
 AppVersion={#AppVersion}
 AppPublisher=DNAtelier project
 AppPublisherURL=https://github.com/OpenDNA-project/DNAtelier
-DefaultDirName={autopf}\DNAtelier
-; the folder is named after the program: an install over the earlier name's does not stay in that one's folder (see PrepareToInstall)
+; (see InstallDir: an update stays where DNAtelier is; the folder of the program's earlier name is not reused)
+DefaultDirName={code:InstallDir}
 UsePreviousAppDir=no
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -107,24 +107,44 @@ begin
   end;
 end;
 
-{ The program was called openDNA before 1.0, with this same AppId (so Apps lists one program, not two). Its installation is removed
-  here, and this is the only place that knows that name: it takes its own "Open with" entries out of the registry, then its folder
-  and its Start menu shortcut go. Only a folder that holds openDNA.exe is deleted. The user's data folders are never touched. }
+{ The folder of the installation this AppId made before, '' if there is none (Inno Setup's own record of it). }
+function PreviousDir: String;
+begin
+  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E0B7C4A-3F52-4D6B-9A1E-5C2D7F90B3A6}_is1',
+                             'Inno Setup: App Path', Result) then
+    Result := '';
+end;
+
+{ Where to install: where DNAtelier already is (an update stays in the folder the user chose), else a folder named after the program.
+  Not UsePreviousAppDir: before 1.0 the program was called openDNA, with this same AppId, and its folder must not become DNAtelier's. }
+function InstallDir(Param: String): String;
+begin
+  Result := PreviousDir;
+  if (Result = '') or not FileExists(Result + '\DNAtelier.exe') then
+    Result := ExpandConstant('{autopf}\DNAtelier');
+end;
+
+{ An installed openDNA is replaced (same AppId: Apps lists one program, not two), and this is the only place that knows that name. Its own
+  uninstaller removes exactly what its installer wrote: its files, its Start menu shortcut and its "Open with" entries. Anything else in
+  its folder, and the user's data folders, are never touched. A program that is still open cannot be removed: it gets 15 seconds to close
+  (the updater's silent run starts while it is closing), then Setup stops and says so. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Old: String;
-  Code: Integer;
+  Code, I: Integer;
 begin
   Result := '';
-  if not RegQueryStringValue(HKCU, 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8E0B7C4A-3F52-4D6B-9A1E-5C2D7F90B3A6}_is1',
-                             'Inno Setup: App Path', Old) then
-    Old := ExpandConstant('{autopf}\openDNA');
-  if FileExists(Old + '\openDNA.exe') and (CompareText(Old, ExpandConstant('{app}')) <> 0) then
-  begin
-    Exec(Old + '\openDNA.exe', '--unregister-file-types', '', SW_HIDE, ewWaitUntilTerminated, Code);
-    DelTree(Old, True, True, True);
-    DeleteFile(ExpandConstant('{autoprograms}\openDNA.lnk'));
-  end;
+  Old := PreviousDir;
+  if (Old = '') or not FileExists(Old + '\openDNA.exe') or not FileExists(Old + '\unins000.exe') then
+    Exit;
+  { (a running exe cannot be opened for writing; appending nothing changes no byte) }
+  for I := 1 to 30 do
+    if not SaveStringToFile(Old + '\openDNA.exe', '', True) then
+      Sleep(500);
+  if not SaveStringToFile(Old + '\openDNA.exe', '', True) then
+    Result := 'openDNA is still open. Close it, then run this Setup again.'
+  else if not Exec(Old + '\unins000.exe', '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    Result := 'The installed openDNA could not be removed. Uninstall it from Windows Settings > Apps, then run this Setup again.';
 end;
 
 function Relaunching: Boolean;

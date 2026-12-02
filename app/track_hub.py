@@ -99,7 +99,8 @@ class HubTrack:
 
     @property
     def file_name(self):
-        return posixpath.basename(urllib.parse.urlparse(self.url).path) if is_url(self.url) else Path(self.url).name
+        # (a "\\" is a folder separator on Windows: a URL must not name a file outside the folder it is copied to)
+        return posixpath.basename(urllib.parse.urlparse(self.url).path.replace("\\", "/")) if is_url(self.url) else Path(self.url).name
 
 
 def open_hub(source):
@@ -208,6 +209,8 @@ def copy_file(location, path, progress=None):
                     stopped = True
                     break
         if not stopped:
+            if total is not None and done != total:
+                raise OSError(f"the copy ended early ({done:,} of {total:,} bytes)")
             part.replace(path)
     except OSError as e:
         if isinstance(e, TimeoutError) or isinstance(getattr(e, "reason", None), TimeoutError):   # (a connect timeout comes as a URLError)

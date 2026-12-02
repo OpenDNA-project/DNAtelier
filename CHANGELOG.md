@@ -21,6 +21,25 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: the CRISPR specificity verdict looks at where the mismatches of another site are. A site with one mismatch and none in the seed (the 12 bases next to the PAM) is cut almost as well as the guide's own site and is now a problem (✗); before it was a warning, whatever the position. A site with a mismatch in the seed is still a warning. The command line gives `distal_sites_here` and `distal_sites_genome` beside the counts; Cas12a counts its seed from its PAM at the other end.
 
 **Bugfixes**
+- Setting a new origin on a plasmid that holds a site between two bases no longer writes a location that cannot be read (a negative number, or `20^21` on a 20-base circle), and a copy keeps the sites at its two ends and no longer takes the one just past its end.
+- A wig track with `fixedStep` and no `span=` drew each value over the whole step; a value now covers one base, as the format says.
+- A FASTA file whose last line is full and has no line end is no longer refused as unevenly wrapped.
+- A multi-record GenBank file that could not be written (locked, read-only) no longer leaves its record marked as saved; a failure on a record edited earlier now shows "Save Failed" instead of an error with no message.
+- The updater now asks about every window with unsaved changes, also when they are in a record of the file that is not the one shown.
+- `DNAtelier-cli checkup` no longer stops on a CDS read in a eukaryotic host (its Kozak context is given as `rbs`).
+- Search in the selection no longer says "No hits" when the search had stopped at 20,000 hits before reaching the selection: it says that it stopped.
+- The Alignment view no longer hides the search hits past the first 3,000 of the sequence.
+- Two reads of a pair that start at the same base are no longer coloured as an outward pair.
+- A track file that a download cut short is no longer kept as if it were whole, and a hub cannot name a file outside the folder it is copied to.
+- A track colour written as six digits (`000000`) is read as that colour, not as an Artemis colour number.
+- A primer list or a Features Database file saved by Excel with accented letters no longer stops the program at start or when the database is listed.
+- A range written backwards along a linear sequence (`o.520_3del`) is refused instead of being read as going through an origin that is not there.
+- PCR with a reverse primer longer than the template says there is no product, instead of stopping with an error.
+- Two records whose names differ only by a character a file name cannot hold (`read1/1`, `read1_1`) no longer share one safety copy.
+- The protein panel counts the unknown residues (X) of the chain it weighs, not those after the stop codon.
+- The From and To boxes no longer stop on a pasted character such as `²`.
+- A local alignment no longer stops the program when its time limit is not a usable number.
+- Highlight This Item is no longer offered for a track item that covers no base (it made the track summary fail).
 - A site between two bases (an insertion site) was invisible in the sequence view, a lane was reserved and nothing drawn, and it could not be clicked; it is now a bar between the two bases, and its name shows when the pointer rests on it.
 - A site between two bases at the start of a row, or after the last base, was not found by the window that starts or ends there, so it had no lane; the window now holds the site with the base after it.
 - New Feature with only a cursor in the sequence now proposes a site between two bases at the cursor (`200^201`) instead of the invalid `201..200`; Add as Feature and Copy to Features add a site once, also for the origin of a circle (a track writes it as 0 or as the length).

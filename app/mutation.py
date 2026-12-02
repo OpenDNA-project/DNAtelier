@@ -171,7 +171,7 @@ def _dna_change(f, seq, kind, g, warnings, spec, circular=False):
     n = len(seq)
     a = int(g["a"])
     b = int(g["b"]) if g.get("b") else a
-    wrapped = b < a and f is None   # o.3779_2del: a range through the origin of the circle
+    wrapped = b < a and f is None and circular   # o.3779_2del: a range through the origin of the circle
     if b < a and not wrapped:
         raise UserError(f"{spec!r}: the first position is after the last one.")
     if f is None:   # o.: along the plasmid

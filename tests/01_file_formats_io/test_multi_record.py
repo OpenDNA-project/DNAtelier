@@ -72,6 +72,7 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
         doc.insert(0, "TTTT")
         with pytest.raises(PermissionError):
             multigb.save_document(path, a, doc)
+    assert doc.modified, "a record that could not be written is still unsaved"
     assert path.read_bytes() == saved and not list(tmp_path.glob("*.saving")), "nothing half written, no stray file"
 
     # --- contig names of tracks; the note when one record of a FASTA is saved alone

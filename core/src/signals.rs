@@ -206,7 +206,7 @@ impl Signal {
                     (Some(chrom), start, step, span) => {
                         let fixed = t.starts_with("fixedStep");
                         let step = step.and_then(Result::ok).unwrap_or(1).max(1);
-                        let span = span.and_then(Result::ok).unwrap_or(if fixed { step } else { 1 }).max(1);
+                        let span = span.and_then(Result::ok).unwrap_or(1).max(1); // a value covers one base unless the line says span=
                         let start = start.and_then(Result::ok);
                         if fixed && start.is_none() {
                             Err("fixedStep without start=")
@@ -404,6 +404,9 @@ mod tests {
         let b = s.bins("c", 0, 20, 4).unwrap();
         assert!(b[0] == (4.0, 4.0) && b[1].0.is_nan() && b[2] == (8.0, 8.0) && b[3].0.is_nan());
         assert_eq!(s.bins("c", 100, 110, 1).unwrap(), vec![(6.0, 6.0)]);
+        // no span=: each value covers ONE base (not the step), so 2 bases hold a value between 0 and 20
+        let s = Signal::open(&write(&dir, "b.wig", "fixedStep chrom=c start=1 step=10\n4\n8\n")).unwrap();
+        assert_eq!(s.stats("c", 0, 20).unwrap().0, 2.0);
         assert!(Signal::open(&write(&dir, "bad.bedGraph", "c\t1\n")).is_err());
         assert!(!is_bigwig(&bg));
     }

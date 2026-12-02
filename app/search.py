@@ -152,6 +152,7 @@ def search_sequence(ed, query, opts):
     if opts.enzymes:
         for e in enzymes_named(needle):
             hits += [hit(s, en, "enzyme", f"{e.name} site", strand) for s, en, strand in enzymes.site_spans(seq, circular, e)]
+    capped = len(hits) >= MAX_HITS   # (counted before the selection filter: the hits left out may be the selection's)
     if opts.scope == "selection":
         if ed.end > ed.start:
             laps = (0, ed.length) if getattr(ed, "circular", False) else (0,)   # (a selection through the origin runs past the end: a hit may be one lap on)
@@ -164,7 +165,7 @@ def search_sequence(ed, query, opts):
         if key not in seen:
             seen.add(key)
             out.append(h)
-    if len(out) >= MAX_HITS:
+    if capped or len(out) >= MAX_HITS:
         note = (note + " " + CAP_NOTE).strip()
     return out[:MAX_HITS], note
 

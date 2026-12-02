@@ -118,6 +118,10 @@ def test_01_01_saving_never_damages_the_original(tmp_path):
     assert one.parent == autosave.folder() and one.name.startswith("plasmid.dna-") and one.name.endswith(".autosave.gb")
     assert one != two, "the same file name in another folder has a copy of its own"
     assert autosave_path(tmp_path / "genome.fa", "chr2").name.startswith("genome.fa.chr2-")
+    # a record's name is any text: a slash is not taken for a folder, and two names that differ only there keep a copy each
+    slash, plain = autosave_path(tmp_path / "reads.fa", "read1/1"), autosave_path(tmp_path / "reads.fa", "read1_1")
+    assert slash.parent == autosave.folder() and slash.name.startswith("reads.fa.read1_1-") and slash != plain
+    assert autosave.old_path(tmp_path / "reads.fa", "read1/1").parent == tmp_path
     assert not list(tmp_path.glob("*.autosave.gb")), "nothing is written beside the user's files"
     saved = out.read_bytes()
     doc.insert(0, "CCC")

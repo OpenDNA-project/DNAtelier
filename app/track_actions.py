@@ -113,6 +113,8 @@ def item_actions(menu, view, entry, item):
     s, e, _, name, *_ = item
     menu.addSection(f"{name or 'item'}  {s + 1:,}–{e:,}")
     menu.addAction("Add as Feature", lambda: add_item_feature(view, entry, item))
+    if e == s:   # a site between two bases has no base to highlight
+        return
     parts = split_at_origin(s, e, view.editor.length)
     menu.addAction("Highlight This Item", lambda: view.editor.track_layout.add_regions([Region(a, b, name) for a, b in parts]))
 

@@ -18,13 +18,16 @@ def folder():
 
 
 def _name(path, record):
-    return Path(path).name + (f".{record}" if record else "")
+    """The file's name, with the record's when it has one. A record name is any text (`read1/1`): only what a file name may hold is kept."""
+    from runner import safe_name   # (here: runner imports modules that import this one)
+    return Path(path).name + (f".{safe_name(record)}" if record else "")
 
 
 def autosave_path(path, record=None):
     """The recovery copy of a file: plasmid.dna -> autosave/plasmid.dna-3fa9c1d2.autosave.gb. The 8 hex digits come from the file's
     full path, so two files of one name in different folders never share a copy. FASTA: one per sequence (genome.fa.chr2-...)."""
-    key = hashlib.sha1(os.path.normcase(os.path.realpath(path)).encode("utf-8")).hexdigest()[:8]
+    # (the record's name as it is goes into the digits: `a/b` and `a_b` have the same file name part)
+    key = hashlib.sha1((os.path.normcase(os.path.realpath(path)) + (f"\0{record}" if record else "")).encode("utf-8")).hexdigest()[:8]
     return folder() / f"{_name(path, record)}-{key}.autosave.gb"
 
 

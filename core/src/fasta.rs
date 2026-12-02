@@ -284,7 +284,7 @@ pub fn build_fai(path: &Path) -> io::Result<Vec<FaiEntry>> {
             // First sequence line defines the wrapping for this record.
             cur.line_bases = bases;
             cur.line_width = n;
-        } else if ended || bases > cur.line_bases || (bases == cur.line_bases && n != cur.line_width) {
+        } else if ended || bases > cur.line_bases || (bases == cur.line_bases && n > cur.line_width) {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidData,
                 format!(
@@ -293,8 +293,8 @@ pub fn build_fai(path: &Path) -> io::Result<Vec<FaiEntry>> {
                 ),
             ));
         }
-        if bases < cur.line_bases {
-            ended = true; // a short line must be the last one of the record
+        if bases < cur.line_bases || n < cur.line_width {
+            ended = true; // a short line (or a full one with no line end: the end of the file) must be the last one of the record
         }
         cur.length += bases;
     }
@@ -428,5 +428,8 @@ ACGTACGTAC
         let p = write_tmp("ge_test_uneven.fa", ">x\nACGT\nACGT\nAC\n\n>y\nA\n");
         let fai = build_fai(&p).unwrap();
         assert_eq!(fai.iter().map(|e| (e.name.as_str(), e.length)).collect::<Vec<_>>(), vec![("x", 10), ("y", 1)]);
+        // --- a file that ends on a full line with no line end is read whole ---
+        let p = write_tmp("ge_test_uneven.fa", ">x\nACGT\nACGT");
+        assert_eq!(build_fai(&p).unwrap()[0].length, 8);
     }
 }

@@ -136,6 +136,11 @@ def test_07_08_sequence_search_engine(tmp_path):
     assert spans(hits) == [(300, 306)] and not note
     ed.select(400, 500)
     assert search.search_sequence(ed, "GAATTC", Options(scope="selection"))[0] == []
+    # more hits than the search keeps, all before the selection: the note says the search stopped (the selection's own are not "no hit")
+    many = editor("AC" * (search.MAX_HITS + 100))
+    many.select(2 * search.MAX_HITS + 100, 2 * search.MAX_HITS + 200)
+    hits, note = search.search_sequence(many, "AC", Options(scope="selection", both=False))
+    assert hits == [] and note == search.CAP_NOTE
     ed.set_cursor(10)
     hits, note = search.search_sequence(ed, "GAATTC", Options(scope="selection"))
     assert spans(hits) == [(300, 306)] and "Nothing is selected" in note

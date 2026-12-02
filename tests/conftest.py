@@ -1,9 +1,16 @@
 """Shared test hooks."""
 import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 import pytest
+
+# Never the user's own settings folder, also when one test file is run alone: this run's settings go in a folder of its own.
+_data = None
+if "DNATELIER_DATA_DIR" not in os.environ:
+    _data = os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 # The app modules the tests import (dnatelier_core, editor, search...) live in app/; every test folder shares this one entry.
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
@@ -44,6 +51,16 @@ def pytest_sessionfinish(session, exitstatus):
         return
     pool = QThreadPool.globalInstance()
     pool.waitForDone(60_000)   # at most a minute: a hung job must not hang the run for ever
+    _remove_temporary_folders()
+
+
+def _remove_temporary_folders():
+    """This run's settings folder and its copies of the demo files (40 MB): `pytest_unconfigure` ends the process before any
+    exit hook could."""
+    samples = getattr(sys.modules.get("sample_files"), "_folder", None)
+    for folder in (_data, samples):
+        if folder:
+            shutil.rmtree(folder, ignore_errors=True)
 
 
 def pytest_unconfigure(config):

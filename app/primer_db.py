@@ -7,6 +7,7 @@ Names are unique: the same name with a different sequence is refused, never over
 """
 import csv
 import datetime
+import io
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -155,8 +156,12 @@ class PrimerDB:
         self.path = Path(path)
         self.rows = []  # dicts with FIELDS
         if self.path.exists():
-            with open(self.path, encoding="utf-8", newline="") as fh:
-                self.rows = [{k: r.get(k) or "" for k in FIELDS} for r in csv.DictReader(fh, delimiter="\t")]
+            raw = self.path.read_bytes()
+            try:
+                text = raw.decode("utf-8-sig")
+            except UnicodeDecodeError:   # a list edited by hand and saved by Excel
+                text = raw.decode("cp1252", errors="replace")
+            self.rows = [{k: r.get(k) or "" for k in FIELDS} for r in csv.DictReader(io.StringIO(text, newline=""), delimiter="\t")]
         taken = set()   # two primers never share a name: a hand-edited list's second one becomes name_1 (written at the next save)
         for r in self.rows:
             r["name"] = unique_name(r["name"], taken)

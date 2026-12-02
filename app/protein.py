@@ -290,7 +290,7 @@ class ProteinView(QWidget):
             self.props.setText("No amino acids before the first stop codon.")
         else:
             stop = f" · stop codon at aa {len(chain) + 1:,}" if "*" in protein[:-1] else ""
-            unknown = f" · {protein.count('X'):,} unknown (X) left out of the mass" if "X" in chain else ""
+            unknown = f" · {chain.count('X'):,} unknown (X) left out of the mass" if "X" in chain else ""
             self.props.setText(f"<b>{len(chain):,} aa</b> · {mass(chain) / 1000:,.2f} kDa · pI {isoelectric_point(chain):.2f} · "
                                f"charge {charge(chain, 7.0):+.1f} at pH 7{stop}{unknown}")
         self._features(src)

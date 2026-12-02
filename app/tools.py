@@ -146,6 +146,8 @@ def pcr_product(editor, f, r):
         doc.overwrite(0, f.sequence)
     if r.mismatches:
         rc = reverse_complement(r.sequence)
+        if len(rc) > doc.length:   # (two sites that overlap almost entirely)
+            raise ValueError("No product: the reverse primer is longer than the product.")
         doc.overwrite(doc.length - len(rc), rc)
     return doc
 

@@ -9,7 +9,7 @@ the change that fixes it, with its test; the ones fixed for the origin and "neve
 Rule behind most of the first two sections: a tool never silently ignores a location (near an end, across the origin of a circular plasmid,
 past a cap, in a repeated stretch). It handles it or says what was left out.
 
-Last full triage: 2026-12-01 (every item below was re-checked against the code; the fixed ones are gone).
+Last full triage: 2026-12-01 (every item of sections 1 to 5 was re-checked against the code; the fixed ones are gone).
 
 ## 1. Silent drops (the tool leaves something out and does not say)
 
@@ -47,3 +47,59 @@ file keeps the usual `join(...)`), and `app/units.py` is the way to read it (`sp
 ## 5. Test gaps
 
 - The paired Compare note "Compared as linear sequences." is not tested (widget code).
+
+## 6. Found by the whole-project review of 2026-12-02 (read in the code, not reproduced, not fixed)
+
+Silent drops:
+- `core/src/tracks.rs` `query`: a site between two bases exactly at a window's edge is not in it (a tested rule), so a whole-sequence query `(0, n)` misses the sites at 0 and at n (`app/track_features.py` `items_in`: Add as Feature).
+- `app/ncbi.py` `search_genomes`: at most 25 assemblies are listed and nothing says there were more.
+- `app/structure.py`: PDB hits past the first 100 (25 shown) are left out with no note.
+- `app/tools.py` protein motifs: the 500-hit cap has no note.
+- `app/feature_table.py` `add_to_library`: features in several parts, genes and rejected rows are skipped; the message only counts the ones added.
+- `app/exports.py` `_listed`: a feature on another record (`J00194.1:100..202`) is left out of GFF3, BED and the feature table with no message.
+- `app/track_layout.py`: a saved highlight past the end of the sequence is dropped on load with no message.
+- `app/sourcefiles.py`: a recent or pinned file that is not reachable now (a network drive) is removed from the list for good.
+- `app/assembly.py` `digest_pieces`: a piece whose site is not found is skipped; `core/src/signals.rs` and `tracks.rs`: a data line whose sequence is named `track...` or `browser...` is taken for a header.
+- `core/src/alignments.rs`: a reference shorter than the BAM header says is not reported; a deletion marker at gap 0 is lost by a feature-only edit.
+
+Wrong or inconsistent:
+- `core/src/annotate.rs`: a protein hit whose stop codon is past a linear end gets wrong coordinates.
+- `core/src/dna_file.rs`: one bad feature range refuses the whole `.dna` file; XML entities in names are not decoded.
+- `core/src/document.rs`: `edit_across_origin` checks after it has changed the document (a refused edit loses the redo list); a copy keeps a part on another record, which the paste then refuses; reverse complement leaves a location kept as text where it was.
+- `core/src/embl.rs`: the molecule type is `rna` when the ID line contains "rna" anywhere (a name such as `tRNA_region`).
+- `core/src/alignments.rs`: two insertions with the same count are ordered by chance (the variant shown can differ between runs).
+- `app/assembly.py`: `design_gibson` looks for an existing overlap up to 60 bases only (an 80-base one gets a second overlap added); the Golden Gate messages "internal site at N" give the cut position, not the site's.
+- `app/checkup.py`: an RBS is predicted with prediction switched off; a CDS in several parts is read as one stretch.
+- `app/enzymes.py` `is_type_iis`: enzymes that cut on both sides of their site (BcgI, BaeI...) are not listed as Type IIS but their tooltip says they are.
+- `app/codon_usage.py`: two table names that differ only by punctuation share one file (the second replaces the first); a project's table can be replaced by another project's "(from project)" table of the same name.
+- `app/codon_tools.py` `stretch_source`: with `/codon_start` 2 or 3 the bases before the frame are missing from the context the rules read.
+- `app/search_bar.py`: Next and Previous in a multi-record file follow the order the hits arrived in, not their position.
+- `app/reference.py`: a multi-record EMBL file as background genome is reported as "no genome set".
+- `app/primer_panel.py` `parse_primer_list`: the plate order sheet this program writes (Well, Name, Sequence) cannot be imported back.
+- `app/primer_design.py`: the 5 °C Tm window is not a setting; a pair's cross-dimer is not part of the score that ranks and marks the pair.
+- `app/sequence_view.py`: End puts the cursor at the start of the next row; pressed again it goes down one row.
+- `app/hover.py`: the amino-acid count of a CDS includes its stop codon. `app/search.py`: the frame number of a reverse protein hit through the origin is off by `n % 3`.
+- `app/msa_view.py`: an inverted block is drawn one column off.
+- `app/main.py` `open_path`: the safety copy of the open file is dropped before the new file has been read.
+
+Can stop with an error:
+- `app/cli.py`: only `UserError` is caught, so `--out` to a folder that cannot be written shows a traceback.
+- `app/assembly_panel.py` `add_homology` and `app/cli_tools.py`: a `ValueError` from `auto_primers` is not caught.
+- `app/runner.py` `summary`: a truncated `fastp.json` or a QUAST report with `-` stops the Terminal before "Done." is written.
+- `app/codon_dialog.py`: `nan` or `inf` typed in a number box; `export_csv` to a file that cannot be written.
+- `app/alignments.py` `start_scan` and `app/annotation.py` `add`: only some exceptions of the worker are caught.
+- `app/terminal.py`: a tool's output can imitate the "done" marker; the scratch folder is never deleted.
+- `app/folder_search.py` `stop` and `app/workspace.py`: work that waits on the window's thread.
+
+Slow on a genome (measured by nobody yet): the codon repair loop above 30,000 bases runs on the window's thread; a restriction-site tooltip scans the whole sequence twice;
+`specificity_checks` scans the template three times per primer; `files_records` reads a multi-record GenBank once per record; `hairpin_dg` fills its table twice.
+
+Code only tests call (left in place, each has a test): `repeats.find_repeats`, `recombineering.amplicon` and `check`, `updater.check_for_update`, `overhangs.assess`,
+`Document.save_genbank` (Rust), `tool_settings._to_layout_2`, `autosave.old_path` and `adopt_old` (the carry-over of an older layout, kept on purpose).
+
+Tests:
+- `test_01_14` only writes the primers of the top strand (6 of 15 are on the other one); `test_02_02` line 145 and `test_06_21` (`plain`) can pass on nothing; the `evidence` text of 01_14, 07_01 and 07_08 still describes gaps their `fixed` notes close.
+- Every test file still makes an empty `dnatelier_test_*` folder in the temporary folder (the shared one made by `tests/conftest.py` is removed at the end of the run).
+- `test_01_08` writes to the shared primer database; `dna()` in `test_primer_binding.py` and `test_repeats_msa.py` draws from a generator other tests advance.
+- `cli print` builds a view (a widget) outside category 16; `fake_ncbi` and `test_10_03` use folders outside `tmp_path`.
+- The Windows installer's replacement of an installed openDNA (`packaging/DNAtelier.iss`, `PrepareToInstall`) has not been compiled or run: see `docs/RELEASE_CHECKLIST.md`.

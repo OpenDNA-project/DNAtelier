@@ -582,7 +582,7 @@ def cmd_checkup(args):
         f = c.feature
         cds.append({"cds": f.label, **C.span_fields(doc, *arc(f, n, doc.circular)), "strand": f.strand, "verdict": c.verdict, "best_host": c.host, "reasons": c.reasons,
                     "hosts": {h: {"verdict": r.verdict, "promoter": r.unit.promoter.label if r.unit else None, "terminator": r.unit.terminator.label if r.unit and r.unit.terminator else None,
-                                  "rbs": r.rbs.element.label if r.rbs else None, "reasons": r.reasons} for h, r in c.hosts.items()}})
+                                  "rbs": r.rbs.label if r.rbs else None, "reasons": r.reasons} for h, r in c.hosts.items()}})
     return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds,
                   elements=[{"kind": e.kind, "label": e.label, "origin": e.origin, "detail": e.detail, **span(e)} for e in res.elements],
                   origins=[{"label": o.element.label, **span(o.element), "name": o.name, "host": o.host, "copies_per_cell": o.copies, "incompatibility_group": o.group, "note": o.note} for o in res.origins], origin_notes=list(res.origin_notes))

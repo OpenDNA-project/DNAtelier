@@ -116,7 +116,7 @@ def collections():
     for cid, path in files():
         try:
             meta, rows = _meta_and_rows(path)
-        except OSError:
+        except (OSError, UnicodeDecodeError, csv.Error):
             continue
         parts = [p for p in (_part(r, cid) for r in rows) if p is not None]
         counts = {}
@@ -172,7 +172,7 @@ def load_parts(kinds=None):
             continue
         try:
             _, rows = _meta_and_rows(path)
-        except OSError:
+        except (OSError, UnicodeDecodeError, csv.Error):
             continue
         for row in rows:
             p = _part(row, cid)
