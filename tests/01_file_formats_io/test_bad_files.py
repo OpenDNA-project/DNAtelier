@@ -160,10 +160,9 @@ def test_01_02_corrupt_and_truncated_files_are_a_clear_error(tmp_path):
     """A truncated .dna or GenBank file is an OSError with a message or the whole record, never a crash or a silent partial
     document; corrupt and foreign files (a damaged .dna too) are refused with a message; a GenBank file of two records is refused
     as one document instead of silently dropping one, saying what to do."""
+    assert DEMOS, "demo/demo_*.gb is missing"
     # --- truncated at every point near the end and across the file
-    for label, source in (("dna", PLASMID_DNA), ("genbank", DEMOS[0] if DEMOS else PLASMID_GB)):
-        if not source.exists():
-            continue
+    for label, source in (("dna", PLASMID_DNA), ("genbank", DEMOS[0])):
         data = source.read_bytes()
         full = Document(source)
         path = tmp_path / ("cut" + source.suffix)
@@ -197,20 +196,18 @@ def test_01_02_corrupt_and_truncated_files_are_a_clear_error(tmp_path):
         assert str(err.value).strip(), name
     with pytest.raises(FileNotFoundError):
         Document(tmp_path / "missing.gb")
-    if PLASMID_DNA.exists():                                            # damage in the middle of a real .dna file
-        data = bytearray(PLASMID_DNA.read_bytes())
-        for i in range(100, len(data), 53):
-            data[i] = 0xFF
-        bad = tmp_path / "scrambled.dna"
-        bad.write_bytes(bytes(data))
-        with pytest.raises(OSError):
-            Document(bad)
+    data = bytearray(PLASMID_DNA.read_bytes())
+    for i in range(100, len(data), 53):
+        data[i] = 0xFF
+    bad = tmp_path / "scrambled.dna"
+    bad.write_bytes(bytes(data))
+    with pytest.raises(OSError):
+        Document(bad)
 
     # --- two GenBank records in one file are not one document
-    if DEMOS:
-        one = DEMOS[0].read_text()
-        path = tmp_path / "two.gb"
-        path.write_text(one + one)
-        with pytest.raises(OSError, match="2 GenBank records") as err:
-            Document(path)
-        assert "reference genome" in str(err.value), "the message says what such a file can be used for"
+    one = DEMOS[0].read_text()
+    path = tmp_path / "two.gb"
+    path.write_text(one + one)
+    with pytest.raises(OSError, match="2 GenBank records") as err:
+        Document(path)
+    assert "reference genome" in str(err.value), "the message says what such a file can be used for"

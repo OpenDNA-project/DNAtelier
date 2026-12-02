@@ -62,8 +62,6 @@ def test_01_20_a_file_read_and_written_again_holds_the_same(fid, path, kind, tmp
     """Read the file, write it as GenBank, read that: same name, definition, topology, bases (case as typed) and every
     feature (kind, location text, ranges, strand, qualifiers). Writing the reloaded file again is byte-identical, so a save
     is a fixed point and not a slow drift. A reloaded document has nothing to save."""
-    if not path.exists():
-        pytest.skip(f"{fid}: file not in demo/")
     for name, doc in documents(path, kind):
         what = fid if name is None else f"{fid}#{name}"
         expected = EXPECTED[fid] if name is None else EXPECTED[fid][name]
@@ -90,8 +88,6 @@ def test_01_21_biopython_reads_the_file_and_our_copy_the_same_way(fid, path, kin
     same again in the file WE wrote, with every location written as the original has it (the ones across the origin and the
     minus-strand joins included). A .dna file has no GenBank text to compare the original with, and a file of several
     records is not one SeqIO record: those are checked on what we write from them."""
-    if not path.exists():
-        pytest.skip(f"{fid}: file not in demo/")
     for name, doc in documents(path, kind):
         what = fid if name is None else f"{fid}#{name}"
         if kind == "genbank":
@@ -107,10 +103,9 @@ def test_01_22_the_demo_files_together_cover_what_the_readers_must_handle():
     """The checks above are only worth as much as the files they run on: the set must keep a feature across the origin on
     each strand, a minus-strand join, a circular and a linear file, and a file of several records. Removing a demo file
     that is the last of its kind fails here instead of quietly weakening every test above."""
-    present = [(fid, path, kind) for fid, path, kind in SEQUENCE_FILES if path.exists()]
-    assert len(present) >= 8, "most of demo/ is missing"
+    assert len(SEQUENCE_FILES) >= 8
     across_plus, across_minus, minus_joins, circular, linear, multi = 0, 0, 0, 0, 0, 0
-    for fid, path, kind in present:
+    for fid, path, kind in SEQUENCE_FILES:
         multi += kind == "multi"
         for _, doc in documents(path, kind):
             circular += doc.circular

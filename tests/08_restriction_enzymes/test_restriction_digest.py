@@ -122,26 +122,25 @@ def test_08_03_restriction_cuts_and_digests_match_biopython():
         return sorted(len(f) for f in getattr(Restriction, name).catalyse(Seq(seq), linear=not circular))
 
     # --- the real plasmid, every common enzyme, against Biopython ---
-    if PLASMID.exists():   # (a missing sample file only leaves this part out)
-        doc = Document(str(PLASMID))
-        seq, n = doc.sequence(0, None), doc.length
-        assert doc.circular
-        checked = 0
-        for e in enzymes.COMMON:        # every common enzyme, 20-odd of which cut this plasmid
-            ours = sorted({t for t, _ in enzymes.find_cuts(seq, True, [e]).get(e.name, [])})
-            theirs = _biopython_cuts(e.name, seq, True)
-            assert ours == theirs, e.name
-            assert _digest_fragments(ours, n, True) == _digest_fragments(theirs, n, True)
-            assert sum(_digest_fragments(ours, n, True)) == n
-            checked += bool(ours)
-            assert digest_sizes(seq, True, e) == biopython_digest(e.name, seq, True), e.name
-        assert checked >= 10, "at least 10 enzymes actually cut this plasmid"
-        # Opened as a line (cut positions only inside the sequence)
-        lin = seq
-        for e in enzymes.COMMON[:20]:
-            ours = sorted({t for t, _ in enzymes.find_cuts(lin, False, [e]).get(e.name, [])})
-            assert ours == _biopython_cuts(e.name, lin, False), e.name
-            assert digest_sizes(lin, False, e) == biopython_digest(e.name, lin, False), e.name
+    doc = Document(str(PLASMID))
+    seq, n = doc.sequence(0, None), doc.length
+    assert doc.circular
+    checked = 0
+    for e in enzymes.COMMON:        # every common enzyme, 20-odd of which cut this plasmid
+        ours = sorted({t for t, _ in enzymes.find_cuts(seq, True, [e]).get(e.name, [])})
+        theirs = _biopython_cuts(e.name, seq, True)
+        assert ours == theirs, e.name
+        assert _digest_fragments(ours, n, True) == _digest_fragments(theirs, n, True)
+        assert sum(_digest_fragments(ours, n, True)) == n
+        checked += bool(ours)
+        assert digest_sizes(seq, True, e) == biopython_digest(e.name, seq, True), e.name
+    assert checked >= 10, "at least 10 enzymes actually cut this plasmid"
+    # Opened as a line (cut positions only inside the sequence)
+    lin = seq
+    for e in enzymes.COMMON[:20]:
+        ours = sorted({t for t, _ in enzymes.find_cuts(lin, False, [e]).get(e.name, [])})
+        assert ours == _biopython_cuts(e.name, lin, False), e.name
+        assert digest_sizes(lin, False, e) == biopython_digest(e.name, lin, False), e.name
     # --- every enzyme planted in random circles, one across the origin, against Biopython ---
     rng = random.Random(33)
     n = 4000

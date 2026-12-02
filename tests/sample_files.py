@@ -23,9 +23,8 @@ _folder = Path(tempfile.mkdtemp(prefix="opendna_samples_"))
 def _copy(name):
     source = DEMO / name
     target = _folder / name
-    if source.exists():
-        shutil.copyfile(source, target)
-    return target   # missing source: a path that does not exist, so the tests that need it skip
+    shutil.copyfile(source, target)   # a demo file that is gone is an error here, not a test that quietly checks less
+    return target
 
 
 PLASMID = _copy("pBAD30_eilR.gb")

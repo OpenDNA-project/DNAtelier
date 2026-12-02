@@ -597,8 +597,6 @@ def test_06_06_binding_matches_the_primer_sites_stored_in_the_real_dna_file():
     ending at the same 3' base), and every stored site is found on its strand with the same 3' end (oAC812 / oAC813 are
     stored longer: SnapGene marks a 5' tail that matches by chance)."""
     from sample_files import DNA_FILE   # a copy (see sample_files.py)
-    if not DNA_FILE.exists():
-        pytest.skip(f"missing {DNA_FILE.name}")
     doc = Document(str(DNA_FILE))
     n = doc.length
     primers = dict(doc.primers())

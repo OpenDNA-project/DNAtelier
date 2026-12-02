@@ -57,15 +57,14 @@ def test_06_22_primers_survive_save(tmp_path):
     assert primer_features(Document(saved)) == primer_features(Document(bench))
 
     # --- the primers of a .dna file survive the save as GenBank
-    if PLASMID_DNA.exists():
-        doc = Document(PLASMID_DNA)
-        named = dict(doc.primers())
-        assert len(named) >= 5
-        out = tmp_path / "pdna.gb"
-        doc.save_genbank(out)
-        back = primer_features(Document(out))
-        assert back == primer_features(doc) and back
-        assert {n: s for n, s, _ in back} == named                        # every primer of the .dna, name and full sequence
+    doc = Document(PLASMID_DNA)
+    named = dict(doc.primers())
+    assert len(named) >= 5
+    out = tmp_path / "pdna.gb"
+    doc.save_genbank(out)
+    back = primer_features(Document(out))
+    assert back == primer_features(doc) and back
+    assert {n: s for n, s, _ in back} == named                        # every primer of the .dna, name and full sequence
 
     # --- Editor.save writes a primer_bind for each exact site of a primer imported to the file; one only in the database is not
     doc = Document.new_sequence("pe", "GATTACAGGCTTAACCGGTACCATGGCCAATTGGCCTTAAGG" * 3 + "TTTT", True)

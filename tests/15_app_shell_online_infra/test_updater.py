@@ -369,17 +369,6 @@ def test_15_24_install_swaps_relaunches_and_cleans_up(tmp_path, monkeypatch):
     assert (app / "Contents" / "version").read_bytes() == b"NEW" and not new_app.exists() and started == [app]
     assert (app.with_name("openDNA.app.old") / "Contents" / "version").read_bytes() == b"OLD"
     assert updater.cleanup_old(app) is True and not app.with_name("openDNA.app.old").exists() and app.is_dir()
-    if shutil.which("ditto"):     # unpacking the release's zip needs macOS's ditto (the release's own zip is made with it)
-        (tmp_path / "zipsrc" / "openDNA.app" / "Contents").mkdir(parents=True)
-        (tmp_path / "zipsrc" / "openDNA.app" / "Contents" / "version").write_bytes(b"ZIPPED")
-        archive = app.parent / f"{updater.PREFIX}{project.EXE_NAME}_0_2_0-macos-arm64.zip.new"
-        subprocess.run(["ditto", "-c", "-k", "--keepParent", str(tmp_path / "zipsrc" / "openDNA.app"), str(archive)], check=True)
-        with monkeypatch.context() as mac:
-            mac.setattr(sys, "frozen", True, raising=False)
-            mac.setattr(sys, "platform", "darwin")
-            mac.setattr(sys, "executable", str(app / "Contents" / "MacOS" / "openDNA"))
-            updater.install_update(archive, relaunch=lambda p: None)
-        assert (app / "Contents" / "version").read_bytes() == b"ZIPPED" and not archive.exists()
 
     # --- Windows runs the installer silently from the data folder (a downloaded .new is renamed to .exe first), and the
     # download that is left behind is removed at the next start
@@ -587,3 +576,22 @@ def test_15_26_automatic_check_obeys_the_switches_runs_once_a_day_and_remembers_
     forget_state()
     updater.skip_version("0.1.5")                               # skipping an older version does not hide a newer one
     assert updater.startup_check(None, fetch=Fake(release()), now=now) is True and shown == ["0.2.0", "0.2.0"]
+
+
+@pytest.mark.skipif(shutil.which("ditto") is None, reason="needs macOS's ditto (the release's own zip is made with it)")
+def test_15_28_a_macos_update_zip_is_unpacked_and_swapped_in(tmp_path, monkeypatch):
+    """The macOS update arrives as a zip made by ditto: installing it unpacks the .app and swaps it in over the running one, and
+    the downloaded zip is removed. Runs only where ditto exists (macOS); elsewhere it is reported as skipped."""
+    app = tmp_path / "Apps" / "openDNA.app"
+    (app / "Contents").mkdir(parents=True)
+    (app / "Contents" / "version").write_bytes(b"OLD")
+    (tmp_path / "zipsrc" / "openDNA.app" / "Contents").mkdir(parents=True)
+    (tmp_path / "zipsrc" / "openDNA.app" / "Contents" / "version").write_bytes(b"ZIPPED")
+    archive = app.parent / f"{updater.PREFIX}{project.EXE_NAME}_0_2_0-macos-arm64.zip.new"
+    subprocess.run(["ditto", "-c", "-k", "--keepParent", str(tmp_path / "zipsrc" / "openDNA.app"), str(archive)], check=True)
+    with monkeypatch.context() as mac:
+        mac.setattr(sys, "frozen", True, raising=False)
+        mac.setattr(sys, "platform", "darwin")
+        mac.setattr(sys, "executable", str(app / "Contents" / "MacOS" / "openDNA"))
+        updater.install_update(archive, relaunch=lambda p: None)
+    assert (app / "Contents" / "version").read_bytes() == b"ZIPPED" and not archive.exists()

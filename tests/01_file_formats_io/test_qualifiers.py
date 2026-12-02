@@ -56,8 +56,6 @@ AWKWARD = [
 
 @pytest.fixture(scope="module")
 def edge():
-    if not EDGE_CASES.exists():
-        pytest.skip("no edge_cases.gb")
     doc = Document(EDGE_CASES)
     return doc, next(f for f in doc.features() if f.label == "awkward qualifiers")
 

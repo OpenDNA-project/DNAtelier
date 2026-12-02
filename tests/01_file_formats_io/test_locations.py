@@ -163,8 +163,6 @@ def test_01_12_the_edge_case_file_still_holds_every_form():
     Biopython must also read the awkward ones the way we do: a partial end is a Before/AfterPosition, a complement join is
     on the minus strand, and a join that mixes strands keeps one strand per part (which is why `genbank_check` compares
     part positions and only compares strands when the parts agree)."""
-    if not EDGE_CASES.exists():
-        pytest.skip("no edge_cases.gb")
     doc = Document(EDGE_CASES)
     assert [f.location for f in doc.features()] == EDGE_LOCATIONS
     assert doc.circular and doc.length == 400

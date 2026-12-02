@@ -99,8 +99,6 @@ def test_01_04_every_format_writes_every_demo_file(fid, path, kind, tmp_path):
     What must hold for every file: GFF3 and BED write one line per drawable part and never a `source` or `primer_bind`
     feature (the window leaves those out of its lists, so the exports must agree); every position named is inside the
     sequence; the feature table names the record; the FASTA holds the bases; and a CDS exports a protein."""
-    if not path.exists():
-        pytest.skip(f"{fid}: file not in demo/")
     for name, doc in documents(path, kind):
         what = fid if name is None else f"{fid}#{name}"
         ed = Editor(doc, tmp_path / "x.gb")
@@ -147,8 +145,6 @@ def test_01_05_a_feature_across_the_origin_is_exported_as_its_pieces(tmp_path):
     checked nothing would otherwise look just like a run that passed."""
     checked = []
     for fid, path, kind in SEQUENCE_FILES:
-        if not path.exists():
-            continue
         for name, doc in documents(path, kind):
             across = [f for f in doc.features() if crosses_origin(f, doc) and f.kind not in ("source", "primer_bind")]
             if not across:

@@ -18,8 +18,6 @@ from sample_files import DNA_FILE, PLASMID, PLASMID2, VIBRIO
 
 def three_records(folder):
     """A GenBank file of three records: the two demo plasmids and a copy of the first named "copy"."""
-    if not (PLASMID.exists() and PLASMID2.exists()):
-        pytest.skip("demo plasmids missing")
     first = PLASMID.read_text(encoding="utf-8").rstrip("\n") + "\n"
     copy = first.replace(Document(str(PLASMID)).name, "copy", 1)
     path = folder / "three.gb"
@@ -89,9 +87,8 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     assert other_records_note(ed, 1) == ""
 
     # --- the real two-chromosome file
-    if VIBRIO.exists():
-        assert multigb.is_multi_genbank(VIBRIO)
-        assert [(n, length) for n, length, _ in multigb.records(VIBRIO)] == [("NC_002505", 2961149), ("NC_002506", 1072315)]
+    assert multigb.is_multi_genbank(VIBRIO)
+    assert [(n, length) for n, length, _ in multigb.records(VIBRIO)] == [("NC_002505", 2961149), ("NC_002506", 1072315)]
 
 
 def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path):
@@ -141,22 +138,21 @@ def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path):
     assert names(one) == [first, name] and one.read_bytes().startswith(original), "the record already there is unchanged"
     assert multigb.read_record(one, name).sequence() == Document(str(PLASMID)).sequence()
     assert Document(str(PLASMID)).name == first, "renaming the copy leaves the source document alone"
-    if DNA_FILE.exists():
-        dna = Document(str(DNA_FILE))
-        primers = [("primer_bind", f"{s + 1}..{s + len(seq)}", [("label", n), ("note", f"sequence: {seq}")])
-                   for n, seq in dna.primers() for s in [dna.sequence().upper().find(seq.upper())] if s >= 0]
-        assert primers
-        multigb.append_genbank(one, [multigb.renamed_genbank(dna, "from_dna", primers)])
-        assert names(one) == [first, name, "from_dna"]
-        assert any(f.kind == "primer_bind" for f in multigb.read_record(one, "from_dna").features())
-        # Every primer comes back, in order, with its name, location and sequence (not just one of them); the bases at
-        # each location are the primer itself, read from the saved record.
-        rec = multigb.read_record(one, "from_dna")
-        got = [(f.label, f.location, dict(f.qualifiers).get("note")) for f in rec.features() if f.kind == "primer_bind"]
-        assert got == [(q[0][1], loc, q[1][1]) for _, loc, q in primers]
-        for _, loc, q in primers:
-            a, b = (int(x) for x in loc.split(".."))
-            assert rec.sequence()[a - 1:b].upper() == q[1][1][len("sequence: "):].upper(), loc
+    dna = Document(str(DNA_FILE))
+    primers = [("primer_bind", f"{s + 1}..{s + len(seq)}", [("label", n), ("note", f"sequence: {seq}")])
+               for n, seq in dna.primers() for s in [dna.sequence().upper().find(seq.upper())] if s >= 0]
+    assert primers
+    multigb.append_genbank(one, [multigb.renamed_genbank(dna, "from_dna", primers)])
+    assert names(one) == [first, name, "from_dna"]
+    assert any(f.kind == "primer_bind" for f in multigb.read_record(one, "from_dna").features())
+    # Every primer comes back, in order, with its name, location and sequence (not just one of them); the bases at
+    # each location are the primer itself, read from the saved record.
+    rec = multigb.read_record(one, "from_dna")
+    got = [(f.label, f.location, dict(f.qualifiers).get("note")) for f in rec.features() if f.kind == "primer_bind"]
+    assert got == [(q[0][1], loc, q[1][1]) for _, loc, q in primers]
+    for _, loc, q in primers:
+        a, b = (int(x) for x in loc.split(".."))
+        assert rec.sequence()[a - 1:b].upper() == q[1][1][len("sequence: "):].upper(), loc
 
     # --- FASTA sequences added: the file's line endings, the old last line ended, the index rebuilt
     target = tmp_path / "genome.fa"
