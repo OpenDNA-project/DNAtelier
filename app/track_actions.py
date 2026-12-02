@@ -11,12 +11,13 @@ from pathlib import Path
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QColorDialog, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+    QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
 import button_style
+import color_dialog
 import track_features
 import track_recap
 from editor import split_at_origin
@@ -57,7 +58,7 @@ def small_button(text, tip, act):
 def recolor_regions(view, regions):
     """Ask for a colour and give it to the highlights `regions`."""
     if regions:
-        c = QColorDialog.getColor(QColor(regions[0].color), view, "Colour of the highlights")
+        c = color_dialog.get_color(QColor(regions[0].color), view, "Colour of the highlights")
         if c.isValid():
             view.editor.track_layout.change_regions(regions, color=c.name())
 
@@ -137,7 +138,7 @@ class RegionDialog(QDialog):
         form.addRow(buttons)
 
     def _choose(self):
-        c = QColorDialog.getColor(QColor(self.color), self, "Colour of the highlight")
+        c = color_dialog.get_color(QColor(self.color), self, "Colour of the highlight")
         if c.isValid():
             self.color = c.name()
             self.color_button.setIcon(swatch(self.color))

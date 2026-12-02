@@ -2,14 +2,16 @@
 import re
 
 import button_style
+import color_dialog
 import validate
 
 from PySide6.QtWidgets import (
-    QColorDialog, QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLineEdit,
+    QComboBox, QDialog, QDialogButtonBox, QFormLayout, QLineEdit,
     QMessageBox, QPlainTextEdit, QPushButton,
 )
 
-from editor import COLOR_KEYS, DIRECTION_KEY, DIRECTIONLESS_KINDS, KIND_COLORS, arrow, feature_color, site_location, type_color
+from colors import KIND_DEFAULTS
+from editor import COLOR_KEYS, DIRECTION_KEY, DIRECTIONLESS_KINDS, arrow, feature_color, site_location, type_color
 
 DIRECTIONS = ["Forward →", "Reverse ←", "None (no arrow)"]
 
@@ -17,7 +19,7 @@ DIRECTIONS = ["Forward →", "Reverse ←", "None (no arrow)"]
 QUALIFIER_KEY = re.compile(r"[A-Za-z0-9_'-]+")   # GenBank qualifier names: letters, digits, _ ' -
 MAX_NAME = 200
 LOCATION_HELP = "GenBank syntax, 1-based: 10..200, complement(10..200), join(1..50,80..120)"
-KINDS = sorted(set(KIND_COLORS) | {"misc_feature", "enhancer", "exon", "intron", "LTR", "sig_peptide"})
+KINDS = sorted(set(KIND_DEFAULTS) | {"misc_feature", "enhancer", "exon", "intron", "LTR", "sig_peptide"})
 
 
 class FeatureDialog(QDialog):
@@ -86,7 +88,7 @@ class FeatureDialog(QDialog):
             self.direction.setCurrentIndex(2 if kind in DIRECTIONLESS_KINDS else 0)
 
     def _pick_color(self):
-        color = QColorDialog.getColor(self.color, self, "Feature color")
+        color = color_dialog.get_color(self.color, self, "Feature color")
         if color.isValid():
             self.color, self.color_set = color, True
             self._show_color()

@@ -28,6 +28,7 @@ from perf import timed
 from uikit import SYNC_LIMIT, Latest
 import units
 from units import is_tu
+import colors
 import tool_settings
 import track_layout
 from primer_db import BINDING, PCR, binding, db, edit_label, notifier, tm_rule, unique_name
@@ -47,27 +48,7 @@ TRACK_HITS = 20_000          # track items a search stops at (the search bar's c
 # A loaded track's kind -> its rows in the Alignment view: (suffix of the row's key after the track's name, row kind).
 ENTRY_ROWS = {"track": (("", "track"),), "signal": (("", "signal"),),
               "bam": (("", "coverage"), (" variants", "variants"), (" reads", "reads"))}
-# Standard colour of each annotation type: drawn when a feature has no colour of its own,
-# given to new features, and applied by Feature → Recolor Annotations by Type.
-KIND_COLORS = {
-    # coding
-    "CDS": "#e8a33d", "gene": "#9ccc65", "mRNA": "#c5e1a5", "exon": "#aed581", "intron": "#e0e0e0",
-    "sig_peptide": "#ffcc80", "mat_peptide": "#ffb74d", "transit_peptide": "#ffe0b2", "5'UTR": "#dcedc8",
-    "3'UTR": "#dcedc8",
-    # expression control
-    "promoter": "#4fc3f7", "-35_signal": "#81d4fa", "-10_signal": "#29b6f6", "RBS": "#4db6ac",
-    "regulatory": "#4dd0e1", "enhancer": "#80deea", "protein_bind": "#26a69a", "terminator": "#e57373",
-    "polyA_signal": "#ff8a65",
-    # replication and structure
-    "rep_origin": "#ffd54f", "oriT": "#fff176", "LTR": "#a1887f", "repeat_region": "#bcaaa4",
-    "stem_loop": "#d7ccc8", "mobile_element": "#ba68c8", "misc_recomb": "#ce93d8", "misc_binding": "#80cbc4",
-    "centromere": "#b39ddb", "telomere": "#b39ddb",
-    # RNA
-    "tRNA": "#f06292", "rRNA": "#f06292", "ncRNA": "#f48fb1", "misc_RNA": "#f48fb1",
-    # others
-    "primer_bind": "#9575cd", "misc_feature": "#90a4ae",
-}
-DEFAULT_COLOR = "#90a4ae"
+# Standard colour of each annotation type: colors.py (changeable in Settings and the colour picker).
 COLOR_KEYS = ("ApEinfo_fwdcolor", "ApEinfo_revcolor")  # what .dna files and ApE read and write
 
 
@@ -92,7 +73,7 @@ def arrow(f):
 
 def type_color(kind):
     """Standard colour of an annotation type (grey for unknown types)."""
-    return QColor(KIND_COLORS.get(kind, DEFAULT_COLOR))
+    return QColor(colors.kind(kind))
 IUPAC = set("ACGTURYSWKMBDHVN-acgturyswkmbdhvn")
 TYPABLE = set("ACGTNacgtn")  # keyboard input; ambiguity codes only arrive by paste
 _COMPLEMENT = str.maketrans("ACGTURYSWKMBDHVNacgturyswkmbdhvn", "TGCAAYRSWMKVHDBNtgcaayrswmkvhdbn")
@@ -756,8 +737,11 @@ class Editor(QObject):
 
     def _settings_changed(self, tool):
         """Settings > Primers: another binding rule finds other sites (matched again); the rest (Show only the best binding site by default, the PCR
-        conditions, the 3′ check, the genome) only changes what is drawn or checked."""
-        if tool in (BINDING, PCR) and (binding(), tm_rule()) != self._matched_with:   # (the minimum Tm: PCR too)
+        conditions, the 3′ check, the genome) only changes what is drawn or checked. Settings > Colors: the features that follow a standard colour take it."""
+        if tool == colors.TOOL:
+            self.colors = {f.index: feature_color(f) for f in self.features + self.overlay_features}
+            self.display_changed.emit()
+        elif tool in (BINDING, PCR) and (binding(), tm_rule()) != self._matched_with:   # (the minimum Tm: PCR too)
             self.match_primers()
         elif tool in (BINDING, PCR):
             self._pack_primers()

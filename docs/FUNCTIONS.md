@@ -314,6 +314,18 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cai(seq, table, code=None)` — The codon adaptation index of the coding sequence `seq` (0-1, geometric mean of w over its codons that have synonyms), or None when it has none. A codon the table never uses counts as 0.01 (Sharp & Li's floor) so one such codon does not give 0.
 - `rare_codons(seq, table, code=None, limit=RARE)` — [(codon number from 1, codon)] of the codons of `seq` the table uses less than `limit` times as much as the best synonym.
 
+## app/color_dialog.py
+
+- `get_color(initial, parent=None, title='Choose a Colour', defaults=True)` — Ask for a colour, like QColorDialog.getColor: the colour picked, or an invalid QColor when cancelled. `defaults` False: only the Custom tab (what changing a default colour opens, so the picker never opens itself).
+
+## app/colors.py
+
+- `kind(name)` — The colour ("#rrggbb") of annotation type `name`: the user's if they changed it, else the standard one.
+- `set_kind(name, color)` — Save `color` as the colour of type `name`; the standard colour is saved as nothing.
+- `recent()` — (no description)
+- `set_recent(colors)` — (no description)
+- `remember(color)` — Put `color` first among the recent custom colours (once).
+
 ## app/cut_pill.py
 
 - `pill_layout(enzyme, seq, circular, top, bottom)` — The columns of the picture of `enzyme` cutting `seq` at (`top`, `bottom`) (gaps between bases, as find_cuts gives them). Returns a namespace: `columns`, `kind` ("blunt", "5′" or "3′" overhang), `overhang` (its bases, read on the top strand), `site` ((start, end, strand) of the recognition site or None), `ut` / `ub` (the cuts, counted on from the site so that a cut across the origin of a circle stays right), `pieces` (the letters of the four pieces: left top, left bottom, right top, right bottom, markers left out).
@@ -1096,6 +1108,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `values(tool)` — {key: value} of every setting of `tool` as saved (each within its limits, and passed through the tool's check).
 - `cores()` — How many threads a multithreaded analysis may use (Settings > General > Performance).
 - `set_value(tool, key, v)` — Save one setting (the caller emits notifier.changed(tool) once it has set all it changes).
+- `unset(tool, key)` — Forget a saved setting: it reads as its default again, and nothing is written for it.
 
 ## app/tools.py
 

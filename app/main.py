@@ -55,6 +55,8 @@ import project
 import runner
 import wip
 import annotation
+import color_dialog
+import colors
 import db_tabs
 import reference_picker
 from reference import is_fasta_file
@@ -87,6 +89,7 @@ import multigb
 from uikit import ask, background_jobs, in_background, limit_tall_boxes, plural, run_busy
 
 tool_settings.register_page(genetic_code.TOOL, codon_dialog.UsageBox)   # the codon usage line of the Genetic code page
+tool_settings.register_page(colors.TOOL, color_dialog.KindList)   # the standard colour of each annotation type
 tool_settings.register_page(annotation.TOOL, db_tabs.SourcesBox)   # the Features Database sources it searches
 
 

@@ -6,6 +6,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Features**
+- Added: one colour picker for every colour choice (features, tracks, highlights) with three tabs: **Defaults** (the standard colour of each annotation type, which can be changed there), **Swatches** (a grid of ready-made colours) and **Custom**; the last 10 custom colours are kept under the first two tabs. The standard colours are also on the new Settings → General → Colors page, each with a reset, and are saved in settings.ini only when changed.
 - Added: right-click with only the cursor between two bases offers **Add Feature Between Bases…** (sequence and map views), which adds a site there (an insertion site that covers no base).
 - Changed: New Feature from Selection (Ctrl+T) with only a cursor opens the dialog on the site at the cursor, instead of saying "Select some bases first".
 - Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS works without importing a table; Recode CDS can also change the genetic code (pick a code and a table; the protein is kept and /transl_table is updated); Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all if none are selected) as tab-separated text with the header row.

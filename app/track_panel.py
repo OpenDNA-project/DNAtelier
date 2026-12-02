@@ -18,12 +18,13 @@ from collections import Counter
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSize, Qt, QTimer
 from PySide6.QtGui import QColor, QIcon, QPainter, QPalette, QPixmap
 from PySide6.QtWidgets import (
-    QAbstractItemView, QColorDialog, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
+    QAbstractItemView, QDialog, QDialogButtonBox, QDoubleSpinBox, QFormLayout, QHBoxLayout, QHeaderView, QInputDialog, QLabel,
     QLineEdit, QListWidget, QMenu, QMessageBox, QSpinBox, QTabWidget, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
     QWidget,
 )
 
 import button_style
+import color_dialog
 import icons
 import track_actions
 import track_layout
@@ -223,13 +224,13 @@ def _height(view, keys):
 
 
 def _choose_color(view, keys):
-    color = QColorDialog.getColor(QColor(view.canvas.row_color(keys[0])), view, "Track colour")
+    color = color_dialog.get_color(QColor(view.canvas.row_color(keys[0])), view, "Track colour")
     if color.isValid():
         view.editor.track_layout.restyle(keys, color=color.name())
 
 
 def _gradient(view, keys):
-    color = QColorDialog.getColor(QColor(view.canvas.row_color(keys[0])), view, "Colour of the tracks: from light to dark")
+    color = color_dialog.get_color(QColor(view.canvas.row_color(keys[0])), view, "Colour of the tracks: from light to dark")
     if color.isValid():
         view.editor.track_layout.restyle_each(
             {k: {"color": c} for k, c in zip(keys, track_layout.gradient(color.name(), len(keys)))})

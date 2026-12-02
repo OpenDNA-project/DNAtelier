@@ -30,7 +30,7 @@ CHECKS = {}  # tool name -> check(values): brings settings that limit each other
 LABELS = {"Detect Features": "Detect Common Features", "features": "Saving GenBank files"}
 
 GENERAL = "General"
-GENERAL_PAGES = ["Interface", "Genetic code", "Display", "History", "Updates", "Performance"]   # settings that belong to no view; the Display page is the hover delay
+GENERAL_PAGES = ["Interface", "Genetic code", "Display", "Colors", "History", "Updates", "Performance"]   # settings that belong to no view; the Display page is the hover delay
 # A registered tool whose settings are shown on the page of a view (by default a tool has the page of its own name).
 PAGE_OF = {"Alignments": "Alignment", "Primer checks": "Primers", "View": "Interface", "Start page": "Interface", "features": "Genetic code"}
 # A page without options of its own that depends on another page's: it says so and leads there.
@@ -213,6 +213,12 @@ def cores():
 def set_value(tool, key, v):
     """Save one setting (the caller emits notifier.changed(tool) once it has set all it changes)."""
     store().setValue(f"{tool}/{key}", v)
+    _cache.pop(tool, None)
+
+
+def unset(tool, key):
+    """Forget a saved setting: it reads as its default again, and nothing is written for it."""
+    store().remove(f"{tool}/{key}")
     _cache.pop(tool, None)
 
 
