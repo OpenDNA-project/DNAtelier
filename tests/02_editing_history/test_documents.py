@@ -63,7 +63,7 @@ def features_by_label(ed):
 def test_02_01_random_edits_keep_bases_and_features_then_undo_redo_exactly():
     """500 random edits (insert, delete, replace, overwrite, paste with features, feature add / delete, reverse complement; rotate
     and edits across the origin on plasmids): after each one the bases equal a plain string and every feature covers exactly the
-    bases the per-base identity model says. Then undo everything and redo everything, snapshot by snapshot. Three seeds, linear
+    bases the per-base identity model says, and the edit is exactly one undo step. Then undo everything and redo everything, snapshot by snapshot, and a save and reload keeps every feature. Three seeds, linear
     and circular (app/selftest.py holds the machinery; the app runs short versions)."""
     for circular in (False, True):
         for seed in range(3):
@@ -189,7 +189,7 @@ def test_02_02_edited_base_ranges_follow_edits_undo_redo_and_saves(tmp_path):
 def test_02_03_undo_history_steps(monkeypatch, tmp_path):
     """The undo history: annotation changes are named steps; primer database changes are steps that undo and redo in order with
     the base edits without making the document modified (edit, rename, delete, import; a primer changed or taken meanwhile is
-    left alone, with a message); the DNA lock refuses base edits and their undo but not feature edits; a file of several records
+    left alone, with a message; a primer that binds more places than are drawn is cut to the first 50 with a message); the DNA lock refuses base edits and their undo but not feature edits; a file of several records
     keeps one log across them, in the order of the edits, following undo and redo."""
     FWD, REV = SEQ[100:124], SEQ[300:324]
 
@@ -393,7 +393,7 @@ def test_02_04_copy_reverse_complement_keeps_annotations_flipped():
 def test_02_05_a_feature_through_the_origin_is_one_stretch_for_every_reader_and_edits_at_the_origin_keep_it_whole():
     """units.spans / extent / contains / read_dna hold a feature across the origin as ONE stretch (end past the length, positions read
     modulo it, bases read across; `pieces` cuts it at the origin for what slices or draws); bases typed at either end of the sequence go inside it with no hole and into the `source` feature;
-    an overwrite across the origin is one undo step."""
+    an overwrite across the origin is one undo step; a minus-strand join written in reading order is the same feature as complement(join(...))."""
     import units
     seq = "ACGT" * 25
     doc = Document.new_sequence("c", seq, True)

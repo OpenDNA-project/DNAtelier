@@ -32,7 +32,8 @@ def genome(tmp_path_factory):
 def test_01_07_genome_fasta_fetch_and_search_match_slicing_and_brute_force(genome, tmp_path):
     """Indexed genome FASTA: sequences and fetch (first / last base, line breaks, the end), random ranges equal slicing; the
     search across a line break, on both strands, with overlapping hits and against a brute-force scan; the IUPAC search on
-    the file agrees with find_motif."""
+    the file agrees with find_motif; a one-record file is circular unless its header says [topology=linear], and a search and a
+    document follow that."""
     # --- genome fasta sequences and fetch first last base line breaks and the end ---
     fa, seqs, path = genome
     assert fa.sequences() == [("chr1", 250), ("chr2", 120), ("chr3", 7)]

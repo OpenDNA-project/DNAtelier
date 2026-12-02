@@ -418,7 +418,8 @@ def test_07_03_local_align_query_cleaning_and_junction_texts():
 
 def test_07_04_folder_search_finds_a_query_in_its_file_record_place_and_strand(tmp_path):
     """Folder Search: a piece of a demo plasmid is found in its file at its place on both strands; random DNA finds nothing; a
-    hit in a multi-record file names its record; an unreadable file is skipped and counted; cancelling stops the search."""
+    hit in a multi-record file names its record; an unreadable file is skipped and counted; cancelling stops the search; a file
+    with more hits than PER_FILE lists the best ones and says so (status line and Copy)."""
     text = Document(str(DEMO / "pFG051_Chlor.gb")).sequence()
     hits, skipped, files, notes = search_folder(DEMO, text[1000:1060])
     top = [h for h in hits if h.path.name == "pFG051_Chlor.gb"][0]

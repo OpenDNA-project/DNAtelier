@@ -49,7 +49,8 @@ def test_15_15_release_metadata_and_exe_recipe_are_consistent():
     """project.py agrees with the build files: the version is the same in all three places and is major.minor.patch, the links
     are built from the repository name, the name and author are filled in, the updates switch is a bool, every file type
     extension starts with a dot. The exe recipe bundles every data file the app reads (Path(__file__).with_name("x") only works
-    in the frozen exe when the spec ships x next to the modules), the files it names exist, and the icon is a multi-size ico."""
+    in the frozen exe when the spec ships x next to the modules), the files it names exist, the icon is a multi-size ico, and
+    CHANGELOG.md has a section for this version and every released section is well formed."""
     # --- version is the same in all three places ---
     cargo = tomllib.loads((ROOT / "core" / "Cargo.toml").read_text(encoding="utf-8"))["package"]["version"]
     pyproject = tomllib.loads((ROOT / "core" / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
@@ -160,7 +161,8 @@ def test_15_17_old_data_folder_is_copied_once(tmp_path):
 
 
 def test_15_16_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):
-    """The welcome page's slots (the naming vote is the first user) show up to four, and a slot with an "until" date is empty after it."""
+    """The welcome page's slots (the naming vote is the first user) show up to four, and a slot with an "until" date is empty after it;
+    the page opens at the first start of the day, or at every start when the user asks."""
     from datetime import date
     import json
     import sponsors
@@ -218,7 +220,8 @@ def test_15_20_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_unit
     read what a feature covers is app/units.py: `read_dna` for its bases, `pieces` for ranges cut at the origin (to slice or draw),
     `extent` for the hull. Slicing the sequence or counting positions straight from `.spans` (it silently stops at the end of the
     sequence, which drops the part after the origin) fails here. The primer sites the editor builds are the exception: their spans
-    are cut at the origin already (the line says "primer site"), and `mutation.coding_positions` reads its positions modulo the length."""
+    are cut at the origin already (the line says "primer site"), and `mutation.coding_positions` reads its positions modulo the length.
+    A hull taken by hand (a min() or max() over the ranges of `.spans`) is the same mistake and fails too: use `units.extent`."""
     reads = re.compile(r"(?:\.sequence\(|\brange\(|\[s:e\]|\[a:b\]).*\.spans\b|\.spans\b.*(?:\.sequence\(|\brange\()")
     found = [f"{path.name}:{n}: {line.strip()}" for path in sorted((ROOT / "app").glob("*.py")) if path.name != "units.py"
              for n, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)

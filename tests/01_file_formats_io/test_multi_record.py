@@ -98,7 +98,8 @@ def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path):
     """Records are reordered and removed with each copied byte for byte (GenBank, and FASTA with a byte order mark, CRLF, no final
     line ending and a stale index), and bad orders are refused; a new record gets a free name; a plasmid added to a one-record
     GenBank file keeps the first byte for byte (a .dna source brings its primers as primer_bind features); FASTA sequences are
-    added with the file's own line endings, the old last line ended and the index rebuilt."""
+    added with the file's own line endings, the old last line ended and the index rebuilt; a name repeated in a source
+    file is told apart."""
     # --- reorder and remove (GenBank)
     path = three_records(tmp_path)
     before = chunks(path)

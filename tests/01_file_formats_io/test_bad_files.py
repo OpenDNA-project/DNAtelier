@@ -43,7 +43,7 @@ def test_01_01_saving_never_damages_the_original(tmp_path):
     """A failed GenBank save (bad primer site, missing folder, a folder in the way) leaves the original file, the document's
     modified flag and no temporary file behind, and the real save afterwards works; a failed FASTA write leaves the source alone;
     a failed save in the editor keeps the path and the flag; the final rename waits for a reader to let go (Windows) but not when
-    waiting cannot help; the autosave copy goes beside the file and does not count as a save."""
+    waiting cannot help; the autosave copy goes in the data folder, never beside the file, and does not count as a save."""
     # --- a failed GenBank save
     out = tmp_path / "keep.gb"
     doc = rich_document()

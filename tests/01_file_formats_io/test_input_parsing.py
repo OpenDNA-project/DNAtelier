@@ -19,7 +19,8 @@ from primer_panel import import_primer_file, parse_primer_list
 def test_01_08_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path):
     """The range box reads the usual ways of writing a stretch (and refuses the rest); pasted protein text is cleaned or refused;
     names and the NCBI key are checked; a primer and a primer list are checked line by line, every refused line named with its
-    number and reason, and nothing invalid reaches the primer database whichever way it comes (a list, add_primers, update)."""
+    number and reason, and nothing invalid reaches the primer database whichever way it comes (a list, add_primers, update);
+    a primer's note survives export and re-import, and a third column counts as a note only when its header says so."""
     # --- the range box
     assert parse_range("101..200", 3780, True) == (100, 200)
     assert parse_range(" 101-200 ", 3780, True) == parse_range("101 to 200", 3780, True) == parse_range("200..101", 3780, False)

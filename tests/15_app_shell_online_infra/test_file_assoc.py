@@ -240,7 +240,7 @@ def test_15_08_unregister_removes_exactly_what_we_added(reg):
 def test_15_09_startup_question_decision_table(reg, ini, tmp_path):
     """When to ask at start-up: never from source or off Windows, nothing when already registered, "don't ask again" wins, asks
     once, a moved exe asks only after an earlier yes (and again for a new move) and is then repaired silently, an old-name
-    registration is refreshed, and the ini booleans survive a reload."""
+    registration is refreshed, a file type added after a yes is proposed once ("new"), and the ini booleans survive a reload."""
     # --- never from source or off Windows
     assert ask(reg, ini, frozen=False) is None
     assert ask(reg, ini, windows=False) is None

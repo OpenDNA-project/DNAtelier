@@ -108,8 +108,9 @@ def test_07_05_repeats_are_found_where_planted_and_not_in_random_dna():
 
 def test_07_06_multiple_alignment_consensus_identity_and_parsing():
     """The built-in aligner on planted substitutions and one indel (rows keep their sequences, the deletion is a 3-column gap,
-    consensus and identity); columns and positions map both ways through gaps; aligned FASTA is read by name; one sequence
-    or too long a sequence is refused."""
+    consensus and identity); columns and positions map both ways through gaps; aligned FASTA is read by name; rearranged
+    sequences (moved, inverted, circular, inserted, unrelated) are laid out on the reference with named blocks, and the
+    synteny plot's cut points and pieces are computed; one sequence or too long a sequence is refused."""
     names, seqs = planted()
     a = msa.align(names, seqs)
     assert [r.replace("-", "") for r in a.rows] == seqs

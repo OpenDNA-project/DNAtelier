@@ -38,8 +38,9 @@ def grouped_genbank(path):
 
 def test_15_01_display_switches_and_kind_counts(tmp_path):
     """A display switch (CDS only, hide a type) lays the features out
-    again without reading them all from the core again (it also dropped the Local Align hits); the count of each type follows
-    the edits."""
+    again without reading them all from the core again, and keeps the Local Align hits; the count of each type follows
+    the edits; a feature on another record (no base here) opens, is listed and found, draws nothing, cuts nothing, and saves
+    word for word."""
     ed = Editor(Document(str(grouped_genbank(tmp_path / "g.gb"))), tmp_path / "g.gb")
     assert ed.kind_counts == {"gene": 6, "CDS": 6, "misc_feature": 2}
     ed.query_hits = ["a hit"]

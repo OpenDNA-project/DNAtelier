@@ -113,8 +113,9 @@ def test_10_01_guide_candidates_cuts_and_scores():
 
 
 def test_10_02_other_guide_sites_here_and_in_a_genome():
-    """The other sites a guide has here and in a reference genome, counted by mismatches, with the verdict they give; a
-    mismatch next to the PAM counts for more; the Rust search finds exactly what a plain Python one does."""
+    """The other sites a guide has here and in a reference genome, counted by mismatches, with the verdict they give; the
+    mismatches next to the PAM (the seed) are counted apart; the Rust search finds exactly what a plain Python one does;
+    a guide the core cannot hold is refused and a site hidden by an N in the PAM is counted and warned about."""
     bend = lambda guide, positions: "".join("ACGT"["ACGT".index(c) - 1] if i in positions else c for i, c in enumerate(guide))
     near = bend(GUIDE, [2])               # one mismatch, far from the PAM
     far = bend(GUIDE, [0, 1, 5, 19])      # four mismatches, one next to the PAM

@@ -446,8 +446,8 @@ def test_15_24_install_swaps_relaunches_and_cleans_up(tmp_path, monkeypatch):
 
 
 def test_15_25_install_refuses_or_rolls_back_leaving_the_old_program(tmp_path, monkeypatch):
-    """Install refuses from source, as the folder build (pointing to the right download elsewhere), with missing files or a file
-    in another folder; when the swap fails (no write access, antivirus that never lets go, new program does not start) the old
+    """Install refuses from source and from a portable copy (pointing to the releases page), recognises an installed copy on each
+    system, refuses missing files or a file in another folder; when the swap fails (no write access, antivirus that never lets go, new program does not start) the old
     program is kept intact; a briefly held file is retried."""
     # --- refuses from source
     assert not updater.is_frozen()
@@ -546,7 +546,7 @@ def test_15_25_install_refuses_or_rolls_back_leaving_the_old_program(tmp_path, m
 
 def test_15_26_automatic_check_obeys_the_switches_runs_once_a_day_and_remembers_a_skip(monkeypatch):
     """The automatic check obeys the setting and the project flag, runs at most once a day (also when the clock goes back), and a
-    skipped version is remembered."""
+    skipped version is remembered and not offered again by the start-up check."""
     # --- the setting and the project flag
     assert updater.check_enabled() and updater.auto_check_due()
     tool_settings.set_value(updater.TOOL, "check", False)

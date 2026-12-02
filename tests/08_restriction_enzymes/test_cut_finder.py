@@ -35,7 +35,7 @@ def tip(name, seq, circular=False, which=0):
 def test_08_01_cut_finder_the_common_list_and_the_filter():
     """Degenerate sites, enzymes that cut on both sides, both strands and the origin of a circle; the common list cuts
     where it always did and describes itself the way suppliers write it; and the filter keeps an enzyme only when every
-    criterion holds."""
+    criterion holds; the map draws no sites at all when the filter lets through more than MAX_DRAWN_CUTS, and says how many it held back."""
     # Enzymes written the way a longer list would hold them: site (IUPAC) and the cuts as offsets from the site's start.
     acci = Enzyme("AccI", "GTMKAC", ((2, 4),), False)               # GT^MKAC, M = A/C, K = G/T
     bgli = Enzyme("BglI", "GCCNNNNNGGC", ((7, 4),), False)          # GCCNNNN^NGGC: a 3' overhang

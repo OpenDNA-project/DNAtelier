@@ -87,7 +87,7 @@ def test_02_07_cds_only_hides_a_gene_at_exactly_a_cds_and_edits_keep_the_bases()
 def test_02_06_history_texts():
     """The text History shows for each kind of edit (insert, delete, short and long replace, paste with features,
     feature added / changed / renamed / deleted, reverse complement) and for a circular sequence (rotation, linearising,
-    edits across the origin)."""
+    edits across the origin) and Set Origin to Selection Start."""
     # --- each kind of edit ---
     seq = random_dna(300, 4)
     ed = editor_of(seq)

@@ -40,8 +40,8 @@ def documents(path, kind):
 
 def test_01_03_the_export_formats_write_the_coordinates_each_one_expects(tmp_path):
     """The text exports of a document (GFF3, BED, NCBI feature table with minus-strand parts as start > stop, proteins of a CDS
-    on each strand, FASTA wrapped at 70, the submission pair); an Open DNA Project (.oDNA) round-trips the sequence, the features,
-    the tracks (also by their path beside the project), the display settings and the DNA lock."""
+    on each strand, GFF3 phases of multi-part CDS, FASTA wrapped at 70, the submission pair). The project file (.oDNA) is in
+    test_project_file.py."""
     ed = Editor(Document(str(DEMO)), DEMO)
     # --- GFF3, BED, feature table, proteins
     gff = exports.gff3_text(ed)
