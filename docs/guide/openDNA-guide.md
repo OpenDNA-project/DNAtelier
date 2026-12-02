@@ -779,7 +779,7 @@ Features move with their bases when you edit ([chapter 3](#chapter-3)). They are
 
 Select the bases ([chapter 3](#chapter-3)), then:
 
-- **Feature > New Feature from Selection…** (`Ctrl+T`), or right-click the selection > **Add Feature…**.
+- **Feature > New Feature from Selection…** (`Ctrl+T`), or right-click the selection > **Add Feature…**. With only the cursor between two bases (nothing selected), right-click > **Add Feature Between Bases…** adds a site there (`340^341`: it covers no base, as for an insertion site).
 
 ![The New Feature dialog with 6 numbered areas](images/feature_dialog_annotated.png)
 

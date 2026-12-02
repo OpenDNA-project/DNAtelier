@@ -6,6 +6,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Features**
+- Right-click with only the cursor between two bases offers **Add Feature Between Bases…** (sequence and map views); New Feature from Selection (Ctrl+T) with only a cursor opens the same dialog on the site, instead of asking for a selection.
 - Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS works without importing a table; Recode CDS can also change the genetic code (pick a code and a table; the protein is kept and /transl_table is updated); Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all if none are selected) as tab-separated text with the header row.
 - Removed: Sidewinder assembly (to be written again later).
 - Changed: downloaded genomes and NCBI records, 3D structures, the log and installed tools are kept in the local application-data folder (`%LOCALAPPDATA%\openDNA`), so they no longer travel with a roaming Windows profile; settings and primers stay where they were, and everything is moved on the first start.
@@ -13,6 +14,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: the CRISPR specificity verdict looks at where the mismatches of another site are. A site with one mismatch and none in the seed (the 12 bases next to the PAM) is cut almost as well as the guide's own site and is now a problem (✗); before it was a warning, whatever the position. A site with a mismatch in the seed is still a warning. The command line gives `distal_sites_here` and `distal_sites_genome` beside the counts; Cas12a counts its seed from its PAM at the other end.
 
 **Bugfixes**
+- A site between two bases (`340^341`) is drawn in the sequence view, as a bar in the feature's colour on the line between the two bases with its name beside it, and can be clicked; before, a lane was reserved and nothing drawn. A window that starts at the site now holds it.
 - New Feature with only a cursor in the sequence now proposes a site between two bases at the cursor (`200^201`) instead of the invalid `201..200`; Add as Feature and Copy to Features add a site once, also for the origin of a circle (a track writes it as 0 or as the length).
 - A site between two bases (an insertion site, `340^341`) now stays between two bases when the sequence is edited: an insertion or deletion next to it used to leave a location such as `340^344` or `340^340`, which other programs refuse and which this program read back as a range on the next open. An insertion exactly at the site leaves it before the new bases; deleting a neighbour moves it to the junction.
 - `complement(340^341)` is now on the minus strand in the window, in GFF3, in BED and on the command line (it was read as the plus strand).

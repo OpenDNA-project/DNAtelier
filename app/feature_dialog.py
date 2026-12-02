@@ -150,9 +150,9 @@ class FeatureDialog(QDialog):
 
 
 def edit_feature(parent, editor, index=None):
-    """Open the dialog; `index` None = new feature over the current selection."""
-    if index is None and editor.end <= editor.start:
-        editor.error.emit("Select some bases first, then add a feature.")
+    """Open the dialog; `index` None = new feature over the current selection, or a site between two bases at the cursor."""
+    if index is None and editor.length == 0:
+        editor.error.emit("There are no bases to add a feature to.")
         return False
     if index is not None and index not in editor.by_index:   # a tool's temporary feature (Editor.set_overlay)
         return False

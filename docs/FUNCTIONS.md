@@ -436,7 +436,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/feature_dialog.py
 
-- `edit_feature(parent, editor, index=None)` — Open the dialog; `index` None = new feature over the current selection.
+- `edit_feature(parent, editor, index=None)` — Open the dialog; `index` None = new feature over the current selection, or a site between two bases at the cursor.
 
 ## app/feature_table.py
 
@@ -971,7 +971,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `primer_color(site)` — The colour of a primer site, in every view: temporary style (designed here, or only in the database and not imported to this file), else orange when it binds with mismatches, else the regular primer colour.
 - `codons(doc, spans, strand, frame=0, table=1, exceptions=None, first_met=False)` — [(middle base, amino acid, first base, last base + 1)] of the codons of the bases in `spans` (in that order; minus strand read backwards), starting `frame` bases in, read with NCBI genetic code `table`. `exceptions` {codon number: letter} replaces single codons (/transl_except); `first_met`: a first codon that is a start codon of the table is shown as M, as GenBank translates a CDS. Positions are on the sequence.
 - `cds_codons(doc, f)` — The codons of CDS feature `f`, read the way its annotation says (/transl_table, /codon_start, /transl_except), or with the table chosen in Tools > Settings when it has no /transl_table.
-- `edit_menu(parent, editor, global_pos, editable=True, act=None)` — The menu of a right-click with nothing under the pointer (and of the Menu key): Cut, Copy, Paste, Select All, greyed when they cannot be done (nothing selected, the DNA locked, a view that cannot change the sequence). `act(name)` does the action ("cut", "copy", "paste", "select_all"); by default straight on the editor.
+- `edit_menu(parent, editor, global_pos, editable=True, act=None)` — The menu of a right-click with nothing under the pointer (and of the Menu key): Cut, Copy, Paste, Select All, greyed when they cannot be done (nothing selected, the DNA locked, a view that cannot change the sequence). `act(name)` does the action ("cut", "copy", "paste", "select_all"); by default straight on the editor. With only a cursor (a place between two bases) it also offers to add a feature there.
+- `edit_menu_of(parent, editor, editable=True, act=None)` — The menu edit_menu shows, not yet shown.
 - `add_edit_actions(menu, editor, editable=True, act=None)` — Cut, Copy, Paste, Select All added to `menu` (greyed as edit_menu says): also the end of the right-click menu on selected bases (feature_table.selection_menu), so both menus offer the same four.
 
 ## app/setup_again.py

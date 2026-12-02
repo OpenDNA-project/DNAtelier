@@ -111,10 +111,22 @@ class WheelSteps:
 def edit_menu(parent, editor, global_pos, editable=True, act=None):
     """The menu of a right-click with nothing under the pointer (and of the Menu key): Cut, Copy, Paste, Select All, greyed
     when they cannot be done (nothing selected, the DNA locked, a view that cannot change the sequence). `act(name)` does
-    the action ("cut", "copy", "paste", "select_all"); by default straight on the editor."""
+    the action ("cut", "copy", "paste", "select_all"); by default straight on the editor. With only a cursor (a place between two
+    bases) it also offers to add a feature there."""
+    menu = edit_menu_of(parent, editor, editable, act)
+    menu.exec(global_pos)
+    return menu
+
+
+def edit_menu_of(parent, editor, editable=True, act=None):
+    """The menu edit_menu shows, not yet shown."""
     menu = QMenu(parent)
     add_edit_actions(menu, editor, editable, act)
-    menu.exec(global_pos)
+    if editor.length and editor.end == editor.start:
+        from feature_dialog import edit_feature   # here: it imports the tools
+        from file_tabs import page_of
+        menu.addSeparator()
+        menu.addAction("Add Feature Between Bases…", lambda: edit_feature(page_of(parent) or parent.window(), editor))
     return menu
 
 
@@ -362,8 +374,8 @@ class SequenceView(QAbstractScrollArea):
         by_lane = {}
         for f in ed.shown:
             rows_of = by_lane.setdefault(ed.lanes[f.index], [])
-            for s, e in units.pieces(f, ed.length, ed.circular):
-                rows_of.append((s // bpl, (max(e, s + 1) - 1) // bpl))
+            for s, e in self.lane_pieces(f):
+                rows_of.append((s // bpl, (e - 1) // bpl))
         diff = [0] * (rows + 1)
         for ranges in by_lane.values():
             ranges.sort()
@@ -564,7 +576,14 @@ class SequenceView(QAbstractScrollArea):
             feats = self.editor.visible_features(a, b)
         lanes = self.editor.lanes
         return sorted({lanes[f.index] for f in feats if f.index in lanes
-                       and any(s < b and max(e, s + 1) > a for s, e in units.pieces(f, self.editor.length, self.editor.circular))})
+                       and any(s < b and e > a for s, e in self.lane_pieces(f))})
+
+    def lane_pieces(self, f):
+        """The ranges of bases whose rows `f` has a lane in. A site between two bases takes the cell of the base after it (the last
+        base for one after the end)."""
+        last = max(self.editor.length - 1, 0)
+        return [(min(s, last), min(s, last) + 1) if s == e else (s, e)
+                for s, e in units.pieces(f, self.editor.length, self.editor.circular)]
 
     def offset(self, row):
         """y of the top of `row`; offset(row count) = total height."""
@@ -657,6 +676,11 @@ class SequenceView(QAbstractScrollArea):
         base = min(int((x - self.left) / self.cw) + row * self.bases_per_line(), self.editor.length - 1)
         for f in self.editor.visible_features(base, base + 1):
             if self.editor.lanes.get(f.index) == used[slot]:
+                return f.index
+        # a site between two bases is the bar on the nearest line between bases
+        gap = min(round((x - self.left) / self.cw) + row * self.bases_per_line(), self.editor.length)
+        for f in self.editor.visible_features(gap, gap + 1):
+            if units.is_site(f) and self.editor.lanes.get(f.index) == used[slot]:
                 return f.index
         return None
 
@@ -1239,6 +1263,9 @@ class SequenceView(QAbstractScrollArea):
         h = self.lane_h
         parts = units.pieces(f, self.editor.length, self.editor.circular)   # (cut at the origin: a row lies inside the sequence)
         for i, (fs, fe) in enumerate(parts):
+            if fs == fe:
+                self._draw_site(p, f, fs, base0, n, y, color)
+                continue
             a, b = max(fs, base0), min(fe, base0 + n)
             if a >= b:
                 continue
@@ -1278,6 +1305,21 @@ class SequenceView(QAbstractScrollArea):
                 label = QFontMetricsF(p.font()).elidedText(f.label, Qt.ElideRight, x1 - x0 - 2 * tip)
                 p.drawText(QRectF(x0 + tip, top, x1 - x0 - 2 * tip, height), Qt.AlignCenter, label)
                 p.setFont(self.font)
+
+    def _draw_site(self, p, f, k, base0, n, y, color):
+        """A site between two bases (the gap before base k): a bar on the line between them, the name on its right. It belongs to the row
+        that holds base k, the last row for the gap after the last base."""
+        if not (base0 <= k < base0 + n or k == self.editor.length == base0 + n):
+            return
+        x = self.left + (k - base0) * self.cw
+        p.fillRect(QRectF(x - 1.5, y, 3, self.lane_h), color)
+        room = self.left + n * self.cw - x - 5
+        if room > 3 * self.cw:
+            p.setPen(color.darker(140))
+            p.setFont(self.labels)
+            p.drawText(QRectF(x + 5, y, room, self.lane_h), Qt.AlignVCenter | Qt.AlignLeft,
+                       QFontMetricsF(p.font()).elidedText(f.label, Qt.ElideRight, room))
+            p.setFont(self.font)
 
     def _draw_amino_acids(self, p, f, base0, a, b, y, color):
         """Top half of a translated CDS arrow, over its bases [a, b) in this row: each amino
