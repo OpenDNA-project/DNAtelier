@@ -946,11 +946,13 @@ Update /translation Now and Keep /translation up to Date (Feature menu): [chapte
 
 **Export > Features** writes **GFF3…**, **BED…** or **NCBI Feature Table (.tbl)…**.
 
+A feature that sits between two bases (an insertion site, `340^341`) covers no base. GFF3 writes it with start = end = 340 (the site is to the right of that base; the origin of a circle is the last base's number, never 0) and the attribute `interbase=1`, so that a reader can tell it from a one-base feature (which is also start = end); openDNA reads that attribute back. BED writes a zero-length interval (340 340). The NCBI feature table has no form for such a site that could be confirmed, so it is left out and the status bar says how many.
+
 <a id="c5-s9"></a>
 
 ## 9. For agents (command line)
 
-- `oDNA-cli inspect FILE.gb`: length, circular, and every feature (`index`, `kind`, `label`, `start`, `end` 1-based, `strand`, `location`; a CDS also has its `protein`). Always run it before acting on a plasmid.
+- `oDNA-cli inspect FILE.gb`: length, circular, and every feature (`index`, `kind`, `label`, `start`, `end` 1-based, `strand`, `location`; a CDS also has its `protein`; a site between two bases such as `340^341` has `start` = `end` = 340 and `between_bases` true). Always run it before acting on a plasmid.
 - `oDNA-cli feature FILE.gb NAME`: one feature (a label, case ignored, or `#INDEX`): its bases in its own direction and the protein of a CDS.
 - `oDNA-cli region FILE.gb START END`: bases START..END; on a circular plasmid START > END reads through the origin.
 - `oDNA-cli annotate FILE.gb [--kinds a,b] [--min-dna N] [--min-protein N] [--min-length N] [--no-plannotate] [--add NEW.gb]`: the hits as JSON (`name`, `kind`, `start`, `end`, `strand`, `identity`, `already_annotated`, `annotated_other_way`, `found_by`, `source`). `--add` writes a copy with the new features (and the reversed ones turned round), never over an existing file. Values given here are for that run only.

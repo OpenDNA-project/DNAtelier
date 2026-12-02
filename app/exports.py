@@ -68,7 +68,7 @@ def _listed(editor):
 
 def gff3_text(editor):
     """Every feature (sources and primer sites excepted) as GFF3; a feature in several parts is one line per part,
-    sharing its ID."""
+    sharing its ID; a site between two bases is one line with start = end and `interbase=1`."""
     sid = seq_id(editor)
     lines = ["##gff-version 3", f"##sequence-region {sid} 1 {editor.length}"]
     for f in _listed(editor):
@@ -78,12 +78,15 @@ def gff3_text(editor):
         strand = "+" if f.strand > 0 else "-" if f.strand < 0 else "."
         pieces = gff_pieces(f, editor.length, editor.circular)
         phases = cds_phases(pieces, f.strand, f.qualifiers) if f.kind == "CDS" else ["."] * len(pieces)
+        if units.is_site(f):
+            # A feature between two bases (`340^341`, an insertion site) covers no base. GFF3 writes such a site as start = end = k, the site
+            # being to the right of base k (n at the origin of a circle: GFF3 has no position 0). One base is also start = end, so the line
+            # says `interbase=1`, which our reader (and any that looks) takes as a site.
+            k = units.site_boundary(f, editor.length, editor.circular)
+            lines.append("\t".join([sid, "openDNA", f.kind, str(k), str(k), ".", strand, ".", ";".join(attrs + ["interbase=1"])]))
+            continue
         for (s, e), phase in zip(pieces, phases):
-            # A feature between two bases (`340^341`, an insertion site) covers no base. Counting its start the usual way
-            # gives start = end + 1, which is outside the GFF3 spec and lets a strict parser refuse the whole file. GFF3
-            # writes such a site as start == end, the site being to the right of that base (0 for one before base 1).
-            start = s + 1 if e > s else s
-            lines.append("\t".join([sid, "openDNA", f.kind, str(start), str(e), ".", strand, phase, ";".join(attrs)]))
+            lines.append("\t".join([sid, "openDNA", f.kind, str(s + 1), str(e), ".", strand, phase, ";".join(attrs)]))
     return "\n".join(lines) + "\n"
 
 
@@ -116,14 +119,21 @@ def bed_text(editor):
     return "\n".join(out) + ("\n" if out else "")
 
 
+def tbl_omitted(editor):
+    """The labels of the features `tbl_text` leaves out: the sites between two bases (`340^341`), which the feature table has no way to write."""
+    return [f.label for f in _listed(editor) if units.is_site(f)]
+
+
 TBL_SKIP = set(COLOR_KEYS) | {"label", "translation", *CAS9_KEYS, *TU_KEYS}   # program-specific, or computed by table2asn
 
 
 def tbl_text(editor):
-    """NCBI 5-column feature table. Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial
+    """NCBI 5-column feature table (without the sites between two bases: `tbl_omitted`). Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial
     end is marked < (5') or > (3'). The label becomes a note when nothing else names the feature."""
     lines = [f">Feature {seq_id(editor)}"]
     for f in _listed(editor):
+        if units.is_site(f):
+            continue   # a site between two bases has no form in the table that I could confirm: left out (see tbl_omitted)
         minus = f.strand < 0
         pieces = gff_pieces(f, editor.length, editor.circular)
         parts = [(e, s + 1) for s, e in reversed(pieces)] if minus else [(s + 1, e) for s, e in pieces]

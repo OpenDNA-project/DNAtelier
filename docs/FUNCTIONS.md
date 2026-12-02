@@ -193,6 +193,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `feature_dna(doc, f)` — The bases of a feature read in its own direction (a join: the parts in order), or None for a part that wraps the origin.
 - `outside(doc, f)` — A part of `f` lies outside the sequence (on a circle only the tail of a feature may pass its length, by less than a turn).
 - `protein(doc, f)` — {frame, table, length, sequence} of a CDS, read as the sequence view reads it (sequence_view.cds_codons: /transl_except and a start codon read as Met included), or {"note": why none} when it cannot be translated as annotated.
+- `feature_span(doc, f)` — The `start`, `end` of a feature in an answer. A site between two bases (`340^341`) covers no base: start = end = its boundary (the base before the gap; `n` at the origin of a circle), and `between_bases` is true.
 - `cmd_inspect(args)` — (no description)
 - `cmd_feature(args)` — (no description)
 - `cmd_region(args)` — (no description)
@@ -385,7 +386,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `stored_sequence(doc, f)` — A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's).
 - `stored_primers(doc, with_list=True)` — [(name, sequence)] of the primers a document stores: its primer_bind features (see stored_sequence) and, with `with_list`, first a .dna file's own primer list (the unbound primers too).
 - `primer_bind_features(sequence, circular, primers)` — [(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence` (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer).
-- `site_location(start, end, strand, length)` — GenBank location text for a binding site (end may pass the origin).
+- `site_location(start, end, strand, length)` — GenBank location text for a binding site (end may pass the origin). Start = end is a site between two bases: `k^k+1`, `n^1` at the origin of a circle.
 - `split_at_origin(start, end, length)` — [(start, end)] of bases start..end on a sequence of `length` bases: two parts when `end` passes the origin (a circle).
 - `primer_extent(f, tail, length=None)` — Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence, whose tail goes on past the origin to the other end (a linear one is cut at its start).
 - `pack_lanes(features, n=0)` — Greedy packing: each feature gets the first lane where none of its spans overlap another feature. `n`: the length of a circular sequence (a feature across its origin takes room at both ends), else 0. Returns ({feature index: lane}, number of lanes).
@@ -415,11 +416,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `seq_id(editor)` — The sequence's name with no spaces (FASTA / GFF / table2asn ids).
 - `sequence_fasta(editor)` — The whole sequence as FASTA, its topology in the header (what Export > FASTA and table2asn write).
 - `fasta_text(name, seq, header_extra='', width=70)` — (no description)
-- `gff3_text(editor)` — Every feature (sources and primer sites excepted) as GFF3; a feature in several parts is one line per part, sharing its ID.
+- `gff3_text(editor)` — Every feature (sources and primer sites excepted) as GFF3; a feature in several parts is one line per part, sharing its ID; a site between two bases is one line with start = end and `interbase=1`.
 - `gff_pieces(f, n, circular)` — The lines a feature takes in a GFF3 file, [(start, end)] in sequence order: its parts, a part through the origin of a circle cut at the end (GFF3 has no coordinate past the length).
 - `cds_phases(pieces, strand, qualifiers)` — The GFF3 phase (0, 1 or 2: the bases to drop from the start of this part to reach a codon) of each part of a CDS, as text, from the bases of the parts read before it (the rightmost part first on the minus strand), the first one from /codon_start.
 - `bed_text(editor)` — BED6: one line per part of each feature (0-based starts).
-- `tbl_text(editor)` — NCBI 5-column feature table. Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial end is marked < (5') or > (3'). The label becomes a note when nothing else names the feature.
+- `tbl_omitted(editor)` — The labels of the features `tbl_text` leaves out: the sites between two bases (`340^341`), which the feature table has no way to write.
+- `tbl_text(editor)` — NCBI 5-column feature table (without the sites between two bases: `tbl_omitted`). Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial end is marked < (5') or > (3'). The label becomes a note when nothing else names the feature.
 - `write_submission(editor, path)` — table2asn input: `path` with .fsa (sequence) and .tbl (features) suffixes; returns both paths.
 - `cds_features(editor)` — (no description)
 - `protein_of(editor, f)` — Amino acids of CDS `f` without the final stop: its /transl_table (else the table chosen in Tools > Settings), /codon_start and /transl_except are followed, as in the sequence view.
@@ -1232,6 +1234,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `tu_of(feature)` — SimpleNamespace(tss, ending, stopped) of a feature saved as a unit, or None.
 - `is_tu(feature)` — (no description)
 - `spans(f, n, circular)` — [(start, end)] of the parts of `f` (0-based, end excluded) in reading order, as the core holds them: on a circle a part that goes round the origin continues past `n` (join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n.
+- `is_site(f)` — `f` is a site between two bases (`340^341`): every part is zero-width.
+- `site_boundary(f, n, circular)` — The boundary k (0..n) of a site: the gap after base k (1-based), the number GFF3 gives as start = end. The origin of a circle is n.
 - `pieces(f, n, circular)` — `spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what slices the sequence or draws one line from 0 to n.
 - `extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)). A feature with no part on this record (a remote location like J00194.1:100..202) has the empty extent (0, 0): safe to read, nothing to draw or select.
 - `contains(f, pos, n, circular)` — Base `pos` (read modulo `n` on a circle) is in one of the parts of `f`.

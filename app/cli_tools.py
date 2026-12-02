@@ -426,7 +426,9 @@ def cmd_export(args):
         out.write_text(exports.sequence_fasta(ed), encoding="utf-8")
     else:
         out.write_text({"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text, "proteins": exports.proteins_fasta}[args.format](ed), encoding="utf-8")
-    return answer({"export": {"format": {"value": args.format}}}, file=str(out), bytes=out.stat().st_size, features=len(ed.features))
+    left = exports.tbl_omitted(ed) if args.format == "tbl" else []
+    warnings = {"warnings": [f"{len(left)} site(s) between two bases are not in the feature table, which has no form for them: " + ", ".join(left)]} if left else {}
+    return answer({"export": {"format": {"value": args.format}}}, file=str(out), bytes=out.stat().st_size, features=len(ed.features), **warnings)
 
 
 # ---- order: a primer table as a supplier's order file (Primers > Export order) --------------------------------------------------------

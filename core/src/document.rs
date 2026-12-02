@@ -528,9 +528,12 @@ impl Document {
 
     /// GC fraction in `bins` equal bins of [start, end) (NaN for an empty bin). Zoomed
     /// out (bins wider than 4 blocks) it sums cached per-block counts instead of reading
-    /// every base, so a whole-chromosome plot stays instant. On a circular sequence a window may pass the
-    /// end (at most one lap): the bases past it are the start of the sequence. On a linear one the part
-    /// past the end is clipped (there are no bases there).
+    /// every base, so a whole-chromosome plot stays instant. On a linear sequence the part past the
+    /// end is clipped (there are no bases there).
+    ///
+    /// On a circular sequence a window that passes the end (at most one lap) is ONE bin (the GC % of a selection through the
+    /// origin) read as the end of the sequence then its start. With several bins they never cross the origin: they start at the
+    /// window's start, and a bin that does not fit before the end of the sequence is not returned (the list is shorter).
     pub fn gc_bins(&self, start: usize, end: usize, bins: usize) -> Vec<f32> {
         let n = self.len();
         if self.record.topology != gb_io::seq::Topology::Circular || n == 0 || bins == 0 || end <= start {
@@ -541,19 +544,18 @@ impl Document {
         if end <= n {
             return self.gc_bins_flat(start, end, bins);
         }
+        if bins == 1 {
+            // The part before the end and the part after it (the start of the sequence), weighted by their lengths.
+            let gc = |x: usize, y: usize| if y > x { self.gc_bins_flat(x, y, 1)[0] as f64 * (y - x) as f64 } else { 0.0 };
+            return vec![((gc(start, n) + gc(0, end - n)) / (end - start) as f64) as f32];
+        }
         let width = (end - start) as f64 / bins as f64;
-        (0..bins)
-            .map(|i| {
-                let a = start + (i as f64 * width) as usize;
-                let b = start + ((i + 1) as f64 * width) as usize;
-                if b <= a {
-                    return f32::NAN;
-                }
-                // The part before the end and the part after it (the start of the sequence), weighted by their lengths.
-                let gc = |x: usize, y: usize| if y > x { self.gc_bins_flat(x, y, 1)[0] as f64 * (y - x) as f64 } else { 0.0 };
-                ((gc(a, b.min(n)) + gc(a.max(n) - n, b - n)) / (b - a) as f64) as f32
-            })
-            .collect()
+        let fit = (0..bins).take_while(|i| start + ((i + 1) as f64 * width) as usize <= n).count();
+        if fit == 0 {
+            return Vec::new();
+        }
+        // The bins that fit are the first `fit` of the same width: one flat read over exactly their span.
+        self.gc_bins_flat(start, start + (fit as f64 * width) as usize, fit)
     }
 
     fn gc_bins_flat(&self, start: usize, end: usize, bins: usize) -> Vec<f32> {
@@ -2066,8 +2068,9 @@ ORIGIN
         // GC of bases 18..22: G T then A A (the start of the sequence) = 1 of 4; a line clips to G T = 1 of 2.
         assert_eq!(circle.gc_bins(18, 22, 1), vec![0.25]);
         assert_eq!(line.gc_bins(18, 22, 1), vec![0.5]);
-        // Two bins: [G T] and [A A]; and a window longer than one lap is cut to one lap.
-        assert_eq!(circle.gc_bins(18, 22, 2), vec![0.5, 0.0]);
+        // Several bins never cross the origin: the bins start at the window's start and a bin that does not fit before the end of the
+        // sequence is dropped ([G T] fits, [A A] would be past the end). A window longer than one lap is cut to one lap.
+        assert_eq!(circle.gc_bins(18, 22, 2), vec![0.5]);
         assert_eq!(circle.gc_bins(10, 40, 1), circle.gc_bins(10, 30, 1));
         // --- the long (block-cached) path: parts of a bin >= 4 * GC_BLOCK (1024) bases, edges on block boundaries (exact) ---
         // 20 blocks of 1024; block k holds (k*13) % 1025 G then A: every block has its own GC, so an offset or a wrong lap shows.
@@ -2081,6 +2084,21 @@ ORIGIN
         assert!((one[0] - naive(12288, 26624)).abs() < 1e-6, "{one:?}");
         // the window is not the same as the one before the origin: the wrap really reads the start of the sequence
         assert!((one[0] - naive(12288, 20480)).abs() > 0.01);
+        // --- a 400-base plasmid: bases 0..100 A, 100..200 G, 200..300 A, 300..350 G, 350..400 A
+        let plasmid: Vec<u8> = (0..400).map(|i| if (100..200).contains(&i) || (300..350).contains(&i) { b'G' } else { b'A' }).collect();
+        let p = Document::new_sequence("p", &plasmid, true).unwrap();
+        assert_eq!(p.gc_bins(0, 400, 4), vec![0.0, 1.0, 0.0, 0.5]); // a window inside the sequence: as before
+        // bins of 50 from 300: [300,350) and [350,400) fit; [400,450) and [450,500) would be past the end: dropped, never wrapped
+        assert_eq!(p.gc_bins(300, 500, 4), vec![1.0, 0.0]);
+        // bins of 66.7 from 300: only [300,366) fits (50 G of 66 bases); [366,433) would cross the origin
+        let one_bin = p.gc_bins(300, 500, 3);
+        assert_eq!(one_bin.len(), 1);
+        assert!((one_bin[0] - 50.0 / 66.0).abs() < 1e-6, "{one_bin:?}");
+        assert_eq!(p.gc_bins(350, 450, 2), vec![0.0]); // [350,400) fits, [400,450) does not
+        assert_eq!(p.gc_bins(390, 410, 2), vec![0.0]); // [390,400) fits, [400,410) does not
+        assert_eq!(p.gc_bins(410, 590, 2), vec![0.0, 1.0]); // a window in the second lap starts at base 11 of the first: [10,100) A, [100,190) G
+        // one bin over the origin is still the whole window (the selection's GC % across the origin)
+        assert!((p.gc_bins(300, 500, 1)[0] - 50.0 / 200.0).abs() < 1e-6); // 300..400 holds 50 G, 0..100 holds none: 50 of 200
     }
 
     #[test]

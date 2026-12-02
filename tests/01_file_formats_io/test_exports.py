@@ -189,7 +189,8 @@ def test_01_06_a_feature_between_two_bases_is_written_as_a_zero_length_site(tmp_
     doc.add_features([("misc_feature", "340^341", [("label", "between")]),
                       ("misc_feature", "370", [("label", "one base")])])
     ed = Editor(doc, tmp_path / "x.gb")
-    gff = {l.split("\t")[8].split("Name=")[1]: l.split("\t")[3:5] for l in exports.gff3_text(ed).splitlines() if not l.startswith("#")}
+    gff = {dict(kv.split("=", 1) for kv in l.split("\t")[8].split(";"))["Name"]: l.split("\t")[3:5]
+           for l in exports.gff3_text(ed).splitlines() if not l.startswith("#")}
     bed = {l.split("\t")[3]: l.split("\t")[1:3] for l in exports.bed_text(ed).splitlines()}
     assert gff["between"] == ["340", "340"], "start == end, the site to the right of base 340"
     assert bed["between"] == ["340", "340"], "zero length"

@@ -54,6 +54,17 @@ def spans(f, n, circular):
     return list(f.spans)
 
 
+def is_site(f):
+    """`f` is a site between two bases (`340^341`): every part is zero-width."""
+    return bool(f.spans) and all(a == b for a, b in f.spans)
+
+
+def site_boundary(f, n, circular):
+    """The boundary k (0..n) of a site: the gap after base k (1-based), the number GFF3 gives as start = end. The origin of a circle is n."""
+    k = f.spans[0][1] % n if circular and n else f.spans[0][1]
+    return n if circular and n and k == 0 else k
+
+
 def pieces(f, n, circular):
     """`spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what
     slices the sequence or draws one line from 0 to n."""

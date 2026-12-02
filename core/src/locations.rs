@@ -61,6 +61,11 @@ fn insert_at(loc: &Location, pos: i64, n: i64) -> Location {
 /// typed at the end of the sequence grow the part before it. That holds for bases typed (`typed`); bases that replace others
 /// are not typed in: at the origin they stay out of a feature through it, which is then in two parts with the new bases between.
 pub fn after_insert(loc: &Location, pos: i64, ins: i64, n: i64, typed: bool) -> Location {
+    if let Some((k, minus)) = site_of(loc, n) {
+        // a site between two bases is one boundary: an insertion before it moves it, at it or after it leaves it; the origin of a circle stays
+        let moved = if n > 0 && k == n { n + ins } else if pos < k { k + ins } else { k };
+        return site_at(moved, minus, if n > 0 { n + ins } else { 0 }).unwrap_or_else(|| loc.clone());
+    }
     let loc = if n > 0 && !typed && (pos == 0 || pos == n) { &split_at_origin(loc, n) } else { loc };
     let mut out = insert_at(loc, pos, ins);
     if n > 0 {
@@ -144,6 +149,17 @@ fn delete_at(loc: &Location, start: i64, end: i64) -> Option<Location> {
 /// New location after deleting bases `[start, end)` of a sequence of `n` bases (`n` = 0: linear), or `None` if nothing is left.
 /// On a circle the same bases are deleted from every lap the feature reaches (the second lap is `n - (end - start)` further on).
 pub fn after_delete(loc: &Location, start: i64, end: i64, n: i64) -> Option<Location> {
+    if let Some((k, minus)) = site_of(loc, n) {
+        // a site between two bases is one boundary: before the deletion it stays, after it shifts, inside it (both neighbours gone) it is
+        // where they were; the origin of a circle stays the origin. On a line a site can end up before the first base (`0^1`).
+        let len = end - start;
+        let n2 = if n > 0 { n - len } else { 0 };
+        if n > 0 && n2 <= 0 {
+            return None;
+        }
+        let moved = if n > 0 && k == n { n2 } else if k <= start { k } else if k >= end { k - len } else { start };
+        return site_at(moved, minus, n2);
+    }
     let mut out = delete_at(loc, start, end)?;
     let n2 = n - (end - start);
     if n > 0 && n2 > 0 {
@@ -155,6 +171,27 @@ pub fn after_delete(loc: &Location, start: i64, end: i64, n: i64) -> Option<Loca
         out = normalize(out, n2);
     }
     Some(out)
+}
+
+/// `loc` as a site between two bases: (its boundary `k`, on the other strand?) for `k^k+1` and `complement(k^k+1)`. `n` is the length of a
+/// circle (0 for a line); the origin of a circle, `n^1`, is the boundary `n`.
+fn site_of(loc: &Location, n: i64) -> Option<(i64, bool)> {
+    let boundary = |b: i64| if n > 0 && b == 0 { n } else { b };
+    match loc {
+        Location::Between(_, b) => Some((boundary(*b), false)),
+        Location::Complement(inner) => match &**inner {
+            Location::Between(_, b) => Some((boundary(*b), true)),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
+/// The site at boundary `k` of a sequence that is now `n` bases long (0: a line): `k^k+1`, `n^1` at the origin of a circle, `0^1` before the
+/// first base of a line.
+fn site_at(k: i64, minus: bool, n: i64) -> Option<Location> {
+    let between = if n > 0 && (k <= 0 || k >= n) { Location::Between(n - 1, 0) } else { Location::Between(k - 1, k) };
+    Some(if minus { Location::Complement(Box::new(between)) } else { between })
 }
 
 /// A join with no parts left disappears; a join with a single part becomes that part
@@ -487,8 +524,14 @@ fn collect(loc: &Location, reverse: bool, out: &mut Vec<(i64, i64)>, strand: &mu
                 *strand = -1;
             }
         }
-        // `20^21` is the gap between bases 20 and 21: at 0-based position 20, where the second base starts.
-        Location::Between(_, b) => out.push((*b, *b)),
+        // `20^21` is the gap between bases 20 and 21: at 0-based position 20, where the second base starts. `complement(20^21)` is the
+        // same gap on the other strand.
+        Location::Between(_, b) => {
+            out.push((*b, *b));
+            if reverse {
+                *strand = -1;
+            }
+        }
         Location::Complement(inner) => collect(inner, !reverse, out, strand),
         // `join(complement(30..40),complement(10..20))` lists its parts in READING order (a minus-strand feature read from its
         // high end): its spans are those of `complement(join(10..20,30..40))`, so every reader sees ONE order (lowest first).
@@ -556,6 +599,60 @@ mod tests {
         let between = gb("20^21");
         assert_eq!(between, Location::Between(19, 20));
         assert_eq!(spans(&between), (vec![(20, 20)], 1));
+        // on the other strand it is the same boundary, read the other way
+        assert_eq!(spans(&gb("complement(20^21)")), (vec![(20, 20)], -1));
+    }
+
+    /// A site between two bases is ONE boundary `k` (0..=n): the gap after base k. It is written `k^k+1` (`n^1` at the origin of a circle),
+    /// so an edit moves the one boundary and the two numbers of the text stay neighbours. An insertion exactly at the site leaves it
+    /// before the new bases; a deletion of a neighbour moves it to the junction.
+    #[test]
+    fn t01_45_a_site_between_two_bases_stays_between_two_bases_through_edits() {
+        let n = 400; // a 400-base circle, the site `340^341` is the boundary after base 340
+        let site = gb("340^341");
+        assert_eq!(site, Location::Between(339, 340));
+        let ins = |l: &Location, pos: i64, k: i64| after_insert(l, pos, k, n, true).to_gb_format();
+        let del = |l: &Location, a: i64, b: i64| after_delete(l, a, b, n).map(|l| l.to_gb_format());
+        // insertions: before the site it moves, at it and after it nothing changes
+        assert_eq!(ins(&site, 339, 3), "343^344"); // just before base 340
+        assert_eq!(ins(&site, 100, 3), "343^344");
+        assert_eq!(ins(&site, 340, 3), "340^341"); // exactly at the site: the new bases come after it
+        assert_eq!(ins(&site, 341, 3), "340^341");
+        assert_eq!(ins(&site, 399, 3), "340^341");
+        // deletions: the neighbours go, the site is where they were
+        assert_eq!(del(&site, 339, 340).as_deref(), Some("339^340")); // the base before it
+        assert_eq!(del(&site, 340, 341).as_deref(), Some("340^341")); // the base after it
+        assert_eq!(del(&site, 339, 342).as_deref(), Some("339^340")); // both neighbours and one more
+        assert_eq!(del(&site, 0, 10).as_deref(), Some("330^331"));
+        assert_eq!(del(&site, 350, 360).as_deref(), Some("340^341"));
+        // the other strand: the same boundary, still the other strand
+        let minus = gb("complement(340^341)");
+        assert_eq!(ins(&minus, 339, 3), "complement(343^344)");
+        assert_eq!(ins(&minus, 340, 3), "complement(340^341)");
+        assert_eq!(del(&minus, 339, 340).as_deref(), Some("complement(339^340)"));
+        assert_eq!(spans(&after_insert(&minus, 339, 3, n, true)), (vec![(343, 343)], -1));
+        // the origin of a circle: after the last base and before the first, however it is edited
+        let origin = gb("400^1");
+        assert_eq!(origin, Location::Between(399, 0));
+        assert_eq!(ins(&origin, 0, 3), "403^1");
+        assert_eq!(ins(&origin, 200, 3), "403^1");
+        assert_eq!(ins(&origin, 400, 3), "403^1");
+        assert_eq!(del(&origin, 0, 10).as_deref(), Some("390^1"));
+        assert_eq!(del(&origin, 100, 110).as_deref(), Some("390^1"));
+        assert_eq!(del(&origin, 390, 400).as_deref(), Some("390^1"));
+        // a site that a deletion brings to the origin is the origin site
+        assert_eq!(del(&gb("10^11"), 0, 10).as_deref(), Some("390^1"));
+        // a line can have a site before its first base (`0^1`), and it stays there
+        assert_eq!(after_delete(&site, 0, 340, 0).map(|l| l.to_gb_format()).as_deref(), Some("0^1"));
+        assert_eq!(after_delete(&gb("0^1"), 5, 9, 0).map(|l| l.to_gb_format()).as_deref(), Some("0^1"));
+        assert_eq!(after_insert(&gb("0^1"), 0, 3, 0, true).to_gb_format(), "0^1");
+        assert_eq!(after_delete(&site, 0, 339, 0).map(|l| l.to_gb_format()).as_deref(), Some("1^2"));
+        // the neighbours stay neighbours whatever the edit (the text of a bad site, `340^344`, is never made)
+        for (pos, k) in [(0, 1), (339, 7), (340, 7), (341, 7), (399, 2)] {
+            if let Location::Between(a, b) = after_insert(&site, pos, k, n, true) {
+                assert_eq!(b, a + 1, "insert {k} at {pos}");
+            }
+        }
     }
 
     #[test]

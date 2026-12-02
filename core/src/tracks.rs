@@ -27,6 +27,8 @@ pub struct Item {
     /// A BED line's columns past the ninth (itemRgb), tab-separated, the block columns of a BED12 left out: what a file adds
     /// to each item (TSS height, TU length...); None when there are none.
     pub extra: Option<Box<str>>,
+    /// A site between two bases (start = end; a GFF3 line with `interbase=1`): not a feature that crosses the origin.
+    pub site: bool,
 }
 
 pub struct Track {
@@ -87,7 +89,7 @@ impl Track {
             }
             let parsed = if bed { parse_bed(&line) } else if vcf { parse_vcf(&line) } else { parse_gff(&line) };
             match parsed {
-                Ok(Some((seq, item))) if !bed && !vcf && item.end <= item.start => wrapping.entry(seq).or_default().push(item),
+                Ok(Some((seq, item))) if !bed && !vcf && !item.site && item.end <= item.start => wrapping.entry(seq).or_default().push(item),
                 Ok(Some((seq, item))) => items.entry(seq).or_default().push(item),
                 Ok(None) => {} // a line we deliberately skip
                 Err(why) => {
@@ -307,9 +309,6 @@ fn parse_gff(line: &str) -> Parsed {
     }
     let start = number(f[3], "start is not a number")?;
     let end = number(f[4], "end is not a number")?;
-    if start == 0 || end == 0 {
-        return Err("start or end is 0 (GFF counts from 1)");
-    }
     // An end before the start: the feature crosses the origin of a circular sequence (Track::keep decides).
     let strand = match f[6] { "+" => 1, "-" => -1, _ => 0 };
     // GFF3: key=value;...   GTF: key "value"; ...
@@ -319,11 +318,20 @@ fn parse_gff(line: &str) -> Parsed {
         let Some((k, v)) = part.split_once('=').or_else(|| part.split_once(' ')) else { continue };
         attrs.insert(k.trim().to_string(), decode(v.trim().trim_matches('"')));
     }
+    // `interbase=1` (what we write) says start = end is a site between two bases, not one base: the boundary after base `end`.
+    let site = attrs.get("interbase").is_some_and(|v| v == "1" || v.eq_ignore_ascii_case("true"));
+    if site && start != end {
+        return Err("interbase site whose start and end differ");
+    }
+    if !site && (start == 0 || end == 0) {
+        return Err("start or end is 0 (GFF counts from 1)");
+    }
     let first = |keys: &[&str]| keys.iter().find_map(|k| attrs.get(*k).filter(|v| !v.is_empty())).cloned(); // an empty `Name=` falls through
     let name = first(&["Name", "gene_name", "gene", "locus_tag", "gene_id", "ID", "transcript_id"]).unwrap_or_else(|| f[2].to_string());
     let color = first(&["color", "colour", "Color", "Colour"]).map(String::into_boxed_str);
     let note = first(&["Note", "product", "description"]).map(String::into_boxed_str);
-    Ok(Some((f[0].to_string(), Item { start: start - 1, end, strand, name, kind: f[2].to_string(), color, note, extra: None })))
+    let start = if site { end } else { start - 1 };
+    Ok(Some((f[0].to_string(), Item { start, end, strand, name, kind: f[2].to_string(), color, note, extra: None, site })))
 }
 
 /// BED line (0-based start, end-exclusive) -> (sequence, item).
@@ -345,7 +353,7 @@ fn parse_bed(line: &str) -> Parsed {
     let blocks = f.len() >= 12 && f[9].parse::<u32>().is_ok() && f[10].split(',').all(|v| v.is_empty() || v.parse::<u64>().is_ok());
     let rest = f.get(if blocks { 12 } else { 9 }..).unwrap_or_default();
     let extra = (!rest.is_empty()).then(|| rest.join("\t").into_boxed_str());
-    Ok(Some((f[0].to_string(), Item { start, end, strand, name, kind: "bed".into(), color, note: None, extra })))
+    Ok(Some((f[0].to_string(), Item { start, end, strand, name, kind: "bed".into(), color, note: None, extra, site: start == end })))
 }
 
 /// VCF line (CHROM POS ID REF ALT ...) -> (sequence, item spanning the REF bases), named
@@ -362,7 +370,7 @@ fn parse_vcf(line: &str) -> Parsed {
     let short = |s: &str| if s.len() > 12 { format!("{}…", s.chars().take(10).collect::<String>()) } else { s.to_string() };
     let change = format!("{}>{}", short(f[3]), short(f[4]));
     let name = if f[2] == "." { change } else { format!("{} {change}", f[2]) };
-    let item = Item { start: pos - 1, end: pos - 1 + f[3].len().max(1) as u64, strand: 0, name, kind: "variant".into(), color: None, note: None, extra: None };
+    let item = Item { start: pos - 1, end: pos - 1 + f[3].len().max(1) as u64, strand: 0, name, kind: "variant".into(), color: None, note: None, extra: None, site: false };
     Ok(Some((f[0].to_string(), item)))
 }
 

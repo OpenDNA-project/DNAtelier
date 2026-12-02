@@ -1586,7 +1586,10 @@ class MainWindow(QMainWindow):
     def export_text(self, title, suffix, filters, make):
         """Export > a text format made by `make(editor)`."""
         path = self._export_path(title, suffix, filters)
-        return path and self._export(path, lambda: path.write_text(make(self.editor), encoding="utf-8"))
+        done = path and self._export(path, lambda: path.write_text(make(self.editor), encoding="utf-8"))
+        if done and make is exports.tbl_text and (left := exports.tbl_omitted(self.editor)):
+            self.statusBar().showMessage(f"Exported {path} without {len(left)} site(s) between two bases: the feature table has no form for them", 10000)
+        return done
 
     def export_tab_image(self):
         """Export > Image of the Current Tab: every pane of the tab shown, laid out as on screen."""

@@ -115,12 +115,23 @@ def protein(doc, f):
     return {"frame": plan.frame + 1, "table": plan.table, "length": len(aa.rstrip("*")), "sequence": aa}
 
 
+def feature_span(doc, f):
+    """The `start`, `end` of a feature in an answer. A site between two bases (`340^341`) covers no base: start = end = its boundary (the
+    base before the gap; `n` at the origin of a circle), and `between_bases` is true."""
+    import units
+    from mutation import arc
+    if units.is_site(f):
+        k = units.site_boundary(f, doc.length, doc.circular)
+        return {"start": k, "end": k, "between_bases": True}
+    return span_fields(doc, *arc(f, doc.length, doc.circular))
+
+
 def cmd_inspect(args):
     from mutation import arc
     doc = load(args.file)
     out = {"file": str(args.file), "name": doc.name, "length": doc.length, "circular": doc.circular, "features": []}
     for f in doc.features():
-        item = {"index": f.index, "kind": f.kind, "label": f.label, **span_fields(doc, *arc(f, doc.length, doc.circular)), "strand": f.strand, "location": f.location}
+        item = {"index": f.index, "kind": f.kind, "label": f.label, **feature_span(doc, f), "strand": f.strand, "location": f.location}
         if f.kind == "CDS":
             item["protein"] = protein(doc, f)
         out["features"].append(item)
@@ -134,7 +145,7 @@ def cmd_feature(args):
     dna = feature_dna(doc, f)
     if dna is None:
         raise UserError(f"{args.name!r} has a part outside the sequence.")
-    out = {"index": f.index, "kind": f.kind, "label": f.label, **span_fields(doc, *arc(f, doc.length, doc.circular)), "strand": f.strand, "length": len(dna), "sequence": dna}
+    out = {"index": f.index, "kind": f.kind, "label": f.label, **feature_span(doc, f), "strand": f.strand, "length": len(dna), "sequence": dna}
     if f.kind == "CDS":
         out["protein"] = protein(doc, f)
     return out
