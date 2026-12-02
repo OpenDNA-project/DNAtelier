@@ -189,7 +189,7 @@ def already_there(editor, kind, s, e, strand, exact=True):
     Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand."""
     probe = SimpleNamespace(start=s, end=e)
     for f in editor.visible_features(s, e, overlays=False):   # a tool's temporary ones are not annotations
-        if f.kind == genes.GENE or (kind == "CDS" and f.strand != strand):
+        if f.kind == genes.GENE or (kind == "CDS" and f.strand != strand) or units.is_site(f):   # (a site between two bases covers none)
             continue
         fs, fe = genes.span_of([f], editor.length, editor.circular)
         if (fs, fe) == (s, e) if exact else overlap(probe, SimpleNamespace(start=fs, end=fe)) >= 0.8 * min(e - s, fe - fs):

@@ -127,7 +127,6 @@ def feature_span(doc, f):
 
 
 def cmd_inspect(args):
-    from mutation import arc
     doc = load(args.file)
     out = {"file": str(args.file), "name": doc.name, "length": doc.length, "circular": doc.circular, "features": []}
     for f in doc.features():
@@ -139,7 +138,7 @@ def cmd_inspect(args):
 
 
 def cmd_feature(args):
-    from mutation import arc, find_feature
+    from mutation import find_feature
     doc = load(args.file)
     f = find_feature(doc, args.name)
     dna = feature_dna(doc, f)

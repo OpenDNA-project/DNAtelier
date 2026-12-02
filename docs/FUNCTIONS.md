@@ -972,7 +972,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `codons(doc, spans, strand, frame=0, table=1, exceptions=None, first_met=False)` — [(middle base, amino acid, first base, last base + 1)] of the codons of the bases in `spans` (in that order; minus strand read backwards), starting `frame` bases in, read with NCBI genetic code `table`. `exceptions` {codon number: letter} replaces single codons (/transl_except); `first_met`: a first codon that is a start codon of the table is shown as M, as GenBank translates a CDS. Positions are on the sequence.
 - `cds_codons(doc, f)` — The codons of CDS feature `f`, read the way its annotation says (/transl_table, /codon_start, /transl_except), or with the table chosen in Tools > Settings when it has no /transl_table.
 - `edit_menu(parent, editor, global_pos, editable=True, act=None)` — The menu of a right-click with nothing under the pointer (and of the Menu key): Cut, Copy, Paste, Select All, greyed when they cannot be done (nothing selected, the DNA locked, a view that cannot change the sequence). `act(name)` does the action ("cut", "copy", "paste", "select_all"); by default straight on the editor. With only a cursor (a place between two bases) it also offers to add a feature there.
-- `edit_menu_of(parent, editor, editable=True, act=None)` — The menu edit_menu shows, not yet shown.
 - `add_edit_actions(menu, editor, editable=True, act=None)` — Cut, Copy, Paste, Select All added to `menu` (greyed as edit_menu says): also the end of the right-click menu on selected bases (feature_table.selection_menu), so both menus offer the same four.
 
 ## app/setup_again.py
@@ -1237,6 +1236,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `spans(f, n, circular)` — [(start, end)] of the parts of `f` (0-based, end excluded) in reading order, as the core holds them: on a circle a part that goes round the origin continues past `n` (join(4800..4862,1..20) is [(4799, 4882)]); read positions modulo n.
 - `is_site(f)` — `f` is a site between two bases (`340^341`): every part is zero-width.
 - `site_boundary(f, n, circular)` — The boundary k (0..n) of a site: the gap after base k (1-based), the number GFF3 gives as start = end. The origin of a circle is n.
+- `site_cell(k, n)` — The base a site at boundary k (the gap before base k) is drawn and found with: the base after the gap, the last base for the gap after the end. The core's window query (`Document.features_in`) follows the same rule.
 - `pieces(f, n, circular)` — `spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what slices the sequence or draws one line from 0 to n.
 - `extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)). A feature with no part on this record (a remote location like J00194.1:100..202) has the empty extent (0, 0): safe to read, nothing to draw or select.
 - `contains(f, pos, n, circular)` — Base `pos` (read modulo `n` on a circle) is in one of the parts of `f`.

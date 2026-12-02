@@ -35,7 +35,8 @@ CATEGORIES = {
     5: ("proteins", "Proteins"), 6: ("primers", "Primers"), 7: ("search_alignment", "Search and alignment"),
     8: ("restriction_enzymes", "Restriction enzymes"), 9: ("assembly_cloning", "Assembly and cloning"), 10: ("crispr", "CRISPR"),
     11: ("synthesis", "Synthesis"), 12: ("reads_variants", "Reads and variants"), 13: ("plasmid_checkup", "Plasmid checkup"),
-    14: ("agent_cli", "Agent command line"), 15: ("app_shell_online_infra", "App shell, online services and release")}
+    14: ("agent_cli", "Agent command line"), 15: ("app_shell_online_infra", "App shell, online services and release"),
+    16: ("windows_widgets", "Windows and widgets (real Qt widgets, offscreen)")}
 DESCRIPTION = ["area", "role", "summary", "setup", "purpose", "cases", "oracle", "strength", "issues", "fixed", "verdict", "gaps", "proposal", "evidence"]
 NUMBERED = re.compile(r"(?:test_|t)(\d\d)_(\d\d)_")
 

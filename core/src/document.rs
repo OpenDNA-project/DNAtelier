@@ -1252,15 +1252,22 @@ impl Document {
         let n = self.circle();
         // On a circle a range and the window are read modulo the length: the range, or the window, moved a turn up or down.
         let turns = if n > 0 { vec![0, n, -n] } else { vec![0] };
-        // A site between two bases (a == b) is the gap before base `a`: in the window that holds that base; the gap after the last base
-        // (the origin of a circle is both that one and the one before base 0) is in the window that reaches the end.
-        let len = self.len() as i64;
-        let holds = |a: i64, b: i64, k: i64| if a == b { (start <= a + k && a + k < end) || ((a == len || (n > 0 && a == 0)) && start <= len && end >= len) } else { a + k < end && b + k > start };
+        // A site between two bases (a == b) belongs to the cell of the base after the gap (the last base for the gap after the end), and
+        // is in the windows that hold that cell: the same rule as `units.site_cell` on the Python side.
+        let last = self.len() as i64 - 1;
+        let window_holds = |a: i64, b: i64, k: i64| {
+            if a == b {
+                let cell = a.min(last) + k;
+                start <= cell && cell < end
+            } else {
+                a + k < end && b + k > start
+            }
+        };
         self.record
             .features
             .iter()
             .enumerate() // yields (index, feature) pairs, like Python's enumerate()
-            .filter(|(_, f)| locations::spans(&f.location).0.iter().any(|&(a, b)| turns.iter().any(|&k| holds(a, b, k))))
+            .filter(|(_, f)| locations::spans(&f.location).0.iter().any(|&(a, b)| turns.iter().any(|&k| window_holds(a, b, k))))
             .map(|(i, _)| i)
             .collect()
     }
@@ -2106,27 +2113,6 @@ ORIGIN
     }
 
     #[test]
-    fn t03_18_a_site_between_two_bases_is_in_the_window_that_holds_its_gap() {
-        // A site `k^k+1` is the gap before base k (0-based): a window [start, end) holds it when it holds base k, so a row of the
-        // sequence view that starts at the site draws it, and the row before it does not.
-        let seq = b"ACGT".repeat(100); // 400 bases
-        for circular in [true, false] {
-            let mut doc = Document::new_sequence("s", &seq, circular).unwrap();
-            let make = |loc: &str| Feature { kind: "misc_feature".into(), location: Location::from_gb_format(loc).unwrap(), qualifiers: vec![] };
-            doc.add_features(vec![make("340^341"), make(if circular { "400^1" } else { "400^401" })]).unwrap();
-            let last = doc.record.features.len();
-            let site = |a, b| doc.features_in(a, b).contains(&(last - 2));
-            let origin = |a, b| doc.features_in(a, b).contains(&(last - 1));
-            assert!(site(330, 350) && site(340, 350) && site(339, 341), "{circular}: the window holds base 340");
-            assert!(!site(330, 340) && !site(341, 350) && !site(0, 100), "{circular}: it does not hold base 340");
-            // the end of the sequence: the last row of a line holds the gap after the last base; a circle holds it at its start as well
-            assert!(origin(300, 400) && origin(399, 400), "{circular}: the gap after the last base");
-            assert!(!origin(100, 200), "{circular}");
-            assert_eq!(origin(0, 100), circular, "{circular}: on a circle the origin is also the gap before base 0");
-        }
-    }
-
-    #[test]
     fn t03_13_gc_bins_exact_and_from_blocks() {
         let mut doc = sample(); // AAAACCCCGGGGTTTTACGT: GC 10/20
         assert_eq!(doc.gc_bins(0, 20, 2), vec![0.6, 0.4]); // AAAACCCCGG | GGTTTTACGT
@@ -2144,6 +2130,29 @@ ORIGIN
         assert_eq!(mixed.gc_bins(0, 40960, 2), vec![1.0, 0.0]);
         assert_eq!(mixed.gc_bins(0, 40960, 4), vec![1.0, 1.0, 0.0, 0.0]);
         assert_eq!(mixed.gc_bins(10240, 40960, 3), vec![1.0, 0.0, 0.0]);
+    }
+
+    #[test]
+    fn t03_18_a_site_between_two_bases_is_in_the_window_that_holds_the_base_after_it() {
+        // One rule: a site `k^k+1` belongs to the cell of the base after the gap (base k, 0-based), or the last base for the gap after
+        // the end. A window [start, end) holds the site when it holds that cell, so a row of the sequence view that starts at the site
+        // draws it and the row before it does not.
+        let seq = b"ACGT".repeat(100); // 400 bases
+        for circular in [true, false] {
+            let mut doc = Document::new_sequence("s", &seq, circular).unwrap();
+            let make = |loc: &str| Feature { kind: "misc_feature".into(), location: Location::from_gb_format(loc).unwrap(), qualifiers: vec![] };
+            doc.add_features(vec![make("340^341"), make(if circular { "400^1" } else { "400^401" })]).unwrap();
+            let last = doc.record.features.len();
+            let site = |a, b| doc.features_in(a, b).contains(&(last - 2));
+            let end = |a, b| doc.features_in(a, b).contains(&(last - 1));
+            assert!(site(330, 350) && site(340, 350) && site(339, 341), "{circular}: the window holds base 340");
+            assert!(!site(330, 340) && !site(341, 350) && !site(0, 100), "{circular}: it does not hold base 340");
+            if circular {   // the origin is before base 0: the first window, not the last
+                assert!(end(0, 100) && end(0, 1) && !end(300, 400) && !end(100, 200));
+            } else {        // after the last base: the cell of the last base
+                assert!(end(300, 400) && end(399, 400) && !end(0, 100) && !end(100, 200) && !end(300, 399));
+            }
+        }
     }
 
     #[test]

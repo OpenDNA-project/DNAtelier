@@ -28,8 +28,10 @@ in ways that look like broken code rather than a missing environment.
 cd core && PYO3_PYTHON="D:\GitHub_Projects\openDNA\.venv\Scripts\python.exe" cargo test
 ```
 
-The suite is about 290 tests (Python and Rust), no UI tests: nothing builds a window, dialog or widget. The Python tests take about a
-minute. Do not add tests that drive widgets.
+The suite is about 300 tests (Python and Rust). Only the tests of category 16 (`tests/16_windows_widgets/`) build a window or widget, offscreen
+(`QT_QPA_PLATFORM=offscreen`), each in a process of its own (`tests/16_windows_widgets/conftest.py`: showing a window next to the windows the other
+tests leave open crashes Qt); every other test stays below the window. A test that needs a widget goes in category 16, and a rule or
+calculation a widget uses is tested without the widget in its own category. The Python tests take about a minute.
 
 ### Where a test goes, and what it is called
 
@@ -38,7 +40,7 @@ a Rust test stays beside its code in `core/src/*.rs` and is named `tCC_NN_what_i
 that category, Python and Rust together, with no gap and no repeat. The categories (their folder names are in `CATEGORIES` in
 `scripts/test_report.py`): 01 file formats and I/O, 02 editing and history, 03 features and annotation, 04 genetic code and codons,
 05 proteins, 06 primers, 07 search and alignment, 08 restriction enzymes, 09 assembly and cloning, 10 CRISPR, 11 synthesis,
-12 reads and variants, 13 plasmid checkup, 14 agent command line, 15 app shell, online services and release.
+12 reads and variants, 13 plasmid checkup, 14 agent command line, 15 app shell, online services and release, 16 windows and widgets.
 A new test takes the next number of its category; deleting one renumbers the ones after it (rename the functions, the report entries and
 anything that cites them). Test file names are unique across the folders. Helpers shared by several files are in `tests/`
 (`sample_files.py`, `genbank_check.py`, `bam_files.py`, `conftest.py`, which also puts `app/` on the import path): never import one test
@@ -144,8 +146,8 @@ Mistakes made on the last one, and what to do instead:
   - `genes.site_location`: a lazy-import wrapper that avoids a circular import with `editor`.
   Before deleting a "dead" function or merging module-level names, grep `tests/`, `scripts/` and
   `docs/` for it.
-- **No widget tests exist**, so UI-only refactors (icons, structure view, map view) are checked by
-  reading only. Say so in the report instead of calling them tested.
+- **Few widget tests exist** (category 16: the sequence view's sites), so most UI-only refactors (icons, structure view, map view) are
+  checked by reading only. Say so in the report instead of calling them tested.
 - **Commit `report.html` untouched only when no test changed.** A pure refactor needs no report
   refresh; adding or renaming a test does (see above).
 

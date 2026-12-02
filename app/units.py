@@ -65,6 +65,12 @@ def site_boundary(f, n, circular):
     return n if circular and n and k == 0 else k
 
 
+def site_cell(k, n):
+    """The base a site at boundary k (the gap before base k) is drawn and found with: the base after the gap, the last base for the
+    gap after the end. The core's window query (`Document.features_in`) follows the same rule."""
+    return min(k, max(n - 1, 0))
+
+
 def pieces(f, n, circular):
     """`spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what
     slices the sequence or draws one line from 0 to n."""

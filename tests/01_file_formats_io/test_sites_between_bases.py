@@ -15,7 +15,6 @@ import json
 import os
 import random
 import tempfile
-from pathlib import Path
 
 os.environ.setdefault("OPENDNA_DATA_DIR", tempfile.mkdtemp(prefix="opendna_test_"))
 

@@ -25,7 +25,7 @@ import autosave
 import fileio
 from autosave import autosave_path
 from editor import Editor
-from sample_files import DNA_FILE as PLASMID_DNA, PLASMID as PLASMID_GB
+from sample_files import DNA_FILE as PLASMID_DNA
 
 DEMOS = sorted((ROOT / "demo").glob("demo_*.gb"))   # the made-up demo files
 
