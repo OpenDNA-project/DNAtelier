@@ -192,11 +192,11 @@ def primer_bind_features(sequence, circular, primers):
             for s, e, strand, _ in found]
 
 
-def site_location(start, end, strand, length):
+def site_location(start, end, strand, length, circular=True):
     """GenBank location text for a binding site (end may pass the origin). Start = end is a site between two bases: `k^k+1`, `n^1` at the
-    origin of a circle."""
+    origin of a circle (`circular`), `0^1` before the first base and `n^n+1` after the last one of a line."""
     if start == end:
-        loc = f"{start}^{start + 1}" if 0 < start < length else f"{length}^1"
+        loc = f"{length}^1" if circular and not 0 < start < length else f"{start}^{start + 1}"
         return f"complement({loc})" if strand < 0 else loc
     loc = f"{start + 1}..{end}" if end <= length else f"join({start + 1}..{length},1..{end - length})"
     return f"complement({loc})" if strand < 0 else loc

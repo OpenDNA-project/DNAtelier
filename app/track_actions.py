@@ -285,7 +285,7 @@ def add_item_feature(view, entry, item):
     ed = view.editor
     label = ed.track_layout.label(entry.name)
     feats, skipped = track_features.to_features([item], label, track_features.default_type(label), "label",
-                                                track_features.feature_keys(ed.features), ed.length)
+                                                track_features.feature_keys(ed.features), ed.length, ed.circular)
     if skipped:
         view.info.setText("That feature is already in the sequence (same type, place and strand): not added again")
     else:
@@ -345,7 +345,7 @@ def copy_to_features(view, entries):
     added, skipped = [], 0
     have = track_features.feature_keys(ed.features)
     for entry, label in zip(entries, labels):
-        feats, n = track_features.to_features(track_features.items_in(entry, spans), label, kind, name_key, have, ed.length)
+        feats, n = track_features.to_features(track_features.items_in(entry, spans), label, kind, name_key, have, ed.length, ed.circular)
         added += feats
         skipped += n
     if added and QMessageBox.question(view, "Copy to Features", f"Add {plural(len(added), 'feature')} ({kind}) to this sequence?"

@@ -103,6 +103,17 @@ def test_01_46_a_site_between_two_bases_is_one_boundary_in_every_format(tmp_path
     plain = core.Track(str(tmp_path / "plain.gff3"))
     plain.keep([k for k, _, whole in plain.types() if not whole], "sites")
     assert plain.query("sites", 0, 1000, 100)[0][0][:3] == (340, 341, 1)
+    # --- the location a site is given when it is added from a cursor or a track (New Feature, Add as Feature, Copy to Features)
+    from editor import site_location
+    assert [site_location(k, k, 1, 400) for k in (0, 200, 400)] == ["400^1", "200^201", "400^1"], "on a circle the ends are the origin"
+    assert [site_location(k, k, 1, 400, circular=False) for k in (0, 200, 400)] == ["0^1", "200^201", "400^401"], "on a line, before and after the ends"
+    assert site_location(200, 200, -1, 400) == "complement(200^201)"
+    assert track_features.item_feature((0, 0, 1, "o", "bed", None, None, None), "t", "misc_feature", "label", 400, False)[1] == "0^1"
+    # a site already in the sequence is not added again from a track, whichever number the track writes it with (0 or 400 for the origin)
+    have = track_features.feature_keys(doc.features())
+    for item in ((340, 340, 1, "x", "bed", None, None, None), (400, 400, 1, "x", "bed", None, None, None), (0, 0, 1, "x", "bed", None, None, None)):
+        assert track_features.to_features([item], "t", "misc_feature", "label", have, 400) == ([], 1), item
+    assert track_features.to_features([(340, 340, -1, "x", "bed", None, None, None)], "t", "misc_feature", "label", set(), 400)[1] == 0
     # --- edits keep the two numbers of the text neighbours, in the file and for another program
     from Bio import SeqIO
     for label, edit, text in [("insert at the site", lambda d: d.insert(340, "GGG"), "340^341"),

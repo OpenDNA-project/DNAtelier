@@ -22,13 +22,13 @@ def items_in(entry, spans):
     return sorted(seen.values(), key=lambda i: (i[0], i[1]))
 
 
-def item_feature(item, track_label, kind, name_key, length):
+def item_feature(item, track_label, kind, name_key, length, circular=True):
     """(type, location, qualifiers) of one item: its name in `name_key`, a note "from track <label>", its own note, and each
-    BED column past itemRgb as a note of its own."""
+    BED column past itemRgb as a note of its own. An item with start = end is a site between two bases."""
     s, e, strand, name, _, _, note, extra = item
     qualifiers = ([(name_key, name)] if name else []) + [("note", f"from track {track_label}")]
     qualifiers += [("note", text) for text in ([note] if note else []) + (extra.split("\t") if extra else []) if text]
-    return kind, site_location(s, e, strand, length), qualifiers
+    return kind, site_location(s, e, strand, length, circular), qualifiers
 
 
 def feature_keys(features):
@@ -36,18 +36,19 @@ def feature_keys(features):
     return {(f.kind, tuple(tuple(s) for s in f.spans), f.strand) for f in features}
 
 
-def to_features(items, track_label, kind, name_key, have, length):
+def to_features(items, track_label, kind, name_key, have, length, circular=True):
     """(features to add [(type, location, qualifiers)], how many were skipped): an item matching a feature already there, or
     one added before it (same type, span and strand), is skipped. `have`: feature_keys of the sequence's features, to which the
     new ones are added (one set for several tracks: the same item in two of them is added once)."""
     out, skipped = [], 0
     for item in items:
-        key = (kind, tuple(split_at_origin(item[0], item[1], length)), -1 if item[2] < 0 else 1)
+        spans = [(item[0] % length,) * 2] if item[0] == item[1] and circular and length else split_at_origin(item[0], item[1], length)   # (a site at n is at 0)
+        key = (kind, tuple(spans), -1 if item[2] < 0 else 1)
         if key in have:
             skipped += 1
             continue
         have.add(key)
-        out.append(item_feature(item, track_label, kind, name_key, length))
+        out.append(item_feature(item, track_label, kind, name_key, length, circular))
     return out, skipped
 
 

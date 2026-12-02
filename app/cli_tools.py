@@ -852,7 +852,7 @@ def cmd_track_features(args):
     spans = spans_of(ed, args.where) if args.where else [(0, ed.length)]
     out = new_path(args.out)
     feats, skipped = track_features.to_features(track_features.items_in(entry, spans), label, kind, args.name_in,
-                                                track_features.feature_keys(ed.features), ed.length)
+                                                track_features.feature_keys(ed.features), ed.length, ed.circular)
     if feats:
         ed.doc.add_features(feats)
     ed.doc.write_genbank(str(out), None)

@@ -33,7 +33,7 @@ class FeatureDialog(QDialog):
         self.kind = QComboBox(editable=True)
         self.kind.addItems(KINDS)
         self.kind.setCurrentText(f.kind if f else "misc_feature")
-        self.location = QLineEdit(f.location if f else site_location(editor.start, editor.end, 1, editor.length))
+        self.location = QLineEdit(f.location if f else site_location(editor.start, editor.end, 1, editor.length, editor.circular))
         self.location.setToolTip(LOCATION_HELP)
         self.direction = QComboBox()
         self.direction.addItems(DIRECTIONS)
