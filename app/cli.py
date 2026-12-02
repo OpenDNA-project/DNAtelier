@@ -35,6 +35,8 @@ def qt_setup():
     import project
     app = QApplication.instance() or QApplication(sys.argv[:1])
     app.setApplicationName(project.NAME)
+    import storage
+    storage.prepare()
     return app
 
 

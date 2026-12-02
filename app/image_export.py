@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 import button_style
-from primer_db import window_state
+from storage import window_state
 
 ACTIVE = False   # True while an export paints: views with cached pixmaps draw directly
 FORMATS = {"PNG": "png", "TIFF": "tiff", "SVG": "svg"}

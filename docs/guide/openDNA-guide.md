@@ -2131,10 +2131,11 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 
 - **The data folder**: `%APPDATA%\openDNA` on Windows (or the folder named by the `OPENDNA_DATA_DIR` variable). There is no menu entry that opens it, and no "reset everything": to start again, close openDNA and delete or rename the file you want to reset.
 - Three files, each for one kind of thing:
-    - **`settings.ini`**: the choices you make in Settings, written as `<tool>/<key>` with the value (plus the theme and a format number).
-    - **`window.ini`**: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, the Terminal's history).
-    - **`recent.ini`**: recent files and recent background genomes.
-- Beside them: `primers.tsv`, `parts.tsv` (your databases, chapters [5](#chapter-5) and [6](#chapter-6)), `genetic_codes/` and `codon_usage/` (your codes and tables), `autosave/`, `genomes/`, `structures/`, `logs/` and others.
+    - **`settings.ini`**: every choice you make, in Settings or in a menu (the theme, Open Files in Tabs, Keep /translation Up to Date), written as `<tool>/<key>` with the value (plus a format number).
+    - **`window.ini`**: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, your answer to the file-association question).
+    - **`recent.ini`**: recent files, recent background genomes and the Terminal's commands.
+- Beside them: `primers.tsv`, `parts.tsv` (your databases, chapters [5](#chapter-5) and [6](#chapter-6)), `enzyme_inventory.json`, `genetic_codes/` and `codon_usage/` (your codes and tables), `autosave/`.
+- **The local folder**: `%LOCALAPPDATA%\openDNA` on Windows (the same folder as the data folder on macOS and Linux): what is downloaded or belongs to this computer only, so it does not travel with a roaming profile: `genomes/`, `ncbi/`, `structures/`, `update/`, `logs/`, `vendor/`. Deleting it loses nothing that cannot be downloaded again.
 - **A value out of range** (a hand-edited file) is brought back: a number into its limits, an unknown choice to the default, unreadable text to the default. A tool cannot be broken by editing `settings.ini`.
 - **Help > Troubleshooting > Open Log Folder** opens `logs/`.
 

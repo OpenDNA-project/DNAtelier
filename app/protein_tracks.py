@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
 import button_style
 import structure
 import theme
-from primer_db import window_state
+from storage import window_state
 from structure_view import KYTE_DOOLITTLE, PROPERTY, SS_COLOURS, VOLUME
 
 TRACKS = {   # name -> (label at the start of its row, what it shows, needs a 3D model); in the order they are drawn

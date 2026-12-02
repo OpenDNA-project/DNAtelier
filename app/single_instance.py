@@ -6,14 +6,15 @@ import json
 from PySide6.QtCore import QObject, Signal
 from PySide6.QtNetwork import QLocalServer, QLocalSocket
 
-from primer_db import data_dir
+import project
+from storage import data_dir
 
 MAX_MESSAGE = 1_000_000   # bytes: a list of paths is far smaller
 
 
 def _name():
     # (the data folder is in the name: a run with a data folder of its own, a test or a smoke run, is a program of its own)
-    return "openDNA-" + hashlib.sha1(str(data_dir()).encode("utf-8")).hexdigest()[:12]
+    return f"{project.NAME}-" + hashlib.sha1(str(data_dir()).encode("utf-8")).hexdigest()[:12]
 
 
 def send_to_running(files, timeout=1000, answer_timeout=10_000):

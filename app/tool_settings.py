@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
 )
 
 import button_style
+import storage
 from user_error import UserError
 
 TOOLS = {}  # tool name -> [Param], in declaration order
@@ -42,23 +43,29 @@ def register_page(page, factory):
     CUSTOM[page] = factory
 
 
+def _with_rows():
+    """The registered tools with at least one setting shown on a page."""
+    return [t for t, params in TOOLS.items() if any(p.shown for p in params)]
+
+
 def page_layout():
     """[(group, [page names])] as the Settings list shows them: the new-tab picker's groups, then General (and any tool whose
     page is nowhere else)."""
     import workspace
     groups = [(g, [n for n in names if n]) for g, names in workspace.grouped_views()]
     known = {n for _, names in groups for n in names} | set(GENERAL_PAGES)
-    extra = [PAGE_OF.get(t, t) for t in TOOLS if PAGE_OF.get(t, t) not in known]
+    extra = [PAGE_OF.get(t, t) for t in _with_rows() if PAGE_OF.get(t, t) not in known]
     return groups + [(GENERAL, GENERAL_PAGES + list(dict.fromkeys(extra)))]
 
 
-def Param(key, label, default, minimum=None, maximum=None, step=None, suffix="", tip="", choices=None, info=None, browse=None):
+def Param(key, label, default, minimum=None, maximum=None, step=None, suffix="", tip="", choices=None, info=None, browse=None, shown=True):
     """One setting. Its type follows `default`: bool -> checkbox, int / float -> spin box,
     str with `choices` -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it).
     `info`: optional function of the chosen value giving a small read-only line
-    shown under the drop-down (e.g. the stop and start codons of the selected genetic code)."""
+    shown under the drop-down (e.g. the stop and start codons of the selected genetic code).
+    `shown`: False for a choice made elsewhere (a menu, its own window): saved and read like the others, no row on a Settings page."""
     return SimpleNamespace(key=key, label=label, default=default, minimum=minimum, maximum=maximum,
-                           step=step, suffix=suffix, tip=tip, choices=choices, info=info, browse=browse)
+                           step=step, suffix=suffix, tip=tip, choices=choices, info=info, browse=browse, shown=shown)
 
 
 class _Notifier(QObject):
@@ -69,19 +76,45 @@ notifier = _Notifier()
 
 
 def store():
-    from primer_db import data_dir   # (here, not at the top: primer_db declares its settings with this module)
-    return QSettings(str(data_dir() / "settings.ini"), QSettings.IniFormat)
+    return storage.settings_store()
 
 
 # The layout of settings.ini. Bump it when a saved key is renamed or changes meaning, and convert the older layout in stamp_format.
-FORMAT, FORMAT_KEY = 1, "openDNA/format"
+FORMAT, FORMAT_KEY = 2, "openDNA/format"
 
 
 def stamp_format():
-    """Write the layout number at start (never lowering one a newer openDNA wrote)."""
+    """Bring the saved files of an older layout up to FORMAT, then write the layout number (never lowering one a newer openDNA wrote)."""
     s = store()
-    if not s.contains(FORMAT_KEY):
+    try:
+        saved = int(s.value(FORMAT_KEY, 0))
+    except (TypeError, ValueError):
+        saved = 0
+    if saved < 2:
+        _to_layout_2(s)
+    if saved < FORMAT:
         s.setValue(FORMAT_KEY, FORMAT)
+
+
+def _to_layout_2(settings):
+    """Layout 2 (1.0): every key in its file. window.ini held two choices, the Terminal's history and the window size at its top
+    level; file_assoc.ini was a fourth file."""
+    window, recent = storage.window_state(), storage.recent_store()
+    moves = [(window, "open_in_tabs", settings, f"{VIEW}/open_in_tabs"), (window, "sponsors/every_start", settings, f"{START_PAGE}/every_start"),
+             (window, "terminal/history", recent, "terminal/history"), (window, "geometry", window, "window/geometry")]
+    old_assoc = storage.data_dir() / "file_assoc.ini"
+    assoc = QSettings(str(old_assoc), QSettings.IniFormat) if old_assoc.exists() else None
+    if assoc is not None:
+        moves += [(assoc, key, window, f"file_assoc/{key}") for key in assoc.allKeys()]
+    for source, key, target, new in moves:
+        if source.contains(key):
+            if not target.contains(new):
+                target.setValue(new, source.value(key))
+            source.remove(key)
+    for s in (settings, window, recent) + ((assoc,) if assoc is not None else ()):
+        s.sync()   # (an unsynced QSettings would write file_assoc.ini again when it goes)
+    if assoc is not None:
+        old_assoc.unlink(missing_ok=True)
 
 
 def register(tool, params, check=None):
@@ -159,6 +192,14 @@ register(PERFORMANCE, [
           tip="For the analyses that run on several cores at once (Local Align, Folder Search). The installer asks it too."),
 ])
 
+
+# Choices made in a menu or a window of their own, not on a Settings page.
+VIEW, START_PAGE = "View", "Start page"
+register(VIEW, [
+    Param("theme", "Theme", "system", shown=False),   # View > Theme (theme.py checks the name)
+    Param("open_in_tabs", "Open files in tabs", True, shown=False),   # View > Open Files in Tabs
+])
+register(START_PAGE, [Param("every_start", "Show at every startup", False, shown=False)])
 
 def cores():
     """How many threads a multithreaded analysis may use (Settings > General > Performance)."""
@@ -246,7 +287,7 @@ class SettingsDialog(QDialog):
         for group, names in page_layout():
             heading = self.tabs.add_group(group)
             for page in names:
-                self.pages[page] = [t for t in TOOLS if PAGE_OF.get(t, t) == page]
+                self.pages[page] = [t for t in _with_rows() if PAGE_OF.get(t, t) == page]
                 self.tabs.add_page(heading, page, self._page(page), LABELS.get(page, page))
         self.tabs.show_page(PAGE_OF.get(tool, tool)) or self.tabs.show_page(next(iter(self.tabs.items)))
         buttons = button_style.dialog(QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel))
@@ -278,7 +319,7 @@ class SettingsDialog(QDialog):
         for name in tools:
             form = QFormLayout()
             form.setFieldGrowthPolicy(QFormLayout.FieldsStayAtSizeHint)   # a number box as wide as a number, not the whole page
-            for p in TOOLS[name]:
+            for p in (p for p in TOOLS[name] if p.shown):
                 w = self.param_widget(p, value(name, p.key))
                 w.setToolTip(p.tip)
                 self.widgets[(name, p.key)] = (p, w)

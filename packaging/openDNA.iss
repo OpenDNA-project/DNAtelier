@@ -5,7 +5,7 @@
 ; Per-user install (no administrator rights, nothing outside the user's own profile and registry hive), so the program can
 ; replace its own files when it updates itself: app\updater.py runs this installer silently with /RELAUNCH=1. The presence of
 ; unins000.exe beside openDNA.exe is how the program knows it is an installed copy (updater.installed_copy). User data is in
-; %APPDATA%\openDNA, not here: an update or an uninstall never touches it.
+; %APPDATA%\openDNA (downloads and logs in %LOCALAPPDATA%\openDNA), not here: an update or an uninstall never touches it.
 #ifndef AppVersion
   #error Pass the version: ISCC /DAppVersion=0.7.0 packaging\openDNA.iss
 #endif

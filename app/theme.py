@@ -5,14 +5,13 @@ from PySide6.QtCore import QRectF, Qt
 from PySide6.QtGui import QColor, QGuiApplication, QIcon, QPainter, QPalette
 from PySide6.QtWidgets import QProxyStyle, QStyle, QStyleFactory, QStyleOptionMenuItem
 
-KEY = "View/theme"   # in settings.ini, chosen in View > Theme (not on a Settings page)
 THEMES = {"system": ("System", Qt.ColorScheme.Unknown), "light": ("Light", Qt.ColorScheme.Light), "dark": ("Dark", Qt.ColorScheme.Dark)}
 
 
 def saved():
     """The theme chosen last time ("system" if none)."""
     import tool_settings   # here, not at the top: tool_settings builds widgets that read this module
-    name = tool_settings.store().value(KEY, "system")
+    name = tool_settings.value(tool_settings.VIEW, "theme")
     return name if name in THEMES else "system"
 
 
@@ -28,7 +27,7 @@ def apply(name, remember=True):
     apply_highlight()
     if remember:
         import tool_settings
-        tool_settings.store().setValue(KEY, name)
+        tool_settings.set_value(tool_settings.VIEW, "theme", name)
     return name
 
 

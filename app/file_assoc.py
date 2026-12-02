@@ -52,27 +52,27 @@ from PySide6.QtCore import QSettings, Qt
 from PySide6.QtWidgets import QDialog, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
 import button_style
-from primer_db import data_dir
-from project import FILE_TYPES, NAME
+from project import FILE_TYPES, NAME, PREVIOUS_NAME
+from storage import window_state
 
-PROGID = "openDNA.SequenceFile"
+PROGID = f"{NAME}.SequenceFile"
 # key under Software\Classes\Applications: by Windows' rules the exe's own file name (the released one is renamed: project.EXE_NAME)
-APP_KEY = Path(sys.executable).name if getattr(sys, "frozen", False) else "openDNA.exe"
+APP_KEY = Path(sys.executable).name if getattr(sys, "frozen", False) else f"{NAME}.exe"
 CLASSES = r"Software\Classes"
-CAPABILITIES = r"Software\openDNA\Capabilities"
+CAPABILITIES = rf"Software\{NAME}\Capabilities"
 REGISTERED_APPS = r"Software\RegisteredApplications"
 USER_CHOICE = r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\{ext}\UserChoice"   # read only: which program the user chose
 SETTINGS_URI = "ms-settings:defaultapps"
 SETTINGS_APP_URI = f"{SETTINGS_URI}?registeredAppUser={NAME}"
-DESCRIPTION = "openDNA sequence file"
+DESCRIPTION = f"{NAME} sequence file"
 
 NONE, THIS, OTHER = "none", "this", "other"   # status of one extension: not registered / for this exe / for another path
 
 # What the Windows Settings page asks the user to do (shown after registering).
-CLICK_TEXT = ("openDNA is now offered to Windows. Windows does not let a program choose itself, so one last step is yours:\n\n"
-              "In Windows Settings (Default apps), click openDNA, then, for each file type you want (.gb, .gbk, .dna, .fa, .fasta ...), "
-              "click its button and choose openDNA.\n\n"
-              "Or, without Settings: right-click a file > Open with > Choose another app > openDNA > \"Always\".")
+CLICK_TEXT = (f"{NAME} is now offered to Windows. Windows does not let a program choose itself, so one last step is yours:\n\n"
+              f"In Windows Settings (Default apps), click {NAME}, then, for each file type you want (.gb, .gbk, .dna, .fa, .fasta ...), "
+              f"click its button and choose {NAME}.\n\n"
+              f"Or, without Settings: right-click a file > Open with > Choose another app > {NAME} > \"Always\".")
 
 
 # -------------------------------------------------------------------------------------------------- the registry
@@ -217,7 +217,7 @@ def _exts(exts):
     return chosen
 
 
-LEGACY_NAMES = ("OpenGenEdit",)   # what this program was called before openDNA: its entries show the old name and the old exe path
+LEGACY_NAMES = ("OpenGenEdit",) + ((PREVIOUS_NAME,) if PREVIOUS_NAME else ())   # earlier names: their entries show the old name and exe path
 
 
 def has_legacy(registry=None):
@@ -363,12 +363,9 @@ def open_default_apps_settings(opener=None):
 
 # -------------------------------------------------------------------------------------------------- memory of the user's choice
 
-def settings_path():
-    return str(data_dir() / "file_assoc.ini")
-
-
 def open_settings(path=None):
-    return QSettings(path or settings_path(), QSettings.IniFormat)
+    """Where the answers to the question are kept: the file_assoc group of window.ini (`path`: another .ini file, for tests)."""
+    return QSettings(path, QSettings.IniFormat) if path else window_state("file_assoc")
 
 
 def _flag(settings, key):
@@ -463,7 +460,7 @@ def unregister_now(parent=None, registry=None, settings=None):
 
 def ask_at_startup(parent=None, settings=None, registry=None, launch=None, windows=None, frozen=None):
     """The one-time question. Returns the (open, non-blocking) box, or None when nothing is to be asked (see should_ask). Buttons are
-    attributes (yes_button, later_button, never_button) so a test clicks them; the answer is remembered in file_assoc.ini."""
+    attributes (yes_button, later_button, never_button) so a test clicks them; the answer is remembered in window.ini."""
     settings = open_settings() if settings is None else settings
     kind = should_ask(settings, registry, launch, windows, frozen)
     if kind is None:

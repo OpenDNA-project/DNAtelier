@@ -25,7 +25,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
 
-from primer_db import data_dir
+from storage import local_dir
 import project
 
 SOURCES = ["Auto", "PDB", "Linked entries", "AlphaFold DB", "ESMFold", "Local command"]
@@ -383,7 +383,7 @@ def from_local(sequence, command, job=None):
 
 
 def cache_dir():
-    path = data_dir() / "structures"
+    path = local_dir() / "structures"
     path.mkdir(exist_ok=True)
     return path
 

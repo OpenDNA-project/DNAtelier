@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 import icons
 import search
-from primer_db import window_state
+from storage import window_state
 from search import Options
 from uikit import SYNC_LIMIT, Latest
 

@@ -17,7 +17,7 @@ import button_style
 import ncbi
 import online
 import validate
-from primer_db import data_dir
+from storage import local_dir
 from structure_dialog import StructureDialog
 from data_table import DataTable
 from uikit import fit_columns, no_auto_default, plural
@@ -246,7 +246,7 @@ class GenomeDialog(QDialog):
         self.table.itemSelectionChanged.connect(self._selected)
         self.table.cellDoubleClicked.connect(lambda *_: self.open())
         self.status = QLabel("Your search words are sent to NCBI (api.ncbi.nlm.nih.gov); genomes are kept in "
-                             f"{data_dir() / 'genomes'}.", wordWrap=True)
+                             f"{local_dir() / 'genomes'}.", wordWrap=True)
         self.open_button = QPushButton("Download and Open", clicked=self.open)
         self.reference_button = QPushButton("Use for Off-target Checks", clicked=self.use_as_reference,
                                             toolTip="The genome the Primers and Spacer Finder tools check for other binding sites "

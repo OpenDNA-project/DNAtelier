@@ -3,7 +3,10 @@
 Change a value here, not in the places that show it. VERSION must equal the version in core/Cargo.toml and core/pyproject.toml
 (tests/15_app_shell_online_infra/test_project.py checks it).
 """
-NAME = "openDNA"
+NAME = "openDNA"   # also the data folders, the keyring entries and the Windows registration: to rename, see docs/RENAME.md
+# The name before NAME, while users of it may still upgrade: its data folders and keyring entries are brought to NAME's at start
+# (storage.prepare, secret_store.load). Empty: nothing to bring.
+PREVIOUS_NAME = ""
 # The file name of the released program (openDNA.exe is renamed to this in the release, and the installer is EXE_NAME-setup.exe).
 # Only the downloaded file is renamed: NAME (the settings, the window titles, the data folder) stays.
 EXE_NAME = "oDNA_beta"

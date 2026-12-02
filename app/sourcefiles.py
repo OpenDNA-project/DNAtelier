@@ -1,21 +1,15 @@
 """Files a tool can take DNA from: the recently opened list and a reader for any sequence file."""
 from pathlib import Path
 
-from PySide6.QtCore import QSettings
 from PySide6.QtWidgets import QInputDialog, QMessageBox
 
 from opendna_core import Document, Fasta
 
-from primer_db import data_dir
+from storage import recent_store
 
 KEY, PIN_KEY, MAX_RECENT = "files/recent", "files/pinned", 12
 from reference import FASTA_EXT
 OPEN_FILTER = "Sequences (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *.fa *.fasta *.fna *.fas);;All files (*)"
-
-
-def recent_store():
-    """recent.ini: the files and background genomes used lately."""
-    return QSettings(str(data_dir() / "recent.ini"), QSettings.IniFormat)
 
 
 def _existing(key):

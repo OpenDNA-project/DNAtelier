@@ -27,7 +27,7 @@ from sponsors import SponsorsDialog, show_at_startup, tip_of_the_day
 from feature_dialog import edit_feature
 from feature_table import FeatureTable, reverse_primer_dialog
 from map_view import MapView
-from primer_db import add_primers, copy_old_data, db
+from primer_db import add_primers, db
 from perf import PerfWindow
 from primer_panel import PrimerDialog, PrimerPanel, export_file, export_for_ordering, import_file, melting_temp
 from assembly_panel import AssemblyPanel, RecombineeringPanel
@@ -45,6 +45,7 @@ from structure_dialog import StructureDialog
 from search_bar import SearchBar
 from range_boxes import RangeBoxes
 import single_instance
+import storage
 from file_tabs import FileHost, FileStrip, all_pages, find_open, last_host, mode, open_in_tabs, set_open_in_tabs, window_settings
 from genome_view import GenomeView, InfoLabel
 import feedback
@@ -2237,6 +2238,7 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--set-cores"]:   # run by the installer's CPU cores page: saves the answer, no window
         from PySide6.QtCore import QCoreApplication
         QCoreApplication.setApplicationName(project.NAME)   # (the data folder, as below)
+        storage.prepare()   # (the installer runs this first: a renamed program must still find the previous name's data)
         try:
             tool_settings.set_value(tool_settings.PERFORMANCE, "cores", max(1, min(int(sys.argv[2]), tool_settings.CPUS)))
         except (IndexError, ValueError):
@@ -2249,7 +2251,7 @@ if __name__ == "__main__":
     app.setWindowIcon(app_icon())
     limit_tall_boxes(app)
     app.setApplicationName(project.NAME)   # the data folder is then %APPDATA%\openDNA whether run from source or as the exe
-    copy_old_data()   # settings and primers kept under the old name come along, before anything reads (or makes) the data folder
+    storage.prepare()   # before anything reads (or makes) the data folders
     tool_settings.stamp_format()
     # Already running: this launch only hands its files over (full paths: they are relative to where it was started) and ends.
     files = [os.path.abspath(a) for a in sys.argv[1:] if a != WELCOME_FLAG]

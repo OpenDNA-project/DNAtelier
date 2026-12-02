@@ -31,7 +31,7 @@ from PySide6.QtCore import QObject, QUrl, Signal, qInstallMessageHandler, qVersi
 from PySide6.QtCore import QtMsgType
 
 import project
-from primer_db import data_dir
+from storage import local_dir
 
 LOG_NAME = "opendna.log"
 LOG_MAX_BYTES = 500 * 1024      # one file; with 2 older copies kept that is 3 x 500 KB at most
@@ -107,7 +107,7 @@ def format_exception(exc_type, exc, tb):
 
 def log_folder():
     """The folder holding the log file (created when missing)."""
-    path = data_dir() / "logs"
+    path = local_dir() / "logs"
     path.mkdir(parents=True, exist_ok=True)
     return path
 

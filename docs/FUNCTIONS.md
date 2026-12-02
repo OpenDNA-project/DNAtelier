@@ -489,12 +489,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `register(exts=None, registry=None, launch=None, dev=False)` — Writes the registration for `exts` (default: every extension of FILE_TYPES). Calling it again just refreshes the paths, so it is also the "the exe moved" repair. Raises RuntimeError when there is no exe to register (running from source without dev=True) and OSError when the registry refuses. Returns the list of extensions registered.
 - `unregister(registry=None)` — Removes what register() created, and only that: the ProgID tree, the Applications key, the Capabilities key, our value in RegisteredApplications, and our value under each extension's OpenWithProgids (the key is deleted too only if it is then empty, so a .gb key that other programs use keeps everything of theirs). Never touches UserChoice (the user's own choice stays: Windows falls back to asking). Returns True if something was removed.
 - `open_default_apps_settings(opener=None)` — Opens Windows Settings at this app's Default apps page (Windows 11: its own page; older: the general page, where the user searches for openDNA). `opener(uri)` is injectable for tests. Returns True if something was opened.
-- `settings_path()` — (no description)
-- `open_settings(path=None)` — (no description)
+- `open_settings(path=None)` — Where the answers to the question are kept: the file_assoc group of window.ini (`path`: another .ini file, for tests).
 - `should_ask(settings=None, registry=None, launch=None, windows=None, frozen=None)` — Whether to put the question to the user now: None (no), "first" (never asked, nothing registered) or "stale" (it was registered, the user said Yes, and the exe has since moved). The table:
 - `register_now(parent=None, registry=None, settings=None, launch=None, dev=False)` — Registers every extension, remembers that the user wants it (so a moved exe is offered a repair later), and shows what to click in Windows Settings. Returns True on success; on failure shows why and returns False.
 - `unregister_now(parent=None, registry=None, settings=None)` — (no description)
-- `ask_at_startup(parent=None, settings=None, registry=None, launch=None, windows=None, frozen=None)` — The one-time question. Returns the (open, non-blocking) box, or None when nothing is to be asked (see should_ask). Buttons are attributes (yes_button, later_button, never_button) so a test clicks them; the answer is remembered in file_assoc.ini.
+- `ask_at_startup(parent=None, settings=None, registry=None, launch=None, windows=None, frozen=None)` — The one-time question. Returns the (open, non-blocking) box, or None when nothing is to be asked (see should_ask). Buttons are attributes (yes_button, later_button, never_button) so a test clicks them; the answer is remembered in window.ini.
 - `show_manage_dialog(parent=None, registry=None, settings=None, launch=None, dev=False)` — For the Help menu action: opens the dialog (non-blocking) and returns it.
 
 ## app/file_tabs.py
@@ -781,9 +780,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `conditions()` — The PCR conditions of every Tm (Settings > Primers), as keyword arguments of tm().
 - `tm_rule()` — The minimum Tm of a site and the PCR conditions, as keyword arguments of find_primers / Document.binding_sites: the core keeps only the sites that melt that high, their mismatches counted. Every search for a primer's sites passes them.
 - `binding()` — (bases compared at the 3′ end, of which exact, mismatches allowed): the one rule for where a primer binds.
-- `data_dir()` — (no description)
-- `window_state(group=None)` — window.ini in the data folder: what the interface remembers between sessions that is not a setting (window size, column widths, the search bar's and dialogs' last choices, the updater's and the sponsor banner's dates), one group per part.
-- `copy_old_data(new=None)` — Copies the data folder of the old name (%APPDATA%/OpenGenEdit: settings, primers, recent files) to the new one, once: only while the new folder does not exist. The old folder stays as it was. Returns True when it copied.
 - `unique_name(name, taken)` — `name`, or name_1, name_2… the first not in `taken`.
 - `name_taken(editor, name, sequence, exclude=None)` — Is `name` another primer's among those `editor` matches (the database's, its file's own, the temporary ones)? Not the primer `exclude` (name, sequence) being edited; the same name with the same sequence is the same primer.
 - `name_taker(editor)` — `name_taken(editor, name, sequence)` for many rows: the primers of `editor` are listed once.
@@ -989,7 +985,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/sourcefiles.py
 
-- `recent_store()` — recent.ini: the files and background genomes used lately.
 - `recent_files()` — Paths opened lately, newest first, that still exist.
 - `add_recent(path)` — (no description)
 - `pinned_files()` — Paths pinned on the start page (kept on top, never pushed out by newer files), that still exist.
@@ -1008,6 +1003,16 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `tip_of_the_day(offset=0)` — A different tip each day; `offset` steps through the next ones.
 - `wordmark(dark=False)` — The logo with the name (app/logo/wordmark*.png, drawn at twice the size shown so it stays sharp on high-DPI screens).
 - `show_at_startup(parent, force=False)` — Over the main window without blocking it (a file opened from the command line keeps loading behind). Counts as today's showing even if closed at once. force (the --welcome option): shown even if already shown today.
+
+## app/storage.py
+
+- `data_dir()` — The folder of the settings and the user's data (roaming on Windows).
+- `local_dir()` — The folder of downloads, logs and installed tools: large or of this computer only (not roaming on Windows).
+- `settings_store()` — settings.ini: the user's choices (read through tool_settings, never directly).
+- `window_state(group=None)` — window.ini: what the interface remembers between sessions that is not a choice (window size, column widths, the search bar's and dialogs' last choices, the updater's and the start page's dates), one group per part.
+- `recent_store()` — recent.ini: history (recent files, recent background genomes, the Terminal's commands).
+- `copy_previous(new, previous, move=False)` — Bring the folder of the program's previous name (beside `new`) to `new`, once: only while `new` does not exist. Copied (the old version keeps working) or, with `move`, moved (downloads: no second copy of a genome). Returns True when it did.
+- `prepare()` — At start, before anything reads or makes the folders: the previous name's folders come along (project.PREVIOUS_NAME), and the downloads, logs and tools an older version kept in data_dir() move to local_dir(). Nothing with OPENDNA_DATA_DIR.
 
 ## app/structure.py
 
@@ -1079,9 +1084,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `register_page(page, factory)` — (no description)
 - `page_layout()` — [(group, [page names])] as the Settings list shows them: the new-tab picker's groups, then General (and any tool whose page is nowhere else).
-- `Param(key, label, default, minimum=None, maximum=None, step=None, suffix='', tip='', choices=None, info=None, browse=None)` — One setting. Its type follows `default`: bool -> checkbox, int / float -> spin box, str with `choices` -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it). `info`: optional function of the chosen value giving a small read-only line shown under the drop-down (e.g. the stop and start codons of the selected genetic code).
+- `Param(key, label, default, minimum=None, maximum=None, step=None, suffix='', tip='', choices=None, info=None, browse=None, shown=True)` — One setting. Its type follows `default`: bool -> checkbox, int / float -> spin box, str with `choices` -> drop-down list, other str -> a line of text (with `browse`, a file filter: a Browse… button beside it). `info`: optional function of the chosen value giving a small read-only line shown under the drop-down (e.g. the stop and start codons of the selected genetic code). `shown`: False for a choice made elsewhere (a menu, its own window): saved and read like the others, no row on a Settings page.
 - `store()` — (no description)
-- `stamp_format()` — Write the layout number at start (never lowering one a newer openDNA wrote).
+- `stamp_format()` — Bring the saved files of an older layout up to FORMAT, then write the layout number (never lowering one a newer openDNA wrote).
 - `register(tool, params, check=None)` — Declare a tool's settings. `check(values)`: for settings that limit each other; it changes `values` ({key: value}) in place to bring them back in range and returns a sentence saying what it changed ("" when nothing), or raises UserError for a value it cannot fix (Settings then stays open).
 - `override(values)` — For the length of the block, `value` answers `values` ({(tool, key): value}) instead of what is saved; nothing is written to the settings file.
 - `value(tool, key)` — (no description)

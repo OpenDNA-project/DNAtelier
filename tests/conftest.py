@@ -16,7 +16,7 @@ def _fresh_window_settings():
     """Each test starts with no remembered window size, View switches or column widths (window.ini): the windows remember
     those between sessions, and one test's choices must not become the next test's defaults."""
     try:
-        from primer_db import data_dir
+        from storage import data_dir
     except ImportError:   # a test that does not use the app
         yield
         return

@@ -5,7 +5,7 @@ from the CDS of NCBI RefSeq reference genomes, each naming its assembly and down
 published tables (Kazusa, HIVE-CUTs ...) grant no right to redistribute them, while NCBI places no restriction on GenBank/RefSeq data.
 A built-in table is chosen independently of the genetic code, and cannot be edited or deleted: duplicate it to change it. You can also
 bring your own: import a CSV (`codon,aa,per_thousand`, or just codon and frequency), or make a table by hand in the codon editor. Each
-one is a JSON file in `codon_usage/` of the data folder (the one place where all the app's data lives, see primer_db.data_dir).
+one is a JSON file in `codon_usage/` of the data folder (the one place where all the app's data lives, see storage.py).
 
 A table is a SimpleNamespace(name, per_thousand {codon: float}, source, note, code). `code` is the genetic code id the counts were made under (the
 built-in tables carry it); None when unknown (a table you made or imported), so a tool then keeps the genetic code it has. A codon the organism does not use at all has frequency 0;
@@ -24,7 +24,7 @@ from types import SimpleNamespace
 import fileio
 import genetic_code
 import tool_settings
-from primer_db import data_dir
+from storage import data_dir
 
 BASES = "TCAG"
 CODONS = [a + b + c for a in BASES for b in BASES for c in BASES]
@@ -174,15 +174,14 @@ def duplicate(table, name):
 
 
 # ---- the table in use ------------------------------------------------------------------------------------------------------
-_KEY = f"{genetic_code.TOOL}/usage_table"
 
 
 def active_name():
-    return str(tool_settings.store().value(_KEY, ""))
+    return tool_settings.value(genetic_code.TOOL, "usage_table")
 
 
 def set_active(name):
-    tool_settings.store().setValue(_KEY, name)
+    tool_settings.set_value(genetic_code.TOOL, "usage_table", name)
 
 
 def project_entry():

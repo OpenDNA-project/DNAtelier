@@ -6,7 +6,7 @@ import shutil
 import time
 from pathlib import Path
 
-from primer_db import data_dir
+from storage import data_dir
 
 SWEEP_DAYS = 30   # a copy whose file is gone is deleted after this long
 

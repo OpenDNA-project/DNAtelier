@@ -8,6 +8,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 **Features**
 - Added: built-in codon usage tables counted from NCBI RefSeq genomes (E. coli, B. subtilis, both yeasts, human, mouse, rat, hamster, zebrafish, fly, worm, Arabidopsis), usable with any genetic code, so Recode CDS works without importing a table; Recode CDS can also change the genetic code (pick a code and a table; the protein is kept and /transl_table is updated); Ctrl+C and right-click Copy Rows copy the selected rows of any result table (all if none are selected) as tab-separated text with the header row.
 - Removed: Sidewinder assembly (to be written again later).
+- Changed: downloaded genomes and NCBI records, 3D structures, the log and installed tools are kept in the local application-data folder (`%LOCALAPPDATA%\openDNA`), so they no longer travel with a roaming Windows profile; settings and primers stay where they were, and everything is moved on the first start.
 - Changed: the built-in multiple alignment lays every sequence on the first one and finds moved, inverted, duplicated and foreign stretches at any distance (marked by a coloured strip under the row and named on click); circular sequences that start at different bases line up, and sequences up to 200,000 bp are taken.
 
 **Bugfixes**

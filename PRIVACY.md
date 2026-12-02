@@ -41,29 +41,37 @@ read mapping with local tools.
 openDNA keeps its settings and caches in its **data folder**, and a few things in the Windows registry. The program's own folder is left alone (the one exception: when you press Install in the update window, the exe replaces itself).
 
 **Data folder.** `%APPDATA%\openDNA\` (usually `C:\Users\<you>\AppData\Roaming\openDNA\`), whatever the program file is called
-(the downloaded `oDNA_beta.exe`, or `python app/main.py` from source: the program names the folder itself). It can be moved by setting the
-environment variable `OPENDNA_DATA_DIR` to another folder before starting the program.
+(the downloaded `oDNA_beta.exe`, or `python app/main.py` from source: the program names the folder itself). Downloads, the log and
+installed tools are in the **local folder** `%LOCALAPPDATA%\openDNA\` instead, so they do not travel with a roaming profile (on macOS and
+Linux both are one folder). Setting the environment variable `OPENDNA_DATA_DIR` before starting the program puts all of it in that folder.
 
-What is in it:
+In the data folder:
 
 | File or folder | What it holds |
 |---|---|
+| `settings.ini` | Every choice you made: the tool settings (including the PCR conditions and the path of the reference genome you chose), the theme, Open Files in Tabs, whether the welcome window opens at every start, the codon usage table in use. |
+| `window.ini` | What the interface remembers: window size and place, side-panel widths, View switches, column widths, the last choices of the search bar and of the image-export and 3D windows (including the text of a *Local command*, if you typed one), the date the welcome window last opened, when the last update check ran and which version you chose to skip, your answer to the file-association question. |
+| `recent.ini` | Recently opened file paths, recent background genomes, the Terminal's last commands. |
 | `primers.tsv` | Your primer database (name, sequence, note, date added). |
 | `parts.tsv` | Your own part library, if you imported parts (the program's built-in library is inside the program). |
-| `settings.ini`, `theme.ini`, `workspace.ini`, `window.ini`, `image_export.ini`, `recent.ini`, `search.ini` | Tool settings, light / dark theme, window and tab layout, window size and place, side-panel width, View switches and column widths, image export choices, the date the welcome window last opened and whether it opens at every start, recently opened file paths, search options. |
-| `ncbi.ini` | The NCBI window's options: your **NCBI API key if you typed it, stored as plain text** (the field is masked on screen only). |
-| `structure.ini` | The 3D structure window's options, including the text of the *Local command*, if you typed one. |
-| `primers.ini` | PCR conditions (salt, Mg2+, dNTP, primer concentration) and the primer options, including the path of the reference-genome file you chose. |
-| `updates.ini`, `file_assoc.ini` | When the last update check ran and which version you chose to skip; your answer to the file-association question. |
-| `logs\` | `opendna.log` (3 files of at most 500 KB): start-up lines with versions, warnings and errors, with sequences, file names, paths and user name replaced by placeholders. It stays on your computer; you may attach it to an issue. |
-| `ncbi\` | Records downloaded from NCBI, so asking again does not download again. |
-| *(not in the folder)* | The IDT login of the Synthesis tab, only if you ticked *Remember these*: it is kept in your system's own store (Windows Credential Manager, macOS Keychain, Linux Secret Service), never in a file. Where there is no such store it stays in memory until openDNA closes. *Forget my login* deletes it. |
-| `vendor\viennarna\` | ViennaRNA, only if you pressed *Install ViennaRNA…* in the Synthesis tab. Delete the folder to remove it. |
-| `structures\` | Cached 3D structures (named by a hash of the sequence) and the last 3D page written. |
+| `enzyme_inventory.json`, `genetic_codes\`, `codon_usage\` | The enzymes you marked as in stock, your own genetic codes and codon usage tables. |
+| `autosave\` | Recovery copies (below). |
 
-**Windows registry.** The program's settings are not in the registry: the PCR conditions (salt, Mg2+, dNTP, primer concentration) and the primer options
-(mismatches allowed, homology seed, and the path of the reference-genome file you chose for non-specific priming checks) are in `primers.ini` in the data
-folder, like the other `.ini` files. **Only if you answer Yes** to the file-association question (or ask for it again later), the exe writes, under
+In the local folder:
+
+| Folder | What it holds |
+|---|---|
+| `logs\` | `opendna.log` (3 files of at most 500 KB): start-up lines with versions, warnings and errors, with sequences, file names, paths and user name replaced by placeholders. It stays on your computer; you may attach it to an issue. |
+| `ncbi\`, `genomes\` | Records and genomes downloaded from NCBI, so asking again does not download again. |
+| `structures\` | Cached 3D structures (named by a hash of the sequence) and the last 3D page written. |
+| `update\` | A new version being downloaded by the update window. |
+| `vendor\viennarna\` | ViennaRNA, only if you pressed *Install ViennaRNA…* in the Synthesis tab. Delete the folder to remove it. |
+
+**Not in a file.** The NCBI API key and the IDT login of the Synthesis tab (only if you ticked *Remember these*) are kept in your system's
+own store (Windows Credential Manager, macOS Keychain, Linux Secret Service), never in a file. Where there is no such store they stay in
+memory until openDNA closes. *Forget my login* deletes the IDT login; clearing the key field deletes the NCBI key.
+
+**Windows registry.** The program's settings are not in the registry. **Only if you answer Yes** to the file-association question (or ask for it again later), the exe writes, under
 `HKEY_CURRENT_USER\Software\Classes` and `HKEY_CURRENT_USER\Software\RegisteredApplications`, the entries that make "openDNA" appear in Windows' "Open with"
 list and in Settings > Default apps (no administrator rights; Windows still lets only you choose the default program).
 
@@ -80,15 +88,15 @@ temp folder and removes it afterwards.
 
 Close openDNA first. In the **uninstall** sense there is nothing else: no service, no scheduled task, no start-up entry.
 
-- **Everything in the data folder** (primers, parts, settings, caches, the stored NCBI key): delete the folder. In PowerShell, for the downloaded exe:
+- **Everything in the data folders** (primers, parts, settings, downloads, logs): delete both folders. In PowerShell, for the downloaded exe:
 
   ```powershell
-  Remove-Item -Recurse -Force "$env:APPDATA\openDNA"
+  Remove-Item -Recurse -Force "$env:APPDATA\openDNA", "$env:LOCALAPPDATA\openDNA"
   ```
 
   (from source: `"$env:APPDATA\python"` is shared by every program that runs under that name, so delete only the files and folders listed above, not the whole folder).
   **This deletes your primer database**: export it first (Primers > Primer Database > Export) if you want to keep it.
-- **Only the caches**: delete the `ncbi` and `structures` folders inside it. Delete `ncbi.ini` to forget the NCBI key.
+- **Only the downloads**: delete the local folder (`$env:LOCALAPPDATA\openDNA`). To forget the NCBI key, clear it in the NCBI window.
 - **The registry entries**:
 
   ```powershell

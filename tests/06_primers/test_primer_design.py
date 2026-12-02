@@ -89,8 +89,9 @@ def test_06_16_primer_check_levels_follow_their_limits(checks):
     primer has none."""
     # --- the limits are the declared defaults, and the settings live in the data folder, not the registry ---
     from PySide6.QtCore import QSettings
+    import storage
     s = tool_settings.store()
-    assert s.format() == QSettings.IniFormat and Path(s.fileName()) == primer_db.data_dir() / "settings.ini"
+    assert s.format() == QSettings.IniFormat and Path(s.fileName()) == storage.data_dir() / "settings.ini"
     assert {p.key: p.default for p in tool_settings.TOOLS[PP.CHECKS]} == DEFAULT_LIMITS
     assert [PP.band(v, 52, 65, 7) for v in (51.9, 52, 65, 65.1, 72, 72.1, 45, 44.9)] == \
         ["warn", "ok", "ok", "warn", "warn", "bad", "warn", "bad"]

@@ -17,10 +17,6 @@ Core (Rust):
 - **Won't fix** (decided 2026-11-21): `core/src/annotate.rs` does not report a part cut by a linear end (a fragment). Only complete parts are hits.
 - **Won't fix** (decided 2026-11-21): `core/src/bio.rs` does not report an ORF that runs off a linear end (only complete ORFs, stop included).
 
-App (Python):
-- `Document.notes` (for example "1 feature points to another record: kept in the file, not shown") is printed by the command line but not yet
-  shown by the window when a file opens.
-
 ## 2. Circular origin not handled (a feature through the origin is treated as linear)
 
 The core holds a feature across the origin as ONE range past the length (`locations::wrap_in` on reading, `unwrap_out` on writing: the

@@ -23,9 +23,10 @@ import changelog
 import feedback
 import online
 import project
+import tool_settings
 import updater
 from citations import CitationsDialog
-from primer_db import window_state
+from storage import window_state
 from sourcefiles import pinned_files, recent_files, remove_recent, set_pinned
 
 FILE = Path(__file__).with_name("sponsors.json")
@@ -88,7 +89,7 @@ def settings():
 
 def every_start():
     """The user ticked "Show at every startup" (off by default: the page opens once a day)."""
-    return settings().value("sponsors/every_start", False, type=bool)
+    return tool_settings.value(tool_settings.START_PAGE, "every_start")
 
 
 def due():
@@ -409,7 +410,7 @@ class SponsorsDialog(QDialog):
         return card
 
     def done(self, result):
-        settings().setValue("sponsors/every_start", self.every_start.isChecked())
+        tool_settings.set_value(tool_settings.START_PAGE, "every_start", self.every_start.isChecked())
         super().done(result)
 
 

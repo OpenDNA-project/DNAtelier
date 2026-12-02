@@ -20,7 +20,7 @@ import pytest
 import project
 import tool_settings
 import updater
-from primer_db import data_dir
+from storage import local_dir
 from updater import Update, UpdateError
 
 EXE_BYTES = b"MZ" + b"fake exe " * 1000
@@ -387,7 +387,7 @@ def test_15_24_install_swaps_relaunches_and_cleans_up(tmp_path, monkeypatch):
     installed.mkdir()
     (installed / "openDNA.exe").write_bytes(b"OLD")
     (installed / "unins000.exe").write_bytes(b"x")
-    setup = data_dir() / "update" / f"{updater.PREFIX}{project.EXE_NAME}_0_2_0-setup.exe.new"
+    setup = local_dir() / "update" / f"{updater.PREFIX}{project.EXE_NAME}_0_2_0-setup.exe.new"
     setup.parent.mkdir(exist_ok=True)
     setup.write_bytes(b"SETUP")
     spawned = []
@@ -489,7 +489,7 @@ def test_15_25_install_refuses_or_rolls_back_leaving_the_old_program(tmp_path, m
         assert "no write access" in updater.install_blocker()
         frozen.setenv("APPIMAGE", str(tmp_path / "gone.AppImage"))         # the AppImage no longer exists: not an installed copy
         assert updater.installed_copy() is None
-    assert updater.download_folder() == data_dir() / "update"   # from source: the data folder
+    assert updater.download_folder() == local_dir() / "update"   # from source: the local data folder
 
     # --- refuses missing files and another folder
     current, new = installed_in(tmp_path / "refuse")

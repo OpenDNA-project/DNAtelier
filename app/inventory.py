@@ -4,7 +4,7 @@ import json
 
 from PySide6.QtCore import QObject, Signal
 
-from primer_db import data_dir
+from storage import data_dir
 
 
 class _Notifier(QObject):

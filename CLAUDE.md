@@ -81,7 +81,7 @@ repo and `.venv` relative to itself; keep it and this file in agreement.
 
 Whenever you add a feature or fix a bug a user can see, in the same change add one line under `## Unreleased` (top of the file), under the right label:
 
-- **Features**: `Added:`, `Changed:` or `Removed:` plus the line. At most 3 lines per version: merge related changes, drop the minor ones.
+- **Features**: `Added:`, `Changed:` or `Removed:` plus the line. One item per feature, as many items as needed; an item is at most 3 lines long (do not pack several features into one item).
 - **Bugfixes**: one line per fix, what no longer goes wrong.
 - **UI/UX**: one line per change of the interface (layout, menus, labels, colours).
 
@@ -165,20 +165,24 @@ limit a setting. The PCR designer, the Primers panel, KLD and the Assembly oligo
 
 ## Where a setting goes
 
-Everything is kept in the data folder (`primer_db.data_dir()`), in three files, plus the keyring and the open file:
+`app/storage.py` is the one place that knows the folders (its docstring lists what is in each): `data_dir()` (roaming on Windows) holds
+three files and the user's data, `local_dir()` (not roaming) the downloads, logs and installed tools. Plus the keyring and the open file:
 
-- **A choice the user makes** (a tool's parameter): a `Param` registered with `tool_settings.register`, read with `tool_settings.value`.
-  It lands in `settings.ini` with its default, limits and Settings page. The theme (`View/theme`) is the one key there without a page.
-- **What the interface remembers** (window size, column widths, a dialog's last choices, the updater's dates): `primer_db.window_state("<group>")`,
+- **A choice the user makes** (a tool's parameter): a `Param` registered with `tool_settings.register`, read with `tool_settings.value`,
+  saved with `tool_settings.set_value`. It lands in `settings.ini` with its default, limits and Settings page. A choice made in a menu
+  or a window of its own (the theme, Open Files in Tabs) is a `Param(..., shown=False)`: no row on a page, the rest the same.
+- **What the interface remembers** (window size, column widths, a dialog's last choices, the updater's dates): `storage.window_state("<group>")`,
   one group per part, in `window.ini`. Tests delete this file before each test.
-- **History** (recent files, recent background genomes): `sourcefiles.recent_store()`, in `recent.ini`.
+- **History** (recent files, recent background genomes, the Terminal's commands): `storage.recent_store()`, in `recent.ini`.
+- **A download, a log or an installed tool**: a folder of `storage.local_dir()` (add its name to `storage.LOCAL`).
 - **Secrets** (API keys, logins): `secret_store`, never a file.
 - **What belongs to one open file** (hidden primers and sites, display switches, tracks): an attribute of the `Editor`, gone when the file
   closes; `exports.project_meta` saves it in an `.oDNA` project.
 - **A value given on the command line**: `tool_settings.override`, never written.
 
-Never open a new `.ini` or JSON file for settings. When a saved key of `settings.ini` is renamed or changes meaning, raise
-`tool_settings.FORMAT` and convert the older layout in `stamp_format`.
+Never open a new `.ini` or JSON file for settings, and never write the program's name into a path, a registry key or a keyring
+entry: use `project.NAME` (renaming the program is `docs/RENAME.md`). When a saved key is renamed, changes meaning or moves to another
+file, raise `tool_settings.FORMAT` and convert the older layout in `stamp_format`.
 
 ## The command line for agents
 

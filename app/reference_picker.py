@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QApplication, QComboBox, QFileDialog, QHBoxLayout,
 import icons
 import primer_db
 import tool_settings
-from sourcefiles import recent_store
+from storage import recent_store
 
 RECENT = 8
 KEY = "primers/recent_genomes"

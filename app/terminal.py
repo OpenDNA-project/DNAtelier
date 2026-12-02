@@ -27,7 +27,7 @@ import runner
 from add_record import document_records, files_records
 from editor import mono_font
 from local_align import LocalAlignDialog
-from primer_db import window_state
+from storage import recent_store
 from uikit import run_busy
 
 HISTORY_KEY, HISTORY_MAX = "terminal/history", 500
@@ -121,7 +121,7 @@ class HistoryLine(QLineEdit):
 
     def __init__(self):
         super().__init__(placeholderText="bash command ($REF = this sequence as FASTA, $DOC = its file, open <file> to view a result)")
-        self.settings = window_state()
+        self.settings = recent_store()   # (history)
         saved = self.settings.value(HISTORY_KEY, []) or []
         self.history = [saved] if isinstance(saved, str) else list(saved)   # an .ini gives a one-item list back as a str
         self.at = len(self.history)

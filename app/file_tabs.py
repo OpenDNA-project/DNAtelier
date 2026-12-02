@@ -14,7 +14,8 @@ from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QMenu, QSizePolicy, QStackedLayout, QTabBar, QVBoxLayout, QWidget
 
-from primer_db import window_state
+from storage import window_state
+import tool_settings
 
 
 class FileSet:
@@ -93,22 +94,16 @@ class _Mode(QObject):
 
 
 mode = _Mode()   # told when open_in_tabs() changes, so every window shows the choice
-_in_tabs = None   # open_in_tabs(), read from the ini file once
 
 
 def open_in_tabs():
     """View > Open Files in Tabs: a file opens as a tab of the window (else in a window of its own). The same for every
     window, kept between sessions; on unless switched off."""
-    global _in_tabs
-    if _in_tabs is None:
-        _in_tabs = str(window_settings().value("open_in_tabs", "true")).lower() == "true"
-    return _in_tabs
+    return tool_settings.value(tool_settings.VIEW, "open_in_tabs")
 
 
 def set_open_in_tabs(on):
-    global _in_tabs
-    _in_tabs = bool(on)
-    window_settings().setValue("open_in_tabs", _in_tabs)
+    tool_settings.set_value(tool_settings.VIEW, "open_in_tabs", bool(on))
     mode.changed.emit()
 
 
@@ -376,7 +371,7 @@ class FileHost(QWidget):
 
     # ---- the window ---------------------------------------------------------------------------------------------------
     def _restore(self):
-        geometry = window_settings().value("geometry")
+        geometry = window_settings().value("window/geometry")
         if geometry is None or not self.restoreGeometry(geometry):
             # first start: most of the screen, centred (a fixed 1400 x 850 was taller than a 1366 x 768 laptop screen)
             screen = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
@@ -398,7 +393,7 @@ class FileHost(QWidget):
         for p in pages:
             p.shut_down()
         s = window_settings()
-        s.setValue("geometry", self.saveGeometry())   # size, place and maximised (restoreGeometry keeps it on a screen)
+        s.setValue("window/geometry", self.saveGeometry())   # size, place and maximised (restoreGeometry keeps it on a screen)
         s.remove("panel_width")   # (the side panels were once as wide as dragged: they all have one fixed width now)
         event.accept()
         # Not now: this object is still being closed. (The list's reference is what keeps a window alive.)

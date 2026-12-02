@@ -54,7 +54,7 @@ def ncbi_net(monkeypatch):
     f = NcbiFake()
     monkeypatch.setattr(ncbi, "fetch", f)
     monkeypatch.setattr(ncbi, "_gap", {"last": 0.0})
-    for p in (ncbi.data_dir() / "ncbi").glob("*"):
+    for p in (ncbi.local_dir() / "ncbi").glob("*"):
         p.unlink()
     return f
 

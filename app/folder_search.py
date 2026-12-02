@@ -19,7 +19,7 @@ from opendna_core import Fasta, align
 import multigb
 import tool_settings
 from local_align import TOOL, strand_text, time_limit_note, warn_time_limit
-from primer_db import window_state
+from storage import window_state
 from add_record import source_records
 from reference import is_fasta_file
 from sourcefiles import FASTA_EXT

@@ -2587,12 +2587,13 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <ul>
 <li><strong>The data folder</strong>: <code>%APPDATA%\openDNA</code> on Windows (or the folder named by the <code>OPENDNA_DATA_DIR</code> variable). There is no menu entry that opens it, and no "reset everything": to start again, close openDNA and delete or rename the file you want to reset.</li>
 <li>Three files, each for one kind of thing:<ul>
-<li><strong><code>settings.ini</code></strong>: the choices you make in Settings, written as <code>&lt;tool&gt;/&lt;key&gt;</code> with the value (plus the theme and a format number).</li>
-<li><strong><code>window.ini</code></strong>: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, the Terminal's history).</li>
-<li><strong><code>recent.ini</code></strong>: recent files and recent background genomes.</li>
+<li><strong><code>settings.ini</code></strong>: every choice you make, in Settings or in a menu (the theme, Open Files in Tabs, Keep /translation Up to Date), written as <code>&lt;tool&gt;/&lt;key&gt;</code> with the value (plus a format number).</li>
+<li><strong><code>window.ini</code></strong>: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, your answer to the file-association question).</li>
+<li><strong><code>recent.ini</code></strong>: recent files, recent background genomes and the Terminal's commands.</li>
 </ul>
 </li>
-<li>Beside them: <code>primers.tsv</code>, <code>parts.tsv</code> (your databases, chapters <a href="#chapter-5">5</a> and <a href="#chapter-6">6</a>), <code>genetic_codes/</code> and <code>codon_usage/</code> (your codes and tables), <code>autosave/</code>, <code>genomes/</code>, <code>structures/</code>, <code>logs/</code> and others.</li>
+<li>Beside them: <code>primers.tsv</code>, <code>parts.tsv</code> (your databases, chapters <a href="#chapter-5">5</a> and <a href="#chapter-6">6</a>), <code>enzyme_inventory.json</code>, <code>genetic_codes/</code> and <code>codon_usage/</code> (your codes and tables), <code>autosave/</code>.</li>
+<li><strong>The local folder</strong>: <code>%LOCALAPPDATA%\openDNA</code> on Windows (the same folder as the data folder on macOS and Linux): what is downloaded or belongs to this computer only, so it does not travel with a roaming profile: <code>genomes/</code>, <code>ncbi/</code>, <code>structures/</code>, <code>update/</code>, <code>logs/</code>, <code>vendor/</code>. Deleting it loses nothing that cannot be downloaded again.</li>
 <li><strong>A value out of range</strong> (a hand-edited file) is brought back: a number into its limits, an unknown choice to the default, unreadable text to the default. A tool cannot be broken by editing <code>settings.ini</code>.</li>
 <li><strong>Help &gt; Troubleshooting &gt; Open Log Folder</strong> opens <code>logs/</code>.</li>
 </ul>

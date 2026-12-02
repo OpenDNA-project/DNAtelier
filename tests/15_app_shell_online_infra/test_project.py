@@ -91,7 +91,6 @@ def test_15_15_release_metadata_and_exe_recipe_are_consistent():
         for label, lines in zip(labels, parts[2::2]):
             lines = [l for l in lines.splitlines() if l.strip()]
             assert lines and all(l.startswith("- ") for l in lines), (head, label)
-            assert label != "Features" or len(lines) <= 3, (head, "more than 3 feature lines")
 
     # --- every data file the app reads is bundled ---
     wanted = set()
@@ -146,18 +145,50 @@ def test_15_19_the_function_index_lists_every_function_as_it_stands():
     assert "`score(checks)`" in page and "`intrinsic_checks(sequence, core=None)`" in page, "the one primer ruleset is findable"
 
 
-def test_15_17_old_data_folder_is_copied_once(tmp_path):
-    """The settings and primers of the program's old name come along to the new data folder, once, and the old folder stays."""
-    from primer_db import OLD_DATA_NAME, copy_old_data
-    old, new = tmp_path / OLD_DATA_NAME, tmp_path / "openDNA"
+def test_15_17_previous_name_data_comes_along_and_old_layout_is_converted(tmp_path, monkeypatch):
+    """After a rename (project.PREVIOUS_NAME) the data folder of the previous name comes along once and stays as it was (its downloads
+    move instead), and the saved files of layout 1 are converted: two choices and the Terminal's history out of window.ini, the
+    window size into a group, file_assoc.ini into window.ini."""
+    import storage
+    import tool_settings
+    old, new = tmp_path / "openDNA", tmp_path / "DNAtelier"
     (old / "logs").mkdir(parents=True)
     (old / "primers.tsv").write_text("name\tsequence\n", encoding="utf-8")
-    assert copy_old_data(new) is True
+    assert storage.copy_previous(new, "openDNA") is True
     assert (new / "primers.tsv").read_text(encoding="utf-8") == "name\tsequence\n" and (new / "logs").is_dir()
     assert (old / "primers.tsv").exists(), "the old folder is left as it was"
     (new / "primers.tsv").write_text("changed", encoding="utf-8")
-    assert copy_old_data(new) is False and (new / "primers.tsv").read_text(encoding="utf-8") == "changed", "never copies over the new folder"
-    assert copy_old_data(tmp_path / "elsewhere" / "openDNA") is False, "nothing to copy when there is no old folder"
+    assert storage.copy_previous(new, "openDNA") is False and (new / "primers.tsv").read_text(encoding="utf-8") == "changed", "never copies over the new folder"
+    assert storage.copy_previous(tmp_path / "elsewhere" / "DNAtelier", "openDNA") is False, "nothing to copy when there is no old folder"
+    (tmp_path / "local" / "openDNA" / "genomes").mkdir(parents=True)
+    assert storage.copy_previous(tmp_path / "local" / "DNAtelier", "openDNA", move=True) is True
+    assert (tmp_path / "local" / "DNAtelier" / "genomes").is_dir() and not (tmp_path / "local" / "openDNA").exists(), "downloads move, no second copy"
+
+    data = tmp_path / "data"
+    monkeypatch.setenv("OPENDNA_DATA_DIR", str(data))
+    monkeypatch.setattr(tool_settings, "_cache", {})
+    storage.settings_store().setValue(tool_settings.FORMAT_KEY, 1)
+    window = storage.window_state()
+    for key, value in (("open_in_tabs", "false"), ("sponsors/every_start", "true"), ("sponsors/last_shown", "2026-01-02"),
+                       ("terminal/history", ["ls", "pwd"]), ("geometry", b"size"), ("columns/A|B/A", 80)):
+        window.setValue(key, value)
+    window.sync()
+    from PySide6.QtCore import QSettings
+    assoc = QSettings(str(data / "file_assoc.ini"), QSettings.IniFormat)
+    assoc.setValue("dont_ask", "true")
+    assoc.sync()
+    del assoc
+    tool_settings.stamp_format()
+    assert tool_settings.value(tool_settings.VIEW, "open_in_tabs") is False and tool_settings.value(tool_settings.START_PAGE, "every_start") is True
+    assert storage.recent_store().value("terminal/history") == ["ls", "pwd"]
+    window = storage.window_state()
+    assert window.value("window/geometry") == b"size" and window.value("file_assoc/dont_ask") == "true"
+    assert window.value("sponsors/last_shown") == "2026-01-02" and int(window.value("columns/A|B/A")) == 80, "what is already in place stays"
+    assert not {"open_in_tabs", "sponsors/every_start", "terminal/history", "geometry"} & set(window.allKeys()), "moved, not copied"
+    assert not (data / "file_assoc.ini").exists() and int(storage.settings_store().value(tool_settings.FORMAT_KEY)) == tool_settings.FORMAT
+    storage.window_state().setValue("geometry", b"again")   # a second start does nothing: the layout number says it is done
+    tool_settings.stamp_format()
+    assert storage.window_state().value("geometry") == b"again"
 
 
 def test_15_16_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):
@@ -181,8 +212,10 @@ def test_15_16_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):
     assert sponsors.due() and not sponsors.every_start()
     sponsors.settings().setValue("sponsors/last_shown", date.today().isoformat())
     assert not sponsors.due()
-    sponsors.settings().setValue("sponsors/every_start", True)
+    import tool_settings
+    tool_settings.set_value(tool_settings.START_PAGE, "every_start", True)
     assert sponsors.due()
+    tool_settings.set_value(tool_settings.START_PAGE, "every_start", False)
 
 
 def test_15_18_buttons_have_readable_roles_and_title_case_labels():

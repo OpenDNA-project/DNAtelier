@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 import button_style
 import structure
-from primer_db import window_state
+from storage import window_state
 import wip
 from data_table import DataTable
 

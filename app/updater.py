@@ -44,7 +44,7 @@ from PySide6.QtWidgets import (
 import button_style
 import project
 import tool_settings
-from primer_db import data_dir, window_state
+from storage import local_dir, window_state
 
 def release_asset(tag, system=None):
     """The file this system installs, in the release of `tag` (what release.yml publishes); its checksum is a line of CHECKSUMS.
@@ -75,7 +75,7 @@ RETRIES = 5                        # antivirus scanners often hold a freshly wri
 RETRY_DELAY = 0.6                  # seconds (tests set it to 0)
 CHUNK = 256 * 1024
 CHECKSUMS = "SHA256SUMS"             # the release's one checksum file: "<hex>  <file name>" per line, what `sha256sum -c` reads
-PREFIX = ".openDNA-update-"         # what we name our downloads and staging folders: the start-up cleanup removes only names that start so
+PREFIX = f".{project.NAME}-update-"         # what we name our downloads and staging folders: the start-up cleanup removes only names that start so
 
 
 class UpdateError(Exception):
@@ -322,7 +322,7 @@ def download_folder():
     replaces). Elsewhere: next to what it replaces, so the final move is a rename on the same disk."""
     target = installed_copy()
     if sys.platform == "win32" or target is None:
-        return data_dir() / "update"
+        return local_dir() / "update"
     return target.parent
 
 

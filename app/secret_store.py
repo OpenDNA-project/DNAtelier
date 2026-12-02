@@ -3,6 +3,8 @@ Service (GNOME Keyring, KWallet), through the `keyring` package. Never a file: w
 `keyring` missing) a secret lives in memory until openDNA closes, and `secure()` says so for the tab to tell the user."""
 import json
 
+import project
+
 try:
     import keyring
     from keyring.errors import KeyringError
@@ -12,7 +14,7 @@ except ImportError:   # (the package is a dependency, but a broken install must 
     class KeyringError(Exception):
         pass
 
-SERVICE = "openDNA"
+SERVICE = project.NAME
 _session = {}   # what could not be stored safely: this run only
 
 
@@ -52,6 +54,10 @@ def load(name):
     if backend() is not None:
         try:
             text = keyring.get_password(SERVICE, name)
+            if not text and project.PREVIOUS_NAME:   # kept under the program's previous name: it comes along
+                text = keyring.get_password(project.PREVIOUS_NAME, name)
+                if text:
+                    keyring.set_password(SERVICE, name, text)
         except (KeyringError, OSError):
             text = None
         if text:

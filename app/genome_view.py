@@ -44,7 +44,7 @@ import track_panel
 import units
 from track_layout import COLORED, SCALED
 from hover import HoverTips, Text
-from primer_db import window_state
+from storage import window_state
 from perf import Laps, timed
 from uikit import run_busy
 from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, TOOL as ALIGNMENTS, classify, flag_level, insert_limits,

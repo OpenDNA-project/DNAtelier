@@ -132,7 +132,8 @@ def features_library():
 
 
 def primers():
-    from primer_db import data_dir, db
+    from primer_db import db
+    from storage import data_dir
     path = data_dir() / "primers.tsv"
     st = Status("Primer Database", path)
     if not _file_rows(st, path, "ok", "Empty (no file yet): Primers → New Primer… adds the first one"):

@@ -24,7 +24,7 @@ from opendna_core import genetic_codes, register_genetic_code
 
 import fileio
 import tool_settings
-from primer_db import data_dir
+from storage import data_dir
 
 TOOL = "Genetic code"
 
@@ -222,7 +222,10 @@ tool_settings.register(TOOL, [
                             "Off by default."),
     tool_settings.Param("show_switch", "Show the genetic code in the toolbar", True,
                         tip="A quick switch left of the Select box that shows the table in use and changes it."),
+    tool_settings.Param("usage_table", "Codon usage table", "", shown=False),   # chosen on the Codon usage page (codon_usage.py)
 ])
+FEATURES = "features"   # Feature > Keep /translation Up to Date
+tool_settings.register(FEATURES, [tool_settings.Param("keep_translation", "Keep /translation up to date", True, shown=False)])
 
 
 _load_custom()
@@ -288,12 +291,11 @@ def cds_note(doc, f):
 # ---- Features > Keep /translation up to date -------------------------------------------------------------------------------
 def keep_translation():
     """Whether saving a GenBank file refreshes the /translation of its CDSs (default on)."""
-    raw = tool_settings.store().value("features/keep_translation", True)
-    return raw if isinstance(raw, bool) else str(raw).lower() in ("true", "1")
+    return tool_settings.value(FEATURES, "keep_translation")
 
 
 def set_keep_translation(on):
-    tool_settings.store().setValue("features/keep_translation", bool(on))
+    tool_settings.set_value(FEATURES, "keep_translation", bool(on))
 
 
 def summarize(report):

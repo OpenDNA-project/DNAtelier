@@ -13,14 +13,14 @@ import sys
 import zipfile
 
 import structure
-from primer_db import data_dir
+from storage import local_dir
 from user_error import UserError
 
 INDEX = "https://pypi.org/pypi/ViennaRNA/json"
 
 
 def folder():
-    return data_dir() / "vendor" / "viennarna"
+    return local_dir() / "vendor" / "viennarna"
 
 
 def activate():

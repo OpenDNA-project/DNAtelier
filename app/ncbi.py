@@ -22,15 +22,16 @@ import zipfile
 from dataclasses import dataclass
 from urllib.parse import quote, urlencode
 
+import project
 import secret_store
 import structure
-from primer_db import data_dir
+from storage import local_dir
 
 KEY_NAME = "NCBI API key"
 
 BASE = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils/"
 DATABASES = {"Nucleotide / genome (GenBank)": "nuccore", "Protein": "protein"}
-TOOL = "openDNA"
+TOOL = project.NAME
 MAX_RESULTS = 25
 WARN_BASES = 20_000_000     # a record this long takes minutes: ask first
 MAX_BASES = 100_000_000     # longer: not fetched here (NCBI Datasets is made for those)
@@ -133,7 +134,7 @@ def more_note(records, limit):
 
 
 def path_of(record):
-    return data_dir() / "ncbi" / (re.sub(r"[^A-Za-z0-9_.-]", "_", record.accession) + (".gb" if record.db == "nuccore" else ".fasta"))
+    return local_dir() / "ncbi" / (re.sub(r"[^A-Za-z0-9_.-]", "_", record.accession) + (".gb" if record.db == "nuccore" else ".fasta"))
 
 
 def get(record, key=""):
@@ -212,7 +213,7 @@ def search_genomes(term, reference_only=True, key="", limit=MAX_RESULTS):
 
 
 def genome_folder(assembly):
-    return data_dir() / "genomes" / re.sub(r"[^A-Za-z0-9_.-]", "_", assembly.accession)
+    return local_dir() / "genomes" / re.sub(r"[^A-Za-z0-9_.-]", "_", assembly.accession)
 
 
 def open_url(url, headers, timeout=120):

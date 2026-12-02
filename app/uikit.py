@@ -66,7 +66,7 @@ def no_auto_default(*widgets):
 
 
 def _column_settings():
-    from primer_db import window_state
+    from storage import window_state
     return window_state()
 
 

@@ -31,12 +31,13 @@ from PySide6.QtCore import QObject, Signal
 
 import fileio
 import tool_settings
-from primer_db import data_dir
+from storage import data_dir
 
 BUNDLED_DIR = Path(__file__).with_name("parts")
 YOURS = "yours"          # the collection id of the user's own parts
 LOCAL = "Local"          # ... and the source name they are shown under
 SETTING = ("Parts Library", "off")   # settings.ini: the ids that are switched off, comma separated
+tool_settings.register(SETTING[0], [tool_settings.Param(SETTING[1], "Collections switched off", "", shown=False)])
 FIELDS = ("name", "type", "sequence", "organism", "strength", "units", "source")
 
 
@@ -148,8 +149,7 @@ def all_parts():
 
 
 def off_ids():
-    raw = tool_settings.store().value(f"{SETTING[0]}/{SETTING[1]}", "")
-    return {s for s in str(raw or "").split(",") if s}
+    return {s for s in tool_settings.value(*SETTING).split(",") if s}
 
 
 def is_on(cid):
@@ -159,7 +159,7 @@ def is_on(cid):
 def set_on(cid, on):
     ids = off_ids() - {cid} if on else off_ids() | {cid}
     if ids != off_ids():
-        tool_settings.store().setValue(f"{SETTING[0]}/{SETTING[1]}", ",".join(sorted(ids)))
+        tool_settings.set_value(*SETTING, ",".join(sorted(ids)))
         notifier.changed.emit()
 
 

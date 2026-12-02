@@ -7,14 +7,13 @@ Names are unique: the same name with a different sequence is refused, never over
 """
 import csv
 import datetime
-import os
-import shutil
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QSettings, QStandardPaths, Signal
+from PySide6.QtCore import QObject, Signal
 
 from opendna_core import BINDING_SEED, EXACT_3P
 import fileio
+from storage import data_dir
 import tool_settings
 from tool_settings import Param
 from user_error import UserError
@@ -120,42 +119,6 @@ def binding():
     """(bases compared at the 3′ end, of which exact, mismatches allowed): the one rule for where a primer binds."""
     v = tool_settings.values(BINDING)
     return v["seed"], v["exact_3p"], v["mismatches"]
-
-
-def data_dir():
-    folder = os.environ.get("OPENDNA_DATA_DIR") or QStandardPaths.writableLocation(QStandardPaths.AppDataLocation)
-    path = Path(folder)
-    path.mkdir(parents=True, exist_ok=True)
-    return path
-
-
-def window_state(group=None):
-    """window.ini in the data folder: what the interface remembers between sessions that is not a setting (window size, column
-    widths, the search bar's and dialogs' last choices, the updater's and the sponsor banner's dates), one group per part."""
-    state = QSettings(str(data_dir() / "window.ini"), QSettings.IniFormat)
-    if group:
-        state.beginGroup(group)
-    return state
-
-
-OLD_DATA_NAME = "OpenGenEdit"   # the program's name before openDNA
-
-
-def copy_old_data(new=None):
-    """Copies the data folder of the old name (%APPDATA%/OpenGenEdit: settings, primers, recent files) to the new one, once: only
-    while the new folder does not exist. The old folder stays as it was. Returns True when it copied."""
-    if new is None:
-        if os.environ.get("OPENDNA_DATA_DIR"):
-            return False
-        new = Path(QStandardPaths.writableLocation(QStandardPaths.AppDataLocation))
-    old = new.with_name(OLD_DATA_NAME)
-    if new.exists() or not old.is_dir():
-        return False
-    try:
-        shutil.copytree(old, new)
-    except OSError:   # a half copy: the program starts with what arrived, and the old folder still holds everything
-        return False
-    return True
 
 
 def unique_name(name, taken):
