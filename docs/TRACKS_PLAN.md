@@ -79,8 +79,8 @@ rebuilds the same copy.
 
 ## Rules for all five PRs
 
-- Each PR follows `CLAUDE.md`: changelog lines, `tests.json` and the rebuilt report for every test added or changed,
-  `/simplify` then `/code-review` before pushing, a recipe and a `test_<command>_...` test for every new command.
+- Each PR follows `CLAUDE.md`: changelog lines, the report entry (`tests/report.html`) for every test added or changed,
+  `/simplify` then `/code-review` before pushing, a recipe and a `test_14_<nn>_<command>_...` test for every new command.
 - Per-file state (track order, groups, styles, regions, sync shifts) is an attribute of the `Editor`, saved in the `.oDNA`
   by `exports.project_meta` (see "Where a setting goes" in `CLAUDE.md`). Panel width and similar go in `window_state`.
 - No widget tests exist. Put the logic (layout model, parsers, recap, conversions, shifting) in modules without widgets

@@ -79,7 +79,11 @@ def gff3_text(editor):
         pieces = gff_pieces(f, editor.length, editor.circular)
         phases = cds_phases(pieces, f.strand, f.qualifiers) if f.kind == "CDS" else ["."] * len(pieces)
         for (s, e), phase in zip(pieces, phases):
-            lines.append("\t".join([sid, "openDNA", f.kind, str(s + 1), str(e), ".", strand, phase, ";".join(attrs)]))
+            # A feature between two bases (`340^341`, an insertion site) covers no base. Counting its start the usual way
+            # gives start = end + 1, which is outside the GFF3 spec and lets a strict parser refuse the whole file. GFF3
+            # writes such a site as start == end, the site being to the right of that base (0 for one before base 1).
+            start = s + 1 if e > s else s
+            lines.append("\t".join([sid, "openDNA", f.kind, str(start), str(e), ".", strand, phase, ";".join(attrs)]))
     return "\n".join(lines) + "\n"
 
 

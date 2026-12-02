@@ -175,6 +175,10 @@ FEATURES             Location/Qualifiers
      primer_bind     complement(377..394)
                      /label="oAC815"
                      /note="sequence: ccgctcgtgcggatcagg"
+     misc_feature    join(3731..3780,1..50)
+                     /label="test_feature_ori_F"
+     misc_feature    complement(join(3761..3780,1..80))
+                     /label="test_feature_ori_R"
 ORIGIN      
         1 ggcgcgccca gTCTAGAaga aatCCTAGGt aaagtGGCCG GCCctgtctc ttatacacat
        61 ctGACGCTGC CGACGAATAG AGAGGTGTAG ATCTCGGTGG TCGCCGTATC ATTgtgtagg

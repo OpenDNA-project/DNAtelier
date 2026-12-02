@@ -21,7 +21,7 @@ A checklist for taking the project further. **Done so far:** the repository is p
 - **The Sponsors startup page.** `app/sponsors.json` has three empty "Your ad here" slots shown on startup (labelled as sponsored,
   shown at the first start of each day, can be turned off). Decide that you want that in a public tool; if not, remove the page or leave the slots empty
   and the `contact` blank (as now).
-- **Honest status.** The README says "early / personal project". [test-report/README.md](test-report/README.md) lists every test; what is known to be wrong is in
+- **Honest status.** The README says "early / personal project". [tests/report.html](../tests/report.html) lists every test; what is known to be wrong is in
   [KNOWN_ISSUES.md](KNOWN_ISSUES.md). Keep both in step.
 
 ## 2. Already checked (as of this commit)
@@ -108,7 +108,7 @@ What is where:
 | `packaging/openDNA.iss` | The Inno Setup script: per-user install in `%LOCALAPPDATA%\Programs\openDNA`, Start Menu entry, file types registered at install (`openDNA.exe --register-file-types`) and removed at uninstall. The updater runs it silently with `/RELAUNCH=1`, which starts the new version at the end. `unins000.exe` beside the exe is how a running copy knows it was installed (`updater.installed_copy`). User data is in `%APPDATA%\openDNA` and is never touched. |
 | `scripts/smoke_installer.ps1` | Installs `dist\openDNA-setup.exe` silently into a temporary folder, checks the uninstaller and the file-type registration, runs `smoke_exe.ps1` on the installed exe, uninstalls, checks that the exe and the registration are gone. |
 | `scripts/smoke_exe.ps1` | Starts the exe on a PATH that has only Windows on it (no Python, conda or Rust), with `demo/demo_vector.gb` on the command line. Passes when the window shows the file's name, the process is still alive 5 seconds later, no error dialog is showing, every bundled data file is inside the unpacked bundle, `opendna_core` is in it, and no DLL was loaded from Python, conda, Rust or MSYS. |
-| `tests/test_project.py` | Fails if the version differs between `app/project.py`, `core/Cargo.toml` and `core/pyproject.toml`, if a file the app reads with `Path(__file__).with_name(...)` is not in the spec, or if the icon is damaged. |
+| `tests/15_app_shell_online_infra/test_project.py` | Fails if the version differs between `app/project.py`, `core/Cargo.toml` and `core/pyproject.toml`, if a file the app reads with `Path(__file__).with_name(...)` is not in the spec, or if the icon is damaged. |
 
 If you add a file the app reads at run time, add it to `DATA` in the spec (and to `$expected` in `smoke_exe.ps1`). Forgetting it is the
 classic frozen-app bug: the exe starts fine and only the feature that needs the file fails. The test above catches the common case.
@@ -135,7 +135,7 @@ replace themselves: they say where to download the new version. The release neve
 
 1. **Bump the version in three places** to the same value (say 0.1.1): `VERSION` in `app/project.py`, `version` in
    `core/Cargo.toml`, `version` in `core/pyproject.toml`. Building changes `core/Cargo.lock` too: commit it.
-   `pytest tests/test_project.py` fails if the three differ.
+   `pytest tests/15_app_shell_online_infra/test_project.py` fails if the three differ.
 2. **Try it locally.** Run the build script (section 7) and install `dist\openDNA-setup.exe` yourself once.
 3. **Commit, push to `main`, wait for CI to go green** (section 6).
 4. **Tag and push the tag.** The tag must be `v` plus the version exactly, or the workflow stops at its first step:

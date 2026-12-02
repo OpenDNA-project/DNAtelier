@@ -76,7 +76,7 @@ mod tests {
     const RECORD: &str = "ID   X1; SV 1; linear; genomic DNA; STD; UNC; 12 BP.\nDE   first\nFT   source          1..12\nSQ   Sequence 12 BP;\n     acgtacgtac gt                                                         12\n";
 
     #[test]
-    fn a_last_record_without_the_end_line_is_read_and_said() {
+    fn t01_33_a_last_record_without_the_end_line_is_read_and_said() {
         // A complete file: no note.
         let (gb, notes) = to_genbank(&format!("{RECORD}//\n"));
         assert!(notes.is_empty());

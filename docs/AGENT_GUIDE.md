@@ -127,14 +127,14 @@ Every file below is in the repository's `demo/` folder. Paste a request to your 
 | `gibson` | Using Gibson assembly, build a circular plasmid from three fragments in this order: all of `demo/demo_insert.gb` (1 to 700), then `demo/demo_vector.gb` positions 428 to 1834, then `demo/demo_vector.gb` positions 1 to 307 (this is the vector with its 'dropout' feature replaced by the insert). Show me the overlaps and any problem before you write files. |
 | `sites` | In `demo/pBAD30_eilR.gb`: which restriction enzymes cut exactly once, and where? What fragment sizes do I get from a BamHI + SalI digest? |
 | `guides` | Find SpCas9 guides in the first 300 bp of the eilR gene (positions 5119 to 5418) of `demo/pBAD30_eilR.gb`. Give me the best 5 with their position, strand, off-target counts and verdict, and tell me which one you would use. |
-| `repeats` | In `demo/pBAD30_eilR.gb`, are there direct or inverted repeats of at least 15 bp within the plasmid? Give me the longest three with their positions. Then compare `demo/pBAD30_eilR.gb` with `demo/pBAD30_RC.gb`: what do they share? |
+| `repeats` | In `demo/pBAD30_eilR.gb`, are there direct or inverted repeats of at least 15 bp within the plasmid? Give me the longest three with their positions. |
 | `search` | In `demo/pBAD30_eilR.gb`, find every BamHI site (GGATCC) on both strands, and every feature whose name contains 'Verif'. |
 | `align` | Where does this sequence match `demo/pBAD30_eilR.gb`: `atgggctatctgaatcgcgtagaacgtcgggaaaccatcatgcaggccgc` ? Tell me the positions, the strand, and each mismatch. |
-| `msa` | Align `demo/pBAD30_eilR.gb` and `demo/pBAD30_RC.gb`. What is the identity of the second to the first, and what does that tell you about how the two files are related? |
+| `msa` | Align `demo/pBAD30_eilR.gb` and `demo/pFG051_Chlor.gb`. What is the identity of the second to the first, and which parts do the two plasmids share? |
 | `annotate` | Which known parts (promoters, terminators, origins, resistance genes) are present in `demo/pBAD30_eilR.gb` but not annotated yet? Write an annotated copy with the missing ones added. |
 | `variants` | I sequenced a clone: the reads are in `demo/pBAD30_eilR_clone_reads.bam`, mapped to `demo/pBAD30_eilR.gb`. List the positions where the reads differ from the plasmid, say which ones most reads agree on, and write a corrected copy of the plasmid with those applied. |
 | `export` | From `demo/pBAD30_eilR.gb`, give me three files: the sequence as FASTA, the features as GFF3, and the protein sequences of its genes as FASTA. |
-| `order` | Turn the primers in `demo/primers_to_order.csv` into an IDT order file (25 nmol scale, standard desalting). |
+| `order` | Turn these two primers into an IDT order file (25 nmol scale, standard desalting): KLD-F1 `ATGCGTACGTTAGCAGCT` and KLD-R1 `TTAGCGGCATCGATCGAA`. |
 | `ncbi` | Find the NCBI record with accession L09137 (the pUC19 cloning vector) and download it as a GenBank file. |
 
 The `ncbi` request uses the network and sends only the accession. The others work offline. `checkup` is still a beta feature and has no request here.

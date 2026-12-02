@@ -497,7 +497,7 @@ def cmd_variants(args):
 
 def doc_editor(doc):
     """What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection,
-    tracks or primer sites. A module that reads one more attribute needs it here (tests/test_agent_cli.py runs every command)."""
+    tracks or primer sites. A module that reads one more attribute needs it here (tests/14_agent_cli/test_agent_cli.py runs every command)."""
     from editor import HIDDEN_KINDS
     return SimpleNamespace(doc=doc, length=doc.length, circular=doc.circular, features=doc.features(), groups={}, fasta_record=None, tracks=[], primer_sites=[], start=0, end=0,
                            visible_features=lambda start, end, overlays=True: [f for f in doc.features_in(start, end) if f.kind not in HIDDEN_KINDS])

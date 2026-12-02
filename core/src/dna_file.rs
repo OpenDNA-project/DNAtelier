@@ -352,7 +352,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn reads_synthetic_file() {
+    fn t01_30_reads_synthetic_file() {
         let (seq, primers) = parse(&sample_dna()).unwrap();
         assert_eq!(seq.seq, b"AAAACCCCGGGGTTTTACGT");
         assert_eq!(seq.topology, Topology::Circular);
@@ -381,7 +381,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn says_what_it_could_not_read() {
+    fn t01_29_says_what_it_could_not_read() {
         assert!(parse_with_notes(&sample_dna()).unwrap().2.is_empty(), "a clean file has no notes");
         // A feature without a position, one with only a gap segment, a site with no location, a site before any primer.
         let mut f = packet(0x09, b"SnapGene\x00\x01\x00\x0f\x00\x14");
@@ -403,7 +403,7 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn rejects_other_files() {
+    fn t01_31_rejects_other_files() {
         // A GenBank text: its "length" bytes are huge, so it fails as a truncated packet.
         assert!(parse(b"LOCUS       x").unwrap_err().to_string().contains("truncated"));
         let mut no_dna = packet(0x09, b"SnapGene\x00");

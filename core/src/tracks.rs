@@ -395,7 +395,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn gff_bed_and_queries() {
+    fn t03_17_gff_bed_and_queries() {
         let dir = std::env::temp_dir();
         let gff = dir.join("ge_test.gff3");
         std::fs::write(&gff, "##gff-version 3\n\
@@ -446,7 +446,7 @@ chr1\t100\t.\tA\tG\t50\nchr1\t200\trs7\tACGT\tA\t.\n").unwrap();
     }
 
     #[test]
-    fn partial_regions_colours_notes_and_features_across_the_origin() {
+    fn t03_16_partial_regions_colours_notes_and_features_across_the_origin() {
         let gff = std::env::temp_dir().join("ge_test_wrap.gff3");
         std::fs::write(&gff, "##gff-version 3
 ##sequence-region c 1 1000

@@ -4,15 +4,15 @@
     python scripts/test_changed.py app/cas9.py  # or name the files yourself
     python scripts/test_changed.py --all        # everything, still in parallel
 
-A changed tests/test_x.py runs itself; a changed app/m.py runs every test file that imports the module m (and tests/test_m.py);
-a change in core/, conftest.py or pytest.ini runs everything. It is a shortcut: CI still runs the whole suite."""
+A changed tests/CC_category/test_x.py runs itself; a changed app/m.py runs every test file that imports the module m (and any test_m.py);
+a change in core/, conftest.py, pytest.ini or a helper shared by the tests runs everything. It is a shortcut: CI still runs the whole suite."""
 import re
 import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TESTS = sorted((ROOT / "tests").glob("test_*.py"))
+TESTS = sorted((ROOT / "tests").rglob("test_*.py"))   # one folder per category: tests/CC_category/
 
 
 def git(*args):
@@ -23,13 +23,13 @@ def pick(changed):
     chosen = set()
     for path in changed:
         p = Path(path)
-        if path.startswith("core/") or p.name in ("conftest.py", "pytest.ini", "fake_reads.py", "sample_files.py"):
+        if path.startswith("core/") or p.name in ("conftest.py", "pytest.ini", "fake_reads.py", "sample_files.py", "genbank_check.py", "bam_files.py"):
             return TESTS
-        if path.startswith("tests/test_") and (ROOT / path).exists():
+        if path.startswith("tests/") and p.name.startswith("test_") and (ROOT / path).exists():
             chosen.add(ROOT / path)
         elif path.startswith("app/") and p.suffix == ".py":
             uses = re.compile(rf"^\s*(import {p.stem}\b|from {p.stem} import)", re.M)
-            chosen |= {t for t in TESTS if t == ROOT / "tests" / f"test_{p.stem}.py" or uses.search(t.read_text(encoding="utf-8"))}
+            chosen |= {t for t in TESTS if t.name == f"test_{p.stem}.py" or uses.search(t.read_text(encoding="utf-8"))}
     return sorted(chosen)
 
 

@@ -14,7 +14,7 @@ merge A B [C ...] --out NEW_FILE [--names X,Y,Z]
 ```
 
 - `split`: one file per record, in a new folder (`FILE_split` next to the file by default; an existing non-empty folder is an error). A GenBank file gives `.gb` files with their features; a FASTA file gives `.fasta` files. A file name is made of the record name, with unsafe characters replaced and a number added when two would be the same (a warning says so). JSON: `out`, `files` (`record`, `file`, `length`, `circular`).
-- `merge`: every sequence of every file (a multi-record file counts for all its records, `FILE#NAME` for one) into one new file, in the order given. The extension of `--out` picks the format: `.fasta`/`.fa` writes only the bases (features and circular topology are lost: a warning says so), anything else is GenBank with features and topology kept. `--names A,B,C` sets the record names (one per sequence, in order). Without it a record keeps its own name; when two have the same name the second takes its file's name (`pBAD30_RC` for `pBAD30_RC.gb`), then `_2`, `_3` if that is taken too (a warning says so). The file must not exist. JSON: `file`, `bytes`, `records` (`name`, `source`, `length`, `circular`).
+- `merge`: every sequence of every file (a multi-record file counts for all its records, `FILE#NAME` for one) into one new file, in the order given. The extension of `--out` picks the format: `.fasta`/`.fa` writes only the bases (features and circular topology are lost: a warning says so), anything else is GenBank with features and topology kept. `--names A,B,C` sets the record names (one per sequence, in order). Without it a record keeps its own name; when two have the same name the second takes its file's name (`pFG051_Chlor` for `pFG051_Chlor.gb`), then `_2`, `_3` if that is taken too (a warning says so). The file must not exist. JSON: `file`, `bytes`, `records` (`name`, `source`, `length`, `circular`).
 
 ## What to tell the user
 
@@ -25,7 +25,7 @@ Which files or records were written, and every warning. If they only wanted one 
 The examples write into the current folder.
 
 ```
-split demo/msa_demo.fasta --out example_split
-merge demo/pBAD30_eilR.gb demo/pBAD30_RC.gb --out example_merged.gb
-region demo/msa_demo.fasta#clone_1 1 20
+split demo/vibrio_cholerae_N16961.gb --out example_split
+merge demo/pBAD30_eilR.gb demo/pFG051_Chlor.gb --out example_merged.gb
+region demo/vibrio_cholerae_N16961.gb#NC_002506 1 20
 ```

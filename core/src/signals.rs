@@ -373,7 +373,7 @@ mod tests {
     }
 
     #[test]
-    fn bedgraph_and_wig_bins_by_hand() {
+    fn t03_14_bedgraph_and_wig_bins_by_hand() {
         let dir = std::env::temp_dir().join(format!("opendna_signals_{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // c: [0,100) = 1, [100,200) = 3, nothing in [200,500), [500,600) = 2
@@ -409,7 +409,7 @@ mod tests {
     }
 
     #[test]
-    fn bigwig_and_bigbed_of_the_demo_hub() {
+    fn t03_15_bigwig_and_bigbed_of_the_demo_hub() {
         // demo/hub/pBAD30_eilR/plus.bw: [0,2000) = 10, [2000,4000) = 30, [4000,5936) = 20 (written by pybigtools)
         let hub = Path::new(env!("CARGO_MANIFEST_DIR")).join("../demo/hub/pBAD30_eilR");
         let s = Signal::open(&hub.join("plus.bw")).unwrap();

@@ -247,7 +247,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_export(args)` — (no description)
 - `cmd_order(args)` — (no description)
 - `cmd_variants(args)` — (no description)
-- `doc_editor(doc)` — What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection, tracks or primer sites. A module that reads one more attribute needs it here (tests/test_agent_cli.py runs every command).
+- `doc_editor(doc)` — What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection, tracks or primer sites. A module that reads one more attribute needs it here (tests/14_agent_cli/test_agent_cli.py runs every command).
 - `tool_settings_block(tool, flags, args)` — {key: {value, source, min, max}} for the settings of `tool` that have a command-line flag (`flags`: key -> flag; the value is `args.<key>`). A value given on the command line is used for the length of the block only (tool_settings.override: it is never saved); otherwise the user's saved value.
 - `hit_fields(h, n)` — One hit of the Detect Features list as the command line prints it. `found_by`: openDNA, pLannotate or both (then `plannotate` is its own hit).
 - `cmd_annotate(args)` — (no description)

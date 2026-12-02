@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn a_fasta_rewritten_in_the_same_clock_tick_is_re_indexed() {
+    fn t01_35_a_fasta_rewritten_in_the_same_clock_tick_is_re_indexed() {
         // Open a file (this saves its .fai), then rewrite it SHORTER and give it exactly the index's timestamp, as happens
         // on a coarse file clock when the rewrite follows at once. The old index (record of 20 bases) must not be trusted.
         let p = write_tmp("ge_test_same_tick.fa", ">r
@@ -362,7 +362,7 @@ ACGTACGTAC
     }
 
     #[test]
-    fn fetch_across_line_breaks_with_crlf() {
+    fn t01_36_fetch_across_line_breaks_with_crlf() {
         // Windows line endings + wrapping at 4 bases, two records.
         let p = write_tmp("ge_test_crlf.fa", ">chrA desc\r\nACGT\r\nTTGG\r\nCA\r\n>chrB\r\nGGGG\r\n");
         let mut fa = IndexedFasta::open(&p).unwrap();
@@ -377,7 +377,7 @@ ACGTACGTAC
     }
 
     #[test]
-    fn replace_one_sequence_and_search() {
+    fn t01_37_replace_one_sequence_and_search() {
         let p = write_tmp("ge_test_replace.fa", ">a first\nACGTACGTAC\nGT\n>b\nTTTT\n>c\nGGGAATTCGG\n");
         let mut fa = IndexedFasta::open(&p).unwrap();
         assert_eq!(fa.search("c", b"gaattc").unwrap(), vec![(2, 1)]); // palindrome: + only
@@ -394,7 +394,7 @@ ACGTACGTAC
     }
 
     #[test]
-    fn circular_is_the_header_tag_else_one_record_means_circular() {
+    fn t01_34_circular_is_the_header_tag_else_one_record_means_circular() {
         let p = write_tmp("ge_test_topology.fa", ">a [Topology=Circular]\nACGT\n>b [topology=linear]\nAC\n>c plain\r\nGG\r\n");
         let mut fa = IndexedFasta::open(&p).unwrap();
         assert_eq!(fa.circular("a").unwrap(), true, "the tag, in any case");
@@ -416,7 +416,7 @@ ACGTACGTAC
     }
 
     #[test]
-    fn rejects_uneven_wrapping() {
+    fn t01_38_rejects_uneven_wrapping() {
         let p = write_tmp("ge_test_uneven.fa", ">x\nACG\nACGT\n");
         assert!(build_fai(&p).is_err());
         // --- a short line that is not the last of its record, and the same bases on a wider (CRLF) line ---

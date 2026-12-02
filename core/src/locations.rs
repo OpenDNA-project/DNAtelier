@@ -528,7 +528,7 @@ mod tests {
     }
 
     #[test]
-    fn delete_rules() {
+    fn t01_42_delete_rules() {
         assert_eq!(after_delete(&r(10, 20), 0, 5, 0), Some(r(5, 15))); // before: shift
         assert_eq!(after_delete(&r(10, 20), 5, 15, 0), Some(r(5, 10))); // overlaps start: trim
         assert_eq!(after_delete(&r(10, 20), 12, 14, 0), Some(r(10, 18))); // inside: shrink
@@ -539,7 +539,7 @@ mod tests {
     }
 
     #[test]
-    fn spans_and_strand() {
+    fn t01_43_spans_and_strand() {
         let cj = Location::Complement(Box::new(Location::Join(vec![r(0, 5), r(10, 20)])));
         assert_eq!(spans(&cj), (vec![(0, 5), (10, 20)], -1));
         assert_eq!(spans(&r(3, 4)), (vec![(3, 4)], 1));
@@ -551,7 +551,7 @@ mod tests {
     }
 
     #[test]
-    fn the_file_form_and_the_memory_form_of_a_feature_across_the_origin() {
+    fn t01_40_the_file_form_and_the_memory_form_of_a_feature_across_the_origin() {
         // join(4800..4862,1..20) on 4862 bases is one range in memory and splits back to the same text
         let n = 4862;
         let j = gb("join(4800..4862,1..20)");
@@ -578,7 +578,7 @@ mod tests {
     }
 
     #[test]
-    fn inserting_and_deleting_on_a_circle_keep_the_one_range() {
+    fn t01_41_inserting_and_deleting_on_a_circle_keep_the_one_range() {
         let n = 4862;
         let thru = r(4799, 4882); // 4800..4862 + 1..20
         // inside the part after the origin: the range grows, the part before it moves
@@ -610,7 +610,7 @@ mod tests {
     }
 
     #[test]
-    fn ambiguous_locations_move_and_have_a_widest_extent() {
+    fn t01_39_ambiguous_locations_move_and_have_a_widest_extent() {
         // `(10.20)..30` has its widest extent 10..30; edits move its numbers
         let fuzzy = gb("(10.20)..30");
         assert_eq!(spans(&fuzzy).0, vec![(9, 30)]);
@@ -629,7 +629,7 @@ mod tests {
     }
 
     #[test]
-    fn clip_window_keeps_parts_in_reading_order() {
+    fn t01_44_clip_window_keeps_parts_in_reading_order() {
         // join(191..200,1..10) on a 200-base circle (one range in memory), cut so the window starts at base 6: old 190..199 -> 185..194,
         // old 0..4 -> 195..199 (touching: merged), old 5..9 -> 0..4 passing the end of the window: ONE range
         let j = r(190, 210);

@@ -17,8 +17,9 @@ in ways that look like broken code rather than a missing environment.
 # tests (what CI runs)
 .venv\Scripts\python.exe -m pytest -q tests
 
-# one file, or one test
-.venv\Scripts\python.exe -m pytest -q tests/test_assembly.py
+# one category folder, one file, or one test
+.venv\Scripts\python.exe -m pytest -q tests/09_assembly_cloning
+.venv\Scripts\python.exe -m pytest -q tests/09_assembly_cloning/test_assembly.py
 
 # lint (also in CI)
 .venv\Scripts\python.exe -m pyflakes app tests
@@ -27,9 +28,21 @@ in ways that look like broken code rather than a missing environment.
 cd core && PYO3_PYTHON="D:\GitHub_Projects\openDNA\.venv\Scripts\python.exe" cargo test
 ```
 
-The suite is about 95 tests of logic, one role each, grouped by area (no UI tests: nothing builds a
-window, dialog or widget). It takes about 35 seconds. Keep it that way: extend the test whose role
-fits rather than adding a new one, and do not add tests that drive widgets.
+The suite is about 290 tests (Python and Rust), no UI tests: nothing builds a window, dialog or widget. The Python tests take about a
+minute. Do not add tests that drive widgets.
+
+### Where a test goes, and what it is called
+
+Tests are in numbered categories. A Python test lives in `tests/CC_category/test_<topic>.py` and is named `test_CC_NN_what_it_does`;
+a Rust test stays beside its code in `core/src/*.rs` and is named `tCC_NN_what_it_does`. `CC` is the category, `NN` counts the tests of
+that category, Python and Rust together, with no gap and no repeat. The categories (their folder names are in `CATEGORIES` in
+`scripts/test_report.py`): 01 file formats and I/O, 02 editing and history, 03 features and annotation, 04 genetic code and codons,
+05 proteins, 06 primers, 07 search and alignment, 08 restriction enzymes, 09 assembly and cloning, 10 CRISPR, 11 synthesis,
+12 reads and variants, 13 plasmid checkup, 14 agent command line, 15 app shell, online services and release.
+A new test takes the next number of its category; deleting one renumbers the ones after it (rename the functions, the report entries and
+anything that cites them). Test file names are unique across the folders. Helpers shared by several files are in `tests/`
+(`sample_files.py`, `genbank_check.py`, `bam_files.py`, `conftest.py`, which also puts `app/` on the import path): never import one test
+file from another. Extend the test whose role fits rather than adding a new one.
 
 `scripts/test_changed.py` runs test files in parallel and needs `pytest-xdist`, which is installed
 in `.venv`.
@@ -74,43 +87,35 @@ Whenever you add a feature or fix a bug a user can see, in the same change add o
 
 Succinct, in the user's words, no file or function names. Not for refactors, tests, CI or docs. A label with no line is left empty.
 At release, rename `## Unreleased` to `## x.y.z (YYYY-MM-DD)`, drop its empty labels, add a fresh empty `## Unreleased`, and paste the
-version's section (without the `##` line) into the GitHub draft above **Downloads.**. `tests/test_project.py` checks the shape.
+version's section (without the `##` line) into the GitHub draft above **Downloads.**. `tests/15_app_shell_online_infra/test_project.py` checks the shape.
 
 ## The test report: keep it in step with the tests
 
-`docs/test-report/report.html` is the owner's way of checking that every test is relevant. It lists
-each test (Python and Rust) with why it matters, its inputs, the output it expects, what that answer
-is checked against, a strength rating and review notes. The text comes from
-`docs/test-report/tests.json`; `scripts/test_report.py` builds the HTML page and the Markdown pages
-beside it from that file plus the latest run.
+`tests/report.html` is the owner's way of checking that every test is relevant, and it is the only record of what each test
+does. It lists each test (Python and Rust) by category with why it matters, its inputs, the output it expects, what that answer is
+checked against, a strength rating, review notes and the result of the last run. The page and the written descriptions are in that one
+file: the descriptions are the JSON block `<script type="application/json" id="data">` at its end, one entry per test id.
+`scripts/test_report.py` keeps the rest of the block in step with the code and the latest run.
 
-Whenever you add, rename, merge, delete or substantially change a test (Python `def test_*` or Rust
-`#[test]`), in the same change:
+Whenever you add, rename, merge, delete or substantially change a test (Python `def test_*` or Rust `#[test]`), in the same change:
 
-1. Edit its entry in `tests.json` (`id` is `tests/<file>.py::<name>` or `core/src/<file>.rs::tests::<name>`).
+1. Edit its entry in the data block of `report.html` (`id` is `tests/CC_category/<file>.py::<name>` or `core/src/<file>.rs::tests::<name>`).
    Fields: `area`; `role` (one sentence: what would break unnoticed for a user without this test);
    `purpose`; `cases` (list of `{"input", "expected"}`, concrete values, in the order the test runs
    them); `oracle` (one of `hand-computed`, `independent implementation`, `in-test reference model`,
    `property/invariant`, `round-trip/self-consistency`, `regression value`, `smoke`); `strength`
    (`strong`, `adequate`, `weak`; be honest); `issues` (review notes, may be empty).
-   Remove the entries of deleted tests.
-2. Rebuild the report and commit the generated files with the change:
+   Remove the entries of deleted tests. When a note names a test that has since been renamed or merged, update the note.
+2. Run both suites and refresh the page, then commit it with the change:
 
 ```bash
-QT_QPA_PLATFORM=offscreen .venv\Scripts\python.exe -m pytest -q tests --junitxml=junit.xml
-(cd core && PYO3_PYTHON="D:\GitHub_Projects\openDNA\.venv\Scripts\python.exe" cargo test > ../cargo.txt 2>&1)
-.venv\Scripts\python.exe scripts/test_report.py --junit junit.xml --cargo cargo.txt
+.venv\Scripts\python.exe scripts/test_report.py --run
 ```
 
-The script prints how many tests have a written description and lists entries whose test no
-longer exists: both must be clean (every test, Python and Rust, described; no stale entries). It
-does not delete the Markdown page of a removed test file: delete `docs/test-report/tests_<file>.md`
-yourself. Do not commit `junit.xml` or `cargo.txt`.
-
-`docs/test-report/AUDIT.md` (the report's "Audit" tab) is generated too: every test on one page with
-its role, reference, strength and review notes. Never edit it by hand; change `tests.json` and
-rebuild. When a review note in `tests.json` names a test that has since been renamed or merged,
-update the note.
+The script runs `pytest` and `cargo test` (the latter with the venv's interpreter as `PYO3_PYTHON`), rewrites `report.html` in place and
+prints the counts. It also lists the tests that have no description, the entries whose test no longer exists, and any numbering
+mistake: all three must be empty, and it exits 1 otherwise or when a test fails. Never commit `junit.xml` or `cargo.txt`: the script keeps
+its outputs in a temporary folder.
 
 ## A Qt failure that is the version, not the code
 
@@ -141,14 +146,14 @@ Mistakes made on the last one, and what to do instead:
   `docs/` for it.
 - **No widget tests exist**, so UI-only refactors (icons, structure view, map view) are checked by
   reading only. Say so in the report instead of calling them tested.
-- **Commit with `tests.json` untouched only when no test changed.** A pure refactor needs no report
-  rebuild; adding or renaming a test does (see above).
+- **Commit `report.html` untouched only when no test changed.** A pure refactor needs no report
+  refresh; adding or renaming a test does (see above).
 
 ## Before you write a helper: the function index
 
 `docs/FUNCTIONS.md` lists every public function of `app/` and of the Rust core with the first line of its docstring. Search it
 before adding a helper: a second copy of a function is how the window, the command line and the tests drift apart. It is
-generated, never edited by hand, and `tests/test_project.py` fails when it is stale, so a change that adds, renames or removes
+generated, never edited by hand, and `tests/15_app_shell_online_infra/test_project.py` fails when it is stale, so a change that adds, renames or removes
 a function rebuilds it in the same change:
 
 ```bash
@@ -187,9 +192,9 @@ When you add or change a function a user can run:
 
 - Do not copy a panel's defaults or orchestration into `cli.py`: put them in the compute module (`kld.DEFAULT_TM`, `primer_design.design_region`, `kld.with_primers`)
   and have the panel call them too, so the command line and the window cannot differ.
-- Add a command, a recipe whose `## Example` block runs (`tests/test_agent_cli.py` runs every recipe's example), and a test that compares the command
-  with the module function the panel calls. The test named `test_every_command_has_a_recipe_example...` fails for a command with no runnable example in a
-  recipe or no `test_<command>_...` function in `tests/test_agent_cli.py`: name the new test that way. An example that writes a file writes it in a temporary
+- Add a command, a recipe whose `## Example` block runs (`tests/14_agent_cli/test_agent_cli.py` runs every recipe's example), and a test that compares the command
+  with the module function the panel calls. The test named `test_14_NN_every_command_has_a_recipe_example...` fails for a command with no runnable example in a
+  recipe or no `test_14_NN_<command>_...` function in `tests/14_agent_cli/test_agent_cli.py`: name the new test that way. An example that writes a file writes it in a temporary
   folder; one that would use the network is answered by `fake_ncbi`-style canned replies, never the real service.
 - A setting that a command exposes keeps the window's limits and defaults: read them from the module the window's spinbox reads (`LIMITS`, `DEFAULT_*`) and let a
   value beyond the limits through with a warning (`cli.given`). A value given on the command line is for that run only: never write it to the user's settings.

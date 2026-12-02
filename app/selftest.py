@@ -1,7 +1,7 @@
 """Self-test: small checks that the editing, annotation and primer code is right, run from
 Help → Troubleshooting → Self-Test (and by pytest). Each check builds its own in-memory Document,
 so it never touches the user's files. Add one with @check("Area", "what it verifies"); it
-passes when it returns, fails when it raises AssertionError. Every test is described in docs/test-report/.
+passes when it returns, fails when it raises AssertionError. Every test is described in tests/report.html.
 """
 import os
 import random
@@ -118,7 +118,7 @@ def _():
         assert covered(doc, "m") == own, "feature drifted"
 
 
-# ---- the two property tests' machinery (also used by tests/test_editing.py) -------------------
+# ---- the two property tests' machinery (also used by tests/02_editing_history/test_documents.py) -------------------
 
 def snapshot(doc):
     """Everything a user could see of a document: bases, topology, every feature exactly."""

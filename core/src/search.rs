@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_an_exact_motif_on_both_strands_in_position_order() {
+    fn t07_25_finds_an_exact_motif_on_both_strands_in_position_order() {
         //           0         1         2
         //           012345678901234567890123
         let seq = b"TTGAATTCAAAAGGATCCAAGTTT";
@@ -359,7 +359,7 @@ mod tests {
     }
 
     #[test]
-    fn iupac_letters_in_the_query_match_every_base_they_stand_for() {
+    fn t07_26_iupac_letters_in_the_query_match_every_base_they_stand_for() {
         let seq = b"AAGAATTCAAGAGTTCAAGACTTC";
         // GARTTC: R = A or G. Hits: GAATTC at 2, GAGTTC at 10. And not GACTTC.
         let hits = find_motif(seq, b"GARTTC", 0, true, false, false, 100);
@@ -378,7 +378,7 @@ mod tests {
     }
 
     #[test]
-    fn an_ambiguity_code_in_the_sequence_fits_a_query_that_accepts_all_it_stands_for() {
+    fn t07_24_an_ambiguity_code_in_the_sequence_fits_a_query_that_accepts_all_it_stands_for() {
         // Sequence GARTTC (R = A or G): query R and N accept both, plain A does not, and U in the sequence is T.
         let seq = b"AAGARTTCAA";
         assert_eq!(starts(&find_motif(seq, b"GARTTC", 0, true, false, false, 10)), vec![(2, true, 0)]);
@@ -398,7 +398,7 @@ mod tests {
     }
 
     #[test]
-    fn allows_a_number_of_mismatches_and_reports_how_many() {
+    fn t07_27_allows_a_number_of_mismatches_and_reports_how_many() {
         let seq = b"TTTGAATTCTTTGAGTTCTTTGAGCTCTTT"; // GAATTC, then 1 off, then 2 off
         let hits = find_motif(seq, b"GAATTC", 1, true, true, false, 100);
         assert_eq!(starts(&hits), vec![(3, true, 0), (12, true, 1)]);
@@ -410,7 +410,7 @@ mod tests {
     }
 
     #[test]
-    fn a_hit_can_run_across_the_origin_of_a_circle() {
+    fn t07_28_a_hit_can_run_across_the_origin_of_a_circle() {
         // GAATTC split: GAA at the end, TTC at the start.
         let seq = b"TTCAAAAAAAAAAAAGAA";
         assert!(find_motif(seq, b"GAATTC", 0, true, true, false, 10).is_empty());
@@ -423,7 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn many_motifs_in_one_pass_match_find_motif_one_by_one() {
+    fn t07_23_many_motifs_in_one_pass_match_find_motif_one_by_one() {
         // A made-up sequence with lower case, N, R, Y, U and a letter that is not a base; sites plain, palindromic, degenerate and short.
         let mut seq = Vec::new();
         let mut x: u32 = 7;
@@ -447,7 +447,7 @@ mod tests {
     }
 
     #[test]
-    fn cuts_mirror_on_the_bottom_strand_wrap_on_a_circle_and_stop_at_linear_ends() {
+    fn t08_04_cuts_mirror_on_the_bottom_strand_wrap_on_a_circle_and_stop_at_linear_ends() {
         let ecori: (&[u8], Vec<(i64, i64)>) = (b"GAATTC", vec![(1, 5)]);
         let bsai: (&[u8], Vec<(i64, i64)>) = (b"GGTCTC", vec![(7, 11)]); // cuts outside its site, not its own reverse complement
         // EcoRI at 2: cuts after G (3) and before the last C on the bottom strand (7).
@@ -462,7 +462,7 @@ mod tests {
     }
 
     #[test]
-    fn stops_at_the_limit_and_handles_tiny_and_empty_inputs() {
+    fn t07_29_stops_at_the_limit_and_handles_tiny_and_empty_inputs() {
         let seq = b"ACACACACACACACAC";
         assert_eq!(find_motif(seq, b"AC", 0, true, false, false, 3).len(), 3);
         assert!(find_motif(b"", b"AC", 0, true, true, false, 10).is_empty());
@@ -472,7 +472,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_a_protein_motif_in_all_six_frames() {
+    fn t07_30_finds_a_protein_motif_in_all_six_frames() {
         // ATG AAA GGG TTT = M K G F, starting at base 3 (0-based), so frame 1. On the reverse strand: the same four codons reverse-complemented.
         let fwd = b"CCCATGAAAGGGTTTCC";
         let hits = find_protein(fwd, b"MKGF", 0, 10);

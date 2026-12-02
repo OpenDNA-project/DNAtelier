@@ -365,7 +365,7 @@ mod tests {
     }
 
     #[test]
-    fn a_registered_code_is_found_by_id_and_a_removed_codon_reads_x() {
+    fn t04_12_a_registered_code_is_found_by_id_and_a_removed_codon_reads_x() {
         // Table 11 with TCG and TAG no longer used (T,C,A,G order: TCG is index 7, TAG is index 11).
         let mut aas: Vec<u8> = by_id(11).unwrap().aas.bytes().collect();
         aas[7] = b'X';
@@ -388,7 +388,7 @@ mod tests {
     }
 
     #[test]
-    fn the_standard_code_and_the_known_differences() {
+    fn t04_13_the_standard_code_and_the_known_differences() {
         let std = standard();
         assert_eq!(std.translate(b"ATGGCCTAAGNA"), b"MA*X");
         // Table 4 (mycoplasma): TGA is tryptophan, not a stop. Table 2: AGA and AGG are stops.
@@ -401,7 +401,7 @@ mod tests {
     }
 
     #[test]
-    fn a_cds_is_translated_with_its_own_table_and_frame() {
+    fn t04_14_a_cds_is_translated_with_its_own_table_and_frame() {
         let seq = b"ATGTGAGTGTAA"; // ATG TGA GTG TAA
         let plain = cds("1..12", &[]);
         // Standard code: TGA at codon 2 is a stop inside the CDS, so it is left alone.
@@ -420,7 +420,7 @@ mod tests {
     }
 
     #[test]
-    fn an_alternative_start_codon_is_read_as_methionine() {
+    fn t04_15_an_alternative_start_codon_is_read_as_methionine() {
         // TTG is a start codon of table 1 (and 11): GenBank writes M for it at the start of a CDS.
         let seq = b"TTGAAATAA";
         assert_eq!(cds_protein(seq, &cds("1..9", &[]), 1).unwrap(), "MK");
@@ -431,7 +431,7 @@ mod tests {
     }
 
     #[test]
-    fn bottom_strand_cds_and_transl_except() {
+    fn t04_16_bottom_strand_cds_and_transl_except() {
         // CDS on the bottom strand: ATG TGA TAA, with the TGA (bases 4..6 of the CDS) read as selenocysteine.
         let top = revcomp(b"ATGTGATAA"); // 9 bases; the CDS is complement(1..9)
         let f = cds("complement(1..9)", &[("transl_except", "(pos:complement(4..6),aa:Sec)")]);
@@ -450,7 +450,7 @@ mod tests {
     }
 
     #[test]
-    fn joined_cds_reads_its_parts_in_order() {
+    fn t04_17_joined_cds_reads_its_parts_in_order() {
         // join(1..3,7..12): ATG + AAATAA -> M K stop.
         let seq = b"ATGCCCAAATAA";
         assert_eq!(cds_protein(seq, &cds("join(1..3,7..12)", &[]), 1).unwrap(), "MK");
@@ -460,7 +460,7 @@ mod tests {
     }
 
     #[test]
-    fn pseudo_and_partial_cds_are_skipped() {
+    fn t04_18_pseudo_and_partial_cds_are_skipped() {
         let seq = b"ATGAAATAA";
         assert_eq!(cds_protein(seq, &cds("1..9", &[("pseudo", "")]), 1).map_err(|e| e.0), Err(Skip::Pseudo));
         assert_eq!(cds_protein(seq, &cds("<1..9", &[]), 1).map_err(|e| e.0), Err(Skip::Partial));

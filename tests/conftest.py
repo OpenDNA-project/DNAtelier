@@ -1,8 +1,12 @@
 """Shared test hooks."""
 import os
 import sys
+from pathlib import Path
 
 import pytest
+
+# The app modules the tests import (opendna_core, editor, search...) live in app/; every test folder shares this one entry.
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "app"))
 
 _status = 0
 

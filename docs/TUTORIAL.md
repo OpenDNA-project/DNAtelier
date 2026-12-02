@@ -40,7 +40,7 @@ feature table show the same thing. Click a feature to select it, or drag across 
 
 > The rule for inserts, so nothing surprises you: bases typed **strictly inside** a feature join it; bases typed
 > at its very first or last base stay outside. It is tested hundreds of times at random: see
-> [test-report/README.md](test-report/README.md) (the tests of editing and annotation drift).
+> [tests/report.html](../tests/report.html) (the tests of editing and annotation drift).
 
 ## 3. Add a feature
 
@@ -138,4 +138,4 @@ and shows ✓/✗ with times. If any fails, please report it with the message sh
 ## Where next
 
 - [The openDNA guide](guide/openDNA-guide.md): every window and tool, chapter by chapter.
-- [test-report/README.md](test-report/README.md): what is tested, test by test.
+- [tests/report.html](../tests/report.html): what is tested, test by test.

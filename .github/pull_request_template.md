@@ -5,7 +5,7 @@
 ## Checks
 
 - [ ] `pytest -q tests`, `pyflakes app tests` and (for a change under `core/`) `cargo test` pass locally.
-- [ ] Tests added or changed have their entry in `docs/test-report/tests.json` and the report is rebuilt (see `CLAUDE.md`).
+- [ ] Tests added or changed are named `test_CC_NN_...` in their category folder and have their entry in `tests/report.html` (`python scripts/test_report.py --run`, see `CLAUDE.md`).
 
 ## Copyright
 

@@ -1,6 +1,6 @@
 """CHANGELOG.md: what changed in each version, newest first. The start page shows the running version's section and a window with the whole file.
 
-Each version is "## x.y.z (date)" with the bold labels Features, Bugfixes and UI/UX (tests/test_project.py checks the shape); the top section is
+Each version is "## x.y.z (date)" with the bold labels Features, Bugfixes and UI/UX (tests/15_app_shell_online_infra/test_project.py checks the shape); the top section is
 "## Unreleased", where every change adds its line (CLAUDE.md) and which is never shown to users.
 """
 import re

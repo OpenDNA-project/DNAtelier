@@ -2,7 +2,7 @@
 
     .venv/Scripts/python.exe scripts/salis_verify.py [--workers 2] [--only NAME ...]
 
-Reads tests/data/salis_reference.json (303 sequences of Halper, Hossain & Salis 2020 with the nine features of the
+Reads tests/11_synthesis/data/salis_reference.json (303 sequences of Halper, Hossain & Salis 2020 with the nine features of the
 authors' own table, the repeat metric from their code, and the forest's answer from scikit-learn) and recomputes all of
 it. About 80 CPU-minutes for the whole file (folding is the slow part), so it is a script, not a test; the test suite
 runs the shortest sequences. It exits with 1 if any number differs. Needs ViennaRNA. Keep --workers small: each one
@@ -34,7 +34,7 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--only", nargs="*", help="names of the sequences to check (default: all)")
     args = ap.parse_args()
-    rows = json.load(open(ROOT / "tests" / "data" / "salis_reference.json", encoding="utf-8"))["rows"]
+    rows = json.load(open(ROOT / "tests" / "11_synthesis" / "data" / "salis_reference.json", encoding="utf-8"))["rows"]
     if args.only:
         rows = [r for r in rows if r["name"] in args.only]
     rows.sort(key=lambda r: -len(r["sequence"]))   # (longest first: the workers finish together)

@@ -22,6 +22,5 @@ Sequences up to 200,000 bp each. Everything is aligned to the first sequence: a 
 ## Example
 
 ```
-msa demo/pBAD30_eilR.gb demo/pBAD30_RC.gb
-msa demo/msa_demo.fasta
+msa demo/pBAD30_eilR.gb demo/pFG051_Chlor.gb
 ```

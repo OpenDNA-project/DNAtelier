@@ -180,7 +180,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_direct_repeat_is_found_once_at_its_full_length_with_both_starts() {
+    fn t11_17_a_direct_repeat_is_found_once_at_its_full_length_with_both_starts() {
         // Hand-built: the same 12-mer twice with a 20-base spacer; nothing else is 9 bases long.
         let x = "GATTACAGGCTA";
         let y = "CCTTGGAACCTTGGTTCCAA";
@@ -193,13 +193,13 @@ mod tests {
     }
 
     #[test]
-    fn a_sequence_without_repeats_has_none() {
+    fn t11_18_a_sequence_without_repeats_has_none() {
         assert!(maximal_repeats(b"ACGTTGCAAGCTTAGGCCATAT", 9).is_empty());
         assert!(maximal_repeats(b"ACG", 9).is_empty());
     }
 
     #[test]
-    fn a_gc_rich_stem_scores_one_and_a_poly_a_run_scores_zero() {
+    fn t11_19_a_gc_rich_stem_scores_one_and_a_poly_a_run_scores_zero() {
         let seq = "GCGCGCGCGCGAAACGCGCGCGCGC";
         assert_eq!(hairpin_rule_best_gc(seq.as_bytes()), 1.0);
         assert_eq!(hairpin_rule_best_gc("A".repeat(60).as_bytes()), 0.0);

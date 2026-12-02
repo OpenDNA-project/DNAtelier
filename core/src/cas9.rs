@@ -188,7 +188,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_a_site_with_its_pam_on_the_top_strand() {
+    fn t10_07_finds_a_site_with_its_pam_on_the_top_strand() {
         // 5 filler bases, a 20-base protospacer, TGG (a NGG PAM), 5 filler bases.
         let g = "ACGTTGCAAGTCCATGCATG";
         let t = format!("TTTTT{g}TGGCCCCC");
@@ -199,7 +199,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_a_site_on_the_bottom_strand() {
+    fn t10_08_finds_a_site_on_the_bottom_strand() {
         let g = "ACGTTGCAAGTCCATGCATG";
         // The bottom strand reads protospacer + PAM, so the top strand holds the reverse complement.
         let site = String::from_utf8(revcomp(format!("{g}AGG").as_bytes())).unwrap();
@@ -218,7 +218,7 @@ mod tests {
     }
 
     #[test]
-    fn needs_the_pam() {
+    fn t10_09_needs_the_pam() {
         let g = "ACGTTGCAAGTCCATGCATG";
         let t = format!("TTTTT{g}TAACCCCC"); // TAA is no NGG
         assert!(find_guide_sites(t.as_bytes(), false, &guide(g), b"NGG", 3)[0].is_empty());
@@ -234,7 +234,7 @@ mod tests {
     }
 
     #[test]
-    fn counts_mismatches_and_records_where() {
+    fn t10_10_counts_mismatches_and_records_where() {
         let g = "ACGTTGCAAGTCCATGCATG";
         // Change guide base 0 (far from the PAM) and base 19 (next to it).
         let mut bent: Vec<u8> = g.bytes().collect();
@@ -249,7 +249,7 @@ mod tests {
     }
 
     #[test]
-    fn a_site_can_run_across_the_origin_of_a_circle() {
+    fn t10_11_a_site_can_run_across_the_origin_of_a_circle() {
         let g = "ACGTTGCAAGTCCATGCATG";
         let site = format!("{g}TGG"); // 23 bases
         // Put the last 5 bases of the site at the start of the sequence and the rest at the end.
@@ -263,7 +263,7 @@ mod tests {
     }
 
     #[test]
-    fn several_guides_and_lower_case() {
+    fn t10_12_several_guides_and_lower_case() {
         let a = "ACGTTGCAAGTCCATGCATG";
         let b = "GGATCCTTAAGGCCTTAAGC";
         let t = format!("tttttt{}TGGaaaaaa{}CGGtttttt", a.to_lowercase(), b);
@@ -273,7 +273,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_a_site_whose_pam_comes_first() {
+    fn t10_13_finds_a_site_whose_pam_comes_first() {
         // Cas12a: the PAM (TTTV) is on the 5' side. On the top strand: TTTA, then the 20-base protospacer.
         let g = "ACGTTGCAAGTCCATGCATG";
         let t = format!("CCCCCTTTA{g}CCCCC");
@@ -296,7 +296,7 @@ mod tests {
     }
 
     #[test]
-    fn mismatch_mask_counts_from_the_guides_5_prime_end_next_to_a_first_pam() {
+    fn t10_14_mismatch_mask_counts_from_the_guides_5_prime_end_next_to_a_first_pam() {
         let g = "ACGTTGCAAGTCCATGCATG";
         let mut bent: Vec<u8> = g.bytes().collect();
         bent[0] = b'T'; // the base right after the PAM
@@ -306,7 +306,7 @@ mod tests {
     }
 
     #[test]
-    fn a_guide_the_mask_cannot_hold_is_an_error_not_an_empty_answer() {
+    fn t10_05_a_guide_the_mask_cannot_hold_is_an_error_not_an_empty_answer() {
         let long = "A".repeat(40);
         // 40 bases now fit (a 64-bit mask): the site with its PAM is found and its mask sees base 39.
         let t = format!("CC{long}TGGCC");
@@ -323,7 +323,7 @@ mod tests {
     }
 
     #[test]
-    fn a_site_that_only_an_unknown_base_in_the_pam_hides_is_counted() {
+    fn t10_06_a_site_that_only_an_unknown_base_in_the_pam_hides_is_counted() {
         let g = "ACGTTGCAAGTCCATGCATG";
         // The PAM is A?G with ? unknown: NGG would fit if N were a G, so it is counted, not reported.
         let t = format!("TTTTT{g}ANGCCCCC");

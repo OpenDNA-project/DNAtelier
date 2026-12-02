@@ -764,7 +764,7 @@ mod tests {
     }
 
     #[test]
-    fn reads_mismatches_and_coverage() {
+    fn t12_04_reads_mismatches_and_coverage() {
         let path = std::env::temp_dir().join("ge_test_reads.bam");
         let _ = std::fs::remove_file(path.with_added_extension("bai"));
         let op = |k, n| Op::new(k, n);

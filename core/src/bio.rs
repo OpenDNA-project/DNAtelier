@@ -84,7 +84,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn finds_orfs_on_both_strands() {
+    fn t03_11_finds_orfs_on_both_strands() {
         //                 ATG AAA AAA TAA  (forward, 4 codons at 2..14)
         let fwd = b"CCATGAAAAAATAACC";
         assert_eq!(find_orfs(fwd, 4, false), vec![Orf { start: 2, end: 14, forward: true }]);
@@ -99,7 +99,7 @@ mod tests {
     }
 
     #[test]
-    fn alternative_starts_and_other_tables() {
+    fn t04_11_alternative_starts_and_other_tables() {
         // GTG AAA AAA TAA: a GTG start (table 11) is only an ORF when alternative starts are allowed.
         let seq = b"CCGTGAAAAAATAACC";
         let t11 = code::by_id(11).unwrap();
@@ -118,7 +118,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_an_orf_that_crosses_the_origin_of_a_ring() {
+    fn t03_12_finds_an_orf_that_crosses_the_origin_of_a_ring() {
         // ATG AAA | AAA TAA: the sequence starts in the middle of the ORF and the ATG is at the end.
         let ring = format!("AAATAA{}ATGAAA", "C".repeat(30));
         assert!(find_orfs(ring.as_bytes(), 4, false).is_empty(), "a line has no such ORF");

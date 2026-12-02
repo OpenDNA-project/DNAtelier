@@ -5,7 +5,7 @@ that does the conversion, so a reader of the code knows where a position can cha
 `2335d08`, the core kept GenBank `join(...)` and Python re-joined the parts on every read) and AFTER (now).
 
 Notation (a file is named without its folder: `core/src/` for `.rs`, `app/` for `.py`): `path:line name` is the AFTER code; `path:line@2335d08 name` is where the same step was at commit `2335d08`
-(`git show 2335d08:path`). A test (`tests/test_project.py::test_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units`)
+(`git show 2335d08:path`). A test (`tests/15_app_shell_online_infra/test_project.py::test_15_20_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units`)
 fails when new code slices the sequence straight from `f.spans`.
 
 ## 0. The rule in one table
@@ -233,7 +233,7 @@ range that goes round more than one turn is refused.
 * `join(complement(1..20),complement(4800..4862))` is written back as `complement(join(4800..4862,1..20))`: the same bases and strand
   (Biopython reads both the same), a different text.
 * A feature whose parts go round the circle more than once in a file is kept as read; one typed in the feature dialog is refused.
-* The tests that hold this together: `core/src/locations.rs` tests (forms, edits, clip), `core/src/document.rs` tests (edits), `tests/test_roundtrip.py`
-  (every demo file, read-write-read, Biopython), `tests/test_core_formats.py::test_feature_locations_round_trip` (every text form),
-  `tests/test_documents.py::test_random_edits_keep_bases_and_features_then_undo_redo_exactly` with `app/selftest.py` (`IdModel`), and
-  `tests/test_project.py::test_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units`.
+* The tests that hold this together: `core/src/locations.rs` tests (forms, edits, clip), `core/src/document.rs` tests (edits), `tests/01_file_formats_io/test_roundtrip.py`
+  (every demo file, read-write-read, Biopython), `tests/01_file_formats_io/test_locations.py` (every text form),
+  `tests/02_editing_history/test_documents.py::test_02_01_random_edits_keep_bases_and_features_then_undo_redo_exactly` with `app/selftest.py` (`IdModel`), and
+  `tests/15_app_shell_online_infra/test_project.py::test_15_20_no_code_derives_the_hull_of_a_feature_from_its_spans_outside_units`.

@@ -204,7 +204,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_parts_on_both_strands_across_the_origin_and_as_protein() {
+    fn t03_10_finds_parts_on_both_strands_across_the_origin_and_as_protein() {
         let backbone = random_dna(3000, 1);
         let gene = random_dna(300, 2); // pretend CDS (100 codons)
         let promoter = random_dna(40, 3);

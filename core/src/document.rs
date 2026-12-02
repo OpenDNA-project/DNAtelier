@@ -1423,7 +1423,7 @@ mod tests {
     }
 
     #[test]
-    fn features_follow_every_kind_of_edit() {
+    fn t02_08_features_follow_every_kind_of_edit() {
         // --- edit moves features and undo restores exactly ---
         {
         let mut doc = sample();
@@ -1629,7 +1629,7 @@ mod tests {
     }
 
     #[test]
-    fn edits_are_validated_and_empty_or_overwrite_edits_behave() {
+    fn t02_09_edits_are_validated_and_empty_or_overwrite_edits_behave() {
         // --- rejects bad edits ---
         {
         let mut doc = sample();
@@ -1712,7 +1712,7 @@ mod tests {
     }
 
     #[test]
-    fn genbank_text_and_qualifiers_survive_saves_and_edits() {
+    fn t01_32_genbank_text_and_qualifiers_survive_saves_and_edits() {
         // --- wrapped qualifiers are stable across saves ---
         {
         // r#"..."# = raw string: backslashes and quotes are taken literally, spaces kept.
@@ -1795,7 +1795,7 @@ ORIGIN
     }
 
     #[test]
-    fn feature_edits_and_translation_refresh_are_single_undo_steps() {
+    fn t02_10_feature_edits_and_translation_refresh_are_single_undo_steps() {
         // --- feature edits are undoable ---
         {
         let mut doc = sample();
@@ -1869,7 +1869,7 @@ ORIGIN
     }
 
     #[test]
-    fn copy_paste_and_reverse_complement_keep_features_on_their_bases() {
+    fn t02_11_copy_paste_and_reverse_complement_keep_features_on_their_bases() {
         // --- copy paste carries features ---
         {
         let mut doc = sample(); // lacZ 2..10 forward, ori 18..3 across the origin
@@ -2008,7 +2008,7 @@ ORIGIN
     }
 
     #[test]
-    fn primer_sites_and_pcr_products() {
+    fn t06_23_primer_sites_and_pcr_products() {
         // --- pcr product with tails and across the origin ---
         {
         let doc = sample(); // 20 bp circular: lacZ 2..10, ori complement(join(18..20,1..3))
@@ -2054,7 +2054,7 @@ ORIGIN
     }
 
     #[test]
-    fn a_window_through_the_origin_of_a_circle_wraps_for_features_and_gc() {
+    fn t02_16_a_window_through_the_origin_of_a_circle_wraps_for_features_and_gc() {
         let circle = sample(); // AAAACCCCGGGGTTTTACGT, circular: ori = complement(join(18..20,1..3))
         let ori = circle.record.features.iter().position(|f| locations::spans(&f.location).1 < 0).unwrap();
         // Bases 22..24 of the second lap are bases 2..4 of the sequence: the part of ori after the origin.
@@ -2072,7 +2072,7 @@ ORIGIN
     }
 
     #[test]
-    fn gc_bins_exact_and_from_blocks() {
+    fn t03_13_gc_bins_exact_and_from_blocks() {
         let mut doc = sample(); // AAAACCCCGGGGTTTTACGT: GC 10/20
         assert_eq!(doc.gc_bins(0, 20, 2), vec![0.6, 0.4]); // AAAACCCCGG | GGTTTTACGT
         assert_eq!(doc.gc_bins(0, 8, 1), vec![0.5]);
@@ -2092,7 +2092,7 @@ ORIGIN
     }
 
     #[test]
-    fn circular_edits_across_the_origin() {
+    fn t02_12_circular_edits_across_the_origin() {
         // --- copy and edit across the origin ---
         {
         let mut doc = sample(); // 20 bp circular, ori = complement(join(18..20,1..3))
@@ -2246,7 +2246,7 @@ ORIGIN
     }
 
     #[test]
-    fn the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end() {
+    fn t02_17_the_origin_inside_a_feature_the_source_feature_and_overwriting_across_the_end() {
         let seq: Vec<u8> = (0..100).map(|i| b"ACGT"[i % 4]).collect();
         // --- bases typed at the origin go INTO a feature through it (no hole) ---
         let mut doc = doc_with(&seq, true, vec![feat("gene", "complement(join(94..100,1..10))", "g"), feat("gene", "5..20", "plain")]);
@@ -2291,7 +2291,7 @@ ORIGIN
     }
 
     #[test]
-    fn rotating_and_making_linear() {
+    fn t02_13_rotating_and_making_linear() {
         // --- rotate moves bases and features ---
         {
         let mut doc = sample(); // 20 bp circular, lacZ 2..10, ori complement(join(18..20,1..3))
@@ -2347,7 +2347,7 @@ ORIGIN
     }
 
     #[test]
-    fn history_texts_and_the_modified_flag() {
+    fn t02_14_history_texts_and_the_modified_flag() {
         // --- history says what each step did ---
         {
         let mut doc = sample(); // 20 bp, lacZ 2..10
@@ -2525,7 +2525,7 @@ ORIGIN
     /// against (a) a plain `Vec<u8>` model of the bases and (b) a list of whole-record
     /// snapshots (one per undo step) that undo / redo must walk exactly.
     #[test]
-    fn random_edits_undo_redo_follow_a_snapshot_and_string_model() {
+    fn t02_18_random_edits_undo_redo_follow_a_snapshot_and_string_model() {
         for circular in [false, true] {
             let mut rng = Lcg(if circular { 11 } else { 12 });
             let seq = rng.bases(120);
@@ -2682,7 +2682,7 @@ ORIGIN
     }
 
     #[test]
-    fn edited_ranges_follow_edits_undo_redo_the_origin_and_save() {
+    fn t02_15_edited_ranges_follow_edits_undo_redo_the_origin_and_save() {
         // --- edited ranges follow every edit undo and redo ---
         // The "edited bases" list, checked against a simple model: a Vec of one flag per
         // base that is edited with the very same operations (a plain, obviously-right version).

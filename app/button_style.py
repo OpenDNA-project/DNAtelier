@@ -9,7 +9,7 @@
 - Ready: `set_ready(b, ok, why)` enables a button, or greys it with a tooltip that says what is missing.
 - Status: `set_status(label, text, level)` writes the status of a tool (the left of its action bar) in the one style of the app:
   "ok" ✓ green, "warn" ? amber, "bad" ✗ red, "info" · grey (LEVELS, theme's status_* colours), no level in the normal text colour.
-- Labels: Title Case, as `title_case` writes it (tests/test_project.py checks every button label of app/).
+- Labels: Title Case, as `title_case` writes it (tests/15_app_shell_online_infra/test_project.py checks every button label of app/).
 """
 import re
 from html import escape

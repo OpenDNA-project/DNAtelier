@@ -13,7 +13,7 @@ Privacy rule: nothing that came from the user's files leaves the machine unless 
 text passes through scrub() first: DNA/protein sequences, file names, file paths and the Windows user name are replaced by
 placeholders. The log file itself is written through the same scrubbing, so attaching it to an issue is safe.
 
-Tests (tests/test_feedback.py) never open a browser or a dialog: the opener and the dialog are injectable.
+Tests (tests/15_app_shell_online_infra/test_feedback.py) never open a browser or a dialog: the opener and the dialog are injectable.
 """
 import getpass
 import logging

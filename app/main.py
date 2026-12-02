@@ -62,7 +62,7 @@ import track_files
 import track_hub
 import track_import
 import track_panel
-from track_check import match_contig   # (tests/test_multi_record.py reads it from here)
+from track_check import match_contig   # (tests/01_file_formats_io/test_multi_record.py reads it from here)
 from sequence_view import SequenceView
 from terminal import Terminal
 from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, pane

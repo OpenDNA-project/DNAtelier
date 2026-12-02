@@ -1,7 +1,7 @@
 """Write docs/FUNCTIONS.md: every function an agent could reuse, with the first line of its own docstring.
 
 The point is that nobody writes a second `hairpin_level` or a third primer scorer: before adding a helper, look here.
-It is generated - never edit the page by hand - and `tests/test_project.py` fails when it is out of step with the code,
+It is generated - never edit the page by hand - and `tests/15_app_shell_online_infra/test_project.py` fails when it is out of step with the code,
 so the change that adds a function also updates it:
 
     .venv\\Scripts\\python.exe scripts/function_index.py

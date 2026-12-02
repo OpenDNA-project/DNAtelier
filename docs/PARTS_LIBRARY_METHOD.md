@@ -306,11 +306,11 @@ Record the alternatives nowhere — the matcher's protein mode and 95 % threshol
 
 ```bash
 # nothing is duplicated within or across collections, and no row breaks the floors
-python -m pytest tests/test_parts_library.py -q
+python -m pytest tests/03_features_annotation/test_parts_library.py -q
 ```
 
-`tests/test_parts_library.py` checks the format and the per-source switch, and now also holds the
-curation line against the files that actually ship: `test_shipped_parts_meet_the_data_quality_rules` (the `NEVER` patterns, no
+`tests/03_features_annotation/test_parts_library.py` checks the format and the per-source switch, and now also holds the
+curation line against the files that actually ship: `test_03_05_shipped_parts_meet_the_data_quality_rules` (the `NEVER` patterns, no
 `misc_feature`/`regulatory`/`sig_peptide`, the floor for each type, no repeated name, no sequence stored twice in or across collections, and
 a source for every part). They import the rules from `scripts/build_parts.py`, so
 there is one source of truth. **Adding a part that breaks a rule now fails the suite.**
@@ -339,7 +339,7 @@ Two tests had to change, and both were asserting something the curation made unt
 
 - `test_gui.py::test_gene_groups_and_detect_common_features` looked parts up as `"Lac promoter"` and
   `"AmpR"`; those are now `"lac promoter"` and `"AmpR (bla, TEM-1)"`.
-- `test_checkup.py::test_library_parts_on_a_real_plasmid` relied on a 27 bp row called `T2` — a
+- `tests/13_plasmid_checkup/test_checkup.py::test_13_05_library_parts_on_a_real_plasmid` relied on a 27 bp row called `T2` — a
   fragment of rrnB T1T2, under the terminator floor and ambiguously named. With it gone, **the
   library contributes nothing at all to pBAD30**, because everything it would find is already
   annotated in the file. That is the right behaviour, not a regression: the library exists for what a

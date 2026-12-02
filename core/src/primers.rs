@@ -465,7 +465,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn warm_sites_keep_what_melts_high_enough() {
+    fn t06_24_warm_sites_keep_what_melts_high_enough() {
         // A primer and a copy with 2 mismatches, on either strand: the minimum Tm keeps or drops each by its own Tm.
         let c = Conditions::default();
         let p = b"AGCGGATAACAATTTCACACAGGA";
@@ -491,7 +491,7 @@ mod tests {
     }
 
     #[test]
-    fn site_tm_with_mismatches() {
+    fn t06_25_site_tm_with_mismatches() {
         // Against Biopython's Tm_NN (c_seq = the complement of the site, DNA_IMM1, saltcorr=5, dnac1 = dnac2 = primer/2).
         let c = Conditions::default();
         let p = b"AGCGGATAACAATTTCACACAGGA";
@@ -507,8 +507,8 @@ mod tests {
     }
 
     #[test]
-    fn tm_and_tm_range_of_plain_and_degenerate_primers() {
-        // More exact values are checked against Biopython's Tm_NN (same model) in tests/test_core_sequence.py;
+    fn t06_26_tm_and_tm_range_of_plain_and_degenerate_primers() {
+        // More exact values are checked against Biopython's Tm_NN (same model) in tests/06_primers/test_melting_hairpins.py;
         // here a few exact values, input checks and tm_range.
         let c = Conditions::default();
         let t = tm(b"AGCGGATAACAATTTCACACAGGA", &c).unwrap();
@@ -560,7 +560,7 @@ mod tests {
     }
 
     #[test]
-    fn a_degenerate_primer_binds_every_site_it_matches_on_either_strand() {
+    fn t06_27_a_degenerate_primer_binds_every_site_it_matches_on_either_strand() {
         let flank = "T".repeat(20);
         let (a, g) = ("ACGTTGCAGGCTAGCTAGGA", "ACGTTGCAGGCTAGCTAGGA");
         // three degenerate positions: R (A/G), N, Y (C/T); the template carries three variants of the site
@@ -598,7 +598,7 @@ mod tests {
     }
 
     #[test]
-    fn annealing_extends_across_a_lone_mismatch() {
+    fn t06_30_annealing_extends_across_a_lone_mismatch() {
         //                 0         1         2         3         4
         //                 0123456789012345678901234567890123456789012345
         let template = b"TTTTTTTTTTACGTACGGATCCAGTTGACCATGGTTTTTTTTTTTT";
@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn finds_sites_on_both_strands_with_tails_and_mismatches() {
+    fn t06_31_finds_sites_on_both_strands_with_tails_and_mismatches() {
         //                 0         1         2         3         4
         //                 0123456789012345678901234567890123456789012345
         let template = b"TTTTTTTTTTACGTACGGATCCAGTTGACCATGGTTTTTTTTTTTT";
@@ -657,7 +657,7 @@ mod tests {
     }
 
     #[test]
-    fn hairpin_and_dimer_energies_by_hand_from_the_primer3_tables() {
+    fn t06_28_hairpin_and_dimer_energies_by_hand_from_the_primer3_tables() {
         let c = Conditions::default();
         // salt correction of the default conditions, cal/(K·mol) for each base pair after the first of a duplex
         let salt = 0.368 * ((50.0 + 120.0 * 0.9f64.sqrt()) / 1000.0).ln();
@@ -687,8 +687,8 @@ mod tests {
     }
 
     #[test]
-    fn thal_pinned_values_and_the_two_ends_of_the_contract() {
-        // Values of this port (regression), checked against Primer3 to within 0.5-1.5 kcal/mol in tests/test_primer_design.py (the differences are
+    fn t06_29_thal_pinned_values_and_the_two_ends_of_the_contract() {
+        // Values of this port (regression), checked against Primer3 to within 0.5-1.5 kcal/mol in tests/06_primers/test_primer_design.py (the differences are
         // those between Primer3 2.6.1, which primer3-py ships, and its main branch, which this follows: see thal.rs).
         let c = Conditions::default();
         let near = |got: (f64, f64), want: (f64, f64)| (got.0 - want.0).abs() < 0.002 && (got.1 - want.1).abs() < 0.002;
@@ -722,7 +722,7 @@ mod tests {
     }
 
     #[test]
-    fn site_across_the_origin() {
+    fn t06_32_site_across_the_origin() {
         let template = b"GGATCCAGTTTTTTTTTTTTTTTTTTACGTACGGATCC";
         let primer = b"ACGTACGGATCCGGATCCAG"; // last 8 bases continue at the start
         let sites = binding_sites(template, primer, true, SEED, 0, EXACT_3P);

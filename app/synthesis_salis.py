@@ -12,7 +12,7 @@ exported to app/salis_forest.json.gz by scripts/salis_export_forest.py). Melting
 `Tm_NN(seq, dnac1=250.0, saltcorr=7)` as the original calls it.
 
 The forest looks at 9 numbers: size, total_GC, longest_repeat, repeat_9_metric, richest_hairpin, GC_short_l,
-GC_term_l, Tm_low and Tm_high. The results are the original's, to the last digit (tests/test_synthesis_salis.py
+GC_term_l, Tm_low and Tm_high. The results are the original's, to the last digit (tests/11_synthesis/test_synthesis_salis.py
 compares them with the original's own output on the sequences of the paper). What is the original's choice, kept
 as published, is listed here so nobody has to rediscover it:
 

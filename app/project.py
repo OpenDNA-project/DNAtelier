@@ -1,7 +1,7 @@
 """What the program says about itself, in one place (the welcome screen, About, the update check, the issue links all read it).
 
 Change a value here, not in the places that show it. VERSION must equal the version in core/Cargo.toml and core/pyproject.toml
-(tests/test_project.py checks it).
+(tests/15_app_shell_online_infra/test_project.py checks it).
 """
 NAME = "openDNA"
 # The file name of the released program (openDNA.exe is renamed to this in the release, and the installer is EXE_NAME-setup.exe).
