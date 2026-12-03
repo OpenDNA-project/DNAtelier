@@ -447,8 +447,9 @@ def worst(checks):
     return min((level for _, level, _ in checks), key=order.index, default="info")
 
 
-HEADER_WORDS = {"name", "primer", "primer name", "id", "oligo", "sequence", "seq", "sequence (5'-3')", "sequence 5'-3'",
-                "sequence (5'→3')", "primer sequence"}
+NAME_WORDS = {"name", "primer", "primer name", "id", "oligo"}
+SEQUENCE_WORDS = {"sequence", "seq", "sequence (5'-3')", "sequence 5'-3'", "sequence (5'→3')", "primer sequence"}
+HEADER_WORDS = NAME_WORDS | SEQUENCE_WORDS
 NOTE_WORDS = {"note", "notes", "comment", "comments", "description"}   # a column of this name in the header line holds the notes
 
 
@@ -458,7 +459,8 @@ def parse_primer_list(text, rejected=None):
     - FASTA: ">name optional words" then the sequence on one or more lines (spaces and line breaks are removed);
     - a table, one primer per line: name, then sequence, separated by a tab, a comma or a semicolon (the first of these found in the
       line; a quoted value may hold the separator), the other columns ignored. A first line naming the columns (name, sequence...) is
-      skipped; when it also names a note column (note, comment, description: the database export's own header), that column of each line is
+      skipped, and when the name and the sequence are not its first two columns (the plate order sheet this program writes: Well
+      Position, Name, Sequence...) they are read where it says; when it also names a note column (note, comment, description: the database export's own header), that column of each line is
       its note (an IDT order sheet, Name, Sequence, Scale, Purification, gives none). Blank lines and lines starting with # are skipped.
 
     Every other line is refused, never guessed: `rejected` (a list) receives (line number, the line, why) for each."""
@@ -488,7 +490,7 @@ def parse_primer_list(text, rejected=None):
                 rejected.append((number, line, "Text before the first '>' header of a FASTA file."))
         close()
         return out
-    first, note_column = True, None
+    first, note_column, name_column, seq_column = True, None, 0, 1
     for number, line in enumerate(lines, 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
@@ -502,12 +504,18 @@ def parse_primer_list(text, rejected=None):
             first = False
             rejected.append((number, line, "No tab, comma or semicolon between a name and a sequence."))
             continue
-        name, seq = cells[:2]
-        if first and (name.lower() in HEADER_WORDS or seq.lower() in HEADER_WORDS):
+        lowered = [c.lower() for c in cells]
+        if first and (HEADER_WORDS & set(lowered[:3])):   # (the third too: a plate sheet starts with the well)
             first = False
+            name_column = next((i for i, c in enumerate(lowered) if c in NAME_WORDS), 0)
+            seq_column = next((i for i, c in enumerate(lowered) if c in SEQUENCE_WORDS), name_column + 1)
             note_column = next((i for i, c in enumerate(cells) if c.lower() in NOTE_WORDS), None)
             continue   # the column names
         first = False
+        if max(name_column, seq_column) >= len(cells):
+            rejected.append((number, line, "Fewer columns than the first line names."))
+            continue
+        name, seq = cells[name_column], cells[seq_column]
         seq = "".join(seq.split())
         note = [cells[note_column]] if note_column is not None and note_column < len(cells) else []
         problem = primer_problem(name, seq, *note)

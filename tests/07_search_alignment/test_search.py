@@ -113,6 +113,11 @@ def test_07_07_sequence_search_engine(tmp_path):
     hits, _ = search.search_sequence(rc, "AXW", Options(translations=True))      # X = any
     # the codons of A K W, read on the bottom strand of the 22 bp reverse complement: 22 - 12 = 10 to 22 - 3 = 19
     assert [(h.start, h.end, h.kind, h.strand) for h in hits] == [(10, 19, "protein", -1)]
+    # the frame of a bottom-strand match is counted from the last base, also when the match runs through the origin of a circle
+    # whose length is not a multiple of 3 (22): turned by 15 bases the match is at 17..26, ends at base 4, so frame (22 - 4) % 3 + 1
+    whole = rc.doc.sequence()
+    assert search.protein_hits(whole, "AKW", 0, True) == [(10, 19, -1, 0, (22 - 19) % 3 + 1)]
+    assert search.protein_hits(whole[15:] + whole[:15], "AKW", 0, True) == [(17, 26, -1, 0, 1)]
     # --- names, details, primers, enzymes ---
     ed = editor()
     ed.add_features([("CDS", "101..400", [("gene", "abcD"), ("product", "kinase"), ("db_xref", "needle")])])

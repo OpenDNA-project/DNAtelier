@@ -37,11 +37,12 @@ pub fn find_orfs_with(seq: &[u8], min_codons: usize, circular: bool, table: &Gen
             let mut start: Option<usize> = None;
             let mut i = frame;
             while i + 3 <= text.len() {
-                if start.is_none() && i >= n {
-                    break; // nothing more can start here: the rest is the second copy
-                }
                 if matches!(start, Some(a) if i + 3 > a + n) {
                     start = None; // a full lap without a stop: not an ORF
+                }
+                // (after the lap check, so that a start dropped there cannot be replaced by one in the second copy)
+                if start.is_none() && i >= n {
+                    break; // nothing more can start here: the rest is the second copy
                 }
                 let codon = &text[i..i + 3];
                 if start.is_none() && table.is_start(codon, alternative_starts) {
@@ -135,6 +136,13 @@ mod tests {
         assert_eq!(find_orfs(&revcomp(ring.as_bytes()), 4, true), vec![Orf { start: 36, end: 51, forward: false }]);
         // An ORF inside a ring is reported once, not twice.
         assert_eq!(find_orfs(b"CCATGAAAAAATAACC", 4, true).len(), 1);
+        // --- a start read in the second copy, after a start that went a full lap without a stop, is not an ORF: it used to be
+        // reported at a position past the end (35 of these 26 bases). It takes the other start codons of a table (11 here). ---
+        let t11 = code::by_id(11).unwrap();
+        let lap = b"AGGGAGGTGATATAGTACAGCTACGA";
+        let found = find_orfs_with(lap, 1, true, t11, true);
+        assert!(found.iter().all(|o| o.start < lap.len()), "{found:?}");
+        assert_eq!(found.iter().filter(|o| o.forward).map(|o| (o.start, o.end)).collect::<Vec<_>>(), vec![(6, 15)]);
         // --- an ATG just after the origin, inside an ORF that started before it, is not a second ORF: ATG AAA TAA at 0..9 and
         // ATG AAA at 39..45 read round the ring as one ORF 39..54 (its stop is the TAA at 6..9); the shorter 0..9 shares that stop
         // and used to be reported too. Same on the bottom strand (p becomes 44 - p: 36..51) ---

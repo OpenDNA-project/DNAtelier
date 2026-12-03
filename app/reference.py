@@ -37,7 +37,8 @@ def is_fasta_file(path):
 
 
 def genbank_records(path):
-    """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines (the file is streamed)."""
+    """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines
+    (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed."""
     out = []
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in fh:
@@ -47,6 +48,10 @@ def genbank_records(path):
                     out.append((parts[1], int(parts[2]), "circular" in line.lower()))
                 except (IndexError, ValueError):
                     out.append((parts[1] if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
+            elif line.startswith("ID   "):
+                words = line[5:].replace(";", " ").split()
+                size = next((int(a) for a, b in zip(words, words[1:]) if b.rstrip(".").upper() == "BP" and a.isdigit()), 0)
+                out.append((words[0] if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
     return out
 
 
@@ -106,7 +111,7 @@ class Reference:
                 self._doc = Document(str(self.path))
                 self.records = [(self._doc.name, self._doc.length, self._doc.circular)]
             except OSError as e:
-                if "GenBank records" not in str(e):
+                if "a document holds one record" not in str(e):   # (the core's message for a GenBank or EMBL file of several)
                     raise
                 self.records = genbank_records(self.path)   # several records: read one at a time
         self.single = len(self.records) == 1

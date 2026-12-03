@@ -10,7 +10,7 @@ os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 import pytest
 import validate
 from editor import clean_pasted_protein
-from main import parse_range, selection_range
+from main import parse_range, selection_name, selection_range
 from range_boxes import grouped
 from primer_db import PrimerDB, add_primers, db, primer_problem
 from primer_panel import import_primer_file, parse_primer_list
@@ -34,6 +34,7 @@ def test_01_08_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_pat
     # the From / To boxes show the selection so that typing it back gives the same selection
     assert selection_range(100, 200, 3780) == (101, 200) and selection_range(5, 5, 3780) == (None, None)
     assert selection_range(3699, 3830, 3780) == (3700, 50), "through the origin: the last base is below the first"
+    assert selection_name("p", 100, 200, 3780) == "p:101-200" and selection_name("p", 3699, 3830, 3780) == "p:3700-50", "an exported label: through the origin the end wraps"
     assert grouped("") == "" and grouped("7") == "7" and grouped("1234567") == "1,234,567" and grouped("0042") == "42"
     assert parse_range(f"{grouped('1234')}..{grouped('2500')}", 3780, True) == (1233, 2500), "the boxes' own commas are read back"
     for start, end in ((0, 3780), (0, 1), (100, 200), (3779, 3780), (3699, 3830)):
@@ -110,6 +111,12 @@ def test_01_08_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_pat
     # a third column is a note only when the header names a note column; a quoted CSV note keeps its comma
     assert parse_primer_list("Name,Sequence,Scale,Purification\nidt1,ACGTACGTACGT,25nm,STD\n") == [("idt1", "ACGTACGTACGT")], "an order sheet has no note"
     assert parse_primer_list("idt2,ACGTACGTACGT,25nm\n") == [("idt2", "ACGTACGTACGT")], "no header: extra columns are ignored"
+    # the plate order sheet this program writes (the well first) is read back: the name and the sequence where the header says
+    short, swapped = [], []
+    assert parse_primer_list("Well Position,Name,Sequence,Scale,Purification\nA1,p1,ACGTACGTACGT,25nm,STD\nB1,p2,TTTTGGGGCCCC,25nm,STD\nC1,p3\n", short) == [
+        ("p1", "ACGTACGTACGT"), ("p2", "TTTTGGGGCCCC")]
+    assert [(n, why) for n, _, why in short] == [(4, "Fewer columns than the first line names.")]
+    assert parse_primer_list("Sequence;Name\nACGTACGTACGT;swapped\n", swapped) == [("swapped", "ACGTACGTACGT")] and not swapped
     assert parse_primer_list('name,sequence,note,added\nq1,ACGTACGTACGT,"forward, 5\' tail",2026-01-01\n') == [("q1", "ACGTACGTACGT", "forward, 5' tail")]
     assert parse_primer_list("primer;seq;added;Comment\nq2;ACGTACGTACGT;2026-01-01;for lacZ\n") == [("q2", "ACGTACGTACGT", "for lacZ")], "any column, any order"
     with pytest.raises(ValueError):

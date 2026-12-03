@@ -170,6 +170,11 @@ def test_03_08_tracks_gff_bed_parsing_query_density_and_search(track_of_many, tm
     assert [i[3] for i in track_features.items_in(entry, [(0, 50)], 50)] == ["first", "middle", "last"], "the sites at 0 and at 50 of a 50-base sequence"
     assert [i[3] for i in track_features.items_in(entry, [(0, 50)])] == ["first", "middle"], "50 is only the end of the window"
     assert [i[3] for i in track_features.items_in(entry, [(10, 50)], 50)] == ["last"], "the edge rule holds inside the sequence"
+    # Previous Item under a long item: the nearest start before the cursor, not the long item that merely reaches the window looked at
+    p.write_text("chr1\t0\t100000\tlong\nchr1\t50000\t50010\tnear\nchr1\t90000\t90010\tahead\n")
+    covered = SimpleNamespace(track=core.Track(str(p)), seqid="chr1")
+    assert [track_features.next_item(covered, at, forward=False)[3] for at in (80000, 50000, 95000)] == ["near", "long", "ahead"]
+    assert track_features.next_item(covered, 0, forward=False) is None and track_features.next_item(covered, 0)[3] == "near"
     for bad in ("chr1\tnot-a-number\t10\n", "chr1\t30\t10\n", "chr1\t30\n"):
         p.write_text(bad)
         with pytest.raises(OSError):

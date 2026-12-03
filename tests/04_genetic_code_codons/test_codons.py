@@ -205,6 +205,13 @@ def test_04_02_codon_choice_follows_the_table_and_the_edit_is_one_undo_step():
     assert ring.features[0].location == "join(14..21,1..7)" and len(ring.doc.history()[0]) == steps + 1
     assert ring.undo() and ring.doc.sequence() == ring_before and len(ring.doc.history()[0]) == steps
 
+    # --- a CDS read from its 2nd or 3rd base (/codon_start): the bases before the first codon are among the neighbours on its left ---
+    body = "ACGTACGTACGTAC" + "GG" + "ATGAAACCCTAA" + "TTTTGGGGCCCCAA"
+    for strand, text in ((1, body), (-1, ct.reverse_complement(body))):
+        at = (14, 28) if strand > 0 else (len(body) - 28, len(body) - 14)
+        framed = ct.stretch_source(Document.new_sequence("f", text, False), *at, strand, "x", 11, 2)
+        assert (framed.seq, framed.left, framed.right) == ("ATGAAACCCTAA", "GTACGTACGTAC" + "GG", "TTTTGGGGCCCC"), strand
+
     # --- a locked DNA refuses it ---
     ed.dna_locked = True
     assert not ed.overwrite_bases(ed.start, ed.doc.sequence(ed.start, ed.end))

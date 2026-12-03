@@ -114,6 +114,7 @@ class AddRecordsDialog(QDialog):
             length.setFlags(Qt.ItemIsEnabled)
             right_aligned(length)
             self.table.setItem(row, 1, length)
+        self.table.itemChanged.connect(self._tidy)   # (after the rows are filled: only what the user types)
         self.problem = QLabel(wordWrap=True)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         buttons.button(QDialogButtonBox.Ok).setText(f"&Add to {target.name}")
@@ -126,6 +127,11 @@ class AddRecordsDialog(QDialog):
         layout.addWidget(self.problem)
         layout.addWidget(buttons)
         self.resize(520, min(560, 260 + 30 * len(records)))
+
+    def _tidy(self, item):
+        """A name typed in is shown as it will be written (spaces made "_", an empty one "sequence")."""
+        if item.column() == 0 and item.text() != multigb.record_name(item.text()):
+            item.setText(multigb.record_name(item.text()))
 
     def chosen(self):
         """[(record, name)] of the ticked rows (the names as typed, spaces made "_")."""

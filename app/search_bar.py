@@ -319,7 +319,7 @@ class SearchBar(QWidget):
         if token is not self.token:
             return
         self.seen += 1
-        self.hits = (self.hits + sorted(hits, key=lambda h: h.start))[:search.MAX_HITS]
+        self.hits = sorted(self.hits + hits, key=lambda h: (self.rank.get(h.record, 0), h.start))[:search.MAX_HITS]   # records answer in any order
         if name == self.editor.fasta_record:
             self._mark()
         self.counter.setText(f"{len(self.hits):,} hits · {self.seen} / {self.total}…")

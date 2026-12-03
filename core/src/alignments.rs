@@ -364,7 +364,7 @@ impl Bam {
                     }
                 }
                 if enough(c[INS]) {
-                    let best = inserted.get(&pos).and_then(|m| m.iter().max_by_key(|(_, n)| **n)).map(|(s, _)| s.clone());
+                    let best = inserted.get(&pos).and_then(|m| m.iter().max_by(|a, b| a.1.cmp(b.1).then_with(|| b.0.cmp(a.0)))).map(|(s, _)| s.clone()); // (seen as often: the first in order of letters, the same at every run)
                     out.push(Variant { pos, kind: "ins", reference: String::new(), alt: String::from_utf8_lossy(&best.unwrap_or_default()).into_owned(), count: c[INS], depth });
                 }
             }
@@ -873,6 +873,16 @@ mod tests {
         let mut state = 12345u64;
         let rf: Vec<u8> = (0..1000).map(|_| { state = state.wrapping_mul(6364136223846793005).wrapping_add(1442695040888963407); b"ACGT"[(state >> 33) as usize & 3] }).collect();
         let flip = |b: u8| match b { b'A' => b'T', b'T' => b'A', b'C' => b'G', _ => b'C' }; // always a different base
+        // Two different insertions seen as often at one place: the one given is always the same (the first in order of letters).
+        let ties = dir.join("ge_test_reads_ties.bam");
+        let _ = std::fs::remove_file(ties.with_added_extension("bai"));
+        let two = |ins: &str| (30, format!("AAAAA{ins}AAAAA"), vec![op(Kind::Match, 5), op(Kind::Insertion, 2), op(Kind::Match, 5)]);
+        let reads: Vec<_> = ["TT", "CC", "GG", "TT", "CC", "GG"].iter().map(|i| two(i)).collect();
+        write_bam(&ties, &reads.iter().map(|(p, s, ops)| (*p, s.as_str(), ops.clone(), false)).collect::<Vec<_>>());
+        for _ in 0..5 {
+            let tied = Bam::open(&ties).unwrap().variants("ref", &vec![b'A'; 1000], 1, 0.5, 0, 0, false).unwrap();
+            assert_eq!(tied.iter().filter(|v| v.kind == "ins").map(|v| (v.pos, v.alt.as_str(), v.count)).collect::<Vec<_>>(), vec![(35, "CC", 6)]);
+        }
         let with = |from: usize, to: usize, subs: &[usize]| -> String { // rf[from..to] with the bases at the offsets in `subs` changed
             rf[from..to].iter().enumerate().map(|(i, &b)| (if subs.contains(&i) { flip(b) } else { b }) as char).collect()
         };

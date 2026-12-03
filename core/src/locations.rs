@@ -453,9 +453,57 @@ impl Window {
                 .into_iter()
                 .collect()
             }
-            Location::External(..) | Location::Gap(_) => vec![loc.clone()],
+            // A part on another record has no base here: a copy holds the local parts only (a paste refuses the other kind).
+            Location::External(..) => Vec::new(),
+            Location::Gap(_) => vec![loc.clone()],
         }
     }
+}
+
+/// A location kept as text, read on the other strand of a sequence of `len` bases: `(10.20)..30` of 100 bases becomes
+/// `complement(71..(81.91))`. None for anything else, and for a text this does not turn (a join inside it, another record).
+pub fn mirror_text(loc: &Location, len: i64) -> Option<Location> {
+    let (text, outer) = match loc {
+        Location::External(t, None) => (t.as_str(), false),
+        Location::Complement(inner) => match &**inner {
+            Location::External(t, None) => (t.as_str(), true),
+            _ => return None,
+        },
+        _ => return None,
+    };
+    let (inner, minus) = match text.strip_prefix("complement(").and_then(|t| t.strip_suffix(')')) {
+        Some(t) => (t, !outer),
+        None => (text, outer),
+    };
+    if !inner.chars().all(|c| c.is_ascii_digit() || "().<>^".contains(c)) || !inner.chars().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    // Read from the end: the numbers come out in the new order, each bracket and each < > turned round.
+    let (mut out, mut digits) = (String::new(), String::new());
+    for c in inner.chars().rev().chain(std::iter::once(' ')) {
+        if c.is_ascii_digit() {
+            digits.insert(0, c);
+            continue;
+        }
+        let number = if digits.is_empty() { String::new() } else { (len + 1 - digits.parse::<i64>().ok()?).to_string() };
+        digits.clear();
+        if (c == '<' || c == '>') && !number.is_empty() {
+            out.push(if c == '<' { '>' } else { '<' }); // the mark stays in front of its number
+            out += &number;
+            continue;
+        }
+        out += &number;
+        out.push(match c {
+            '(' => ')',
+            ')' => '(',
+            '<' => '>',
+            '>' => '<',
+            c => c,
+        });
+    }
+    out.pop();
+    let turned = Location::External(out, None);
+    Some(if minus { turned } else { Location::Complement(Box::new(turned)) })
 }
 
 /// `parts` as one location: touching neighbours merged, a single part as itself, else `wrap`.
@@ -731,7 +779,15 @@ mod tests {
         // inside a join, and complement(...) of one, the same
         let j = gb("complement(join(1..5,(10.20)..(30.40)))");
         assert_eq!(spans(&j), (vec![(0, 40)], -1));
-        // another record has no extent here
+        // read on the other strand of 100 bases: the numbers mirrored and in the new order, the strand turned; twice gives it back
+        let turned = mirror_text(&fuzzy, 100).unwrap();
+        assert_eq!((turned.to_gb_format(), spans(&turned)), ("complement(71..(81.91))".to_string(), (vec![(70, 91)], -1)));
+        assert_eq!(mirror_text(&turned, 100).unwrap().to_gb_format(), "(10.20)..30");
+        assert_eq!(mirror_text(&gb("<5..(20.30)"), 100).unwrap().to_gb_format(), "complement((71.81)..>96)");
+        assert_eq!((mirror_text(&j, 100), mirror_text(&r(1, 5), 100), mirror_text(&gb("J00194.1:100..202"), 100)), (None, None, None));
+        // another record has no extent here, and is not in a copy of a stretch (the local part of the same feature is)
+        assert_eq!(clip_window(&gb("J00194.1:100..202"), 0, 50, 0), None);
+        assert_eq!(clip_window(&gb("join(11..20,J00194.1:100..202)"), 5, 50, 0).unwrap().to_gb_format(), "6..15");
         assert!(spans(&gb("J00194.1:100..202")).0.is_empty());
         // a window cuts the numbers like the ends of a range and moves them
         assert_eq!(clip_window(&fuzzy, 5, 20, 100).unwrap().to_gb_format(), "(5.15)..21");

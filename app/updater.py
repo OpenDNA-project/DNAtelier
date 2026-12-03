@@ -226,7 +226,7 @@ def check(current_version=None, fetch=None):
         check_url(assets[asset_name]), check_url(assets[CHECKSUMS])
         # The download and its checksum must come from this project's own releases, not just from any github.com address.
         for name in (asset_name, CHECKSUMS):
-            if not urlparse(assets[name]).path.startswith(f"/{project.REPO}/releases/download/"):
+            if not urlparse(assets[name]).path.lower().startswith(f"/{project.REPO}/releases/download/".lower()):   # (GitHub ignores the case of a repository's name)
                 raise UpdateError(f"Refused: {assets[name]} is not in the releases of {project.REPO}.")
     except UpdateError as e:
         return Check(error=str(e), latest=tag, page_url=page)

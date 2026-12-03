@@ -88,7 +88,7 @@ REGULATED = [
     (r"\bT3\b|\bSP6\b", "needs its phage RNA polymerase", None),
     (r"\blac|\btac\b|\btrc\b|lacUV5|Ptac|Ptrc", "IPTG-inducible", r"\blacI"),
     (r"araBAD|\bpBAD|\bPBAD|\bara\b", "arabinose-inducible, glucose-repressed", r"\baraC"),
-    (r"\btet|\bPtet|TRE", "anhydrotetracycline-inducible", r"\btetR"),
+    (r"\btet|\bPtet|\bTRE\b", "anhydrotetracycline-inducible", r"\btetR"),   # (TRE as a word: not the middle of `streptomycin`)
     (r"\brha|PrhaB", "rhamnose-inducible", r"\brha[RS]"),
     (r"lambda P[LR]|λ ?P[LR]|\bP[LR]\b", "repressed by lambda cI (heat-inducible with cI857)", r"\bcI"),
 ]
@@ -102,24 +102,25 @@ FAR = 3000   # bp: a CDS this far from its promoter, with no terminator in betwe
 # Replication origins, by label: (pattern, name, host, copies per cell, incompatibility group, note). Copy numbers are the
 # usual textbook values in E. coli; the group says which origins cannot be kept together in one cell. The first
 # pattern that matches wins: specific names first, the generic ColE1-type one ("ori") last.
+# Each pattern is matched as a word (re.IGNORECASE): `CEN` must not match inside "recent", `p15A` inside "p15Alpha".
 ORIGINS = [
     (r"\bpUC\b", "pUC", BACTERIA, "500-700", "ColE1", "high copy (a pMB1 origin with the rop gene removed and a point "
      "mutation; temperature-dependent)"),
-    (r"p15A", "p15A", BACTERIA, "10-12", "p15A", "compatible with ColE1-type origins"),
+    (r"\bp15A\b", "p15A", BACTERIA, "10-12", "p15A", "compatible with ColE1-type origins"),
     (r"oriR101|pSC101.?ts|repA101", "pSC101 ts", BACTERIA, "~5", "pSC101", "temperature-sensitive: lost at 37-42 °C"),
-    (r"pSC101", "pSC101", BACTERIA, "~5", "pSC101", "low copy; needs repA (a ts variant stops replicating at 42 °C)"),
-    (r"R6K", "R6K", BACTERIA, "15-20", "R6K", "replicates only in a pir+ host (pir / pir116 strains) unless pir is on the plasmid"),
-    (r"oriV|RK2|\bIncP", "RK2 (IncP)", BACTERIA, "4-7", "IncP", "broad host range; needs trfA"),
+    (r"\bpSC101\b", "pSC101", BACTERIA, "~5", "pSC101", "low copy; needs repA (a ts variant stops replicating at 42 °C)"),
+    (r"\bR6K", "R6K", BACTERIA, "15-20", "R6K", "replicates only in a pir+ host (pir / pir116 strains) unless pir is on the plasmid"),
+    (r"\boriV\b|RK2|\bIncP", "RK2 (IncP)", BACTERIA, "4-7", "IncP", "broad host range; needs trfA"),
     (r"RSF1010|IncQ", "RSF1010 (IncQ)", BACTERIA, "10-12", "IncQ", "broad host range; needs repA, repB, repC"),
     (r"pBBR1", "pBBR1", BACTERIA, "~30", "pBBR1", "broad host range"),
-    (r"\bF ori|oriS|\bBAC\b|\bF plasmid", "F (BAC)", BACTERIA, "1", "IncF", "single copy"),
+    (r"\bF ori|\boriS\b|\bBAC\b|\bF plasmid", "F (BAC)", BACTERIA, "1", "IncF", "single copy"),
     (r"\bf1\b|f1.?ori|M13", "f1 / M13", "Phage", "—", "", "phage origin: single-stranded DNA with a helper phage, "
      "not plasmid replication"),
-    (r"SV40.?ori|SV40 origin", "SV40 ori", EUKARYOTES, "—", "", "replicates only in cells expressing SV40 large T "
+    (r"SV40.?ori|SV40 origin|ori.?SV40", "SV40 ori", EUKARYOTES, "—", "", "replicates only in cells expressing SV40 large T "
      "(COS-7, HEK293T)"),
-    (r"EBV|oriP", "EBV oriP", EUKARYOTES, "—", "", "episomal in cells expressing EBNA1"),
-    (r"2.?(µ|u|micron)|2mu", "2µ", "Yeast", "~40", "", "yeast high copy"),
-    (r"\bARS|CEN", "ARS / CEN", "Yeast", "1-2", "", "yeast low copy"),
+    (r"\bEBV\b|\boriP\b", "EBV oriP", EUKARYOTES, "—", "", "episomal in cells expressing EBNA1"),
+    (r"\b2[\s-]?(µ|u|um|micron)\b|\b2mu\b", "2µ", "Yeast", "~40", "", "yeast high copy"),
+    (r"\bARS[0-9]*\b|\bCEN[0-9]*\b", "ARS / CEN", "Yeast", "1-2", "", "yeast low copy"),
     (r"\boriC\b", "oriC", BACTERIA, "1 (chromosome)", "", "the chromosome's own origin"),
     (r"pMB1|ColE1|pBR322|\bori\b|high.copy", "pMB1 / ColE1", BACTERIA, "15-20 (500+ without rop)", "ColE1", ""),
 ]
@@ -467,6 +468,13 @@ def cds_oriented(f, n, circular):
     return to_oriented(s, e, f.strand or 1, n)
 
 
+def cds_bases(f, st):
+    """The coding bases of a CDS read 5'->3' on its strand `st`: its parts one after the other (what lies between two parts of a
+    join, an intron, is not read)."""
+    parts = units.spans(f, st.n, st.circular)   # (in the order of the top strand: complement(join(a,b)) reads b, then a)
+    return "".join(st.slice(*to_oriented(s, e, f.strand or 1, st.n)) for s, e in (parts if (f.strand or 1) > 0 else reversed(parts)))
+
+
 def protein_problems(dna):
     """Problems of a coding sequence read from its first base: no start / no stop / a stop before the end. The stop codons
     are those of the genetic code chosen in Tools > Settings (the start codons stay the bacterial ATG / GTG / TTG)."""
@@ -523,7 +531,8 @@ def check_host(f, host, units, elements, strands, reach):
     a, b = cds_oriented(f, n, st.circular)
     length = b - a
     euk = host == EUKARYOTES
-    problems = protein_problems(st.slice(a, b))
+    coding = cds_bases(f, st)
+    problems = protein_problems(coding)
     reasons, predicted = [], False
     # The closest unit reaching the start codon; one that covers the whole CDS wins over one that stops inside.
     covering, partial = None, None
@@ -593,7 +602,7 @@ def check_host(f, host, units, elements, strands, reach):
     if problems:
         reasons += problems
         verdict = {YES: UNLIKELY, LIKELY: UNLIKELY}.get(verdict, verdict)
-    return SimpleNamespace(verdict=verdict, unit=unit, rbs=rbs, reasons=reasons + codon_notes(st.slice(a, b)))
+    return SimpleNamespace(verdict=verdict, unit=unit, rbs=rbs, reasons=reasons + codon_notes(coding))
 
 
 RANK = {YES: 0, LIKELY: 1, UNLIKELY: 2, NO: 3}
@@ -621,7 +630,7 @@ def find_rbs(cds_a, strand, elements, st, reach):
             if gap is not None and (gap <= reach or gap > n - 3):   # a few bases of overlap are fine
                 return SimpleNamespace(label=el.label, origin=el.origin, detail=el.detail, weak=False, oriented=(ra, rb),
                                        element=el)
-    m = sd_match(st, cds_a, reach)
+    m = sd_match(st, cds_a, reach) if tool_settings.value(TOOL, "predict") else None   # (off: annotated and library elements only)
     if m and m[0] >= 4:
         box = st.slice(m[1], m[2])
         detail = f"{box} ({m[0]}/6 of AGGAGG), {cds_a - m[2]} bp before the start"

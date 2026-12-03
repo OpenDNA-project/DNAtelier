@@ -159,8 +159,9 @@ pub fn find_parts_with(
             for ((forward, frame, aa), idx) in frames.iter().zip(&aa_indexes) {
                 for d in diagonals(&prot, idx, K_AA) {
                     let Some(identity) = score(&prot, aa, d, min_protein) else { continue };
-                    let len = part.len().min(len2); // keep the part's own length (stop included)
                     let s = frame + 3 * d as usize; // start on this strand
+                    // The part's own length (stop included), cut where the sequence ends: the stop codon can lie past a linear end.
+                    let len = part.len().min(len2.saturating_sub(s));
                     // Bottom-strand coordinates back to the top strand.
                     let start = if *forward { s } else { len2.saturating_sub(s + len) };
                     if start < n {
@@ -277,6 +278,15 @@ mod tests {
         assert_eq!(hits.len(), 1, "{hits:?}");
         assert_eq!((hits[0].start, hits[0].len, hits[0].forward, hits[0].protein), (200, 51, false, true));
         assert_eq!(hits[0].identity, 1.0);
+        // --- the protein whose stop codon lies past a linear end: the hit ends where the sequence does, on either strand ---
+        let mut cut = random_dna(200, 4);
+        cut.extend(&recoded[..48]);
+        let hits = find_parts(&cut, false, &[cds.clone()], &[true], 0.95, 0.9);
+        assert_eq!(hits.iter().map(|h| (h.start, h.len, h.forward, h.protein)).collect::<Vec<_>>(), vec![(200, 48, true, true)]);
+        let mut cut = revcomp(&recoded)[3..].to_vec();
+        cut.extend(random_dna(300, 5));
+        let hits = find_parts(&cut, false, &[cds.clone()], &[true], 0.95, 0.9);
+        assert_eq!(hits.iter().map(|h| (h.start, h.len, h.forward, h.protein)).collect::<Vec<_>>(), vec![(0, 48, false, true)]);
         // --- the same CDS twice: once as it is (a DNA hit), once recoded (a protein hit elsewhere): both are reported ---
         let mut host = random_dna(200, 4);
         host.extend(&cds);

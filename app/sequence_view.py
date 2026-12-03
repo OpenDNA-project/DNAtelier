@@ -471,7 +471,10 @@ class SequenceView(QAbstractScrollArea):
         """Key of the primer site drawn under a viewport point, or None."""
         pos, row, y_in_row = self.pos_at(x, y)
         row = self.real_row(row)
-        base = row * self.bases_per_line() + int((x - self.left) // self.cw)
+        col = int((x - self.left) // self.cw)
+        if not 0 <= col < self.bases_per_line():   # beside the row: not a base of this row, nor of the next
+            return None
+        base = row * self.bases_per_line() + col
         ed = self.editor
         for site in ed.drawn_primers:
             lane = ed.primer_lanes[site.key]
@@ -671,8 +674,9 @@ class SequenceView(QAbstractScrollArea):
         slot = int((y_in_row - lanes_y) // (self.lane_h + 2)) if y_in_row >= lanes_y else -1
         if not 0 <= slot < len(used) or self.editor.length == 0:
             return None
-        base = min(int((x - self.left) / self.cw) + row * self.bases_per_line(), self.editor.length - 1)
-        for f in self.editor.visible_features(base, base + 1):
+        bpl, col = self.bases_per_line(), int((x - self.left) // self.cw)
+        base = min(col + row * bpl, self.editor.length - 1)
+        for f in self.editor.visible_features(base, base + 1) if 0 <= col < bpl else []:   # (beside the row: no base of this row)
             if self.editor.lanes.get(f.index) == used[slot]:
                 return f.index
         # a site between two bases: the bar on the line between bases nearest the pointer
@@ -1560,11 +1564,12 @@ class SequenceView(QAbstractScrollArea):
         else:
             real = head % n if self.copies > 1 else head  # position in the sequence
             in_row = real % bpl                           # column in its row
+            left = n - real + in_row                      # bases from the row start to the end
             page = max(1, int(self.viewport().height() // max(1, self.row_h)) - 1) * bpl   # the rows on screen, less one
             pos = {
                 Qt.Key_Left: head - 1, Qt.Key_Right: head + 1,
                 Qt.Key_Up: head - bpl, Qt.Key_Down: head + bpl,
-                Qt.Key_Home: head - in_row, Qt.Key_End: head - in_row + min(bpl, n - real + in_row),
+                Qt.Key_Home: head - in_row, Qt.Key_End: head - in_row + (left if left < bpl else bpl if extend else bpl - 1),   # a bare cursor at the row end would be drawn on the next row
                 Qt.Key_PageUp: head - page, Qt.Key_PageDown: head + page,
             }[key]
             if whole and key in (Qt.Key_Home, Qt.Key_End):   # Ctrl+Home / Ctrl+End: the first / last base (of this copy)

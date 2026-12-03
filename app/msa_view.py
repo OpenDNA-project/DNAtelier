@@ -457,7 +457,9 @@ class MsaView(QWidget):
         if row is not None:
             self.own = True
             try:
-                ends = [a.position(row, c) for c in (first, last + 1)]   # an inverted block runs backwards
+                # the bases under the columns (an inverted block runs backwards: its last column holds the lowest one); only gaps: a caret
+                ps = [p for p in a.positions[row][first:last + 1] if p >= 0] if a.positions is not None else []
+                ends = (min(ps), max(ps) + 1) if ps else [a.position(row, c) for c in (first, last + 1)]
                 self.editor.select(min(ends), max(ends))
             finally:
                 self.own = False

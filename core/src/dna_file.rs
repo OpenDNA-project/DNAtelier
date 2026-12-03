@@ -315,7 +315,8 @@ fn xml_text(xml: &[u8], tag: &str) -> Option<String> {
     let start = s.find(&open)? + open.len();
     let end = start + s[start..].find(&format!("</{tag}>"))?;
     let text = s[start..end].trim();
-    if text.is_empty() { None } else { Some(text.to_string()) }
+    // (`&amp;` and the like are XML's way to write `&`, `<`...: read as the characters; a text that is not valid XML is kept as it is)
+    if text.is_empty() { None } else { Some(quick_xml::escape::unescape(text).map_or_else(|_| text.to_string(), |t| t.into_owned())) }
 }
 
 // `impl std::fmt::Display` = "anything printable"; lets one helper accept every XML error type.
@@ -356,7 +357,7 @@ pub(crate) mod tests {
         f.extend(packet(0x05, br#"<?xml version="1.0"?><Primers><Primer name="p1" sequence="ttttGGGG">
             <BindingSite location="9-12" boundStrand="1"/><BindingSite simplified="1" location="9-12" boundStrand="1"/>
             </Primer></Primers>"#));
-        f.extend(packet(0x06, b"<Notes><Description>test plasmid</Description></Notes>"));
+        f.extend(packet(0x06, b"<Notes><Description>test &amp; plasmid &lt;1&gt;</Description></Notes>"));
         f
     }
 
@@ -365,7 +366,7 @@ pub(crate) mod tests {
         let (seq, primers) = parse(&sample_dna()).unwrap();
         assert_eq!(seq.seq, b"AAAACCCCGGGGTTTTACGT");
         assert_eq!(seq.topology, Topology::Circular);
-        assert_eq!(seq.definition.as_deref(), Some("test plasmid"));
+        assert_eq!(seq.definition.as_deref(), Some("test & plasmid <1>"));
         assert_eq!(seq.features.len(), 5); // 4 features + 1 primer_bind (duplicate site skipped)
 
         let lacz = &seq.features[0];

@@ -273,6 +273,14 @@ def test_09_02_golden_gate_products_and_overhang_checks():
     assert not A.analyse(f, 1, True, "BsaI").ok
     A.auto_primers(f, 1, True, "BsaI")
     assert A.analyse(f, 1, True, "BsaI").ok
+    # A site made where two fragments meet (GG | TCTC) must not end up whole in a primer's tail: the overhang moves off it
+    at_only = random.Random(5)
+    meet = [frag(n, "".join(at_only.choice("AT") for _ in range(300)) + e) for n, e in (("m0", "GG"), ("m1", "TCTC"))]
+    meet[1] = frag("m1", "TCTC" + "".join(at_only.choice("AT") for _ in range(300)))
+    for circular in (False, True):
+        A.auto_primers(meet, 1, circular, "BsaI")
+        d = A.analyse(meet, 1, circular, "BsaI")
+        assert find_check(d, "BsaI sites in m1")[1] == "ok" and find_check(d, "BsaI sites in m0")[1] == "ok" and d.ok
     # A destination vector needs exactly two sites, facing away from the backbone.
     with pytest.raises(ValueError, match="needs exactly 2"):
         A.analyse([A.Frag("v", Document.new_sequence("v", dna(500), True), vector=True), frag("x", dna(100))], 1, True)

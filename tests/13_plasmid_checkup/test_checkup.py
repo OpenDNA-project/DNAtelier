@@ -97,6 +97,23 @@ def test_13_01_bacterial_cds_verdicts():
                 ("RBS", "predicted", strand)} <= kinds, f"strand {strand}"
         c = r.cds[0]
         assert c.verdict == C.LIKELY and "relies on predicted elements" in c.reasons, (strand, c.reasons)
+        # prediction switched off: nothing is predicted, the RBS included (it was still looked for)
+        with pytest.MonkeyPatch.context() as m:
+            real = tool_settings.value
+            m.setattr(tool_settings, "value", lambda tool, key: False if (tool, key) in ((C.TOOL, "predict"), (C.TOOL, "library")) else real(tool, key))
+            off = C.run(ed)
+        assert not [e for e in off.elements if e.origin == "predicted"] and off.cds[0].rbs is None, f"strand {strand}"
+        # the same gene in two parts round an intron that holds stop codons: read part after part, it has no stop inside
+        intron = "TAATAGTGA" * 3
+        split = g[:60] + intron + g[60:]
+        whole = PROMOTER + "AAAC" + RBS + split + "AAAC" + T1
+        ed = construct([(None, "", filler(150, 3), 1), (None, "", whole, strand), (None, "", filler(150, 4), 1)])
+        s = 150 + (len(PROMOTER + "AAAC" + RBS) if strand > 0 else len(T1) + 4)
+        first, second = (len(g[:60]), len(g[60:])) if strand > 0 else (len(g[60:]), len(g[:60]))
+        loc = f"join({s + 1}..{s + first},{s + first + len(intron) + 1}..{s + first + len(intron) + second})"
+        ed.add_features([("CDS", loc if strand > 0 else f"complement({loc})", [("label", "g")])])
+        (c,) = C.run(ed).cds
+        assert not [r for r in c.reasons if "stop" in r or "start codon" in r], (strand, c.reasons)
 
     # --- a terminator before the CDS blocks it ---
     ed = construct([("P", "promoter", PROMOTER, 1), ("T1", "terminator", T1, 1), (None, "", filler(100, 5), 1),
@@ -130,6 +147,9 @@ def test_13_01_bacterial_cds_verdicts():
     assert v["broken"].verdict == C.UNLIKELY and any("truncated protein" in r for r in v["broken"].reasons)
     assert any("IPTG-inducible (lacI on the plasmid)" in r for r in v["lacI"].reasons), v["lacI"].reasons
     assert v["lacI"].verdict == C.YES   # inducible is a note, not a doubt
+    # TRE (the tet response element) is a word of its own, not three letters inside another name
+    assert C.regulation_notes("TRE3G promoter", []) == [] and C.regulation_notes("streptomycin promoter", []) == []
+    assert C.regulation_notes("TRE promoter", ["tetR"]) == ["anhydrotetracycline-inducible (tetR on the plasmid)"]
 
 
 def test_13_02_eukaryotic_hosts_and_unit_ends():
@@ -251,6 +271,11 @@ def test_13_04_origins_and_prediction_thresholds():
     assert any("2 origins of the ColE1 group" in x for x in r.origin_notes)
     lonely = construct([("f1 ori", "rep_origin", filler(450, 26), 1), ("g", "CDS", gene(), 1)])
     assert any("no bacterial replication origin" in x for x in C.run(lonely).origin_notes)
+    # an origin's name is matched as a word: these are not origins, and the real names still are
+    kind = lambda label: (C.origin_kind(label) or [None, None])[1]   # noqa: E731
+    assert [kind(x) for x in ("recent clone", "percent GC", "p15Alpha", "a 2 unit spacer", "restore")] == [None] * 5
+    assert [kind(x) for x in ("oriSV40", "CEN6/ARS4", "2µ ori", "2-micron", "pSC101 ori", "oriP (EBV)")] == [
+        "SV40 ori", "ARS / CEN", "2µ", "2µ", "pSC101", "EBV oriP"]
 
     # --- a random sequence has few predictions ---
     rnd = random.Random(7)

@@ -115,7 +115,7 @@ def protein_hits(seq, protein, mm, circular):
             if s < n - half < e:
                 s0 = (s + half) % n
                 e0 = s0 + e - s
-                hits.append((s0, e0, strand, m, (s0 % 3 if strand > 0 else (n - e0) % 3) + 1))
+                hits.append((s0, e0, strand, m, (s0 % 3 if strand > 0 else (n - e0 % n) % 3) + 1))   # (e0 is past n: its place on the circle)
     return hits
 
 

@@ -143,12 +143,15 @@ def seed_mismatches(mask, length, pam_first=False):
 Specificity = namedtuple("Specificity", "here genome genome_name skipped distal_here distal_genome", defaults=(None, None))
 
 
-def _counts(hits, length, max_mm, own=None, distal=None):
-    """[sites with 0 mismatches, 1, ..., max_mm] from find_guide_sites hits, leaving out the guide's own site `own`. With `distal` (True when
-    the PAM comes first) only the sites with mismatches and none of them in the seed."""
+def _counts(hits, length, max_mm, own=None, distal=None, inside=None):
+    """[sites with 0 mismatches, 1, ..., max_mm] from find_guide_sites hits, leaving out the guide's own site `own` and the sites within
+    `inside` (start, end: the open sequence's copy in a genome, already counted as "here"). With `distal` (True when the PAM comes first)
+    only the sites with mismatches and none of them in the seed."""
     counts = [0] * (max_mm + 1)
     for start, end, strand, mm, mask in hits:
         if own is not None and (start, strand) == own and mm == 0:
+            continue
+        if inside is not None and inside[0] <= start and end <= inside[1]:
             continue
         if distal is not None and (mm == 0 or seed_mismatches(mask, length, distal)):
             continue
@@ -188,9 +191,14 @@ def scan(text, circular, name, guides, nuclease, max_mm=3, ref=None, cancel=None
             if not ref.single and (rname, len(rtext)) == (name, n):
                 continue   # the open sequence is one of the genome's: not compared with itself
             sites, more = _search(rtext, rcircular, seqs, nuclease, max_mm)
+            # the open sequence inside a longer record (either strand): its copy is the guide's own site, not another one
+            # shortcut: a circular open sequence cut at another place, or an edited copy, is not recognised; the sites then count as other sites
+            ru = rtext.upper()
+            at = max(ru.find(text.upper()), ru.find(reverse_complement(text).upper()))
+            inside = (at, at + n) if at >= 0 and n else None
             for k, (total, hits) in enumerate(zip(far, sites)):
-                total[:] = [a + b for a, b in zip(total, _counts(hits, nuclease.length, max_mm))]
-                far_distal[k][:] = [a + b for a, b in zip(far_distal[k], _counts(hits, nuclease.length, max_mm, None, nuclease.pam_first))]
+                total[:] = [a + b for a, b in zip(total, _counts(hits, nuclease.length, max_mm, None, None, inside))]
+                far_distal[k][:] = [a + b for a, b in zip(far_distal[k], _counts(hits, nuclease.length, max_mm, None, nuclease.pam_first, inside))]
                 skipped[k] += more[k]
     out = []
     for g, h, f, fd, k in zip(guides, here, far or [None] * len(guides), far_distal or [None] * len(guides), skipped):
@@ -229,9 +237,9 @@ def verdict(spec, g):
     else:
         near(spec.here, spec.distal_here, "here")
     if spec.genome is not None:
-        if spec.genome[0] > 1:
+        if spec.genome[0]:   # the guide's own site is never in these counts (scan leaves it out)
             worse("bad")
-            reasons.append(f"{spec.genome[0]} perfect sites in {spec.genome_name}")
+            reasons.append(f"{plural(spec.genome[0], 'perfect site')} in {spec.genome_name}")
         else:
             near(spec.genome, spec.distal_genome, f"in {spec.genome_name}")
     if spec.skipped:
@@ -514,6 +522,7 @@ class Cas9Dialog(ToolDialog):
         if not self.guides:
             return
         self.stop_auto(quiet=True)
+        self.version += 1   # what the cancelled automatic check still sends (a chunk, its end) is then ignored: it would overwrite this check's status
         nuc, mm, version = NUCLEASES[self.nuclease.currentText()], self.max_mm.value(), self.version
         guides, doc, ref = list(self.guides), self.editor.doc, genome()
         self.busy.hide()
@@ -535,9 +544,9 @@ class Cas9Dialog(ToolDialog):
         threading.Thread(target=work, daemon=True).start()
 
     def _checked(self, version, result):
-        self._checking(False)
         if version != self.version:
-            return   # the sequence or the options changed meanwhile
+            return   # the sequence or the options changed meanwhile (the buttons are those of the check that runs now)
+        self._checking(False)
         if isinstance(result, Exception):
             button_style.set_status(self.status, f"The specificity check failed: {str(result) or type(result).__name__}", "bad")
             return

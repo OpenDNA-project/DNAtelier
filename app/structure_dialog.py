@@ -19,6 +19,7 @@ import structure
 from storage import window_state
 import wip
 from data_table import DataTable
+from editor import clean_pasted_protein
 
 HIT_COLUMNS = ["Entry", "Identity", "Covers", "Title", "Organism", "Method", "Resolution", "Chains"]
 
@@ -74,7 +75,7 @@ class StructureDialog(QDialog):
         self.cancel_button = QPushButton("Cancel", clicked=self.cancel, visible=False)
         form = QFormLayout()
         title = QHBoxLayout()   # the protein, and the "WIP" tag while the protein interface is unfinished (wip.FEATURES)
-        title.addWidget(QLabel(f"{name} · {len(protein):,} amino acids"))
+        title.addWidget(QLabel(f"{name} · {len(protein):,} amino acids", textFormat=Qt.PlainText))
         title.addStretch()
         title.addWidget(wip.Badge("protein"))
         form.addRow("Protein", title)
@@ -105,11 +106,23 @@ class StructureDialog(QDialog):
         self.get.setText({"PDB": "Search PDB", "Linked entries": "List Entries"}.get(source, "Get Structure"))
 
     # ---- getting it -------------------------------------------------------------------------------------------------------------
+    def clean_protein(self):
+        """The amino acids that go to a service: no FASTA header, digits, spaces or line breaks. StructureError when they are not a protein."""
+        try:
+            return structure.clean(clean_pasted_protein(self.protein))
+        except ValueError:
+            raise structure.StructureError("The protein has characters that are not amino acids.") from None
+
     def start(self):
         source = self.source.currentText()
         self.settings.setValue("source", source)
         self.settings.setValue("command", self.command.text())
-        protein, accession, command = self.protein, self.accession.text(), self.command.text()
+        try:
+            protein = self.clean_protein()
+        except structure.StructureError as e:
+            self.status.setText(button_style.status_html(str(e), "bad"))
+            return
+        accession, command = self.accession.text(), self.command.text()
         if source == "PDB":   # a list to pick from: see show_hit
             self._run(lambda job: structure.search_pdb(protein), "Searching the PDB…")
         elif source == "Linked entries":
@@ -127,7 +140,7 @@ class StructureDialog(QDialog):
         rows = self.table.selected_data_rows()
         if not rows or self.job is not None:
             return
-        hit, protein = self.hits[rows[0]], self.protein
+        hit, protein = self.hits[rows[0]], self.clean_protein()
 
         def work(job):
             found = structure.pdb_entry(hit)
@@ -173,10 +186,10 @@ class StructureDialog(QDialog):
         self._working(False)
         self.status.setText("Cancelled.")
 
-    def closeEvent(self, event):
+    def done(self, result):   # every way to close (Esc, the window's X, accept) ends here
         if self.job is not None:   # a local command does not run on for an hour behind a closed window
             self.cancel()
-        super().closeEvent(event)
+        super().done(result)
 
     def _done(self, token, found, error):
         if token is not self.token:
@@ -197,7 +210,7 @@ class StructureDialog(QDialog):
             button_style.set_ready(b, True)
         confidence = ("Colours show the confidence of each part (pLDDT): the blue parts are reliable, the orange ones are not." if found.plddt
                       else "")
-        self.status.setText(f"<b>{found.detail}</b>{' (from the cache)' if found.cached else ''}<br>{confidence}")
+        self.status.setText(f"<b>{escape(found.detail)}</b>{' (from the cache)' if found.cached else ''}<br>{confidence}")
 
     def _list_hits(self, hits):
         self.hits = hits
@@ -212,7 +225,7 @@ class StructureDialog(QDialog):
                 cells = [h.entry, f"{h.identity:.0%}", f"{h.covered:.0%}", h.title, h.organism, h.method.lower(),
                          f"{h.resolution:.2f} Å" if h.resolution else "", h.chains]
                 for column, text in enumerate(cells):
-                    self.table.put(row, column, text, tip=text)
+                    self.table.put(row, column, text, tip=f"<span>{escape(text)}</span>")   # (a tooltip reads HTML)
         self.table.select_data_row(0)   # the closest entry, wherever the user's sort has put it
         self.resize(max(self.width(), 900), max(self.height(), 560))
         total = getattr(hits, "total", len(hits))

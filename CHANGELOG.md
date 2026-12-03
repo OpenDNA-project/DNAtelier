@@ -48,9 +48,32 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - In a BED, GFF, VCF, bedGraph or wig file, a sequence whose name starts with `track` or `browser` is read. Its lines were taken for header lines.
 - The mark of bases deleted at the very start of the sequence no longer goes away when a feature is edited.
 - Restriction cloning offers the fragments next to the cuts of an enzyme that cuts on both sides of its site (BcgI, BaeI and nine others). They were left out.
+- Detect Features: a copy of a protein whose stop codon lies past the end of a linear sequence is now reported where it really is.
+- A SnapGene file whose description holds `&amp;` or `&lt;` now shows the characters themselves.
+- Copying a stretch no longer carries along a feature part that lives on another record, which the paste then refused.
+- Reverse complement now turns a location written with uncertain ends (`(10.20)..30`) with everything else; it stayed on the old bases.
+- An EMBL file whose name holds "rna" (`tRNA_region`) is no longer read as an RNA sequence.
+- Reads: of two insertions seen as often at one place, the same one is now shown at every run.
+- The frame of a protein match found on the bottom strand through the origin is now right.
+- Plasmid Checkup: nothing is predicted when prediction is switched off (an RBS still was); a CDS in several parts is read part after part; and an origin or promoter name is matched as a whole word (`CEN` no longer matches inside "recent").
+- Recode CDS: with /codon_start 2 or 3, the bases before the first codon are read as neighbours, so a site made across that edge is seen.
+- A multi-record EMBL file can be used as the background genome; it was reported as "no genome set".
+- Primers: the plate order sheet this program writes can be imported back.
+- Search: Next and Previous in a file of several records follow the position of the hits, not the order the searches finished in.
+- Sequence view: End puts the cursor at the end of its row and stays there; a click past the last base of a row no longer picks the feature or primer of the next row.
+- Alignment view: a block read in the other direction is no longer selected one column off.
+- Spacer Finder: one perfect site in the background genome now counts as another site, unless that genome holds the open sequence; and a check started by hand while the automatic one runs keeps its own status.
+- Golden Gate: when the junction between two fragments spells an enzyme site, the overhang is now placed so that no primer tail carries that site. The analysis reported it as an extra site.
+- 3D structure: the protein is cleaned before it is sent (a FASTA header, digits, spaces); Esc stops a local prediction; a title from the PDB is shown as text, not as HTML.
+- Detect ORFs: no ORF is reported at a position past the end of a circular sequence any more (a reading that ran a full lap without a stop, with the table's other start codons).
+- Tracks: the recap shows `.` for a feature with no direction, not `-`; Previous Item picks the nearest item before the cursor even where a long item covers it.
+- Add Sequences: the name box shows the name that will really be written (spaces become `_`).
+- The updater no longer refuses a release because of the case of the project's name in its address.
 
 **UI/UX**
 - The standard colours of the annotation types (Defaults tab of the colour picker, Settings > Colors) are laid out in three columns, all in view without scrolling.
+- Go to Position (Ctrl+G) asks for the same number as the position box of the toolbar, so both put the cursor in the same place.
+- The warning that your IDT login could not be stored securely is now a box of its own: the next status line erased it.
 
 ## 0.9.9 (2026-12-02)
 

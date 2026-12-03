@@ -1072,7 +1072,17 @@ impl Document {
         // It merges touching join parts (join(1..5,6) -> 1..6, same bases) and would drop a feature whose location it cannot flip
         // (none seen in practice; undo brings it back).
         let n = self.circle();
-        let mut flipped = Seq { features: unwrap_all(self.record.features.clone(), n), ..self.record.clone() }.revcomp();
+        let before = unwrap_all(self.record.features.clone(), n);
+        // (gb-io leaves a location kept as text, `(10.20)..30`, where it was: those are turned here)
+        let len = self.len() as i64;
+        let texts: Vec<(usize, Location)> = before.iter().enumerate().filter_map(|(i, f)| locations::mirror_text(&f.location, len).map(|l| (i, l))).collect();
+        let count = before.len();
+        let mut flipped = Seq { features: before, ..self.record.clone() }.revcomp();
+        if flipped.features.len() == count {
+            for (i, location) in texts {
+                flipped.features[i].location = location;
+            }
+        }
         flipped.features = rewrap(std::mem::take(&mut flipped.features), n);
         self.push(Edit {
             removed: self.record.seq.clone(),
@@ -1088,6 +1098,9 @@ impl Document {
     /// (one crossing the new start becomes a join of its two pieces; `source` covers
     /// everything). One undo step.
     pub fn rotate(&mut self, k: usize) -> io::Result<()> {
+        if self.record.topology != gb_io::seq::Topology::Circular {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "a linear sequence has no origin to move"));
+        }
         let edit = self.rotation(k)?;
         self.push(edit);
         Ok(())
@@ -1938,6 +1951,13 @@ ORIGIN
         assert_eq!(doc.record, original);
         assert!(doc.undo() && doc.undo());
         assert_eq!(doc.record, original);
+        // a location kept as text is turned with the others (and back)
+        let mut fuzzy = doc_with(b"AAAACCCCGGGGTTTTACGT", false, vec![feat("misc_feature", "(3.5)..8", "f"), feat("CDS", "2..10", "g")]);
+        fuzzy.reverse_complement();
+        let locations = |d: &Document| d.record.features.iter().map(|f| f.location.to_gb_format()).collect::<Vec<_>>();
+        assert_eq!(locations(&fuzzy), vec!["complement(13..(16.18))", "complement(11..19)"]);
+        fuzzy.reverse_complement();
+        assert_eq!(locations(&fuzzy), vec!["(3.5)..8", "2..10"]);
         }
         // --- reverse complement flips every feature onto the same bases ---
         {
@@ -2386,6 +2406,11 @@ ORIGIN
 
     #[test]
     fn t02_13_rotating_and_making_linear() {
+        // --- a linear record is not rotated: its two ends would be joined ---
+        {
+        let mut line = doc_with(b"ACGTACGTAC", false, vec![]);
+        assert!(line.rotate(3).is_err() && line.record.seq == b"ACGTACGTAC" && !line.undo());
+        }
         // --- rotate moves bases and features ---
         {
         let mut doc = sample(); // 20 bp circular, lacZ 2..10, ori complement(join(18..20,1..3))

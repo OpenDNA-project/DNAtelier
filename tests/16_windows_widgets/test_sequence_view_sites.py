@@ -7,12 +7,17 @@ import tempfile
 
 os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
+import random
+from types import SimpleNamespace
+
 import pytest
-from PySide6.QtCore import QPoint, QTimer
+from PySide6.QtCore import QPoint, Qt, QTimer
 from PySide6.QtWidgets import QApplication, QDialog
 
 from dnatelier_core import Document
 from editor import Editor
+import search
+from search_bar import SearchBar
 from sequence_view import SequenceView, edit_menu
 
 SEQ = "ACGT" * 100   # 400 bases
@@ -96,3 +101,73 @@ def test_16_02_right_click_with_the_cursor_between_two_bases_offers_to_add_a_fea
     assert [(f.label, f.spans) for f in ed.doc.features()] == [("ins", [(100, 100)]), ("new site", [(200, 200)])]
     ed.select(10, 20)
     assert "Add Feature Between Bases…" not in shown_menu()
+
+
+def test_16_03_a_click_past_the_end_of_a_row_gives_nothing_of_the_next_row(app, tmp_path):
+    """A feature or primer at the start of row 1 is not under a click in the blank right of row 0, and the one at the end of row 0 is not under
+    a click in the left margin of row 1: the column is kept inside the row. (Both lanes sit at the same height, which is what lets the
+    wrong row's feature through.)"""
+    rng = random.Random(3)
+    seq = "".join(rng.choice("ACGT") for _ in range(400))
+    doc = Document.new_sequence("s", seq, False)
+    bpl = view_of("100^101", False, tmp_path).bases_per_line()
+    doc.add_features([("misc_feature", f"{bpl - 9}..{bpl}", [("label", "end of row 0")]),
+                      ("misc_feature", f"{bpl + 1}..{bpl + 9}", [("label", "start of row 1")])])
+    editor = Editor(doc, tmp_path / "s.gb")
+    editor.set_extra([("fwd0", seq[bpl - 23:bpl - 3]), ("fwd1", seq[bpl + 3:bpl + 23])])
+    editor.primer_sites = [s for s in editor.primer_sites if not s.tail]   # (the shorter partial matches of the same primers are left out)
+    editor._pack_primers()
+    editor.set_cursor(5)
+    view = SequenceView(editor)
+    view.resize(1000, 1600)
+    view.show()
+    QApplication.processEvents()
+    end0, start1 = [f.index for f in doc.features()]
+    right_of_row = view.left + (bpl + 1.5) * view.cw
+    left_of_row = view.left - 1.5 * view.cw
+    y0 = int(view.offset(0) + view._parts(0)[3] + view.lane_h // 2)
+    y1 = int(view.offset(1) + view._parts(1)[3] + view.lane_h // 2)
+    assert view.feature_at(view.left + (bpl - 1.5) * view.cw, y0) == end0 and view.feature_at(view.left + 1.5 * view.cw, y1) == start1
+    assert view.feature_at(right_of_row, y0) is None, "right of the last base of row 0"
+    assert view.feature_at(left_of_row, y1) is None, "left of the first base of row 1"
+    assert editor.primer_lanes == {"fwd0#0": 0, "fwd1#0": 0}
+    p0 = int(view.offset(0) + view._primer_lane_top(0, 1, 0) + view.primer_h // 2)
+    p1 = int(view.offset(1) + view._primer_lane_top(1, 1, 0) + view.primer_h // 2)
+    assert view.primer_at(view.left + (bpl - 5.5) * view.cw, p0) == "fwd0#0" and view.primer_at(view.left + 5.5 * view.cw, p1) == "fwd1#0"
+    assert view.primer_at(view.left + (bpl + 4.5) * view.cw, p0) is None, "right of the last base of row 0"
+    assert view.primer_at(view.left - 4.5 * view.cw, p1) is None, "left of the first base of row 1"
+
+
+def test_16_04_end_puts_the_cursor_at_the_end_of_its_row_and_stays_there(app, tmp_path):
+    """End goes to the last position drawn on the row (before its last base, since a position at the row end is drawn on the next
+    row) and pressing it again changes nothing; on the last row it goes after the last base; with Shift the selection takes the row's last base
+    too; Home goes back to the row start."""
+    view = view_of("100^101", False, tmp_path)
+    ed, bpl = view.editor, view.bases_per_line()
+    for _ in range(2):
+        view._move(Qt.Key_End, False)
+        assert ed.start == ed.end == bpl - 1
+    view._move(Qt.Key_Home, False)
+    assert ed.start == 0
+    view._move(Qt.Key_End, True)
+    assert (ed.start, ed.end) == (0, bpl)
+    ed.set_cursor(3 * bpl + 2)
+    view._move(Qt.Key_End, False)
+    assert ed.start == min(400, 4 * bpl - 1)
+
+
+def test_16_05_next_and_previous_hit_of_a_file_search_follow_the_order_of_the_records_then_the_position(app):
+    """Hits of the records of one file arrive record by record, in any order (the open record first); the list is kept in the order of the
+    records of the file, then by position, so that Next goes to the nearest hit after the cursor and Previous to the one before it."""
+    bar = SearchBar(SimpleNamespace())
+    token = object()
+    bar.editor = SimpleNamespace(fasta_record="a", start=0, end=0, set_search_hits=lambda hits: None)
+    bar.rank, bar.file_path, bar.token, bar.total = {"a": 0, "b": 1, "c": 2}, "f.gb", token, 3
+    for record, starts in (("c", [4]), ("a", [30, 10]), ("b", [7])):   # the order the records answered in
+        bar._found(token, record, [search.hit(s, s + 2, "dna", "x", record=record) for s in starts])
+    assert [(h.record, h.start) for h in bar.hits] == [("a", 10), ("a", 30), ("b", 7), ("c", 4)]
+    assert bar.hits[bar._pick(1)].start == 10, "from the start of record a: its first hit"
+    bar.editor.start = bar.editor.end = 11
+    assert [bar.hits[bar._pick(d)].start for d in (1, -1)] == [30, 10]
+    bar.editor.fasta_record, bar.editor.start, bar.editor.end = "c", 4, 6
+    assert [(bar.hits[bar._pick(d)].record) for d in (1, -1)] == ["a", "b"], "Next wraps to the first record; Previous goes to the one before"

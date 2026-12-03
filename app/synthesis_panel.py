@@ -349,7 +349,8 @@ class IdtSection(Section):
             return
         if self.remember.isChecked():
             if not secret_store.save(self.KEY, values) and secret_store.secure():
-                button_style.set_status(self.status, "Could not store the login securely; it is kept until DNAtelier closes.", "warn")
+                # a box, not the status line: the next line ("Asking IDT…", the answer) would erase it
+                QMessageBox.warning(self, "IDT Login", "Could not store the login securely; it is kept until DNAtelier closes.")
         else:
             secret_store.forget(self.KEY)
         token, stop = self.busy("Asking IDT…", False)

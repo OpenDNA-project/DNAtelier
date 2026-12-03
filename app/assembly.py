@@ -513,12 +513,15 @@ def design_golden_gate(frags, circular, enzyme, target=60.0):
     ends = [s + len(q) for s, q in zip(starts, seqs)]
     njunc = n if circular else n - 1
     at = lambda i: product[i % N]                    # the product as a loop
+    spans = [(s + m * N, e + m * N) for s, e, _ in site_spans(product, circular, RESTRICTION[ename]) for m in (-1, 0, 1)]
     cands, fixed = [], []
     for j in range(njunc):
         b = ends[j]                                  # junction j sits after fragment j
         cands.append([(p, "".join(at(p + x) for x in range(k))) for p in range(b - k, b + 1)])
         # Next to a vector the overhang is the vector's own end bases.
         fixed.append(cands[j][-1] if d.vectors[(j + 1) % n] else cands[j][0] if d.vectors[j] else None)
+        # A site across the junction must not fit whole in a neighbour's tail (the fragment would be cut there): skip such places.
+        cands[j] = [c for c in cands[j] if not any(s < b < e and (s >= c[0] or e <= c[0] + k) for s, e in spans)] or cands[j]
     chosen = pick_overhangs(cands, fixed, k)
     overhangs = [o for _, o in chosen]
     d.note = ("Each fragment is digested next to its sites. Its top strand ends where the 4 nt overhang starts and "

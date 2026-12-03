@@ -148,6 +148,12 @@ def selection_range(start, end, length):
     return start + 1, end - length if end > length else end
 
 
+def selection_name(name, start, end, length):
+    """'name:101-200' for an exported selection, 1-based and included; through the origin the last base is below the first."""
+    first, last = selection_range(start, end, length)
+    return f"{name}:{first}-{last}"
+
+
 def other_records_note(editor, picker_count):
     """' (only chr3: the other 23 sequences of genome.fa are not included)' when a one-sequence copy leaves records behind."""
     if editor.fasta_record and picker_count > 1:
@@ -1652,8 +1658,7 @@ class MainWindow(QMainWindow):
             return None
         name = exports.seq_id(ed)
         if selection:
-            end = ed.end - ed.length if ed.wraps else ed.end
-            name, seq = f"{name}:{ed.start + 1}-{end}", ed.selected_sequence()
+            name, seq = selection_name(name, ed.start, ed.end, ed.length), ed.selected_sequence()
         else:
             seq = ed.doc.sequence()
         return self._export(path, lambda: path.write_text(exports.fasta_text(name, seq), encoding="utf-8"))
@@ -1665,7 +1670,7 @@ class MainWindow(QMainWindow):
     def export_translated(self):
         ed = self.editor
         path = self._export_path("Export translation", "faa", "Protein FASTA (*.faa *.fasta)")
-        name = f"{exports.seq_id(ed)}:{ed.start + 1}-{ed.end}"
+        name = selection_name(exports.seq_id(ed), ed.start, ed.end, ed.length)
         return path and self._export(path, lambda: path.write_text(
             exports.fasta_text(name, exports.translate(ed.selected_sequence())), encoding="utf-8"))
 
@@ -2161,11 +2166,9 @@ class MainWindow(QMainWindow):
 
     def go_to(self):
         ed = self.editor
-        pos, ok = QInputDialog.getInt(self, "Go to Position", f"Base (1–{ed.length:,}):",
-                                      ed.start + 1, 1, max(1, ed.length))
+        pos, ok = QInputDialog.getInt(self, "Go to Position", f"Cursor after base (0–{ed.length:,}):", ed.start, 0, ed.length)
         if ok:
-            ed.set_cursor(pos - 1)
-            ed.reveal.emit(pos - 1)
+            self.select_range(str(pos))   # the same reading as the toolbar's box: one number N -> the cursor after base N
             self.sequence_view.setFocus()
 
     # ---- status --------------------------------------------------------------------

@@ -103,10 +103,13 @@ def next_item(entry, pos, forward=True):
             if not entry.track.query(entry.seqid, pos + 1 + width, 1 << 62, 1)[0]:
                 return None
         else:
-            items, _ = entry.track.query(entry.seqid, max(0, pos - width), pos, 1 << 20)
+            low = max(0, pos - width)
+            items, _ = entry.track.query(entry.seqid, low, pos, 1 << 20)
             before = [i for i in items if i[0] < pos]
-            if before:
-                return max(before, key=lambda i: (i[0], i[1]))
-            if pos - width <= 0:
+            best = max(before, key=lambda i: (i[0], i[1])) if before else None
+            # One that starts before the window only reaches into it (a long item): a nearer start may lie between the two, so look wider.
+            if best is not None and (best[0] >= low or low == 0):
+                return best
+            if low == 0:
                 return None
         width *= 2

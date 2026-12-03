@@ -83,7 +83,7 @@ def recap(editor, regions, per_base=False):
         n, circular = editor.length, editor.doc.circular
         features = [{"label": f.label, "type": f.kind, "start": f.spans[0][0] % n + 1 if circular else f.spans[0][0] + 1,
                      "end": (f.spans[-1][1] - 1) % n + 1 if circular else f.spans[-1][1],   # (end before start: through the origin)
-                     "strand": "+" if f.strand > 0 else "-",
+                     "strand": "+" if f.strand > 0 else "-" if f.strand < 0 else ".",   # (".": a feature with no direction, as for a track's item)
                      "covers": round(sum(_overlap(s, e, start, end) for s, e in units.pieces(f, n, circular)) / (end - start), 4)}
                     for f in editor.doc.features_in(start, end) if f.kind not in HIDDEN_KINDS]
         tracks = [{"track": e.name, "label": layout.label(e.name), "group": group_of.get(e.name), "kind": e.kind,

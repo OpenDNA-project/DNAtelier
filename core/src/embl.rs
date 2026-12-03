@@ -62,7 +62,7 @@ fn record(out: &mut String, locus: &str, definition: &str, features: &str, bases
 /// "HQ324066; SV 1; linear; genomic DNA; STD; PLN; 84 BP." (or the older "X  standard; circular DNA; CON; 84 BP.") as a LOCUS line.
 fn locus_line(id: &str) -> String {
     let name = id.split(|c: char| c == ';' || c.is_whitespace()).next().unwrap_or("");
-    let lower = id.to_lowercase();
+    let lower = id[name.len()..].to_lowercase(); // (after the name: a record can be called `tRNA_region`)
     let topology = if lower.contains("circular") { "circular" } else { "linear" };
     let molecule = if lower.contains("rna") { "RNA" } else { "DNA" };
     let len = id.split_whitespace().rev().skip_while(|w| !w.trim_end_matches('.').eq_ignore_ascii_case("bp")).nth(1).unwrap_or("0");
@@ -77,6 +77,9 @@ mod tests {
 
     #[test]
     fn t01_33_a_last_record_without_the_end_line_is_read_and_said() {
+        // The molecule type and the topology are read after the name, not in it.
+        assert!(locus_line("tRNA_circular_1; SV 1; linear; genomic DNA; STD; PRO; 84 BP.").contains("84 bp    DNA     linear"));
+        assert!(locus_line("X1; SV 1; circular; mRNA; STD; HUM; 84 BP.").contains("84 bp    RNA     circular"));
         // A complete file: no note.
         let (gb, notes) = to_genbank(&format!("{RECORD}//\n"));
         assert!(notes.is_empty());

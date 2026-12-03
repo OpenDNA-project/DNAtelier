@@ -126,6 +126,14 @@ def test_10_04_off_target_search_covers_every_record(genome, tmp_path, monkeypat
     both.write_text(both.read_text().rstrip().removesuffix("//") + "\n")   # the last record has lost its "//"
     r = Reference(both).search(PRIMER, PRIMER, 0, 12)
     assert [h[0] for h in r.whole] == ["recB"] and r.searched == 2, "a last record without // is still searched"
+    # --- a multi-record EMBL reference: every record is listed and searched too (it was refused, and shown as no genome)
+    record = lambda name, seq, topology: (f"ID   {name}; SV 1; {topology}; genomic DNA; STD; PRO; {len(seq)} BP.\nXX\n"
+                                          f"SQ   Sequence {len(seq)} BP;\n     {seq.lower()}        {len(seq)}\n//\n")
+    embl = tmp_path / "both.embl"
+    embl.write_text(record("recA", dna(400), "circular") + record("recB", dna(300) + PRIMER + dna(300), "linear"))
+    ref = Reference(embl)
+    assert ref.records == [("recA", 400, True), ("recB", 600 + len(PRIMER), False)]
+    assert [h[0] for h in ref.search(PRIMER, PRIMER, 0, 12).whole] == ["recB"] and [n for n, _, _ in ref.sequences()] == ["recA", "recB"]
 
     # --- the guide finder counts the sites of every record
     guide = "GACTCGTACGTAGCATCGAT"

@@ -80,7 +80,7 @@ def stretch_source(doc, start, end, strand, label, table, frame, exceptions=None
     left, right = units.bases(doc, start - CONTEXT, start), units.bases(doc, end, end + CONTEXT)
     if strand < 0:
         seq, left, right = reverse_complement(seq), reverse_complement(right), reverse_complement(left)
-    seq = seq[frame:]
+    left, seq = left + seq[:frame], seq[frame:]   # (/codon_start 2 or 3: the bases before the first codon are neighbours too)
     if len(seq) % 3 or not seq:
         return f"{label} is {len(seq):,} bases: not a whole number of codons."
     if not set(seq.upper()) <= BASES:

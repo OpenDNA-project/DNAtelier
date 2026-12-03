@@ -162,6 +162,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `exact_tss(promoter, st, elements)` — The oriented position of +1 when it is known to the base, else None: an annotated TSS on the promoter's strand, inside it or up to TSS_REACH bp after it; or the fixed +1 of a T7 / T3 / SP6 promoter found in its sequence. Where +1 is only estimated (a promoter's 3' end, ~7 bp after a predicted -10 box) there is none.
 - `termination(term, eukaryotic, st)` — (short word, detail) on how a unit ends. For bacteria, an annotated or library terminator is searched for the hairpin + T tract of an intrinsic terminator (with the predicted terminators' settings): found, it is "intrinsic"; not found, it may be rho-dependent (or not a terminator at all), which this check cannot tell.
 - `cds_oriented(f, n, circular)` — (no description)
+- `cds_bases(f, st)` — The coding bases of a CDS read 5'->3' on its strand `st`: its parts one after the other (what lies between two parts of a join, an intron, is not read).
 - `protein_problems(dna)` — Problems of a coding sequence read from its first base: no start / no stop / a stop before the end. The stop codons are those of the genetic code chosen in Tools > Settings (the start codons stay the bacterial ATG / GTG / TTG).
 - `codon_notes(dna)` — Notes on how well the codons of a coding sequence suit the codon usage table chosen in Tools > Settings (empty when it suits it, or when no table is available): the adaptation index, and the rare codons.
 - `kozak(st, a)` — Kozak context of a start codon at oriented `a`: (score 0-2, text). The purine at -3 and the G at +4 matter most (gccRccATGG).
@@ -651,6 +652,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `show_theme(key)` — Every window's Theme menu and panel icons show the theme `key`.
 - `parse_range(text, length, circular)` — '101..200', '101-200', '101 to 200', '1,000..2,000' (1-based, both ends included) -> (start, end) for Editor.select; on a circular sequence an end below the start runs through the origin; one number N -> the cursor after base N. Raises ValueError with a sentence to show.
 - `selection_range(start, end, length)` — What the From / To boxes show for the selection [start, end): (first base, last base), 1-based and included; a selection through the origin of a circular sequence (end > length) has a last base below the first. (None, None): nothing selected.
+- `selection_name(name, start, end, length)` — 'name:101-200' for an exported selection, 1-based and included; through the origin the last base is below the first.
 - `other_records_note(editor, picker_count)` — ' (only chr3: the other 23 sequences of genome.fa are not included)' when a one-sequence copy leaves records behind.
 - `new_window()` — A window (a FileHost) with one empty page, shown. Returns the page.
 - `open_handed_over(files)` — Files another launch of the program handed to this running one: opened as View > Open Files in Tabs says (tabs of the window last used, or a window each), and that window shown in front.
@@ -892,7 +894,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/reference.py
 
 - `is_fasta_file(path)` — (no description)
-- `genbank_records(path)` — [(name, length, circular)] of every record of a GenBank file, from the LOCUS lines (the file is streamed).
+- `genbank_records(path)` — [(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines (`ID X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed.
 - `split_genbank(path, folder)` — Yield (name, Path of a temporary one-record file) for each record of a multi-record GenBank file, one at a time.
 - `as_reference(ref)` — `ref` as a Reference: a Document (an open or built sequence) becomes a one-sequence reference.
 

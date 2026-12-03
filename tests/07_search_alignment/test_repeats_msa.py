@@ -8,8 +8,11 @@ import tempfile
 
 os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
+from types import SimpleNamespace
+
 import pytest
 import msa
+import msa_view
 import repeats
 
 COMP = str.maketrans("ACGTacgt", "TGCAtgca")
@@ -110,6 +113,13 @@ def test_07_06_multiple_alignment_consensus_identity_and_parsing():
     assert a.block(0, col) is None and msa.describe(a.block(1, col)).startswith("moved 80") and " = reference 40" in msa.describe(a.block(1, col))
     col = a.column_of(2, 450)                     # the inverted block reads backwards, as the reference's own strand
     assert a.position(2, col) == 450 and a.position(2, col + 1) == 449 and a.rows[2][col] == a.rows[0][col]
+    picked = []   # dragging over columns selects the bases under them: an inverted block's run backwards, both ends included
+    editor = SimpleNamespace(select=lambda s, e: picked.append((s, e)))
+    drag = lambda r, c0, c1: (picked.clear(), msa_view.MsaView._columns_dragged(
+        SimpleNamespace(alignment=a, open_row=lambda: r, own=False, editor=editor), c0, c1), picked[0])[2]
+    assert drag(2, col, col + 1) == (449, 451) and drag(2, col, col) == (450, 451)
+    fwd = a.column_of(1, 850)
+    assert drag(1, fwd, fwd + 1) == (850, 852)   # a forward block: as before
     assert any(n.startswith("circle: circular: read from its base 601") for n in a.notes)
     assert any(n.startswith("unrelated: matches nothing") for n in a.notes) and set(a.rows[5]) == {"-"}
     # the synteny plot's geometry: the anchor cut where blocks start or end (ends a base or two apart are one cut), each block

@@ -129,8 +129,8 @@ def test_10_02_other_guide_sites_here_and_in_a_genome():
     ref = Document.new_sequence("ref", at_dna(50) + GUIDE + "AGG" + at_dna(40) + two + "TGG" + at_dna(50), True)
     (spec,) = cas9.scan(seq, False, "plasmid", [g], SP, 3, ref)
     assert spec.genome == [1, 0, 1, 0] and spec.genome_name == "ref"
-    # (bad because of the site here with one mismatch far from the PAM; the genome's own one has a mismatch at base 9, in the seed: a warning)
-    assert cas9.verdict(spec, g)[0] == "bad" and "1 similar site in ref (up to 2 mismatches)" in cas9.verdict(spec, g)[1]
+    # (bad because of the site here with one mismatch far from the PAM, and because the genome's perfect copy is another site, not the guide's own)
+    assert cas9.verdict(spec, g)[0] == "bad" and "1 perfect site in ref" in cas9.verdict(spec, g)[1]
     # Two perfect copies in the genome, or another perfect site here, is bad.
     ref2 = Document.new_sequence("ref2", GUIDE + "AGG" + at_dna(30) + GUIDE + "CGG" + at_dna(30), False)
     (spec,) = cas9.scan(seq, False, "plasmid", [g], SP, 3, ref2)
@@ -142,6 +142,20 @@ def test_10_02_other_guide_sites_here_and_in_a_genome():
     # The genome is the sequence itself: it is not scanned twice.
     (spec,) = cas9.scan(seq, False, "plasmid", [g], SP, 3, Document.new_sequence("plasmid", seq, False))
     assert spec.genome is None and cas9.verdict(None, g)[0] == "info"
+    # The guide's own site is not in the genome (a plasmid against its host): one perfect site there is another one, and bad.
+    solo = at_dna(30) + GUIDE + "TGG" + at_dna(30)
+    (g0,) = [x for x in cas9.candidates(solo, False, SP) if x.guide == GUIDE]
+    ref1 = Document.new_sequence("host", at_dna(40) + GUIDE + "AGG" + at_dna(40), False)
+    (spec,) = cas9.scan(solo, False, "plasmid", [g0], SP, 3, ref1)
+    assert spec.genome == [1, 0, 0, 0] and cas9.verdict(spec, g0) == ("bad", "1 perfect site in host")
+    # The genome holds the open sequence inside a longer record (either strand): its copy of the site is the guide's own, left out.
+    for inside in (solo, rc(solo)):
+        ref_in = Document.new_sequence("host", at_dna(40) + inside + at_dna(40), False)
+        (spec,) = cas9.scan(solo, False, "plasmid", [g0], SP, 3, ref_in)
+        assert spec.genome == [0, 0, 0, 0] and cas9.verdict(spec, g0)[0] == "ok"
+        ref_in = Document.new_sequence("host", at_dna(40) + inside + at_dna(40) + GUIDE + "AGG" + at_dna(40), False)
+        (spec,) = cas9.scan(solo, False, "plasmid", [g0], SP, 3, ref_in)
+        assert spec.genome == [1, 0, 0, 0] and cas9.verdict(spec, g0) == ("bad", "1 perfect site in host")
     # A Cas12a site is counted with its PAM before the protospacer.
     pad = "CA" * 25
     text = pad + "TTTA" + GUIDE23 + pad + "TTTC" + GUIDE23 + pad
