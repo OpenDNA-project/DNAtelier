@@ -5,6 +5,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.9 (2026-12-02)
+
 **Features**
 - Changed: the program is now called **DNAtelier** (it was openDNA). It starts with fresh settings: saved primers, settings, recent files, the NCBI key and downloaded genomes are not carried over. They stay, untouched, in `%APPDATA%\openDNA` and `%LOCALAPPDATA%\openDNA`.
 - Changed: projects are saved as `.dnatelier`. A `.oDNA` project, and a GenBank file that holds guides, units or hidden items saved by openDNA, still opens (File → Open or drag and drop) and is written in the new form at the next save.

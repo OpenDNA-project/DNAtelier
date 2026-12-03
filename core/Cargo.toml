@@ -3,7 +3,7 @@
 
 [package]
 name = "dnatelier_core"
-version = "0.9.3"
+version = "0.9.9"
 edition = "2021"   # Rust language "edition" (syntax version), like choosing a Python 3.x baseline
 
 [lib]
