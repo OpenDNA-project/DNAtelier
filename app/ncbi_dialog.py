@@ -183,8 +183,8 @@ class NcbiDialog(QDialog):
 
     def _fetched(self, value):
         record, path, cached = value
+        self._selected()   # (first: an error below must not leave the buttons off)
         self.status.setText(f"{record.accession}: {'from the cache' if cached else 'downloaded'} ({path.stat().st_size:,} bytes).")
-        self._selected()
         self.pending(record, path)
 
     def open(self):
@@ -193,7 +193,11 @@ class NcbiDialog(QDialog):
     def _open_record(self, record, path):
         from dnatelier_core import Document
         if record.db == "protein":
-            name, protein = ncbi.protein_of(path)
+            try:
+                name, protein = ncbi.protein_of(path)
+            except (OSError, UnicodeDecodeError, IndexError) as e:
+                QMessageBox.warning(self, "Cannot Open", f"{record.accession}: {e or 'no protein in the record'}")
+                return
             self.opened = StructureDialog(self.window, record.title.split(";")[0][:60] or name, protein, record.uniprot)
             self.opened.show()
             return

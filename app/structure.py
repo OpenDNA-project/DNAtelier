@@ -114,8 +114,14 @@ def scale_bfactors(pdb, factor):
 
 
 def mean_bfactor(pdb):
-    """Mean B-factor of the alpha carbons (the mean pLDDT of a prediction), or None."""
-    values = [float(line[60:66]) for line in pdb.splitlines() if line.startswith("ATOM") and line[12:16] == " CA "]
+    """Mean B-factor of the alpha carbons (the mean pLDDT of a prediction), or None. A line with no number there is left out."""
+    values = []
+    for line in pdb.splitlines():
+        if line.startswith("ATOM") and line[12:16] == " CA ":
+            try:
+                values.append(float(line[60:66]))
+            except ValueError:
+                pass
     return sum(values) / len(values) if values else None
 
 

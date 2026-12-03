@@ -111,6 +111,9 @@ def test_05_02_structure_sources_cache_and_auto_order(net, monkeypatch, tmp_path
     assert not entry.plddt and "1ABC" in entry.detail
     esm = structure.get(PROTEIN, "ESMFold")
     assert esm.plddt and structure.mean_bfactor(esm.pdb) == pytest.approx(50.0), "the 0-1 values are given as 0-100"
+    atom = lambda bfactor: "ATOM".ljust(12) + " CA ".ljust(48) + bfactor   # (the name in columns 13-16, the B-factor in 61-66)
+    assert structure.mean_bfactor("\n".join([atom(" 40.00"), atom("   n/a"), atom(" 60.00"), "ATOM      1  CA"])) == pytest.approx(50.0)
+    assert structure.mean_bfactor(atom("   n/a")) is None, "a line with no number there is left out, not an error"
     with pytest.raises(StructureError, match="UniProt accession"):
         structure.get(PROTEIN, "AlphaFold DB", "")
     with pytest.raises(StructureError, match="25 amino acids"):

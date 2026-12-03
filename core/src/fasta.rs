@@ -195,7 +195,7 @@ pub fn write_replacing(src: &Path, dst: &Path, name: &str, seq: &[u8]) -> io::Re
             // copy, but it is not part of the first header.
             let bom = if first_line && line.starts_with(UTF8_BOM) { UTF8_BOM.len() } else { 0 };
             first_line = false;
-            if line[bom] == b'>' {
+            if line.get(bom) == Some(&b'>') {
                 let header = String::from_utf8_lossy(&line[bom + 1..]);
                 // Only the first record of that name: it is the one `fetch` reads, so the one that was opened.
                 skipping = !found && header.split_whitespace().next() == Some(name);
@@ -264,7 +264,7 @@ pub fn build_fai(path: &Path) -> io::Result<Vec<FaiEntry>> {
         // positions recorded below still count it, so they stay right).
         let bom = if line_start == 0 && line.starts_with(UTF8_BOM) { UTF8_BOM.len() } else { 0 };
 
-        if line[bom] == b'>' {
+        if line.get(bom) == Some(&b'>') {
             // Header: the name is the first word after '>' (same rule as samtools).
             let header = String::from_utf8_lossy(&line[bom + 1..]);
             let name = header.split_whitespace().next().unwrap_or("").to_string();
@@ -373,6 +373,9 @@ ACGTACGTAC
         assert_eq!(fa.fetch("chrA", 8, 999).unwrap(), b"CA"); // end clamped
         assert_eq!(fa.fetch("chrB", 0, 4).unwrap(), b"GGGG");
         assert!(fa.fetch("nope", 0, 1).is_err());
+        // A file that holds only a byte-order mark: no sequence (or an error), never a panic.
+        let only_bom = write_tmp("ge_test_bom_only.fa", "\u{feff}");
+        assert!(IndexedFasta::open(&only_bom).map(|f| f.entries.is_empty()).unwrap_or(true));
         // The saved .fai must read back identically.
         assert_eq!(read_fai(&fai_path_for(&p)).unwrap(), fa.entries);
     }

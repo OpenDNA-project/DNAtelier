@@ -278,7 +278,7 @@ class CodonPage(QWidget):
 
     def _value(self, i):
         try:
-            return float(self.boxes[i][2].text())
+            return codon_usage.frequency(self.boxes[i][2].text())
         except ValueError:
             return 0.0
 
@@ -294,7 +294,7 @@ class CodonPage(QWidget):
         if self.current is None:
             return
         try:
-            float(text)
+            codon_usage.frequency(text)
         except ValueError:
             freq = self.boxes[i][2]
             freq.blockSignals(True)
@@ -379,7 +379,10 @@ class CodonPage(QWidget):
             path, _ = QFileDialog.getSaveFileName(self, "Export the Codon Table", f"{self.current.name}.csv", "CSV (*.csv)")
             if path:
                 self._save()
-                codon_usage.write_csv(self.current, path, self.current_code)
+                try:
+                    codon_usage.write_csv(self.current, path, self.current_code)
+                except OSError as e:   # a read-only folder, a file open in a spreadsheet: said, not a crash
+                    QMessageBox.critical(self, "Export the Codon Table", f"{path}\n\n{e}")
 
     def delete_table(self):
         t = self.current

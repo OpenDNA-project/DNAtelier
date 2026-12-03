@@ -354,6 +354,14 @@ def test_04_07_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tm
     plain = tmp_path / "plain.csv"
     plain.write_text("codon,per_thousand\n" + "\n".join(f"{c},{15.625}" for c in cu.CODONS), encoding="utf-8")
     assert cu.read_csv(plain).aas is None, "a file with no amino-acid column is still just a usage table"
+    # `nan` and `inf` are numbers to Python, not frequencies: refused when typed and when read from a file
+    assert cu.frequency(" 12.5 ") == 12.5 and cu.frequency("1e1") == 10.0
+    for text in ("nan", "inf", "-inf", "Infinity", "twelve", ""):
+        with pytest.raises(ValueError):
+            cu.frequency(text)
+    (tmp_path / "nan.csv").write_text("codon,per_thousand\n" + "\n".join(f"{c},{'nan' if c == 'TTT' else 15.625}" for c in cu.CODONS), encoding="utf-8")
+    with pytest.raises(ValueError, match="No frequency for codon TTT"):
+        cu.read_csv(tmp_path / "nan.csv")
 
     # --- one CSV carries the usage table and the genetic code shown beside it ---
     aas, starts = genetic_code.recoded(11, ["AGA", "AGG"])

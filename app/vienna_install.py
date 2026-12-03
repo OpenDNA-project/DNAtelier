@@ -56,9 +56,10 @@ def install():
         release = json.loads(structure.fetch(INDEX, timeout=60))
         wheel = wheel_for(release["urls"])
         blob = structure.fetch(wheel["url"], timeout=300)
-    except (structure.StructureError, KeyError, ValueError) as e:
-        raise UserError(f"Could not download ViennaRNA from PyPI: {e}") from None
-    if hashlib.sha256(blob).hexdigest() != wheel["digests"]["sha256"]:
+        checksum, version = wheel["digests"]["sha256"], release["info"]["version"]
+    except (structure.StructureError, KeyError, ValueError, TypeError) as e:
+        raise UserError(f"Could not download ViennaRNA from PyPI: {e if isinstance(e, structure.StructureError) else f'its answer is not the one expected ({e!r})'}") from None
+    if hashlib.sha256(blob).hexdigest() != checksum:
         raise UserError("The ViennaRNA download does not match the checksum PyPI lists for it, so it was not installed.")
     target, staging = folder(), folder().with_name("viennarna.new")
     shutil.rmtree(staging, ignore_errors=True)
@@ -75,4 +76,4 @@ def install():
     except ImportError as e:
         shutil.rmtree(target, ignore_errors=True)
         raise UserError(f"ViennaRNA was downloaded but cannot be loaded here: {e}") from None
-    return release["info"]["version"]
+    return version

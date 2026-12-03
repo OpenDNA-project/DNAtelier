@@ -100,7 +100,7 @@ pub fn parse_with_notes(data: &[u8]) -> io::Result<(Seq, Vec<Primer>, Vec<String
         let mut dropped = 0;
         seq.features = parse_features(xml, seq_len, &mut dropped)?;
         if dropped > 0 {
-            notes.push(format!("{dropped} feature(s) of the file have no position and were not read."));
+            notes.push(format!("{dropped} feature(s) of the file have no position, or one that cannot be read or is outside the sequence, and were not read."));
         }
     }
     if let Some(xml) = primers_xml {
@@ -109,7 +109,7 @@ pub fn parse_with_notes(data: &[u8]) -> io::Result<(Seq, Vec<Primer>, Vec<String
         primers = list;
         seq.features.extend(bind_features);
         if dropped > 0 {
-            notes.push(format!("{dropped} primer binding site(s) of the file have no location or no primer and were not read."));
+            notes.push(format!("{dropped} primer binding site(s) of the file have no location (or one outside the sequence) or no primer and were not read."));
         }
     }
     Ok((seq, primers, notes))
@@ -135,6 +135,7 @@ fn parse_features(xml: &[u8], seq_len: i64, dropped: &mut usize) -> io::Result<V
     // app/editor.py: misc_feature has no arrow unless /directional="yes").
     let mut direction: Option<String> = None;
     let mut segments: Vec<Location> = Vec::new();
+    let mut broken = false; // a range of this feature could not be read: the feature is left out, not the file
     let mut quals: Vec<(Cow<'static, str>, Option<String>)> = Vec::new();
     let mut color: Option<String> = None;
     let mut q_name: Option<String> = None;
@@ -153,6 +154,7 @@ fn parse_features(xml: &[u8], seq_len: i64, dropped: &mut usize) -> io::Result<V
                     // `as_deref()` turns Option<String> into Option<&str>, so it can be compared with a literal.
                     reverse = direction.as_deref() == Some("2");
                     segments.clear();
+                    broken = false;
                     quals.clear();
                     color = None;
                 }
@@ -162,7 +164,10 @@ fn parse_features(xml: &[u8], seq_len: i64, dropped: &mut usize) -> io::Result<V
                         continue;
                     }
                     if let Some(range) = attr(&e, "range")? {
-                        segments.extend(parse_range(&range, seq_len, 1)?);
+                        match parse_range(&range, seq_len, 1) {
+                            Ok(parts) => segments.extend(parts),
+                            Err(_) => broken = true,
+                        }
                     }
                     if color.is_none() {
                         color = attr(&e, "color")?;
@@ -185,8 +190,9 @@ fn parse_features(xml: &[u8], seq_len: i64, dropped: &mut usize) -> io::Result<V
                 _ => {}
             },
             Event::End(e) if e.name().as_ref() == "Feature" => {
-                if segments.is_empty() {
-                    *dropped += 1; // malformed feature without a position: nothing to keep
+                if segments.is_empty() || broken {
+                    *dropped += 1; // malformed feature without a position, or with one that cannot be read: nothing to keep
+                    segments.clear();
                     continue;
                 }
                 // `std::mem::take` moves the Vec out and leaves an empty one behind,
@@ -245,7 +251,10 @@ fn parse_primers(xml: &[u8], seq_len: i64, dropped: &mut usize) -> io::Result<(V
                         *dropped += 1;
                         continue;
                     };
-                    let mut parts = parse_range(&range, seq_len, 0)?;
+                    let Ok(mut parts) = parse_range(&range, seq_len, 0) else {
+                        *dropped += 1;
+                        continue;
+                    };
                     let mut loc = if parts.len() == 1 { parts.pop().unwrap() } else { Location::Join(parts) };
                     if attr(&e, "boundStrand")?.as_deref() == Some("1") {
                         loc = Location::Complement(Box::new(loc));
@@ -383,18 +392,21 @@ pub(crate) mod tests {
     #[test]
     fn t01_29_says_what_it_could_not_read() {
         assert!(parse_with_notes(&sample_dna()).unwrap().2.is_empty(), "a clean file has no notes");
-        // A feature without a position, one with only a gap segment, a site with no location, a site before any primer.
+        // A feature without a position, one with only a gap segment, one past the end, one whose range is not numbers; a site
+        // with no location, one past the end, a site before any primer. Each is left out and counted: the file still opens.
         let mut f = packet(0x09, b"SnapGene\x00\x01\x00\x0f\x00\x14");
         f.extend(packet(0x00, b"\x01AAAACCCCGGGGTTTTACGT"));
         f.extend(packet(0x0A, br#"<Features><Feature name="a" type="CDS"/>
             <Feature name="b" type="CDS"><Segment range="1-5" type="gap"/></Feature>
+            <Feature name="d" type="CDS"><Segment range="1-999" type="standard"/></Feature>
+            <Feature name="e" type="CDS"><Segment range="2-4" type="standard"/><Segment range="x-y" type="standard"/></Feature>
             <Feature name="c" type="CDS"><Segment range="1-5" type="standard"/></Feature></Features>"#));
-        f.extend(packet(0x05, br#"<Primers><Primer name="p1" sequence="ACGT"><BindingSite boundStrand="0"/>
+        f.extend(packet(0x05, br#"<Primers><Primer name="p1" sequence="ACGT"><BindingSite boundStrand="0"/><BindingSite location="5-99" boundStrand="0"/>
             <BindingSite location="0-3" boundStrand="0"/></Primer></Primers>"#));
         let (seq, _, notes) = parse_with_notes(&f).unwrap();
         assert_eq!(seq.features.len(), 2, "feature c and the one site that has a location");
         assert_eq!(notes.len(), 2);
-        assert!(notes[0].starts_with("2 feature(s)") && notes[1].starts_with("1 primer binding site(s)"), "{notes:?}");
+        assert!(notes[0].starts_with("4 feature(s)") && notes[1].starts_with("2 primer binding site(s)"), "{notes:?}");
         // A site before any primer is counted too.
         let mut g = packet(0x09, b"SnapGene\x00\x01\x00\x0f\x00\x14");
         g.extend(packet(0x00, b"\x01AAAACCCCGGGGTTTTACGT"));

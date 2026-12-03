@@ -58,7 +58,7 @@ Silent drops:
 
 Wrong or inconsistent:
 - `core/src/annotate.rs`: a protein hit whose stop codon is past a linear end gets wrong coordinates.
-- `core/src/dna_file.rs`: one bad feature range refuses the whole `.dna` file; XML entities in names are not decoded.
+- `core/src/dna_file.rs`: XML entities in names are not decoded.
 - `core/src/document.rs`: a copy keeps a part on another record, which the paste then refuses; reverse complement leaves a location kept as text where it was.
 - `core/src/embl.rs`: the molecule type is `rna` when the ID line contains "rna" anywhere (a name such as `tRNA_region`).
 - `core/src/alignments.rs`: two insertions with the same count are ordered by chance (the variant shown can differ between runs).
@@ -72,11 +72,6 @@ Wrong or inconsistent:
 - `app/msa_view.py`: an inverted block is drawn one column off.
 
 Can stop with an error:
-- `app/cli.py`: only `UserError` is caught, so `--out` to a folder that cannot be written shows a traceback.
-- `app/assembly_panel.py` `add_homology` and `app/cli_tools.py`: a `ValueError` from `auto_primers` is not caught.
-- `app/runner.py` `summary`: a truncated `fastp.json` or a QUAST report with `-` stops the Terminal before "Done." is written.
-- `app/codon_dialog.py`: `nan` or `inf` typed in a number box; `export_csv` to a file that cannot be written.
-- `app/alignments.py` `start_scan` and `app/annotation.py` `add`: only some exceptions of the worker are caught.
 - `app/terminal.py`: the scratch folder is never deleted.
 - `app/folder_search.py` `stop` and `app/workspace.py`: work that waits on the window's thread.
 
@@ -98,14 +93,14 @@ Tests:
 
 Left out of the first version of this list (same review, same status: read, not reproduced, not fixed):
 - `app/multigb.py` `read_record`: the record that is open is read as UTF-8 with `errors="replace"`, so a byte that is not UTF-8 in that record changes when it is saved (the other records are now copied byte for byte).
-- `app/updater.py`: the path check compares case; a full disk is reported as "could not reach GitHub". `app/vienna_install.py`: an unexpected answer stops with a `KeyError`.
+- `app/updater.py`: the path check compares case.
 - `app/track_recap.py`: a feature with no strand is reported as `-`. `app/track_features.py`: Previous Item picks the wrong item when a long item covers the others.
-- `app/structure_dialog.py`: the protein is sent as typed, not cleaned; Esc leaves a local prediction running; a hit's text is shown as rich text unescaped. `app/structure.py` `mean_bfactor`: a malformed line stops with a `ValueError`.
+- `app/structure_dialog.py`: the protein is sent as typed, not cleaned; Esc leaves a local prediction running; a hit's text is shown as rich text unescaped.
 - `app/synthesis_panel.py`: the keyring warning is erased by the next status line. `app/sequence_view.py` `feature_at` and `primer_at`: the column is not limited to the row.
 - `app/cas9.py`: the off-target count assumes the guide's own site is in the background genome; a manual check during the automatic one mixes the two statuses.
 - `app/checkup.py`: the `TRE` pattern has no word boundary and the origin patterns are loose (false matches in names).
-- `app/main.py`: Go to Position does not count the same way from Ctrl+G and from the toolbar; the label of a translation exported through the origin. `app/ncbi_dialog.py`: the buttons stay disabled after one failure path.
-- `app/genome_view.py`: a selection through the origin is drawn as one stretch. `app/annotation.py` `save_record_of`: an `OSError` is not caught. `app/add_record.py`: the name shown and the name written can differ.
-- `core/src/fasta.rs`: a file that holds only a byte-order mark stops the indexer. `core/src/document.rs`: `rotate` does not check that the document is circular (the window does). `core/src/bio.rs`: an ORF start past the end after a full lap (made-up input only).
+- `app/main.py`: Go to Position does not count the same way from Ctrl+G and from the toolbar; the label of a translation exported through the origin.
+- `app/genome_view.py`: a selection through the origin is drawn as one stretch. `app/add_record.py`: the name shown and the name written can differ.
+- `core/src/document.rs`: `rotate` does not check that the document is circular (the window does). `core/src/bio.rs`: an ORF start past the end after a full lap (made-up input only).
 - Tests: `test_08_02` does not check every common enzyme.
 - Cleanups the reviewers proposed and nobody applied: unused names and parameters (`assembly_panel.mono`, `AssemblyPanel.move/flip/toggle_vector/clear`, `sequence_view.HIT_COLOR` and `CODONS`, `enzymes._IUPAC`, `EnzymeTable.names`, `view_help.open_options`, `annotate::translate`, `Fasta.search`), about fifteen stale comments and docstrings, the one-file Windows mode in the spec and `smoke_exe`, the Recombineering panel repeating `design_primers`' orchestration, three copies of complement in the core.

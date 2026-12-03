@@ -166,7 +166,10 @@ def fetch(url, timeout=TIMEOUT, sink=None, progress=None, cancel=None):
                 if done > limit:
                     raise UpdateError(f"{host} sent more data than expected: refused.")
                 if sink is not None:
-                    sink.write(chunk)
+                    try:
+                        sink.write(chunk)
+                    except OSError as e:   # a full disk: not the network
+                        raise UpdateError(f"The download could not be written to this computer: {e}") from None
                 else:
                     parts.append(chunk)
                 if progress is not None:

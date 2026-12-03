@@ -606,7 +606,7 @@ def main(argv=None):
         if args.command != "skills":
             qt_setup()   # (genetic_code reads the settings file: the same table choice as the windows)
         result = args.run(args)
-    except UserError as e:
+    except (UserError, OSError, ValueError) as e:   # (also a folder that cannot be written, a design that cannot be made: never a traceback)
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
     code = 0

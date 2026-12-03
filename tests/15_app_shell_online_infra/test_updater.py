@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
@@ -264,6 +265,21 @@ def test_15_23_download_comes_only_from_github_and_is_kept_only_when_it_matches_
         with pytest.raises(UpdateError):
             updater.fetch("https://github.com/a/b/releases/download/v1/DNAtelier.exe")
     assert any(h is updater._SafeRedirects or isinstance(h, updater._SafeRedirects) for h in seen), seen
+
+    # --- a disk that fills up while the download is written is said as that, not as GitHub being out of reach
+    class Reply:
+        headers = {"Content-Length": "4"}
+        read = lambda self, size, chunks=[b"data", b""]: chunks.pop(0)
+        __enter__ = lambda self: self
+        __exit__ = lambda self, *a: False
+
+    class Full:
+        def write(self, chunk):
+            raise OSError(28, "No space left on device")
+    with monkeypatch.context() as patch:
+        patch.setattr(updater.urllib.request, "build_opener", lambda *handlers: SimpleNamespace(open=lambda request, timeout: Reply()))
+        with pytest.raises(UpdateError, match="could not be written.*No space left"):
+            updater.fetch("https://github.com/a/b/releases/download/v1/DNAtelier.exe", sink=Full())
 
     # --- checksum file forms
     NAME = "DNAtelier_0_2_0-setup.exe"

@@ -29,6 +29,17 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - A recent or pinned file that cannot be reached (a drive that is not connected) stays in the lists, marked "(not found)"; opening it offers to remove it. It was dropped for good.
 - Terminal: `open` no longer starts a program, or any file that is neither read here nor a report (its folder is shown), and a line a tool prints can no longer pass for the end of a run.
 - When a file cannot be opened over a document with unsaved changes, that document gets its safety copy again at the next autosave.
+- The command line answers with one `ERROR:` line, not a traceback, when it cannot write where `--out` says or when a design cannot be made.
+- Assembly: Design Primers says why when a fragment cannot be given primers (a vector with the wrong number of sites), where it showed an unexpected-error box.
+- Terminal: a run still ends with its summary when fastp's report is cut short or QUAST gives `-` for a length; the line says what could not be read.
+- Codon usage tables: `nan` and `inf` are refused as a frequency, typed or read from a file, and exporting a table to a file that cannot be written says so.
+- Reads: a variant scan that fails for any reason says so; it could stay on "scanning" for good.
+- Detect Features: a feature that cannot be saved into another sequence of the file says so and the other sequences are still written.
+- A SnapGene file with a feature or a primer site outside the sequence opens without it and says how many were left out; it was refused whole.
+- A FASTA file that holds nothing but a byte-order mark is reported as empty.
+- Installing ViennaRNA says so when PyPI's answer is not the one expected; the updater says the disk is full when it is, not that GitHub is out of reach.
+- NCBI: the Open and Save buttons come back after a record that cannot be read, and a protein record with no protein says so.
+- 3D structure: a structure file with a line that has no B-factor is read without it.
 
 **UI/UX**
 

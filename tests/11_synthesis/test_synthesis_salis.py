@@ -185,6 +185,16 @@ def test_11_11_installing_viennarna_checks_the_checksum_before_unpacking_anythin
         V.install()
     assert not (tmp_path / "viennarna").exists()
 
+    with monkeypatch.context() as m:   # PyPI answers without a checksum, or without a version: said, nothing unpacked
+        m.setattr(V, "wheel_for", lambda files: {"url": "https://x/w"})
+        with pytest.raises(UserError, match="not the one expected"):
+            V.install()
+    with monkeypatch.context() as m:
+        m.setattr(V.structure, "fetch", lambda url, *a, **k: b'{"urls": []}' if url == V.INDEX else blob)
+        with pytest.raises(UserError, match="not the one expected"):
+            V.install()
+    assert not (tmp_path / "viennarna").exists()
+
     def unreachable(url, *a, **k):
         raise V.structure.StructureError("Could not reach pypi.org: offline")
     monkeypatch.setattr(V.structure, "fetch", unreachable)

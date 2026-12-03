@@ -450,7 +450,10 @@ class DetectDialog(ToolDialog):
             turn_features(other, turn(hits))
             if fresh(hits):
                 other.add_features(features_for(other, fresh(hits)))
-            multigb.save_record_of(other)
+            try:
+                multigb.save_record_of(other)
+            except OSError as e:   # (the file is open elsewhere, the disk is full: said, and the other sequences are still tried)
+                QMessageBox.critical(self, "Save Failed", f"{name} of {self.editor.path}\n\n{e}")
         if away:
             multigb.forget_siblings(self.editor)
         if chosen:

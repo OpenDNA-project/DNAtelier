@@ -83,6 +83,11 @@ def test_14_46_open_paths_and_summary(tmp_path, monkeypatch):
                                         "QUAST: 3 contigs, 4,641,652 bp, N50 4,600,000 bp"]
     assert runner.reports(tmp_path) == [str(tmp_path / "quast" / "report.html")]
     assert runner.summary(tmp_path / "quast") == []                   # nothing known there: no lines
+    # a report cut short (the tool was stopped) and a number QUAST could not give: said in the line, the run still ends
+    (tmp_path / "fastp.json").write_text('{"summary": {"before_filtering": {"total_re')
+    (tmp_path / "quast" / "report.tsv").write_text("Assembly\tassembly\n# contigs\t0\nTotal length\t-\nN50\t-\n")
+    assert runner.summary(tmp_path) == ["fastp.json could not be read (cut short, or not what its tool usually writes).",
+                                        "samtools flagstat: 987 reads mapped (98.70%)", "QUAST: 0 contigs, ? bp, N50 ? bp"]
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to check the syntax with")

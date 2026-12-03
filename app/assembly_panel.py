@@ -1326,7 +1326,11 @@ class AssemblyPanel(QWidget):
         if self.recombining():
             return self._design_recombineering()
         p = self.params()
-        n = auto_primers(self.slots, p["method"], p["circular"], p["enzyme"], self.min_ov.value(), self.max_ov.value(), p["min_tm"], p["tm"])
+        try:
+            n = auto_primers(self.slots, p["method"], p["circular"], p["enzyme"], self.min_ov.value(), self.max_ov.value(), p["min_tm"], p["tm"])
+        except ValueError as e:   # (a vector with the wrong number of sites, a fragment too short...: the sentence says which)
+            self.chosen.setText(str(e))
+            return
         self.analyse()
         self.chosen.setText(f"New primers designed for {plural(n, 'fragment')} (any primers chosen before were replaced). They are drawn in teal on "
                             "each fragment's sequence as temporary primers: hover one for its details; Save Primers to Database keeps them.")

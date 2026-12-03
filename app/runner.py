@@ -237,24 +237,32 @@ def is_alignment(fasta_text):
 
 
 def summary(folder):
-    """The QC summary lines of a run, read from what its tools left in `folder`."""
+    """The QC summary lines of a run, read from what its tools left in `folder`. A report that is cut short or is not what its
+    tool usually writes gets a line that says so (the run still ends), and a number QUAST gives as `-` is shown as `?`."""
     folder, lines = Path(folder), []
-    fastp = folder / "fastp.json"
-    if fastp.is_file():
-        s = json.loads(fastp.read_text(encoding="utf-8"))["summary"]
+
+    def fastp(text):
+        s = json.loads(text)["summary"]
         before, after = s["before_filtering"]["total_reads"], s["after_filtering"]["total_reads"]
-        lines.append(f"fastp: {before:,} reads in, {after:,} kept ({after / max(before, 1):.0%}), "
-                     f"Q30 {s['after_filtering']['q30_rate']:.0%}")
-    flagstat = folder / "flagstat.txt"
-    if flagstat.is_file():
-        m = re.search(r"^(\d+) \+ \d+ mapped \(([\d.]+)%", flagstat.read_text(encoding="utf-8"), re.M)
-        if m:
-            lines.append(f"samtools flagstat: {int(m.group(1)):,} reads mapped ({m.group(2)}%)")
-    quast = folder / "quast" / "report.tsv"
-    if quast.is_file():
-        rows = dict(line.split("\t")[:2] for line in quast.read_text(encoding="utf-8").splitlines() if "\t" in line)
-        lines.append(f"QUAST: {rows.get('# contigs', '?')} contigs, {int(rows.get('Total length', 0)):,} bp, "
-                     f"N50 {int(rows.get('N50', 0)):,} bp")
+        return f"fastp: {before:,} reads in, {after:,} kept ({after / max(before, 1):.0%}), Q30 {s['after_filtering']['q30_rate']:.0%}"
+
+    def flagstat(text):
+        m = re.search(r"^(\d+) \+ \d+ mapped \(([\d.]+)%", text, re.M)
+        return f"samtools flagstat: {int(m.group(1)):,} reads mapped ({m.group(2)}%)" if m else None
+
+    def quast(text):
+        rows = dict(line.split("\t")[:2] for line in text.splitlines() if "\t" in line)
+        count = lambda key: f"{int(rows[key]):,}" if rows.get(key, "").isdigit() else "?"
+        return f"QUAST: {rows.get('# contigs', '?')} contigs, {count('Total length')} bp, N50 {count('N50')} bp"
+
+    for name, read in (("fastp.json", fastp), ("flagstat.txt", flagstat), ("quast/report.tsv", quast)):
+        if (folder / name).is_file():
+            try:
+                line = read((folder / name).read_text(encoding="utf-8"))
+            except (OSError, ValueError, KeyError, TypeError):
+                line = f"{name} could not be read (cut short, or not what its tool usually writes)."
+            if line:
+                lines.append(line)
     return lines
 
 

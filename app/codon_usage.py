@@ -36,6 +36,15 @@ def _table(name, per_thousand, source="", note="", code=None):
     return SimpleNamespace(name=name, per_thousand={c: float(per_thousand.get(c, 0.0)) for c in CODONS}, source=source, note=note, code=code)
 
 
+def frequency(text):
+    """A codon's frequency (per thousand) as typed or read: ValueError unless it is a finite number (`nan` and `inf` are numbers
+    to Python, and no table can be computed with them)."""
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError(f"{text} is not a number")
+    return value
+
+
 # ---- reading and writing a CSV ---------------------------------------------------------------------------------------------
 def read_csv(path, name=None):
     """A table from a CSV file: `# key: value` comment lines (name, source, code...), then `codon,aa,per_thousand[,start]`. Also
@@ -62,7 +71,7 @@ def read_csv(path, name=None):
                 raise ValueError(f"'{cells[0]}' is not a codon (three letters A, C, G, T).")
             continue   # the header line
         try:
-            rows[codon] = float(cells[2] if len(cells) > 2 else cells[1])
+            rows[codon] = frequency(cells[2] if len(cells) > 2 else cells[1])
         except (IndexError, ValueError):
             raise ValueError(f"No frequency for codon {codon}.") from None
         if len(cells) > 2 and cells[1]:          # the amino acid, when the file writes one

@@ -164,8 +164,8 @@ def start_scan(entry, editor):
     def work():  # pool thread; Rust releases Python's lock
         try:
             result = scan_variants(bam, seqid, reference, entry.scan_settings, circular)
-        except OSError as e:
-            result, entry.error = [], str(e)
+        except Exception as e:   # (whatever it is: an error that left this thread would leave "scanning" on for good)
+            result, entry.error = [], str(e) or type(e).__name__
         if token == entry.scan_token:
             entry.variants, entry.scanning = result, False
             relay.variants_ready.emit()

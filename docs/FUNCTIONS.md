@@ -293,6 +293,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/codon_usage.py
 
+- `frequency(text)` — A codon's frequency (per thousand) as typed or read: ValueError unless it is a finite number (`nan` and `inf` are numbers to Python, and no table can be computed with them).
 - `read_csv(path, name=None)` — A table from a CSV file: `# key: value` comment lines (name, source, code...), then `codon,aa,per_thousand[,start]`. Also accepts a plain list of codon,frequency pairs. Raises ValueError with a sentence when the file is not a codon table.
 - `write_csv(table, path, code=None)` — Write `table` as CSV. `code` (a genetic_code TABLES entry) travels in the same file: its name in `# code:`, its letters in the `aa` column and its start codons in `start`, so one file carries both. Without it the standard table's letters are written, as before, and the file says nothing about a code.
 - `folder()` — (no description)
@@ -928,7 +929,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `stop_children(pid, keep)` — bash that stops every program the session started (all descendants of its shell), not the shell and not `keep` (the cat that carries the session's output).
 - `open_kind(path, msa=False)` — What `open` does with a file: "track" (genome view), "msa" (Multiple alignment tab), "document" (a new window), "browser" (the system's viewer, for a report: REPORT_EXT) or "folder" (anything else, a program included, is never started: its folder is shown).
 - `is_alignment(fasta_text)` — An aligned FASTA: at least two records, all of one length, with gaps.
-- `summary(folder)` — The QC summary lines of a run, read from what its tools left in `folder`.
+- `summary(folder)` — The QC summary lines of a run, read from what its tools left in `folder`. A report that is cut short or is not what its tool usually writes gets a line that says so (the run still ends), and a number QUAST gives as `-` is shown as `?`.
 - `reports(folder)` — The tools' own HTML reports in a run folder.
 - `default_output(pipeline, doc, reads1, doc_path)` — The output path a run suggests: the pipeline's `output` name beside the reads (or the document).
 - `safe_name(name)` — A sequence name usable in a FASTA header and a file name.
@@ -1029,7 +1030,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `clean(sequence)` — The amino acids of `sequence` as capital letters; StructureError when it has others or is empty.
 - `accession_of(qualifiers)` — The UniProt accession in a feature's db_xref (UniProtKB/Swiss-Prot:P69905), or ''.
 - `scale_bfactors(pdb, factor)` — The PDB text with every B-factor multiplied by `factor` (columns 61-66).
-- `mean_bfactor(pdb)` — Mean B-factor of the alpha carbons (the mean pLDDT of a prediction), or None.
+- `mean_bfactor(pdb)` — Mean B-factor of the alpha carbons (the mean pLDDT of a prediction), or None. A line with no number there is left out.
 - `looks_like_pdb(text)` — (no description)
 - `from_alphafold(accession)` — (no description)
 - `search_pdb(sequence, identity=0.5, rows=25, details=True)` — [PdbHit] of the PDB entries with a chain like the amino acids `sequence` (RCSB's sequence search, best first). `details`: also ask RCSB's data API for their titles, methods, resolutions, organisms and chains.

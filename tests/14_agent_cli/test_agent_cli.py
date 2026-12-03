@@ -146,10 +146,12 @@ def test_14_01_agent_reads_the_plasmid(capsys, tmp_path):
     assert json.loads(out)["sequence"] == doc.sequence(0, 12)
 
 
-def test_14_02_agent_mistakes_are_one_error_line(capsys):
+def test_14_02_agent_mistakes_are_one_error_line(capsys, tmp_path):
+    (tmp_path / "taken").write_text("")   # a file where the command would need a folder: it cannot write there
     for argv, words in [(("inspect", "nofile.gb"), "File not found"), (("feature", DEMO, "nope"), "No feature called"),
                         (("region", DEMO, 0, 12), "Positions must satisfy"), (("region", DEMO, 5, 99999), "Positions must satisfy"),
-                        (("skills", "show", "nope"), "No recipe called")]:
+                        (("skills", "show", "nope"), "No recipe called"),
+                        (("export", DEMO, "fasta", tmp_path / "taken" / "o.fasta"), "taken")]:
         code, out, err = run(capsys, *argv)
         assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1
 
