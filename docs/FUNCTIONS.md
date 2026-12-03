@@ -526,6 +526,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/fileio.py
 
+- `read_text(path)` — The whole text of a file whose encoding it does not state. Everything this program writes is UTF-8, and so is nearly everything it reads, but a file that has been through Excel or a Windows editor holds `é` as a single byte: `decode_text` (the core's one chain: UTF-8, then Windows-1252, then Latin-1) reads it rather than replacing the character or refusing the file. A byte order mark at the start is dropped, as `utf-8-sig` did.
 - `replace(tmp, path, tries=50, pause=0.1)` — os.replace(tmp, path), retried for up to ~5 s when the target is a file that is busy; any other error is raised at once.
 
 ## app/folder_search.py

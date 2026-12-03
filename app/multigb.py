@@ -52,7 +52,7 @@ def _chunks(path):
                 if not line.startswith(b"LOCUS"):
                     continue   # blank lines between records
                 parts = line.split()
-                name = parts[1].decode("utf-8", "replace") if len(parts) > 1 else ""
+                name = decode_text(parts[1])[0] if len(parts) > 1 else ""
                 chunk = [line]
                 continue
             chunk.append(line)
@@ -220,7 +220,7 @@ def record_spans(path):
         spans = []
         for k, start in enumerate(starts):
             fh.seek(start)
-            line = fh.readline(65536).decode("utf-8", "replace")
+            line = decode_text(fh.readline(65536))[0]
             words = line[1:].split() if marker == b">" else line.split()[1:]   # "> chr1 x" names chr1, as the FASTA index does
             name = words[0] if words else ""
             spans.append((name, start, starts[k + 1] if k + 1 < len(starts) else offset))

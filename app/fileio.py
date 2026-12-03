@@ -1,4 +1,9 @@
-"""Writing a file the safe way: write a temporary file, then `replace` it over the real one (a crash never leaves half a file).
+"""Reading and writing a file the safe way.
+
+Reading: `read_text` is how every text file the user brings is read (a BED, a primer list from Excel, an aligned FASTA), so
+that one byte which is not UTF-8 does not cost them the file or a character of it.
+
+Writing: write a temporary file, then `replace` it over the real one (a crash never leaves half a file).
 
 Every such rename in the app goes through `replace`. On Windows a rename over a file is refused (PermissionError) while another
 thread still has that file open, and the app has such readers: the background search for primer sites reads the other records of
@@ -7,6 +12,19 @@ a file, a genome search reads the reference. The reader lets go in a moment, so 
 import os
 import time
 from pathlib import Path
+
+from dnatelier_core import decode_text
+
+
+def read_text(path):
+    """The whole text of a file whose encoding it does not state. Everything this program writes is UTF-8, and so is nearly
+    everything it reads, but a file that has been through Excel or a Windows editor holds `é` as a single byte: `decode_text`
+    (the core's one chain: UTF-8, then Windows-1252, then Latin-1) reads it rather than replacing the character or refusing the
+    file. A byte order mark at the start is dropped, as `utf-8-sig` did.
+
+    Whole: for a file that must be streamed because it can be a genome, read the bytes and decode the piece that is text (a
+    record's name), so that the same bytes give the same name here and in the core."""
+    return decode_text(Path(path).read_bytes())[0].removeprefix("\ufeff")
 
 
 def replace(tmp, path, tries=50, pause=0.1):

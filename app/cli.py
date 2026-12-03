@@ -23,6 +23,7 @@ if os.name == "nt" and os.environ["QT_QPA_PLATFORM"].startswith("offscreen"):   
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the modules import each other by flat name
 
 import cli_tools
+import fileio
 import units
 from user_error import UserError   # a mistake the agent can fix: its message is printed as it is
 
@@ -213,11 +214,7 @@ def read_table(path, *columns, optional=()):
     import io
     if not Path(path).is_file():
         raise UserError(f"File not found: {path}")
-    raw = Path(path).read_bytes()
-    try:
-        text = raw.decode("utf-8-sig")
-    except UnicodeDecodeError:   # a table saved by Excel
-        text = raw.decode("cp1252", errors="replace")
+    text = fileio.read_text(path)   # (a table saved by Excel is not UTF-8)
     reader = csv.reader(io.StringIO(text))
     header, need = [h.strip() for h in next(reader, [])], ["id", *columns]
     if len(set(header)) != len(header) or not set(need) <= set(header) or not set(header) <= set(need) | set(optional):

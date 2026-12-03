@@ -244,3 +244,59 @@ def test_01_48_a_file_that_is_not_utf_8_is_read_and_the_user_is_told(tmp_path, f
     undefined = tmp_path / ("odd" + ext)
     undefined.write_bytes(fmt.format("one odd X byte").replace("X", "\u0081").encode("latin-1"))
     assert "\u0081" in Document(str(undefined)).definition, "a byte Windows-1252 has no character for still reads"
+
+
+def test_01_52_every_text_file_the_user_gives_is_decoded_the_same_way(tmp_path):
+    """The files a user brings -- a BED of regions, a primer list from Excel, an aligned FASTA -- are text, and each reader had
+    its own idea of a byte that is not UTF-8: most replaced it with U+FFFD, losing the character, and where the reader writes
+    the text out again (a multi-record file split into one file per record) the loss went into a file. They now all go through
+    the core's one chain, `fileio.read_text`.
+
+    Names matter most, because two readers must agree on them: a FASTA record is found in its file by the name the core's index
+    gives it, so a name read one way in the core and another way in Python means the record cannot be found at all."""
+    from dnatelier_core import Fasta
+    import msa
+    import multigb
+    import primer_db
+    import reference
+    from sample_files import PLASMID
+    from track_layout import read_regions_bed
+
+    acute = "modifi\u00e9"   # one byte (0xE9) in a file from a Windows program, two in UTF-8
+
+    def written(name, text):
+        path = tmp_path / name
+        path.write_bytes(text.encode("cp1252"))
+        return path
+
+    # --- the helper itself: the chain, and a byte order mark dropped (what `utf-8-sig` did)
+    for raw, want in [("caf\u00e9".encode("cp1252"), "caf\u00e9"),      # Windows-1252
+                      ("caf\u00e9".encode("utf-8"), "caf\u00e9"),       # UTF-8, the usual case
+                      (b"\xef\xbb\xbfcaf\xc3\xa9", "caf\u00e9"),      # UTF-8 with a byte order mark
+                      (b"\x81", "\u0081")]:                           # a byte Windows-1252 does not define
+        p = tmp_path / "t.txt"
+        p.write_bytes(raw)
+        assert fileio.read_text(p) == want, raw
+
+    # --- a FASTA whose record name has an accent: the core's index and the Python side must give the SAME name, or the
+    # record cannot be found in its file to be reordered or replaced.
+    fa = written("win.fa", f">{acute}\nACGT\n>second\nGGGG\n")
+    assert [n for n, _ in Fasta(str(fa)).sequences()] == [acute, "second"]
+    assert [n for n, *_ in multigb.record_spans(fa)[1]] == [acute, "second"], "the span scanner agrees with the index"
+    multigb.rewrite_records(fa, ["second", acute])
+    assert [n for n, _ in Fasta(str(fa)).sequences()] == ["second", acute]
+
+    # --- a multi-record GenBank file split into one file per record: each record was read with replacement and written out
+    # again as UTF-8, which put the loss into a file.
+    one = PLASMID.read_bytes().replace(b"FEATURES ", "COMMENT     caf\u00e9\n".encode("cp1252") + b"FEATURES ", 1)
+    gb = tmp_path / "two.gb"
+    gb.write_bytes(one + one.replace(Document(str(PLASMID)).name.encode(), b"copy", 1))
+    parts = [part.read_bytes() for part in reference.split_genbank(gb, tmp_path)]   # (each is deleted after it is yielded)
+    assert len(parts) == 2 and b"caf\xe9" in parts[0], "the record keeps its bytes"
+
+    # --- a primer list saved by Excel, a BED of regions, an aligned FASTA
+    tsv = written("primers.tsv", f"name\tsequence\n{acute}\tACGTACGTACGTACGTAC\n")
+    assert [r["name"] for r in primer_db.PrimerDB(tsv).rows] == [acute]
+    regions, unread = read_regions_bed(fileio.read_text(written("r.bed", f"chr1\t0\t4\t{acute}\n")), 10)
+    assert [r.name for r in regions] == [acute] and not unread
+    assert msa.read_aligned(fileio.read_text(written("a.fa", f">{acute}\nAC-T\n>b\nACGT\n"))).names == [acute, "b"]

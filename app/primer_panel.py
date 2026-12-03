@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
 from dnatelier_core import dimer, hairpin, site_tm as duplex_tm, tm, tm_range
 
 import button_style
+import fileio
 import tool_settings
 from editor import MAX_SITES, dna_field, reverse_complement
 from file_tabs import page_of
@@ -538,8 +539,7 @@ def import_primer_file(path, editor=None, rejected=None):
     """Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names
     each refused line and why; `rejected` (a list) also receives them as (line number, line, why)."""
     rejected = [] if rejected is None else rejected
-    with open(path, encoding="utf-8-sig") as fh:
-        text = fh.read()
+    text = fileio.read_text(path)
     if "\0" in text:
         raise ValueError(f"{Path(path).name} is not a text file (it holds binary data): a primer list is a TSV, CSV or FASTA file.")
     primers = parse_primer_list(text, rejected)

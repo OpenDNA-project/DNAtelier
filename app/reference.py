@@ -17,7 +17,7 @@ import tempfile
 import time
 from pathlib import Path
 
-from dnatelier_core import Document, Fasta
+from dnatelier_core import Document, Fasta, decode_text
 
 FASTA_EXT = {".fa", ".fasta", ".fna", ".fas", ".ffn", ".frn", ".mfa"}
 WINDOW = 32_000_000        # bases of a linear FASTA record searched in one go (memory bound: ~3 copies of this)
@@ -36,38 +36,45 @@ def is_fasta_file(path):
         return False
 
 
+def _name(raw, index):
+    """Word `index` of a record's line, as a name: decoded with the core's chain, so the same bytes give the same name
+    here and in the core's FASTA index. A name read one way here and another way there is a record that cannot be found."""
+    return decode_text(raw.split()[index])[0]
+
+
 def genbank_records(path):
     """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines
     (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed."""
     out = []
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
+    with open(path, "rb") as fh:   # the name is decoded on its own below: the rest of the line is not text we keep
+        for raw in fh:
+            line = raw.decode("ascii", "replace")   # the numbers and `circular`; a name that is not ASCII comes from `raw`
             if line.startswith("LOCUS"):
                 parts = line.split()
                 try:
-                    out.append((parts[1], int(parts[2]), "circular" in line.lower()))
+                    out.append((_name(raw, 1), int(parts[2]), "circular" in line.lower()))
                 except (IndexError, ValueError):
-                    out.append((parts[1] if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
+                    out.append((_name(raw, 1) if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
             elif line.startswith("ID   "):
                 words = line[5:].replace(";", " ").split()
                 size = next((int(a) for a, b in zip(words, words[1:]) if b.rstrip(".").upper() == "BP" and a.isdigit()), 0)
-                out.append((words[0] if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
+                out.append((_name(raw[5:].replace(b";", b" "), 0) if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
     return out
 
 
 def split_genbank(path, folder):
     """Yield the Path of a temporary one-record file for each record of a multi-record GenBank file, one at a time."""
     chunk, n = [], 0
-    with open(path, encoding="utf-8", errors="replace") as fh:
-        for line in itertools.chain(fh, ["//\n"]):   # the extra "//" closes a last record that has none
+    with open(path, "rb") as fh:   # byte for byte: the record is written out again below, so a decode here would write the loss into a file
+        for line in itertools.chain(fh, [b"//\n"]):   # the extra "//" closes a last record that has none
             chunk.append(line)
-            if line.startswith("//"):
+            if line.startswith(b"//"):
                 if not any(text.strip() for text in chunk[:-1]):   # blank lines after the last record
                     chunk = []
                     continue
                 n += 1
                 part = Path(folder) / f"record{n}.gb"
-                part.write_text("".join(chunk), encoding="utf-8")
+                part.write_bytes(b"".join(chunk))
                 chunk = []
                 yield part
                 part.unlink(missing_ok=True)

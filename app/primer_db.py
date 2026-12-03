@@ -156,11 +156,7 @@ class PrimerDB:
         self.path = Path(path)
         self.rows = []  # dicts with FIELDS
         if self.path.exists():
-            raw = self.path.read_bytes()
-            try:
-                text = raw.decode("utf-8-sig")
-            except UnicodeDecodeError:   # a list edited by hand and saved by Excel
-                text = raw.decode("cp1252", errors="replace")
+            text = fileio.read_text(self.path)   # (a list edited by hand and saved by Excel is not UTF-8)
             self.rows = [{k: r.get(k) or "" for k in FIELDS} for r in csv.DictReader(io.StringIO(text, newline=""), delimiter="\t")]
         taken = set()   # two primers never share a name: a hand-edited list's second one becomes name_1 (written at the next save)
         for r in self.rows:

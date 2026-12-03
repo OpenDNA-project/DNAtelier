@@ -7,6 +7,8 @@ from uikit import plural
 import json
 import re
 import sys
+
+import fileio
 import units
 from contextlib import contextmanager
 from pathlib import Path
@@ -801,7 +803,7 @@ def cmd_recap(args):
         regions = [(args.where, s, e) for s, e in spans_of(ed, args.where)] if args.where else []
     if args.regions:
         try:
-            found, unread = track_layout.read_regions_bed(Path(args.regions).read_text(encoding="utf-8", errors="replace"), ed.length)
+            found, unread = track_layout.read_regions_bed(fileio.read_text(args.regions), ed.length)
         except OSError as e:
             raise UserError(f"cannot read {args.regions}: {e}") from None
         regions += named(found)

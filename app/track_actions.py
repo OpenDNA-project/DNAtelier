@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 import button_style
 import color_dialog
+import fileio
 import track_features
 import track_recap
 from track_layout import REGION_COLOR, Region, read_regions_bed, region_pieces, regions_bed
@@ -168,7 +169,7 @@ def import_regions(view):
     if not path:
         return
     try:
-        regions, unread = read_regions_bed(Path(path).read_text(encoding="utf-8", errors="replace"), ed.length)
+        regions, unread = read_regions_bed(fileio.read_text(path), ed.length)
     except OSError as e:
         QMessageBox.critical(view, "Import Regions", f"{path}\n\n{e}")
         return

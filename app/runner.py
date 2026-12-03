@@ -17,6 +17,7 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
+import fileio
 import msa
 from multigb import GENBANK_EXT
 from sourcefiles import FASTA_EXT as _FASTA, OPEN_FILTER
@@ -225,7 +226,7 @@ def open_kind(path, msa=False):
     if name.endswith(TRACK_EXT):
         return "track"
     if name.endswith(FASTA_EXT) and Path(path).is_file() and Path(path).stat().st_size <= MSA_SNIFF_LIMIT:
-        if is_alignment(Path(path).read_text(encoding="utf-8", errors="replace")):
+        if is_alignment(fileio.read_text(path)):
             return "msa"
     return "document" if name.endswith(SEQ_EXT) else "browser" if name.endswith(REPORT_EXT) else "folder"
 

@@ -786,7 +786,7 @@ class MainWindow(QMainWindow):
     def show_alignment_file(self, path):
         """An aligned FASTA file in the Local Align pane, Multiple alignment tab; returns the sentence that says so (with the
         alignment's notes: rows that had to be padded). OSError / ValueError when it cannot be read."""
-        alignment = msa.read_aligned(Path(path).read_text(encoding="utf-8", errors="replace"))
+        alignment = msa.read_aligned(fileio.read_text(path))
         self.open_pane("Local Align").show_alignment(alignment)
         return " ".join([f"{len(alignment.names)} sequences of {Path(path).name} shown in Local Align, Multiple alignment tab.", *alignment.notes])
 

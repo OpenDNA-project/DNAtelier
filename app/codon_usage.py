@@ -54,7 +54,7 @@ def read_csv(path, name=None):
     `starts` (64 letters each, TCAG order, as genetic_code writes them) and `code_name` from `# code:`. A file written before that,
     or by another program, has no letters to trust and comes back with `aas = None`."""
     meta, rows, aas, starts = {}, {}, {}, {}
-    text = Path(path).read_text(encoding="utf-8-sig")
+    text = fileio.read_text(path)
     for line in text.splitlines():
         line = line.strip()
         if line.startswith("#"):
