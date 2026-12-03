@@ -20,6 +20,7 @@ import pytest
 
 
 from dnatelier_core import Document, Fasta, find_primers
+import editor
 import primer_db
 import primer_panel
 import tool_settings
@@ -1034,3 +1035,21 @@ def test_06_15_two_primers_never_share_a_name_and_a_pair_is_saved_whole_or_not_a
     rows = [["name", "sequence", "note", "added"], ["P", "ACGTACGTACGTACGTAC", "", ""], ["P", "TTTTACGTACGTACGTAC", "", ""]]
     listed.write_text("".join("\t".join(r) + "\n" for r in rows), encoding="utf-8")
     assert [r["name"] for r in primer_db.PrimerDB(listed).rows] == ["P", "P_1"]
+
+
+def test_06_34_an_edit_stops_drawing_the_primer_sites_it_moved_until_the_match_returns(monkeypatch):
+    """On a sequence long enough for the match to run in a thread, an edit of the bases drops the sites at or after it (they have
+    moved) and keeps the ones before it, instead of leaving every old site drawn where it was for as long as the match takes."""
+    rng.seed(647)
+    template = dna(600)
+    p1, p2 = template[100:124], template[400:424]
+    monkeypatch.setattr(editor, "SYNC_LIMIT", 10)   # (600 bases: the match runs in a thread, as it does above 50 kb)
+    ed = editor_with(template, False, [("early", p1), ("late", p2)])
+    ed._primer_job.run(lambda: find_primers(template, False, [p1, p2], 2, SEED, True, **primer_db.tm_rule()),
+                       lambda hits: ed._set_sites(ed.primer_list(), hits, primer_db.binding()), True)
+    assert sorted(s.start for s in ed.primer_sites) == [100, 400]
+    ed.set_cursor(300)
+    ed.type_bases("A")                        # between the two sites
+    assert [s.start for s in ed.primer_sites] == [100], "the site before the edit stays, the one after it goes"
+    assert ed.site_by_key.keys() == {s.key for s in ed.primer_sites}
+    ed._primer_job.cancel()

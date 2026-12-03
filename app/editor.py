@@ -460,7 +460,7 @@ class Editor(QObject):
         self._refresh()
 
     # ---- cached layout -------------------------------------------------------------
-    def _refresh(self, keep_lanes=False):
+    def _refresh(self, keep_lanes=False, moved_from=None):
         # shortcut: rebuilds the whole feature cache on every edit (~0.1 s on a 10k-feature
         # genome, instant on plasmids); make incremental if typing in genomes feels slow.
         self.length = self.doc.length
@@ -477,6 +477,8 @@ class Editor(QObject):
         self.redundant_genes = redundant_genes(self.features)
         self._lay_out(keep_lanes)
         self._search_text = None
+        if moved_from is not None and self.length > SYNC_LIMIT:   # the match runs in a thread: drop the sites the edit moved
+            self._drop_sites_from(moved_from)
         self.match_primers()
         self.find_cut_sites()
 
@@ -734,6 +736,15 @@ class Editor(QObject):
             self._say_cut_primers()
             self.elsewhere_changed.emit()
 
+    def _drop_sites_from(self, pos):
+        """After an edit at `pos` on a sequence long enough for the match to run in a thread: the sites that reach `pos` or beyond
+        have moved or changed, so they stop being drawn until the match returns. The ones wholly before it are still where they were."""
+        self.primer_sites = [s for s in self.primer_sites if s.extent and max(b for _, b in s.extent) <= pos]
+        self.site_by_key = {s.key: s for s in self.primer_sites}
+        if self.current_primer not in self.site_by_key:
+            self.current_primer = None
+        self._pack_primers()
+
     def _pack_primers(self):
         """Own lanes per strand for the drawn sites: forward primers above the bases, reverse below."""
         self.primer_lanes = {}
@@ -930,9 +941,10 @@ class Editor(QObject):
         self.select(s, e, primer=key)
         self.reveal.emit(self.start)
 
-    def _changed(self, keep_lanes=False):
+    def _changed(self, keep_lanes=False, moved_from=None):
+        """`moved_from`: the position an edit of the BASES started at (None when only features changed, so nothing moved)."""
         with timed("editor: refresh after an edit"):
-            self._refresh(keep_lanes)
+            self._refresh(keep_lanes, moved_from)
         self.version += 1
         self.changed.emit()
 
@@ -1226,13 +1238,14 @@ class Editor(QObject):
             self.error.emit("The DNA is locked: unlock it (lock button of the toolbar) to change bases.")
         return not self.dna_locked
 
-    def _edit(self, action, cursor):
+    def _edit(self, action, cursor, moved_from=0):
+        """`moved_from`: the position the edit starts at (the sites at or after it have moved; 0 when it is not one place)."""
         try:
             action()
         except (OSError, ValueError) as e:
             self.error.emit(str(e))
             return False
-        self._changed(keep_lanes=True)
+        self._changed(keep_lanes=True, moved_from=moved_from)
         self.set_cursor(cursor)
         self.reveal.emit(cursor)
         return True
@@ -1261,8 +1274,8 @@ class Editor(QObject):
                 self.reveal.emit(self.start)
             return done
         if features is not None:
-            return self._edit(lambda: self.doc.paste(s, e, bases, features), s + len(bases))
-        return self._edit(lambda: self.doc.replace(s, e, bases), s + len(bases))
+            return self._edit(lambda: self.doc.paste(s, e, bases, features), s + len(bases), s)
+        return self._edit(lambda: self.doc.replace(s, e, bases), s + len(bases), s)
 
     def overwrite_bases(self, pos, bases, features=()):
         """Replace the bases from `pos` by `bases` of the same length (a recoded CDS): nothing moves, so no feature changes. One
@@ -1278,7 +1291,7 @@ class Editor(QObject):
                 self.doc.overwrite(pos, bases)
             else:   # through the origin of a circular sequence: still one undo step
                 self.doc.overwrite_across_origin(pos, bases)
-        done = self._edit(write, pos)
+        done = self._edit(write, pos, pos)
         if done:
             self.select(pos, pos + len(bases))
         return done
@@ -1348,7 +1361,7 @@ class Editor(QObject):
             if s == 0:
                 return False
             s -= 1
-        return self._edit(lambda: self.doc.delete(s, e), s)
+        return self._edit(lambda: self.doc.delete(s, e), s, s)
 
     def delete_forward(self):
         if not self.dna_editable():
@@ -1360,7 +1373,7 @@ class Editor(QObject):
             if e >= self.length:
                 return False
             e += 1
-        return self._edit(lambda: self.doc.delete(s, e), s)
+        return self._edit(lambda: self.doc.delete(s, e), s, s)
 
     def undo(self):
         return self._history(self._undo_one)
@@ -1431,7 +1444,7 @@ class Editor(QObject):
             self.dna_editable()
             return 0
         if done:
-            self._changed()
+            self._changed(moved_from=0)   # (an undo step can move any base: no site is kept)
             self.set_cursor(min(self.start, self.length))
         return done
 
@@ -1443,7 +1456,7 @@ class Editor(QObject):
             (self._redo_one if step == self._undo_one else self._undo_one)()
             self.dna_editable()
             return False
-        self._changed()
+        self._changed(moved_from=0)   # (an undo step can move any base: no site is kept)
         self.set_cursor(min(self.start, self.length))
         return True
 

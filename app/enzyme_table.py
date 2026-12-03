@@ -193,7 +193,7 @@ MORE = [
     ("TatI", "WGTACW", ((1, 5),)),
     ("TauI", "GCSGC", ((4, 1),)),
     ("Tru9I", "TTAA", ((1, 3),)),
-    ("TscAI", "CASTG", ((7, -3),)),
+    ("TscAI", "CASTG", ((7, -2),)),
     ("TseI", "GCWGC", ((1, 4),)),
     ("TspDTI", "ATGAA", ((16, 14),)),
     ("TspGWI", "ACGGA", ((16, 14),)),

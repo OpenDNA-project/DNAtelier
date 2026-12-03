@@ -29,15 +29,13 @@ the file round-trips unchanged, and a copy or a rotation moves its numbers.
 ## 3. Wrong or inconsistent results
 
 - Primer hairpin and dimer energies are a port of Primer3's development-branch `thal` (`core/src/thal.rs`); they differ from the released
-  primer3-py (Primer3 2.6.1) by up to about 1.5 kcal/mol on dimers (median 0.4), by design (2.6.1 over-credits some loops). The test compares with primer3-py
-  with a tolerance per case, so it catches gross errors only.
-- `core/src/search.rs`: an enzyme whose site reads as its own reverse complement but whose cuts are not symmetric (TscAI, `CASTG` cutting 7 / -3) is looked for in one orientation only, so the cut it would make the other way round is not found (`find_cuts`); its tooltip is right. Found by `test_08_02`.
-- `core/src/document.rs`: feature lookup is a linear scan (a `shortcut:` comment says to switch to an interval tree for very large files).
-- `app/idt.py` is not verified against the live IDT service (its header says so): endpoints, scope, error bodies and terms of use are as published by third parties.
+  primer3-py (Primer3 2.6.1) by up to about 1.5 kcal/mol on dimers (median 0.4), by design (2.6.1 over-credits some loops). `test_06_33`
+  now pins the difference of each of its 20 cases to the measured value within 0.05 kcal/mol, so any drift of the port fails it; the port
+  itself has never been compared with a build of the development branch, only with primer3-py 2.4.0.
 
 ## 4. Interface (found by the 2026 UI passes, still present)
-- On a sequence over 50 kb (`uikit.SYNC_LIMIT`) primer sites are found again in a background thread after an edit, and the old sites
-  stay drawn (and listed by the PCR panel) until the new ones arrive, a second or so on a genome (`app/editor.py` `match_primers`). Accepted.
+
+Nothing left.
 
 ## 5. Test gaps
 

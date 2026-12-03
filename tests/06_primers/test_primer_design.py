@@ -151,49 +151,50 @@ def test_06_16_primer_check_levels_follow_their_limits(checks):
 
 
 def test_06_33_hairpin_and_dimer_energies_agree_with_primer3():
-    """The hairpin and self-dimer energies behind the check levels, on 16 single oligos and 4 pairs, are within a per-case
-    tolerance of Primer3's thal (the Rust port follows a newer thal than primer3-py ships, so the tolerance is not zero).
+    """The hairpin and self-dimer energies behind the check levels, on 16 single oligos and 4 pairs, differ from primer3-py's
+    thal by the amount recorded for each case and no more (the Rust port follows a newer thal than primer3-py ships, so the
+    difference is not zero but is a fixed, explained quantity: a change in it means the port has drifted).
     Needs primer3-py (a test-only dependency): without it the test is reported as skipped."""
     primer3 = pytest.importorskip("primer3")   # a test-only dependency (pip install primer3-py)
     from dnatelier_core import dimer, hairpin
     p3 = dict(mv_conc=50, dv_conc=1.5, dntp_conc=0.6, dna_conc=50, temp_c=37)   # the conditions the app passes (50 nM primer)
     salt = dict(na_mm=50.0, mg_mm=1.5, dntp_mm=0.6)
-    # Primer3 is the oracle, but not an exact one: primer3-py ships thal of Primer3 2.6.1, and the core follows the main branch, which
-    # changed it (a mismatched internal loop counts only when both closing pairs are followed by a mismatch, one end term per helix end
-    # instead of the sum of two dangling ends, tetraloop entropies, the salt correction inside the alignment, duplex initiation -5.6
-    # instead of -5.7 cal/(K mol)). So the tolerances (kcal/mol) are per case, the largest deviation measured plus a margin:
-    # 0.25 / 0.1 where the structures do not touch those changes (a hairpin gets a constant 0.21 less in 2.6.1 when its 3' base is paired:
-    # it counts one pair less for the salt), more where they do (reason in the last column).
-    cases = [   # oligo, hairpin tolerance, self-dimer tolerance, measured deviation hairpin / self-dimer
-        ("GGCGATCAAAAATGATCGCC", 0.6, 0.1),        # perfect hairpin, loop 5          0.52 / 0.03
-        ("CCGGATCGAAAAAATCCGG", 0.25, 0.1),        # perfect hairpin, loop 6          0.21 / 0.03
-        ("GCGGATCGAAATCCGCACT", 0.1, 0.1),         # perfect hairpin, loop 3          0.00 / 0.03
-        ("GCGCTCAAAAAGCGAGC", 0.1, 1.6),           # a mismatch in the stem           0.00 / 1.48 (2.6.1 over-credits a loop with pairing neighbours)
-        ("GCGCGACAAAAAGCGCGC", 0.25, 0.1),         # a one-base bulge                 0.21 / 0.03
-        ("GGCGTAATCAAAAAGAGTGCGCC", 0.25, 0.1),    # a 2 x 2 internal loop            0.21 / 0.03
-        ("CCGGTAACATAAAAAGTTAACCGG", 0.1, 1.3),    # a 3 x 1 internal loop            0.01 / 1.20 (same)
-        ("AGCTGACTCGAGTCAGCT", 0.25, 0.5),         # a 3' self-dimer                  0.21 / 0.40 (end terms)
-        ("ACGTAAACTGCGCAGTTT", 0.25, 0.1),         # a GC 3' self-dimer               0.21 / 0.03
-        ("ACACGTCAGCACGAAACTTGTT", 0.1, 0.7),      # a clean primer                   0.00 / 0.67 (end terms)
-        ("AGCGGATAACAATTTCACACAGGA", 0.1, 0.2),    # a clean primer, none stable      0.00 / 0.12
-        ("GTAAAACGACGGCCAGT", 0.1, 0.7),           # M13 forward                      0.00 / 0.59 (end terms)
-        ("GCCGGCGCCGGCGGCCGCGC", 0.35, 0.1),       # GC rich                          0.30 / 0.03
-        ("TTTAAATTTAAATATATTTAAA", 0.25, 0.1),     # AT rich                          0.21 / 0.03
-        ("TTTTTTTTTTAAAAAAAAAA", 0.1, 0.5),        # T10 A10, duplex with overhangs   0.00 / 0.40 (end terms)
-        ("CAGTCGGAGTCCGACTG", 1.0, 0.1),           # a mismatched stem and loop       0.89 / 0.03
+    # primer3-py ships thal of Primer3 2.6.1; the core follows the main branch, which changed it (a mismatched internal loop counts
+    # only when both closing pairs are followed by a mismatch, one end term per helix end instead of the sum of two dangling ends,
+    # tetraloop entropies, the salt correction inside the alignment, duplex initiation -5.6 instead of -5.7 cal/(K mol)). Each case
+    # below records the difference those changes make, in kcal/mol, measured against primer3-py 2.4.0; MARGIN is all that is allowed
+    # to move. 0.21 is a hairpin whose 3' base is paired (2.6.1 counts one pair less for the salt); 0.03 is rounding.
+    MARGIN = 0.05
+    cases = [   # oligo, hairpin difference, self-dimer difference, what the structure is
+        ("GGCGATCAAAAATGATCGCC", 0.52, 0.03),      # perfect hairpin, loop 5
+        ("CCGGATCGAAAAAATCCGG", 0.21, 0.03),       # perfect hairpin, loop 6
+        ("GCGGATCGAAATCCGCACT", 0.00, 0.03),       # perfect hairpin, loop 3
+        ("GCGCTCAAAAAGCGAGC", 0.00, 1.49),         # a mismatch in the stem (2.6.1 over-credits a loop with pairing neighbours)
+        ("GCGCGACAAAAAGCGCGC", 0.21, 0.03),        # a one-base bulge
+        ("GGCGTAATCAAAAAGAGTGCGCC", 0.21, 0.03),   # a 2 x 2 internal loop
+        ("CCGGTAACATAAAAAGTTAACCGG", 0.02, 1.20),  # a 3 x 1 internal loop (same over-credit)
+        ("AGCTGACTCGAGTCAGCT", 0.21, 0.40),        # a 3' self-dimer (end terms)
+        ("ACGTAAACTGCGCAGTTT", 0.21, 0.03),        # a GC 3' self-dimer
+        ("ACACGTCAGCACGAAACTTGTT", 0.00, 0.67),    # a clean primer (end terms)
+        ("AGCGGATAACAATTTCACACAGGA", 0.00, 0.12),  # a clean primer, none stable
+        ("GTAAAACGACGGCCAGT", 0.00, 0.59),         # M13 forward (end terms)
+        ("GCCGGCGCCGGCGGCCGCGC", 0.31, 0.03),      # GC rich
+        ("TTTAAATTTAAATATATTTAAA", 0.21, 0.03),    # AT rich
+        ("TTTTTTTTTTAAAAAAAAAA", 0.01, 0.40),      # T10 A10, duplex with overhangs (end terms)
+        ("CAGTCGGAGTCCGACTG", 0.89, 0.03),         # a mismatched stem and loop
     ]
-    for oligo, hairpin_tol, dimer_tol in cases:
+    for oligo, hairpin_diff, dimer_diff in cases:
         want_h, want_d = (min(0.0, f(oligo, output_structure=False, **p3).dg / 1000) for f in (primer3.calc_hairpin, primer3.calc_homodimer))
         got_h, got_d = hairpin(oligo, **salt)[0], dimer(oligo, oligo, **salt)[0]
-        assert abs(got_h - want_h) <= hairpin_tol, (oligo, "hairpin", got_h, want_h)
-        assert abs(got_d - want_d) <= dimer_tol, (oligo, "self-dimer", got_d, want_d)
-    # two different oligos (the pair of a PCR, and the two ends of a long insert): deviation 0.35, 0.95, 0.82 and 0.03
-    for a, b, tol in [("AGCGGATAACAATTTCACACAGGA", "CAGGAAACAGCTATGAC", 0.5), ("GTAAAACGACGGCCAGT", "CAGGAAACAGCTATGAC", 1.1),
-                      ("ACACGTCAGCACGAAACTTGTT", "GCCGGCGCCGGCGGCCGCGC", 1.0),
-                      ("GGATCCGAATTCATGGTGAGCAAGGGCGAGGAG", "CTCCTCGCCCTTGCTCACCATGAATTCGGATCC", 0.1)]:
+        assert abs(abs(got_h - want_h) - hairpin_diff) <= MARGIN, (oligo, "hairpin", got_h, want_h, hairpin_diff)
+        assert abs(abs(got_d - want_d) - dimer_diff) <= MARGIN, (oligo, "self-dimer", got_d, want_d, dimer_diff)
+    # two different oligos (the pair of a PCR, and the two ends of a long insert)
+    for a, b, diff in [("AGCGGATAACAATTTCACACAGGA", "CAGGAAACAGCTATGAC", 0.35), ("GTAAAACGACGGCCAGT", "CAGGAAACAGCTATGAC", 0.96),
+                       ("ACACGTCAGCACGAAACTTGTT", "GCCGGCGCCGGCGGCCGCGC", 0.82),
+                       ("GGATCCGAATTCATGGTGAGCAAGGGCGAGGAG", "CTCCTCGCCCTTGCTCACCATGAATTCGGATCC", 0.03)]:
         want = min(0.0, primer3.calc_heterodimer(a, b, **p3).dg / 1000)
         got, got_end = dimer(a, b, **salt)
-        assert abs(got - want) <= tol and got <= got_end <= 0.0, (a, b, got, want)
+        assert abs(abs(got - want) - diff) <= MARGIN and got <= got_end <= 0.0, (a, b, got, want, diff)
 
 
 def test_06_17_where_a_primer_comes_from_decides_how_it_is_kept(tmp_path):

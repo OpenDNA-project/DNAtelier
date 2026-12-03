@@ -2,6 +2,7 @@
 
 import random
 from pathlib import Path
+from Bio import Restriction
 from Bio.Seq import Seq
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -60,8 +61,12 @@ def test_08_03_restriction_cuts_and_digests_match_biopython():
         L = len(e.site)
         site = "".join(enzymes._IUPAC[c][0] for c in e.site)   # a degenerate site (GGYRCC, CCANNNNNTGG) planted as one of its readings
         assert enzymes.find_cuts(pad + site + pad, False, [e])[e.name] == sorted((80 + top, 80 + bottom) for top, bottom in e.cuts), e.name
-        if not enzymes.is_palindromic(e):
-            assert enzymes.find_cuts(pad + rc(site) + pad, False, [e])[e.name] == sorted((80 + L - bottom, 80 + L - top) for top, bottom in e.cuts), e.name
+        # the site read the other way round: for a palindrome that is the same site, so the mirrored cuts must be the declared ones
+        assert enzymes.find_cuts(pad + rc(site) + pad, False, [e])[e.name] == sorted((80 + L - bottom, 80 + L - top) for top, bottom in e.cuts), e.name
+        # the overhang the two cuts leave is the one Biopython names, base for base (`ovhgseq`: independent of the cut offsets we read)
+        bio = next((getattr(Restriction, n) for n in (e.name,) + tuple(e.aliases) if hasattr(Restriction, n)), None)
+        if bio is not None and bio.ovhgseq and len(e.cuts) == 1:
+            assert abs(e.cuts[0][0] - e.cuts[0][1]) == len(bio.ovhgseq), e.name
     # --- both strands and sites across the origin ---
     bsai = next(e for e in enzymes.COMMON if e.name == "BsaI")
     pad = "A" * 20

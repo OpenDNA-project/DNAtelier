@@ -66,6 +66,9 @@ must release the GIL (`py.allow_threads`) for a Python thread to help; pure-Pyth
   pEX18Gm/pSEVA terminators once their boundaries are cited; a precedence key in the loader instead of "last file wins".
 - Synthesis: SCP4ssd as an optional external process (MIT, Python, `auto-sklearn==0.14.6`, 31 features; not verified on Windows); clients for Twist, GenScript GenSmart and Thermo GeneArt
   (their APIs were never verified: the research tool refused the pages); S-index (no code found).
+- Supplier APIs, verification against the live services: `app/idt.py` was written from what third parties publish (endpoints, scope, error
+  bodies, terms of use) and has never been run against IDT itself; the same check is wanted for any Twist, GenScript or Thermo client
+  added above. It needs an account per supplier, so it is the owner's to do, once, with each call recorded as confirmed.
 - Verification PCR and FLP/Cre excision for recombineering were declined on purpose: not planned.
 - Codon tools: no codon usage table is shipped (the published ones carry no licence; only `demo/codon_usage_ecoli.csv`, approximate), so every user imports one; no host list, no codon harmonisation, no back-translation from a protein. Found while writing guide chapter 10.
 - Detect ORFs (`core/src/bio.rs`): only `ATG` to stop by default (other starts need Settings > Genetic code > Allow alternative start codons), only the longest ORF after each stop (nested ORFs and later in-frame starts are not listed), and no ORF that runs off a linear end (the last one is a decided "won't fix" in KNOWN_ISSUES.md; an option to list it as partial would reopen that).

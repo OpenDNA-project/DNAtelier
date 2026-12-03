@@ -15,8 +15,14 @@ keep = {e[0]: e for e in enzymes.ENZYMES}      # the hand-written list stays fir
 
 
 def cuts_of(d):
-    """((top, bottom), ...) from Biopython's first/second cut and overhang (the bottom cut is the top one minus the overhang)."""
-    return tuple((c, c - d["ovhg"]) for c in (d["fst5"], d["scd5"]) if c is not None)
+    """((top, bottom), ...) from Biopython's first/second cut and overhang (the bottom cut is the top one minus the overhang).
+
+    The overhang's LENGTH is the one `ovhgseq` spells out: for TscAI (the only one of the 252 where the two disagree) `ovhg` says 10
+    where `ovhgseq` names 9 bases, which would put the bottom cut one base out and make a palindromic site cut asymmetrically."""
+    ovhg = d["ovhg"]
+    if d["ovhgseq"] and set(d["ovhgseq"]) <= set("ACGTRYSWKMBDHVN") and abs(ovhg) != len(d["ovhgseq"]):
+        ovhg = len(d["ovhgseq"]) * (1 if ovhg > 0 else -1)
+    return tuple((c, c - ovhg) for c in (d["fst5"], d["scd5"]) if c is not None)
 
 
 # Enzymes that cut only DNA that is methylated at their site (flagged, and hidden by the filters' default).

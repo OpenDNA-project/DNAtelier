@@ -18,6 +18,10 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
+- Editing the bases of a large sequence (over 50 kb) no longer leaves the primer binding sites drawn where they were before the edit
+  while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive.
+- TscAI: the cut on the bottom strand was placed one base out, which also made the enzyme cut differently depending on which way round
+  its site was read. Its site reads the same both ways, so it now cuts the same both ways (a 9-base overhang, as the supplier lists).
 - A protein mutation (`p.Lys4Glu`) in a gene that runs through the origin of a plasmid is now made, including one whose residue the origin
   splits. It was refused with "those residues cross the origin": only `c.` and plasmid positions worked there.
 - Command line: a highlighted region saved in a file is no longer read as a feature (`inspect` listed it, `checkup` analysed it, and one named like a gene made that name ambiguous).
