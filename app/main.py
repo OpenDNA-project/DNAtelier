@@ -117,6 +117,9 @@ OPEN_FILTER = ("Sequence files (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *
                "DNAtelier Project (*.dnatelier *.oDNA *.odp);;All files (*)")
 TRACK_FILTER = ("Tracks (*.gff *.gff3 *.gtf *.bed *.bb *.bigbed *.bw *.bigwig *.bedgraph *.bg *.bdg *.wig *.vcf *.vcf.gz *.bam);;"
                 "Alignments (*.bam);;Variants (*.vcf *.vcf.gz);;All files (*)")
+# Formats the program reads and cannot write (a document is always written as GenBank): saving one goes through
+# "Save As GenBank", so a file is never left holding a record its own format cannot describe.
+READ_ONLY_EXT = {".dna", ".embl"}
 AUTOSAVE_MS = 60_000
 TIP_MS = 300_000   # the status bar shows another tip every 5 minutes
 
@@ -693,15 +696,15 @@ class MainWindow(QMainWindow):
         if ed is None:
             return False
         title = "Import as New Chromosome"
-        # A .dna file is never changed, and an unsaved sequence or a project has no GenBank file to add to: save one first.
-        if ed.untitled or (ed.path.suffix.lower() == ".dna" or exports.is_project(ed.path)):
+        # A file we only read (.dna, EMBL) is never changed, and an unsaved sequence or a project has no GenBank file to add to: save one first.
+        if ed.untitled or (ed.path.suffix.lower() in READ_ONLY_EXT or exports.is_project(ed.path)):
             why = ("is not saved yet" if ed.untitled else
-                   "is a .dna file, which DNAtelier never changes" if ed.path.suffix.lower() == ".dna" else "is a project")
+                   f"is a {ed.path.suffix.lower()} file, which DNAtelier never changes" if ed.path.suffix.lower() in READ_ONLY_EXT else "is a project")
             if QMessageBox.question(self, title, f"{ed.path.name} {why}. Save it as a GenBank file first? The new chromosome is "
                                     "then added to that file.", QMessageBox.Save | QMessageBox.Cancel) != QMessageBox.Save:
                 return False
             target, _ = QFileDialog.getSaveFileName(self, "Save as GenBank", str(ed.path.with_suffix(".gb")), "GenBank (*.gb *.gbk)")
-            if not target or (Path(target).suffix.lower() == ".dna" or exports.is_project(target)) or not self._write(Path(target)):
+            if not target or (Path(target).suffix.lower() in READ_ONLY_EXT or exports.is_project(target)) or not self._write(Path(target)):
                 return False
         fasta = bool(ed.fasta_record) and not ed.multi_genbank
         if path is None:
@@ -1373,8 +1376,7 @@ class MainWindow(QMainWindow):
 
     def save(self):
         ed = self.editor
-        # .dna files are read-only: saving one always goes through "Save As GenBank".
-        if ed.path.suffix.lower() == ".dna" or ed.untitled:
+        if ed.path.suffix.lower() in READ_ONLY_EXT or ed.untitled:
             return self.save_as()
         if ed.fasta_record and ed.multi_genbank:
             return self._write_record()

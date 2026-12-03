@@ -14,6 +14,7 @@ import random
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -300,3 +301,48 @@ def test_01_52_every_text_file_the_user_gives_is_decoded_the_same_way(tmp_path):
     regions, unread = read_regions_bed(fileio.read_text(written("r.bed", f"chr1\t0\t4\t{acute}\n")), 10)
     assert [r.name for r in regions] == [acute] and not unread
     assert msa.read_aligned(fileio.read_text(written("a.fa", f">{acute}\nAC-T\n>b\nACGT\n"))).names == [acute, "b"]
+
+
+def test_01_53_a_file_in_a_format_we_cannot_write_is_saved_through_save_as(tmp_path):
+    """The program reads EMBL and SnapGene `.dna` files and writes neither: a document is always written as GenBank. `.dna` was
+    sent to Save As for that reason; EMBL was not, so Save wrote GenBank text into the user's `.embl` file, which then held a
+    record no EMBL reader can read, under a name that promises one.
+
+    `save` is called here without a window, on a stand-in holding only what it looks at, so the branch it takes is the one the
+    real window takes."""
+    import main
+
+    class Stub:
+        """What `MainWindow.save` touches, and which of its four ways out it took."""
+
+        def __init__(self, name, **editor):
+            self.editor = SimpleNamespace(**{"path": Path(name), "untitled": False, "fasta_record": None,
+                                             "multi_genbank": False, "features": [], **editor})
+            self.took = None
+
+        def _way(self, name):
+            self.took = name
+            return True
+
+        save_as = lambda self: self._way("save_as")
+        _write_record = lambda self: self._way("record")
+        _write_fasta = lambda self: self._way("fasta")
+        _write = lambda self, path: self._way("write")
+
+    def took(name, **editor):
+        s = Stub(name, **editor)
+        main.MainWindow.save(s)
+        return s.took
+
+    assert took("p.embl") == "save_as", "there is no EMBL writer: saving must not put GenBank in a .embl file"
+    assert took("p.EMBL") == "save_as" and took("p.DNA") == "save_as", "whatever the case of the name"
+    assert took("p.dna") == "save_as" and took("p.gb", untitled=True) == "save_as"
+    assert took("p.gb") == "write" and took("p.gbk") == "write"
+    assert took("g.fa", fasta_record="chr1") == "fasta"
+    assert took("two.gb", fasta_record="rec", multi_genbank=True) == "record"
+
+    # why: the one writer we have writes GenBank, whatever the name of the file it is given
+    embl = tmp_path / "p.embl"
+    embl.write_bytes(EMBL_1252.format("a test").encode("utf-8"))
+    Document(str(embl)).write_genbank(str(embl), None)
+    assert embl.read_text(encoding="utf-8").startswith("LOCUS"), "which is what Save As is for"

@@ -25,6 +25,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
   saving it writes it as UTF-8.
 - Saving one record of a multi-record file that was not UTF-8 now writes the whole file as UTF-8, once, instead of leaving the
   saved record in one encoding and the others in the other.
+- Saving a file opened from an EMBL file no longer writes GenBank text into it, leaving a `.embl` file holding something no
+  EMBL reader can read. Save now offers Save As GenBank, as it already did for `.dna` files; the same for adding a chromosome.
 - A primer list, codon table, BED of regions or aligned FASTA saved by Excel or a Windows editor now keeps its accented
   characters instead of showing them as `?`, and a primer list or codon table that is not UTF-8 is read instead of refused.
 - A FASTA sequence whose name holds an accented character written by a Windows program keeps that character, in the list of
