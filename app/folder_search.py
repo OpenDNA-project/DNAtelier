@@ -29,6 +29,7 @@ from uikit import fit_columns, plural
 
 SEQUENCE_EXT = multigb.GENBANK_EXT | FASTA_EXT | {".dna"}
 PER_FILE = 5          # hits kept per file: one repetitive genome must not flood the list
+STOP_WAIT = 2.0       # seconds the closing dialog waits for the search thread before leaving it to finish on its own
 FOLDER_KEY = "folder_search/folder"
 
 
@@ -62,6 +63,8 @@ def search_folder(folder, query, progress=None, cancelled=lambda: False):
         try:
             found = []
             for name, text, circular in records_of(path):
+                if cancelled():   # a multi-record genome is many seconds: a stop must not wait for the whole file
+                    break
                 pieces, limits = align(text, query, circular, PER_FILE + 1, tool_settings.value(TOOL, "time_limit"), tool_settings.cores())   # (one more than kept: tells whether the file has more)
                 found += [SimpleNamespace(path=path, record=name, start=h[0], end=h[1], strand=h[2], identity=h[4],
                                           length=h[6] - h[5]) for h in pieces]
@@ -196,7 +199,9 @@ class FolderSearchPanel(QWidget):
         """The dialog is closing: stop the search too."""
         if self.thread and self.thread.is_alive():
             self.state.cancel = True
-            self.thread.join()
+            # Waited for, but never for long: a stop inside one `align` call is only seen when it returns, and the window must
+            # not freeze until then. The thread writes to `state` alone, which nothing reads once it is cancelled.
+            self.thread.join(STOP_WAIT)
 
     def fill(self):
         with self.table.refilling(len(self.hits)):

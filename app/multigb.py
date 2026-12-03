@@ -41,19 +41,21 @@ records = genbank_records   # [(name, length, circular)] of the records, in file
 
 
 def _chunks(path):
-    """(LOCUS name, lines of the record) for each record of the file, one at a time."""
+    """(LOCUS name, lines of the record as BYTES) for each record of the file, one at a time. The file is read as bytes, as
+    opening a GenBank file itself does (the core hands the raw bytes to its parser): a byte that is not UTF-8 must reach the
+    record unchanged, or it would come back changed when the record is saved. Only the LOCUS name is decoded."""
     name, chunk = None, []
-    with open(path, encoding="utf-8", errors="replace") as fh:
+    with open(path, "rb") as fh:
         for line in fh:
             if name is None:
-                if not line.startswith("LOCUS"):
+                if not line.startswith(b"LOCUS"):
                     continue   # blank lines between records
                 parts = line.split()
-                name = parts[1] if len(parts) > 1 else ""
+                name = parts[1].decode("utf-8", "replace") if len(parts) > 1 else ""
                 chunk = [line]
                 continue
             chunk.append(line)
-            if line.startswith("//"):
+            if line.startswith(b"//"):
                 yield name, chunk
                 name, chunk = None, []
         if name is not None:
@@ -65,7 +67,7 @@ def read_record(path, name):
     for found, lines in _chunks(path):
         if found == name:
             handle, tmp = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_record_")
-            with os.fdopen(handle, "w", encoding="utf-8", newline="\n") as out:
+            with os.fdopen(handle, "wb") as out:   # byte for byte, as the write side already does
                 out.writelines(lines)
             try:
                 return Document(tmp)

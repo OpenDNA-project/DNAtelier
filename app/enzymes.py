@@ -181,7 +181,10 @@ _last_spans = None
 
 def cut_pairs(seq, circular, enzyme):
     """What `find_cuts(seq, circular, [enzyme])` gives for that one enzyme, made from its sites (`site_spans`), so a caller that
-    then needs the sites too (cut_sites.locate_site) scans the sequence once."""
+    then needs the sites too (cut_sites.locate_site) scans the sequence once.
+
+    A second copy of the core's arithmetic on purpose: `test_08_02` compares the two for every common enzyme, which is how a wrong
+    cut is caught. Keep it that way, or the two drift apart."""
     n, L = len(seq), len(enzyme.site)
     out = set()
     for s, _, strand in site_spans(seq, circular, enzyme):

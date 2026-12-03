@@ -86,6 +86,20 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     assert after[b] == raw[b].replace(b"\n", b"\r\n") and after[c] == odd.replace(b"\n", b"\r\n")
     assert b"\n" not in after[a].replace(b"\r\n", b"") and multigb.read_record(win, a).sequence().startswith("A" + seq[:10])
 
+    # --- the same byte in the record that is OPENED: it is handed to the core as bytes, so the file is refused exactly as opening
+    # that record as a file of its own is. It used to be read as UTF-8 with errors="replace": the record opened, and the byte was
+    # written back changed.
+    bad = raw[a].replace(b"FEATURES ", b"COMMENT     caf\xe9\nFEATURES ", 1)
+    assert bad != raw[a]
+    own = tmp_path / "own.gb"
+    own.write_bytes(bad + raw[b])
+    with pytest.raises(OSError):
+        multigb.read_record(own, a)
+    alone = tmp_path / "alone.gb"
+    alone.write_bytes(bad)
+    with pytest.raises(OSError):
+        Document(str(alone))
+
     # --- contig names of tracks; the note when one record of a FASTA is saved alone
     assert match_contig(["chr1", "chr2"], "chr2") == "chr2"
     assert match_contig(["1", "2"], "chr2") == "2" and match_contig(["Chr1", "Chr2"], "chr1") == "Chr1"

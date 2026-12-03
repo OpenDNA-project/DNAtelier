@@ -42,39 +42,11 @@ Nothing left.
 
 ## 6. Found by the whole-project review of 2026-12-02 (read in the code, not reproduced, not fixed)
 
-Silent drops:
-- `app/track_layout.py`: a saved highlight past the end of the sequence is dropped on load with no message.
+Checked again on 2026-12-03, item by item: the ones that were real are fixed, the ones that were deliberate or already handled
+are no longer listed. What is left:
 
-Wrong or inconsistent:
-- `app/msa_view.py` `_selection_changed`: the other way round (selected bases to marked columns) reads `column_of(start)` and `column_of(end - 1)`, which come out first > last for an inverted block; what the canvas marks then was not checked.
-
-Can stop with an error:
-- `app/folder_search.py` `stop` and `app/workspace.py`: work that waits on the window's thread.
-
-Slow on a genome, measured on 2026-12-03 (E. coli 4.6 Mb and human chromosome 1, 249 Mb) and left as they are: `hairpin_dg` fills
-its table twice (microseconds); `core/src/document.rs` feature lookup is a linear scan (0.4 ms on 10,092 features);
-`app/folder_search.py` `stop` waits on the window's thread for the file being searched (milliseconds on a plasmid, seconds on a
-multi-record genome: it checks for a stop only between files).
-
-- `app/enzymes.py` `cut_pairs` works out a cut's place from its site a second time, beside the core's `find_cuts` (so that a
-  tooltip scans the sequence once). `test_08_02` compares the two for every common enzyme: keep it that way or they drift.
-
-
-Tests:
-- Left as they are on purpose (same review): the timing in `test_14_43`, `test_15_12`, `test_15_14` and `test_01_01` (to revisit if one fails by chance); tests that assert exact user-facing sentences (`test_08_02`, `test_09_04`); the tests that check many things in a row are not split.
-- `cli print` builds a view (a widget) outside category 16 (left: moving it to category 16 would renumber every test of category 14);
-  `fake_ncbi` and `test_10_03` use folders outside `tmp_path`.
-- The Windows installer's replacement of an installed openDNA (`packaging/DNAtelier.iss`, `PrepareToInstall`) has not been compiled or run: see `docs/RELEASE_CHECKLIST.md`.
-
-Left out of the first version of this list (same review, same status: read, not reproduced, not fixed):
-- `app/multigb.py` `read_record`: the record that is open is read as UTF-8 with `errors="replace"`, so a byte that is not UTF-8 in that record changes when it is saved (the other records are now copied byte for byte).
-- Cleanups: the names nothing used are gone (`sequence_view.HIT_COLOR` and `CODONS`, `EnzymeTable.names`, `AssemblyPanel.move/flip/
-  toggle_vector/clear`, `annotate::translate`) and the core has one `complement` (`primers::complement`; the table inside `revcomp`
-  maps the IUPAC letters too and stays). Still there, each with its reason: `assembly_panel.mono` (a plainer fixed-width font than
-  `editor.mono_font`, used by the panel); the one-file Windows mode in the spec and `smoke_exe` (not buildable or testable here);
-  the Recombineering panel repeating `design_primers`' orchestration (the panel names its primers after the region and reads the
-  genome as circular, which `design_primers` does neither: merging them would change the primers' names); about fifteen stale
-  comments and docstrings (left to a /simplify pass). `enzymes._IUPAC` is NOT unused: `test_08_03` builds its sites with it.
+- `app/track_layout.py` (`load_json`): a highlight saved in a project of before 0.9.9, whose end passes the sequence length, is
+  left out with no message. **Won't fix** (decided 2026-12-03): every tester is on 0.9.9 or later, so no such project is in use.
 
 ## 7. Found by the review of the 0.9.10 fixes, 2026-12-03 (read in the code, not reproduced unless said, not fixed)
 

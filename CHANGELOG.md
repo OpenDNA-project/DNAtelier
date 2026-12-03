@@ -18,6 +18,10 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
+- Closing Local Align while a folder search is running no longer freezes the window until the file being searched is finished:
+  the search stops between the records of a file, not only between files.
+- A record of a multi-record GenBank file that holds a byte which is not valid text is no longer opened with that byte changed,
+  which saved it changed. The file is refused, as opening that record on its own already was.
 - Editing the bases of a large sequence (over 50 kb) no longer leaves the primer binding sites drawn where they were before the edit
   while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive.
 - TscAI: the cut on the bottom strand was placed one base out, which also made the enzyme cut differently depending on which way round

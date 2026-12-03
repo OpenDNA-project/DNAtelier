@@ -468,6 +468,18 @@ def test_07_04_folder_search_finds_a_query_in_its_file_record_place_and_strand(t
     calls = []
     search_folder(tmp_path, b[500:560], progress=lambda done, total: calls.append(done), cancelled=lambda: len(calls) >= 1)
     assert calls == [1]
+    # cancelled INSIDE a file: the records after it are not searched (a multi-record genome is many seconds a file)
+    solo = tmp_path / "solo"
+    solo.mkdir()
+    (solo / "many.fa").write_text(f">first\n{a}\n>second\n{b}\n")
+    asks = [0]
+
+    def after_first_record():
+        asks[0] += 1          # 1: before the file, 2: before record "first", 3: before record "second"
+        return asks[0] > 2
+
+    assert search_folder(solo, b[500:560], cancelled=after_first_record)[0] == [], "the query is in the second record"
+    assert [h.record for h in search_folder(solo, b[500:560])[0]] == ["second"], "and is found when nothing stops the search"
     # --- a file with more hits than PER_FILE: the best are listed and the cut is said, in the status line and in Copy ---
     (tmp_path / "a.fa").unlink()   # (a one-record FASTA is circular, and a 60 bp query is longer than its 4 bp: a note of its own)
     unit = b[500:560]
