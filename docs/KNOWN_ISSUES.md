@@ -40,7 +40,8 @@ file keeps the usual `join(...)`), and `app/units.py` is the way to read it (`sp
 
 ## 4. Interface (found by the 2026 UI passes, still present)
 
-- Recode CDS (also in the right-click menu of a CDS) is a modal dialog; the Features Database tab's own menu has no Recode entry.
+- **Won't fix** (decided 2026-12-03): Recode CDS stays a modal dialog, and the Features Database tab's menu gets no Recode entry
+  (that tab lists library parts, not the open file's CDS features).
 - On a sequence over 50 kb (`uikit.SYNC_LIMIT`) primer sites are found again in a background thread after an edit, and the old sites
   stay drawn (and listed by the PCR panel) until the new ones arrive, a second or so on a genome (`app/editor.py` `match_primers`). Accepted.
 
@@ -69,8 +70,8 @@ multi-record genome: it checks for a stop only between files).
 
 Tests:
 - Left as they are on purpose (same review): the timing in `test_14_43`, `test_15_12`, `test_15_14` and `test_01_01` (to revisit if one fails by chance); tests that assert exact user-facing sentences (`test_08_02`, `test_09_04`); the tests that check many things in a row are not split.
-- `cli print` builds a view (a widget) outside category 16 (left: moving it to category 16 would renumber every test of category 14).
-- `cli print` builds a view (a widget) outside category 16; `fake_ncbi` and `test_10_03` use folders outside `tmp_path`.
+- `cli print` builds a view (a widget) outside category 16 (left: moving it to category 16 would renumber every test of category 14);
+  `fake_ncbi` and `test_10_03` use folders outside `tmp_path`.
 - The Windows installer's replacement of an installed openDNA (`packaging/DNAtelier.iss`, `PrepareToInstall`) has not been compiled or run: see `docs/RELEASE_CHECKLIST.md`.
 
 Left out of the first version of this list (same review, same status: read, not reproduced, not fixed):
