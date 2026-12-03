@@ -231,9 +231,9 @@ def open_kind(path, msa=False):
 
 
 def is_alignment(fasta_text):
-    """An aligned FASTA: at least two records, all of one length, with gaps."""
+    """An aligned FASTA: at least two records, with gaps (rows of different widths too: `msa.read_aligned` pads them and says so)."""
     _, rows = msa.parse_aligned_fasta(fasta_text)
-    return len(rows) >= 2 and len(set(map(len, rows))) == 1 and any("-" in r for r in rows)
+    return len(rows) >= 2 and any("-" in r for r in rows)
 
 
 def summary(folder):

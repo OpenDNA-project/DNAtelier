@@ -194,9 +194,10 @@ impl Signal {
         for (n, line) in BufReader::new(File::open(path)?).lines().enumerate() {
             let line = line?;
             let t = line.trim();
-            if t.is_empty() || t.starts_with('#') || t.starts_with("track") || t.starts_with("browser") {
+            if t.is_empty() || t.starts_with('#') {
                 continue;
             }
+            let header = t.starts_with("track") || t.starts_with("browser"); // unless it reads as data (see tracks.rs)
             let parsed: Result<Option<(String, u64, u64, f32)>, &str> = if t.starts_with("fixedStep") || t.starts_with("variableStep") {
                 let field = |k: &str| t.split_whitespace().find_map(|w| w.strip_prefix(k).map(str::to_string));
                 let num = |k: &str| field(k).map(|v| v.parse::<u64>().map_err(|_| "a number in the step line is not valid"));
@@ -250,6 +251,7 @@ impl Signal {
                     per.entry(seq).or_default().push((s, e, v));
                 }
                 Ok(None) => {}
+                Err(_) if header => {}
                 Err(why) => {
                     skipped += 1;
                     first_bad.get_or_insert((n + 1, why));
@@ -381,6 +383,10 @@ mod tests {
         let s = Signal::open(&bg).unwrap();
         assert_eq!(s.sequences(), &[("c".to_string(), 600)]);
         assert_eq!(s.notes, vec!["1 line was skipped as not valid bedGraph or wig (first: line 5, start, end or value is not a number).".to_string()]);
+        // sequences named like a header line are data; the two real header lines are neither data nor counted as skipped
+        let named = Signal::open(&write(&dir, "named.bedGraph", "track type=bedGraph\nbrowser position c:1-10\ntrack_1\t0\t50\t4\nbrowserA\t0\t10\t1\n")).unwrap();
+        assert_eq!(named.sequences(), &[("track_1".to_string(), 50), ("browserA".to_string(), 10)]);
+        assert!(named.notes.is_empty(), "{:?}", named.notes);
         // 6 bins of 100: means 1, 3, none x3, 2; the max of each the same
         let b = s.bins("c", 0, 600, 6).unwrap();
         assert_eq!((b[0], b[1], b[5]), ((1.0, 1.0), (3.0, 3.0), (2.0, 2.0)));

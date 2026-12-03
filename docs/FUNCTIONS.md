@@ -28,7 +28,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/annotation.py
 
 - `feature_part(doc, f, source)` — (name, kind, sequence in the feature's orientation, source) of a feature that is one stretch (one through the origin of a circle too).
-- `import_files(paths, rejected=None)` — Every named single-stretch feature (not source/primer/gene) of these files into the user library. Returns how many parts were added; `rejected` receives (name, why) of those that cannot be stored, and of the features made of several parts (introns and exons), which a library part cannot be.
+- `read_parts(paths, rejected=None)` — The single-stretch features (not source/primer/gene) of these files as library parts: (parts within the guidelines, [(part, why)] outside them). Outside: shorter or longer than IMPORT_LENGTHS, or with no label (the part is then named from its type and place); the caller decides whether they go in. `rejected` receives (name, why) of the features made of several parts (introns and exons), which a library part cannot be.
+- `import_files(paths, rejected=None, everything=False)` — The features of these files (see `read_parts`) into the user library: the ones within the guidelines, and with `everything` the others too. Returns how many parts were added; `rejected` receives (name, why) of those not stored.
 - `detect(editor, kinds=None, run=None)` — Hits of library parts on the sequence: SimpleNamespace(name, kind, start, end, strand, identity, protein, source, collection, organism, strength, units, measured, known, reversed, covered), sorted by start. `reversed`: the file's feature of the same type on exactly these bases but in the other direction (or None). `known`: a feature of the same type already covers exactly the same bases (on the same strand for a CDS); `covered`: one covers most of them. `measured`: the strength its source reports, as text ("TS 98 (E. coli)"), or "". `kinds`: only parts of these types. `run(work)`: how the search itself (Rust, it lets go of Python's lock) is run, e.g. in a thread behind a busy dialog; by default, here.
 - `plannotate_hits(editor, rows)` — pLannotate's rows (plannotate_tool.annotate) as hits shaped like detect()'s, `origin` THEIRS, `source` "pLannotate: <its database>" (snapgene, fpbase, swissprot, Rfam). A fragment keeps pLannotate's own mark, "(fragment)", after the name.
 - `same_thing(own, theirs)` — The two tools found the same feature: mostly the same bases, the same type (or one of them only says misc_feature), and the same strand for a coding sequence (other parts are annotated on either strand).
@@ -670,6 +671,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/msa.py
 
 - `parse_aligned_fasta(text)` — (names, rows) of an aligned FASTA text, as MAFFT (--auto) and Clustal Omega (--outfmt=fa) write it.
+- `read_aligned(text)` — The Alignment of an aligned FASTA text. Rows shorter than the widest are padded with gaps at their end, as alignment viewers do, and a note says how many (the file may not be aligned at all). ValueError when the text holds no sequence.
 - `to_fasta(names, seqs)` — (no description)
 - `unique_names(names)` — `names` with a number added to the ones that repeat (two files with one name stay two rows).
 - `pieces(block, length, ref_length, cuts)` — [(q0, q1, r0, r1, segment)] of a matched `block` of a sequence of `length` on an anchor of `ref_length`, cut at the anchor positions `cuts` (Alignment.cuts) and at both origins: each piece lies in one segment, 0 <= q0 < q1 <= length and 0 <= r0 < r1 <= ref_length. An inverted piece's q0 lines up with r1. Inside a block, positions are spread evenly (indels ignored).
@@ -928,7 +930,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `wrap(command)` — A user's line as the session runs it: eval (a syntax error must not end the shell), no stdin (a program waiting for input would read the next commands), then the exit status after a marker.
 - `stop_children(pid, keep)` — bash that stops every program the session started (all descendants of its shell), not the shell and not `keep` (the cat that carries the session's output).
 - `open_kind(path, msa=False)` — What `open` does with a file: "track" (genome view), "msa" (Multiple alignment tab), "document" (a new window), "browser" (the system's viewer, for a report: REPORT_EXT) or "folder" (anything else, a program included, is never started: its folder is shown).
-- `is_alignment(fasta_text)` — An aligned FASTA: at least two records, all of one length, with gaps.
+- `is_alignment(fasta_text)` — An aligned FASTA: at least two records, with gaps (rows of different widths too: `msa.read_aligned` pads them and says so).
 - `summary(folder)` — The QC summary lines of a run, read from what its tools left in `folder`. A report that is cut short or is not what its tool usually writes gets a line that says so (the run still ends), and a number QUAST gives as `-` is shown as `?`.
 - `reports(folder)` — The tools' own HTML reports in a run folder.
 - `default_output(pipeline, doc, reads1, doc_path)` — The output path a run suggests: the pipeline's `output` name beside the reads (or the document).

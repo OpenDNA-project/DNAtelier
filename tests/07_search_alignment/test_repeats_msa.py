@@ -85,6 +85,13 @@ def test_07_06_multiple_alignment_consensus_identity_and_parsing():
     assert [a.position(0, c) for c in range(6)] == [0, 1, 2, 2, 2, 3]
     assert a.column_of(0, 2) == 4 and a.column_of(1, 2) == 2
     # --- aligned FASTA ---
+    # rows of different widths: the short ones are padded at the end and a note says how many; rows of one width: no note
+    ragged = msa.read_aligned(">a\nAC-GT\n>b\nACC\n>c\nA\n")
+    assert ragged.rows == ["AC-GT", "ACC--", "A----"] and ragged.names == ["a", "b", "c"]
+    assert ragged.notes == ["2 of the 3 rows were shorter than the others and were padded with gaps at the end: this file may not be aligned."]
+    assert msa.read_aligned(">a\nAC-GT\n>b\nACCGT\n").notes == [] and msa.read_aligned(">a\nACGT\n>b\nAC\n").notes[0].startswith("1 of the 2 rows was")
+    with pytest.raises(ValueError, match="no sequence"):
+        msa.read_aligned("not a FASTA\n")
     names, rows = msa.parse_aligned_fasta(">a\nAC-\nGT\n>b desc\nACTG\nT-\n")
     assert names == ["a", "b desc"] and rows == ["AC-GT", "ACTGT-"]
     # --- rearrangements at any distance: each row laid out on the reference, its blocks named, every base clickable ---

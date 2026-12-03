@@ -902,11 +902,11 @@ def cut_fragment(f, enzymes):
 def _site_around(seq, circular, enzyme, top, bottom):
     """(start, end) of the recognition site of `enzyme` (an Enzyme) that makes the cut (top, bottom), as find_cuts reports it."""
     n, L = len(seq), len(enzyme.site)
-    t, b = enzyme.cuts[0]
     for s, e, strand in site_spans(seq, circular, enzyme):
-        cut = (s + t, s + b) if strand > 0 else (s + L - b, s + L - t)
-        if (cut[0] % n, cut[1] % n) == (top, bottom) if circular else cut == (top, bottom):
-            return s, e
+        for t, b in enzyme.cuts:   # (an enzyme that cuts on both sides of its site, BcgI, has two)
+            cut = (s + t, s + b) if strand > 0 else (s + L - b, s + L - t)
+            if (cut[0] % n, cut[1] % n) == (top, bottom) if circular else cut == (top, bottom):
+                return s, e
     return None
 
 

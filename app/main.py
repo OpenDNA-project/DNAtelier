@@ -85,6 +85,7 @@ import add_record
 import autosave
 from autosave import autosave_path
 from add_record import AddRecordsDialog
+import msa
 import multigb
 from uikit import ask, background_jobs, in_background, limit_tall_boxes, plural, run_busy
 
@@ -764,11 +765,24 @@ class MainWindow(QMainWindow):
             return found
         if self.editor is None:
             return self if self.load(path) else None
+        try:   # a FASTA with gaps is an alignment: shown beside the open file, not opened as sequences
+            if runner.open_kind(path) == "msa":
+                self.statusBar().showMessage(self.show_alignment_file(path), 8000)
+                return self
+        except (OSError, ValueError):
+            pass   # (not readable as one: opened the usual way, which says why if it cannot be)
         page = self.new_page()
         if page.load(path):
             return page
         page.host.close_page(page, ask=False) if page.host.files.pages[1:] else page.window().close()   # (it was the only page of a new window)
         return None
+
+    def show_alignment_file(self, path):
+        """An aligned FASTA file in the Local Align pane, Multiple alignment tab; returns the sentence that says so (with the
+        alignment's notes: rows that had to be padded). OSError / ValueError when it cannot be read."""
+        alignment = msa.read_aligned(Path(path).read_text(encoding="utf-8", errors="replace"))
+        self.open_pane("Local Align").show_alignment(alignment)
+        return " ".join([f"{len(alignment.names)} sequences of {Path(path).name} shown in Local Align, Multiple alignment tab.", *alignment.notes])
 
     def import_protein(self):
         """Import > Proteins > Protein FASTA: its first protein in the 3D structure window."""

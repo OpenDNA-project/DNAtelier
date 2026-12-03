@@ -57,24 +57,43 @@ def feature_part(doc, f, source):
     return (f.label, f.kind, reverse_complement(seq) if f.strand < 0 else seq, source)
 
 
-def import_files(paths, rejected=None):
-    """Every named single-stretch feature (not source/primer/gene) of these files into the
-    user library. Returns how many parts were added; `rejected` receives (name, why) of those that cannot be stored, and of the
-    features made of several parts (introns and exons), which a library part cannot be."""
-    new = []
+IMPORT_LENGTHS = (6, 10_000)   # bp: a feature within these is imported without a question
+
+
+def read_parts(paths, rejected=None):
+    """The single-stretch features (not source/primer/gene) of these files as library parts: (parts within the guidelines,
+    [(part, why)] outside them). Outside: shorter or longer than IMPORT_LENGTHS, or with no label (the part is then named from its
+    type and place); the caller decides whether they go in. `rejected` receives (name, why) of the features made of several parts
+    (introns and exons), which a library part cannot be."""
+    low, high = IMPORT_LENGTHS
+    new, outside = [], []
     for path in paths:
         doc = Document(str(path))
         for f in doc.features():
-            if f.kind in HIDDEN_KINDS or f.kind == genes.GENE or not f.label:
+            if f.kind in HIDDEN_KINDS or f.kind == genes.GENE:
                 continue
             if len(units.spans(f, doc.length, doc.circular)) != 1:
                 if rejected is not None:
                     rejected.append((f.label, f"{Path(path).name}: made of several parts ({f.location}), not a single stretch"))
                 continue
             s, e = units.extent(f, doc.length, doc.circular)
-            if 6 <= e - s <= 10_000:
-                new.append(feature_part(doc, f, Path(path).name))
-    return add_parts(new, rejected)
+            name, kind, seq, source = feature_part(doc, f, Path(path).name)
+            named = bool(name) and name != kind   # (a feature with no label is shown under its type)
+            why = [] if named else ["it has no label (it is named from its type and place)"]
+            if e - s < low:
+                why.append(f"it is shorter than {low} bp (it will be found by chance everywhere)")
+            elif e - s > high:
+                why.append(f"it is longer than {high:,} bp (slow to search for)")
+            part = (name if named else f"{kind} {s + 1}..{e} ({source})", kind, seq, source)
+            (outside.append((part, "; ".join(why))) if why else new.append(part))
+    return new, outside
+
+
+def import_files(paths, rejected=None, everything=False):
+    """The features of these files (see `read_parts`) into the user library: the ones within the guidelines, and with `everything`
+    the others too. Returns how many parts were added; `rejected` receives (name, why) of those not stored."""
+    new, outside = read_parts(paths, rejected)
+    return add_parts(new + ([part for part, _ in outside] if everything else []), rejected)
 
 
 def detect(editor, kinds=None, run=None):

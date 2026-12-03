@@ -26,7 +26,6 @@ import multigb
 import runner
 from add_record import document_records, files_records
 from editor import mono_font
-from local_align import LocalAlignDialog
 from storage import recent_store
 from uikit import run_busy
 
@@ -530,9 +529,7 @@ class Terminal(QWidget):
         return target or self.window
 
     def _show_alignment(self, path):
-        names, rows = msa.parse_aligned_fasta(Path(path).read_text(encoding="utf-8"))
-        self.window.workspace.ensure(LocalAlignDialog).show_alignment(msa.Alignment(names, rows))
-        self._say(f"{len(names)} sequences shown in Local Align, Multiple alignment tab.")
+        self._say(self.window.show_alignment_file(path))
 
     # ---- pipelines -----------------------------------------------------------------------------------------------------------------
     def _pipeline_changed(self, row):

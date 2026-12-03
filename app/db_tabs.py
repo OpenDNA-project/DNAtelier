@@ -28,7 +28,7 @@ import db_status
 import parts_library
 import primer_db
 import runner
-from annotation import import_files
+from annotation import read_parts
 from editor import Editor
 from uikit import fit_columns, plural, run_busy
 
@@ -263,10 +263,24 @@ def import_parts(parent, paths=None):
         return 0
     rejected = []
     try:
-        added = run_busy(parent, "Reading features…", lambda: import_files(paths, rejected))
+        new, outside = run_busy(parent, "Reading features…", lambda: read_parts(paths, rejected))
     except OSError as e:
         QMessageBox.critical(parent, title, str(e))
         return 0
+    if outside:   # too short, too long or unnamed: the user's call, each with its reason
+        box = QMessageBox(QMessageBox.Question, title, f"{plural(len(new), 'feature')} can be imported as {'it is' if len(new) == 1 else 'they are'}. "
+                          f"{plural(len(outside), 'other')} {'is' if len(outside) == 1 else 'are'} outside the guidelines:\n\n"
+                          + "\n".join(f"• {part[0][:40]!r}: {why}" for part, why in outside[:15])
+                          + (f"\n… and {len(outside) - 15} more." if len(outside) > 15 else ""), parent=parent)
+        everything = box.addButton("Import All", QMessageBox.AcceptRole)
+        only = box.addButton(f"Only the {len(new)}", QMessageBox.ActionRole)
+        box.addButton(QMessageBox.Cancel)
+        box.exec()
+        if box.clickedButton() not in (everything, only):
+            return 0
+        if box.clickedButton() is everything:
+            new += [part for part, _ in outside]
+    added = parts_library.add_parts(new, rejected)
     text = f"{plural(added, 'new feature')} added to the Features Database, source Local ({parts_library.user_library()})."
     if rejected:   # named, with the reason, never dropped silently
         text += f"\n\n{plural(len(rejected), 'feature')} not added:\n" + "\n".join(f"• {n[:40]!r}: {why}" for n, why in rejected[:15])

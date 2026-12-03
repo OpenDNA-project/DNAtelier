@@ -69,6 +69,8 @@ def test_14_46_open_paths_and_summary(tmp_path, monkeypatch):
     assert runner.marked(runner.marker("OPENMSA") + " C:\\a b.fa") == ("OPENMSA", "C:\\a b.fa")
     assert [runner.marked(line) for line in ("__DONE__ 0", "__OPEN__ C:\\x.exe", "__DONE_00000000__ 0", "x " + runner.marker("DONE") + " 0")] == [None] * 4
     assert not runner.is_alignment(">a\nAC-GT\n")                      # one record is not an alignment
+    assert runner.is_alignment(">a\nAC-GT\n>b\nACC\n")                # gaps make it one, whatever the widths (the short rows are padded)
+    assert not runner.is_alignment(">a-1\nACGT\n>b\nACGT\n")           # a dash in a name is not a gap
     (tmp_path / "fastp.json").write_text(json.dumps({"summary": {"before_filtering": {"total_reads": 1000},
                                                                  "after_filtering": {"total_reads": 920, "q30_rate": 0.941}}}))
     (tmp_path / "flagstat.txt").write_text("1000 + 0 in total (QC-passed reads + QC-failed reads)\n"

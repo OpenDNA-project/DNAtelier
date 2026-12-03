@@ -128,6 +128,9 @@ fn edited_forward(ranges: &mut Vec<(usize, usize)>, pos: usize, removed: usize, 
 
 /// `edited_forward`; `mark` false leaves no deletion marker where bases only went (a step of an edit across the origin).
 fn edited_forward_marked(ranges: &mut Vec<(usize, usize)>, pos: usize, removed: usize, inserted: usize, mark: bool) {
+    if removed == 0 && inserted == 0 {
+        return; // a feature-only edit: nothing moves (and a deletion mark at gap 0 would not pass the tests below)
+    }
     let cut_end = pos + removed;
     let mut out = Vec::with_capacity(ranges.len() + 1);
     for &(a, b) in ranges.iter() {
@@ -2774,6 +2777,16 @@ ORIGIN
 
     #[test]
     fn t02_15_edited_ranges_follow_edits_undo_redo_the_origin_and_save() {
+        // --- the mark of a deletion at the very start stays when only a feature changes ---
+        {
+        let mut doc = doc_with(b"ACGTACGTAC", false, vec![]);
+        doc.replace(0, 2, b"").unwrap();
+        assert_eq!(doc.edited, vec![(0, 0)]);
+        doc.push_features(vec![]); // a feature-only edit: no base moves
+        assert_eq!(doc.edited, vec![(0, 0)]);
+        assert!(doc.undo() && doc.redo());
+        assert_eq!(doc.edited, vec![(0, 0)]);
+        }
         // --- edited ranges follow every edit undo and redo ---
         // The "edited bases" list, checked against a simple model: a Vec of one flag per
         // base that is edited with the very same operations (a plain, obviously-right version).

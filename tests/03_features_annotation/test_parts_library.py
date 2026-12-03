@@ -183,3 +183,17 @@ def test_03_06_importing_a_file_takes_a_part_through_the_origin_and_names_the_mu
     parts = {p.name: p for p in pl.load_parts()}
     assert parts["across"].sequence == (bases[190:] + bases[:10]).upper() and parts["plain"].sequence == bases[20:40].upper()
     assert [name for name, _ in rejected] == ["spliced"] and "p.gb" in rejected[0][1] and "several parts" in rejected[0][1]
+    # features outside the guidelines (under 6 bp, over 10,000 bp, no label) are set apart with the reason, never dropped: they go
+    # in only when asked for, the unnamed one named from its type and place
+    big = Document.new_sequence("b", "".join(rng.choice("ACGT") for _ in range(10_300)), False)
+    big.add_features([("misc_feature", "1..5", [("label", "tiny")]), ("misc_feature", "101..10200", [("label", "huge")]),
+                      ("RBS", "201..220", []), ("terminator", "301..340", [("label", "fine")]), ("gene", "401..460", [("label", "a gene")])])
+    big_path = tmp_path / "b.gb"
+    big.write_genbank(str(big_path), None)
+    new, outside = annotation.read_parts([big_path])
+    assert [p[0] for p in new] == ["fine"]
+    assert [(p[0], why.split(" (")[0]) for p, why in outside] == [("tiny", "it is shorter than 6 bp"), ("huge", "it is longer than 10,000 bp"),
+                                                                 ("RBS 201..220 (b.gb)", "it has no label")]
+    assert annotation.import_files([big_path]) == 1 and "tiny" not in {p.name for p in pl.load_parts()}
+    assert annotation.import_files([big_path], everything=True) == 3
+    assert {"fine", "tiny", "huge", "RBS 201..220 (b.gb)"} <= {p.name for p in pl.load_parts()}

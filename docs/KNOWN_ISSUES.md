@@ -51,10 +51,7 @@ file keeps the usual `join(...)`), and `app/units.py` is the way to read it (`sp
 ## 6. Found by the whole-project review of 2026-12-02 (read in the code, not reproduced, not fixed)
 
 Silent drops:
-- `core/src/tracks.rs` `query`: a site after the last base (position n) is in no window that ends at n, so the Alignment view does not draw it (copying a track's items to features and exporting them do find it: `track_features.items_in`).
 - `app/track_layout.py`: a saved highlight past the end of the sequence is dropped on load with no message.
-- `app/assembly.py` `digest_pieces`: a piece whose site is not found is skipped; `core/src/signals.rs` and `tracks.rs`: a data line whose sequence is named `track...` or `browser...` is taken for a header.
-- `core/src/alignments.rs`: a reference shorter than the BAM header says is not reported; a deletion marker at gap 0 is lost by a feature-only edit.
 
 Wrong or inconsistent:
 - `core/src/annotate.rs`: a protein hit whose stop codon is past a linear end gets wrong coordinates.
@@ -82,9 +79,6 @@ Slow on a genome (measured by nobody yet): the codon repair loop above 30,000 ba
 
 Tests:
 - `test_01_14` only writes the primers of the top strand (6 of 15 are on the other one).
-- From the test review of 2026-12-02 (the rest of its list is closed), both waiting for a decision on what is meant:
-  `app/msa.py`: an aligned FASTA whose rows differ in width is read, then `Alignment()` stops with a raw `ValueError` (`test_07_06` pins neither);
-  `app/annotation.py` `import_files`: features under 6 or over 10,000 bases and features with no label are skipped with no count (hidden types and genes too, by design); not tested (`test_03_06`).
 - Left as they are on purpose (same review): the timing in `test_14_43`, `test_15_12`, `test_15_14` and `test_01_01` (to revisit if one fails by chance); tests that assert exact user-facing sentences (`test_08_02`, `test_09_04`); the tests that check many things in a row are not split.
 - Every test file still makes an empty `dnatelier_test_*` folder in the temporary folder (the shared one made by `tests/conftest.py` is removed at the end of the run).
 - `test_01_08` writes to the shared primer database; `dna()` in `test_primer_binding.py` and `test_repeats_msa.py` draws from a generator other tests advance.

@@ -611,6 +611,10 @@ def test_09_06_restriction_ligation_end_rules_and_warnings():
             assert (left.enzyme, right.enzyme) == (p.left.enzyme, p.right.enzyme) and not extra and len(kept) == (p.kept[1] - p.kept[0]) % len(seq)
     assert [len(A.cut_fragment(A.Frag("f", Document.new_sequence("x", seq), p.start, p.end), ("EcoRI", "EcoRI"))[0])
             for p in A.digest_pieces(Document.new_sequence("x", seq), ("EcoRI", "EcoRI"))] == [102]
+    # an enzyme that cuts on both sides of its site (BcgI, CGANNNNNNTGC): the fragments next to its two cuts are there too
+    both = clean(60) + "GAATTC" + clean(80) + "CGAAAAAAATGC" + clean(80) + "GGATCC" + clean(60)
+    assert [(p.left.enzyme, p.right.enzyme) for p in A.digest_pieces(Document.new_sequence("x", both), ("EcoRI", "BcgI", "BamHI"))] == \
+        [("EcoRI", "BcgI"), ("BcgI", "BcgI"), ("BcgI", "BamHI")]
 
 
 def test_09_07_assembly_reports_bad_input_instead_of_failing():

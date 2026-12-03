@@ -84,14 +84,17 @@ impl Track {
                 }
                 continue;
             }
-            if line.is_empty() || line.starts_with('#') || line.starts_with("track") || line.starts_with("browser") {
+            if line.is_empty() || line.starts_with('#') {
                 continue;
             }
+            // A UCSC header (`track name=...`, `browser position ...`), unless the line reads as data: a sequence can be named `track_1`.
+            let header = line.starts_with("track") || line.starts_with("browser");
             let parsed = if bed { parse_bed(&line) } else if vcf { parse_vcf(&line) } else { parse_gff(&line) };
             match parsed {
                 Ok(Some((seq, item))) if !bed && !vcf && !item.site && item.end <= item.start => wrapping.entry(seq).or_default().push(item),
                 Ok(Some((seq, item))) => items.entry(seq).or_default().push(item),
                 Ok(None) => {} // a line we deliberately skip
+                Err(_) if header => {}
                 Err(why) => {
                     skipped += 1;
                     first_bad.get_or_insert((n + 1, why));
@@ -439,10 +442,13 @@ chr2\tsrc\tgene\t5\t6\t.\t.\t.\tgene_id \"x1\"; gene_name \"tiny\"\n\
         assert_eq!(t.search("ARA", 10, None)[0].1.name, "araC");
 
         let bed = dir.join("ge_test.bed");
-        std::fs::write(&bed, "track name=x\nchr1\t0\t10\tfirst\t0\t-\nchr1 20 30\n").unwrap();
+        std::fs::write(&bed, "track name=x\nbrowser position chr1:1-30\nchr1\t0\t10\tfirst\t0\t-\nchr1 20 30\ntrack_1\t5\t9\tmine\n").unwrap();
         let b = Track::open(&bed).unwrap();
         let hits = b.query("chr1", 5, 25, 10).0;
         assert_eq!((hits[0].strand, hits.len()), (-1, 2));
+        // a sequence whose name starts like a header line is data (the two real headers above are not), and nothing is noted
+        assert_eq!(b.query("track_1", 0, 100, 10).0.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), vec!["mine"]);
+        assert!(b.notes.is_empty(), "{:?}", b.notes);
 
         std::fs::write(&bed, "chr1\tnot-a-number\t10\n").unwrap();
         assert!(Track::open(&bed).is_err());

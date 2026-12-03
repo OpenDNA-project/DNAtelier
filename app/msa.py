@@ -127,6 +127,19 @@ def parse_aligned_fasta(text):
     return names, ["".join(r) for r in rows]
 
 
+def read_aligned(text):
+    """The Alignment of an aligned FASTA text. Rows shorter than the widest are padded with gaps at their end, as alignment viewers
+    do, and a note says how many (the file may not be aligned at all). ValueError when the text holds no sequence."""
+    names, rows = parse_aligned_fasta(text)
+    if not rows:
+        raise ValueError("There is no sequence in this file.")
+    width = max(map(len, rows))
+    short = sum(len(r) < width for r in rows)
+    notes = [f"{short} of the {len(rows)} rows {'was' if short == 1 else 'were'} shorter than the others and {'was' if short == 1 else 'were'} "
+             "padded with gaps at the end: this file may not be aligned."] if short else []
+    return Alignment(names, [r.ljust(width, GAP) for r in rows], notes=notes)
+
+
 def to_fasta(names, seqs):
     return "".join(f">{n}\n{s}\n" for n, s in zip(names, seqs))
 
