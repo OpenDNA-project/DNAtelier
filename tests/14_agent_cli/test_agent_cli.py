@@ -140,6 +140,17 @@ def test_14_01_agent_reads_the_plasmid(capsys, tmp_path):
     gtg.save_genbank(str(tmp_path / "gtg.gb"))
     code, out, _ = run(capsys, "feature", tmp_path / "gtg.gb", "gtgCDS")
     assert json.loads(out)["protein"]["sequence"] == "MKF*"
+    # a highlighted region of the Alignment view is saved in the file but is not an annotation, here as in the window: `inspect`
+    # does not list it, and one named like a gene does not make that name mean two features
+    from editor import Editor
+    marked = Document(DEMO)
+    marked.add_features([("highlight", "3700..3800", [("label", "araC")])])
+    marked.write_genbank(str(tmp_path / "marked.gb"), None)
+    listed = answer(capsys, "inspect", tmp_path / "marked.gb")["features"]
+    assert len(listed) == len(doc.features()) and "highlight" not in {x["kind"] for x in listed}
+    assert answer(capsys, "feature", tmp_path / "marked.gb", "araC")["start"] == 3655
+    assert "No feature called" in run(capsys, "feature", tmp_path / "marked.gb", f"#{len(doc.features())}")[2]
+    assert [x.kind for x in cli_tools.doc_editor(Document(str(tmp_path / "marked.gb"))).features] == [x.kind for x in Editor(doc, DEMO).features]
     # region is 1-based inclusive, like the file
     code, out, _ = run(capsys, "region", DEMO, 1, 12)
     assert json.loads(out)["sequence"] == doc.sequence(0, 12)

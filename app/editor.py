@@ -41,6 +41,14 @@ HIGHLIGHT_KIND = "highlight"
 # files are not drawn: primers come from the primer database and their sites are
 # recomputed on the current sequence (see Editor.match_primers).
 HIDDEN_KINDS = {"source", PRIMER_KIND, HIGHLIGHT_KIND}
+STORED_KINDS = HIDDEN_KINDS - {HIGHLIGHT_KIND}   # the special kinds a reader of the file itself still lists (`inspect`); a highlight never is
+
+
+def annotations(features, also=()):
+    """The annotations among `features` (a document's): not the special kinds (HIDDEN_KINDS: `source`, the primer sites a file
+    stores, the highlighted regions), except the kinds in `also`. The one reader the windows and the command line share, so a
+    special kind is left out by both or by neither."""
+    return [f for f in features if f.kind not in HIDDEN_KINDS or f.kind in also]
 # A GenBank COMMENT holding the primers and sites hidden in the file (other programs show it as a line of text, nothing more)
 DISPLAY_NOTE = "DNAtelier-display:"
 CLIP_MIME = "application/x-dnatelier-clip"  # copied bases + features, JSON
@@ -458,7 +466,7 @@ class Editor(QObject):
         self.length = self.doc.length
         self.query_hits, self.current_query_hit = [], -1  # any edit makes Local Align positions stale
         everything = self.doc.features()
-        self.features = [f for f in everything if f.kind not in HIDDEN_KINDS]
+        self.features = annotations(everything)
         self.file_primers = [f for f in everything if f.kind == PRIMER_KIND]  # as stored in the file
         self.highlights = [f for f in everything if f.kind == HIGHLIGHT_KIND]  # the Alignment view's regions (track_layout)
         self.by_index = {f.index: f for f in self.features}
@@ -1087,7 +1095,7 @@ class Editor(QObject):
 
     def visible_features(self, start, end, overlays=True):
         """Features drawn in [start, end) (not those of hidden types); with `overlays`, the tools' temporary ones too."""
-        out = [f for f in self.doc.features_in(start, end) if f.kind not in HIDDEN_KINDS and self.visible(f)]
+        out = [f for f in annotations(self.doc.features_in(start, end)) if self.visible(f)]
         if overlays:
             out += [o for o in self.overlay_features
                     if self.visible(o) and any(s < end and e > start for s, e in o.spans)]
@@ -1463,6 +1471,15 @@ class Editor(QObject):
             self.doc.edit_features(list(changes))
         else:
             return
+        self._changed()
+
+    def adopt_highlights(self, features):
+        """Highlights (kind, location, qualifiers) read from a project saved before they were features of the file: the file is taken
+        to have held them, so there is no undo step and it is no more modified than it was."""
+        if self.doc.history() == ([], []):
+            self.doc.adopt_features(list(features))
+        else:   # already edited: an Undo of an earlier step would take them away for good, so they are a step like any other
+            self.doc.add_features(list(features))
         self._changed()
 
     def add_features(self, features):

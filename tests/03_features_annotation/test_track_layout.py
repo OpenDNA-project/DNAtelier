@@ -1,6 +1,5 @@
 """Alignment-view track layout: moving, grouping, reloading and the bulk helpers."""
 
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
@@ -27,7 +26,7 @@ def names():
 
 
 
-def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers():
+def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers(tmp_path):
     """The Alignment view's track layout (track_layout), which the Tracks panel edits: rows move between groups without being
     lost or doubled, every change is announced once, a saved layout comes back for the rows the file has now, the helpers
     behind Group by Name, the colour range and Fit give the values worked out by hand, and the Editor keeps loaded tracks'
@@ -134,14 +133,15 @@ def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers():
     assert read == L.regions + [track_layout.Region(5, 8)] and unread == ["line 5: 90-200 is not within 0-100", "line 6: not sequence, start, end"]
     L.remove_regions(L.regions[:1])
     assert [r.name for r in L.regions] == ["b"]
-    # a project saved before they were features: its regions become features, which does not make the file modified
+    # a project saved before they were features: its regions become features, which does not make the file modified and is not a
+    # step Undo could take back
     old_project = Editor(Document.new_sequence("p", "ACGT" * 25, False), "p.dnatelier")
     old_project.doc.modified = False
     old_project.track_layout.load_json({"nodes": [], "styles": {}, "regions": [
         {"start": 10, "end": 20, "name": "kept", "color": "#26a69a"}, {"start": 30, "end": 20}, {"start": "x"},
         {"start": 90, "end": 200}]}, old_project.row_keys(), old_project.length)
     assert [(r.start, r.end, r.name) for r in old_project.track_layout.regions] == [(10, 20, "kept")]
-    assert not old_project.doc.modified
+    assert not old_project.doc.modified and old_project.doc.history() == ([], [])
     # on a circle, a region through the origin is ONE region (its end past the length), drawn, exported and recapped in two pieces
     ring = Editor(Document.new_sequence("r", "ACGT" * 25, True), "r.gb")
     ring.track_layout.add_regions([track_layout.Region(90, 110, "over")])
@@ -150,7 +150,7 @@ def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers():
     assert track_layout.regions_bed([over], "r", ring.length) == "r\t90\t100\tover\t0\t.\t90\t100\t255,179,0\nr\t0\t10\tover\t0\t.\t0\t10\t255,179,0\n"
     assert ring.doc.features()[0].location == "join(91..100,1..10)"
     # and the file keeps them: saved and read back, the highlights are there and still out of the feature list
-    path = Path(tempfile.mkdtemp(prefix="dnatelier_test_")) / "ring.gb"
+    path = tmp_path / "ring.gb"
     ring.doc.write_genbank(str(path), None)
     again = Editor(Document(str(path)), path)
     assert [(r.start, r.end, r.name, r.color) for r in again.track_layout.regions] == [(90, 110, "over", "#ffb300")]

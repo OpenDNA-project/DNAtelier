@@ -19,7 +19,7 @@ import enzymes
 import genetic_code
 import multigb
 import units
-from editor import HIDDEN_KINDS, NAME_KEYS, TRACK_HITS
+from editor import NAME_KEYS, TRACK_HITS, annotations
 from reference import is_fasta_file
 
 DNA = set("ACGTN")
@@ -204,8 +204,8 @@ def search_file(path, records, current, current_seq, query, opts, stop, on_recor
                 for en in enzymes_named(needle):
                     hits += [hit(s, e, "enzyme", f"{en.name} site", strand, record=name)
                              for s, e, strand in enzymes.site_spans(doc.sequence(), doc.circular, en)]
-            for f in doc.features():
-                if f.kind not in HIDDEN_KINDS and needle in _feature_text(f, opts.details):
+            for f in annotations(doc.features()):
+                if needle in _feature_text(f, opts.details):
                     hits.append(hit(*units.extent(f, doc.length, doc.circular), "feature", f.label or f.kind, f.strand, record=name))
             on_record(name, sorted(hits, key=lambda h: (h.start, h.end))[:MAX_HITS])
             continue

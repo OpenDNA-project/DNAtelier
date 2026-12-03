@@ -20,7 +20,6 @@ from enzymes import Enzyme, EnzymeFilter, wanted
 
 ENZ = {e.name: e for e in enzymes.COMMON}
 rng = random.Random(7)
-FIRST_BASE = dict(R="A", Y="C", S="C", W="A", K="G", M="A", B="C", D="A", H="A", V="A", N="A")   # one base each ambiguity code allows
 
 
 def plain(html):
@@ -182,7 +181,7 @@ def test_08_02_what_a_cut_says_about_itself(monkeypatch):
     # hang over (those between the two cuts); the tooltip must say the same, whatever the enzyme (Type IIS, both sides, 3' or 5').
     start = 70
     for e in enzymes.COMMON:
-        site = "".join(FIRST_BASE.get(c, c) for c in e.site)
+        site = "".join(enzymes._IUPAC[c][0] for c in e.site)   # one base each ambiguity code allows
         flank = "".join(random.Random(e.name).choice("ACGT") for _ in range(150))   # (mixed bases: an overhang outside the site is not "AAAA")
         top_seq = flank[:start] + site + flank[start:]
         for strand, seq in ((1, top_seq), (-1, reverse_complement(top_seq))):

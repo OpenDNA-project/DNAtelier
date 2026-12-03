@@ -267,6 +267,13 @@ impl Document {
         Ok(self.inner.add_features(features)?)
     }
 
+    /// Add (kind, location, qualifiers) features with no undo step and without making the document modified: what a
+    /// project saved in an older form held elsewhere (its highlights). Only for a document just opened.
+    fn adopt_features(&mut self, features: Vec<FeatureTuple>) -> PyResult<()> {
+        let features = features.into_iter().map(to_gb).collect::<PyResult<Vec<_>>>()?;
+        Ok(self.inner.adopt_features(features)?)
+    }
+
     /// Features overlapping [start, end), clipped to it, located relative to `start`
     /// (what Copy keeps so Paste can bring the annotations along).
     /// On circular records `end` may pass the origin (up to one full turn).

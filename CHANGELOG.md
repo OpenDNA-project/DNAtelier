@@ -9,7 +9,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Settings > Primer checks has "Designed primers: Tm within this much of the target" (5 °C, as before): how far from the target Tm the PCR designer looks when it searches a window.
 - Changed: the PCR designer ranks a pair by the heterodimer check it shows for it (ΔG anywhere and at the 3′ ends, and a ✗ counts as a ✗). It counted only the 3′ ends.
 - Changed: the enzymes that cut on both sides of their site (BcgI, BaeI and nine others) are listed as Type IIS, as their tooltip said: 54 of the 252 enzymes.
-- Changed: Gibson uses an overlap two fragments already share up to 80 bases (it looked up to 60, and added a second overlap to a longer one).
+- Changed: Gibson uses an overlap two fragments already share up to 100 bases, as the analysis does (it looked up to 60, and added a second overlap to a longer one).
 - Added: opening a FASTA file that holds gaps (`-`) while a file is open shows it as an alignment (Local Align, Multiple alignment tab) and does not open its rows as sequences.
 - Changed: an aligned FASTA whose rows differ in length is shown with the short rows padded with gaps at the end, as alignment viewers do, and says how many. It stopped with an error.
 - Changed: importing features to the Features Database asks about the ones under 6 bp, over 10,000 bp or with no label (Import All, only the others, or Cancel), each with its reason. They were left out without a word.
@@ -18,11 +18,13 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
+- Command line: a highlighted region saved in a file is no longer read as a feature (`inspect` listed it, `checkup` analysed it, and one named like a gene made that name ambiguous).
+- Opening a project saved by an older version no longer leaves an Undo step that removes its highlighted regions.
 - The GC % track of the Alignment view no longer shows small notches along its bottom edge at some zoom levels with Windows display scaling at 125 % or 175 %.
 - Sorting a table column: a cell such as `1,2` was read as 12. A comma now counts as a thousands separator only before three digits (`1,200`).
 - A GFF track that writes `note=` in lower case has its notes read, as with `Note=`.
 - Golden Gate messages about an internal, extra or left-over site now give where the site is (`101–106`), not where the enzyme cuts.
-- A site between two bases at the very start or the very end of the sequence is no longer left out when a track's items are copied to features or exported for the whole sequence; the one before the first base is now also drawn.
+- A site between two bases at the very start or the very end of the sequence is no longer left out when a track's items are copied to features, exported or recapped for the whole sequence; the one before the first base is now also drawn.
 - The NCBI genome search says when NCBI has more assemblies than the 25 it lists.
 - The PDB lists (search and linked entries) say when the PDB has more entries than are listed.
 - The protein motif search says that it stopped at 500 matches also when the next match is in another protein.
@@ -65,7 +67,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Search: Next and Previous in a file of several records follow the position of the hits, not the order the searches finished in.
 - Sequence view: End puts the cursor at the end of its row and stays there; a click past the last base of a row no longer picks the feature or primer of the next row.
 - Alignment view: a block read in the other direction is no longer selected one column off.
-- Spacer Finder: one perfect site in the background genome now counts as another site, unless that genome holds the open sequence; and a check started by hand while the automatic one runs keeps its own status.
+- Spacer Finder: one perfect site in the background genome now counts as another site, unless it is the guide's own site in that genome's copy of the open sequence (known by the bases around it, so also in a copy that was edited or cut at another place); and a check started by hand while the automatic one runs keeps its own status.
 - Golden Gate: when the junction between two fragments spells an enzyme site, the overhang is now placed so that no primer tail carries that site. The analysis reported it as an extra site.
 - 3D structure: the protein is cleaned before it is sent (a FASTA header, digits, spaces); Esc stops a local prediction; a title from the PDB is shown as text, not as HTML.
 - Detect ORFs: no ORF is reported at a position past the end of a circular sequence any more (a reading that ran a full lap without a stop, with the table's other start codons).

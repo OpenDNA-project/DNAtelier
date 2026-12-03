@@ -29,7 +29,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `feature_part(doc, f, source)` — (name, kind, sequence in the feature's orientation, source) of a feature that is one stretch (one through the origin of a circle too).
 - `read_parts(paths, rejected=None)` — The single-stretch features (not source/primer/gene) of these files as library parts: (parts within the guidelines, [(part, why)] outside them). Outside: shorter or longer than IMPORT_LENGTHS, or with no label (the part is then named from its type and place); the caller decides whether they go in. `rejected` receives (name, why) of the features made of several parts (introns and exons), which a library part cannot be.
-- `import_files(paths, rejected=None, everything=False)` — The features of these files (see `read_parts`) into the user library: the ones within the guidelines, and with `everything` the others too. Returns how many parts were added; `rejected` receives (name, why) of those not stored.
 - `detect(editor, kinds=None, run=None)` — Hits of library parts on the sequence: SimpleNamespace(name, kind, start, end, strand, identity, protein, source, collection, organism, strength, units, measured, known, reversed, covered), sorted by start. `reversed`: the file's feature of the same type on exactly these bases but in the other direction (or None). `known`: a feature of the same type already covers exactly the same bases (on the same strand for a CDS); `covered`: one covers most of them. `measured`: the strength its source reports, as text ("TS 98 (E. coli)"), or "". `kinds`: only parts of these types. `run(work)`: how the search itself (Rust, it lets go of Python's lock) is run, e.g. in a thread behind a busy dialog; by default, here.
 - `plannotate_hits(editor, rows)` — pLannotate's rows (plannotate_tool.annotate) as hits shaped like detect()'s, `origin` THEIRS, `source` "pLannotate: <its database>" (snapgene, fpbase, swissprot, Rfam). A fragment keeps pLannotate's own mark, "(fragment)", after the name.
 - `same_thing(own, theirs)` — The two tools found the same feature: mostly the same bases, the same type (or one of them only says misc_feature), and the same strand for a coding sequence (other parts are annotated on either strand).
@@ -67,7 +66,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `design_golden_gate(frags, circular, enzyme, target=60.0)` — (no description)
 - `frag_rows(frags, kind)` — The primers the fragments carry, as oligo rows.
 - `tail_intervals(d, frags)` — d.tails: for each fragment, where in the product the bases its primers' tails added sit; d.tail_primers: whose they are. A tail counts where a neighbour carries the same bases (d.shared): they are still the fragment's own bases there, as when each of two primers adds half of a Gibson overlap. Round the origin of a circle an interval is cut in two.
-- `analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=100)` — Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp).
+- `analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=MAX_EXISTING)` — Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp).
 - `site_places(seq, circular, ename)` — Where enzyme `ename` reads its site in `seq`, on either strand, as text: ["41–46", "300–305"] (1-based; a site through the origin of a circle ends below its start). The site, not the cut: it is the site that is mutated away.
 - `site_events(seq, enzyme, circular)` — Where a Type IIS enzyme cuts `seq`: sorted [(top-strand cut, orientation)]. Orientation +1: the site is on the top strand and the enzyme cuts to its right; -1: on the bottom strand, cut to its left. The overhang is seq[cut:cut + k]; the bottom strand is cut k bases further right.
 - `clipped_sites(seq, enzyme)` — The sites of a linear `seq` whose cut falls off one of its ends, as text for a failed junction (what site_events skips): ["BsaI site at 41-46 is too close to the end: its overhang runs off the fragment (add at least 3 bases after it)"].
@@ -82,7 +81,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `site_survives(product, circular, enzyme, pos, length)` — Is there a recognition site of `enzyme` across the junction at `pos` of the product (`length` bases of overhang; 0 = a blunt join)?
 - `analyse_restriction(frags, circular, enzymes)` — Restriction / ligation: each fragment is cut with the chosen enzymes (a vector as a circle); neighbours fit when the end of one can be ligated to the start of the next. Checks the junctions, which sites the joins destroy, whether a fragment fits in both orientations and whether the vector can close on itself; the product is exactly what the ligase makes.
 - `junction_cards(d)` — What the map shows in place of each junction: SimpleNamespace(level, title, brief, lines, chips, closing, text). `brief`: (what joins, "Tm · GC"), the two short lines of the compact form; the full card is `title`, `lines` and `chips`. `lines`: a few lines of sequence (the joining bases on both strands, or the two ends with their sites); `chips`: [(short name, level, text)], the checks of that junction.
-- `analyse(frags, method, circular, enzyme='BsaI', min_ov=20, min_tm=52.0, tm=60.0, enzymes=('EcoRI', 'BamHI'), max_ov=100)` — Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites).
+- `analyse(frags, method, circular, enzyme='BsaI', min_ov=20, min_tm=52.0, tm=60.0, enzymes=('EcoRI', 'BamHI'), max_ov=MAX_EXISTING)` — Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites).
 - `auto_primers(frags, method, circular, enzyme='BsaI', min_ov=20, max_ov=40, min_tm=52.0, tm=60.0)` — Give every fragment new primers carrying what the method needs at each junction (a homology tail for Gibson; site, spacer and overhang for Golden Gate), designed on the fragments' cores, so primers chosen earlier are replaced. Returns how many fragments got primers.
 - `wrapped(feature, length)` — The location of `feature` when the part of it past base `length` carries on at the start of a circle that long. Written again from its base ranges (a fuzzy `<` or `>` mark is lost, which only matters for a feature that wraps).
 - `placed_features(doc, window, at, length, circular)` — The features of `doc` over its bases [window[0], window[1]) as (kind, location, qualifiers), clipped to the window, for a product of `length` bases where window[0] sits at product position `at`. On a circular product what runs past its end carries on at its start (the bases that close the circle are the first bases of the first fragment). The core can only move features to the right (a paste does it), so they go through a scratch PCR product with `at` filler bases in front of the window.
@@ -384,6 +383,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/editor.py
 
+- `annotations(features, also=())` — The annotations among `features` (a document's): not the special kinds (HIDDEN_KINDS: `source`, the primer sites a file stores, the highlighted regions), except the kinds in `also`. The one reader the windows and the command line share, so a special kind is left out by both or by neither.
 - `is_directional(kind, qualifiers)` — (no description)
 - `arrow(f)` — +1 / -1: the arrow of feature `f` (its strand); 0: drawn without one.
 - `type_color(kind)` — Standard colour of an annotation type (grey for unknown types).
@@ -810,7 +810,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/primer_design.py
 
-- `salt(cond)` — (no description)
 - `candidate(seq, tm_target, cond, tolerance)` — Penalty and properties of one primer sequence (uppercase), or None if hopeless (its Tm more than `tolerance` °C from the target). `cond`: PCR conditions, read once per design run. The penalty is the Tm distance plus the score of the primer's own checks (`intrinsic_checks`); `settle` adds where else it binds.
 - `notes_of(checks)` — (no description)
 - `settle(doc, side)` — The KEEP best of `side` once each one's specificity in `doc` is scored. That score only adds, so candidates are checked in order of penalty until no unchecked one can still enter the best KEEP: the same answer as checking them all.
@@ -826,6 +825,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `site_tm_text(bound, template)` — (text, value) of the Tm of a site: the primer's annealed bases `bound` on the template's bases there `template` (the primer's sense; None: unknown), its mismatches counted. A degenerate primer, or a template that is not plain bases: the primer's own Tm (a range for a mixture), value None.
 - `min_tm_text()` — ", Tm ≥ 40 °C" when a minimum Tm of a site applies (what the checks count as a match), else "".
 - `tm_sort_key(seq)` — Number to sort a Tm column by (the lowest Tm of a degenerate primer).
+- `salt(cond)` — The salt part of `conditions()`: what hairpin and dimer take.
 - `structure(seq)` — Secondary structure ΔG (kcal/mol, 37 °C) and warnings for one primer, by the ? limits of Settings > Primer checks (hairpin, self-dimer). `excess`: how far beyond those limits, summed (kcal/mol; the score's share of the two checks).
 - `hairpin_level(s)` — ok / warn / bad of a `structure` result's hairpin.
 - `dimer_level(anywhere, end)` — ok / warn / bad of a dimer's ΔG (anywhere, at the 3′ ends): a self-dimer or two primers of a pair, the same limits.
@@ -896,7 +896,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `is_fasta_file(path)` — (no description)
 - `genbank_records(path)` — [(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines (`ID X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed.
-- `split_genbank(path, folder)` — Yield (name, Path of a temporary one-record file) for each record of a multi-record GenBank file, one at a time.
+- `split_genbank(path, folder)` — Yield the Path of a temporary one-record file for each record of a multi-record GenBank file, one at a time.
 - `as_reference(ref)` — `ref` as a Reference: a Document (an open or built sequence) becomes a one-sequence reference.
 
 ## app/reference_picker.py
@@ -1151,6 +1151,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/track_features.py
 
 - `default_type(label)` — The feature type a track's items become unless chosen: CDS for a track named like "RefSeq_2022_CDS", else misc_feature.
+- `end_sites(entry, length, limit=1 << 40)` — The sites after the last base of annotation track `entry` (position `length`), which no window [start, end) holds: whoever reads a track up to the end of the sequence adds them.
 - `items_in(entry, spans, length=None)` — The items of annotation track `entry` that overlap any of `spans` [(start, end)], each once, in order of start. A site between two bases at the edge of a span is not in it, except at the two ends of the sequence (0 and `length`), which no span can go past.
 - `item_feature(item, track_label, kind, name_key, length, circular=True)` — (type, location, qualifiers) of one item: its name in `name_key`, a note "from track <label>", its own note, and each BED column past itemRgb as a note of its own. An item with start = end is a site between two bases.
 - `feature_keys(features)` — What tells two features apart for `to_features`: {(type, spans, strand)} of `features`.
@@ -1365,6 +1366,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `primers()` — Primers from a .dna file as (name, sequence). Their binding sites are also present as `primer_bind` features.
 - `set_feature()` — Replace feature `index` (or add one when `index` is None) and return its index. `location` is GenBank text, 1-based: "10..200", "complement(join(1..5,9..20))".
 - `add_features(features)` — Add several features as one undo step: a list of (kind, location, qualifiers). Returns the index of the first one.
+- `adopt_features(features)` — Add (kind, location, qualifiers) features with no undo step and without making the document modified: what a project saved in an older form held elsewhere (its highlights). Only for a document just opened.
 - `copy_features(start, end)` — Features overlapping [start, end), clipped to it, located relative to `start` (what Copy keeps so Paste can bring the annotations along). On circular records `end` may pass the origin (up to one full turn).
 - `copy_features_reversed(start, end)` — `copy_features` for "Copy Reverse Complement": the same clipped features, flipped onto the reverse-complemented copy (strand inverted, join parts reordered).
 - `edit_across_origin(start, end, bases, features)` — Replace [start, end) passing the origin of a circular record (length < end <= start + length) with `bases`, plus pasted `features` (as for `paste`) if given. One undo step. Returns where the new bases start.

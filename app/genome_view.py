@@ -39,6 +39,7 @@ import image_export
 import theme
 import tool_settings
 import track_actions
+import track_features
 import track_layout
 import track_panel
 import units
@@ -711,8 +712,8 @@ class GenomeCanvas(QWidget):
             color = QColor(self.row_color(t.name))
             a, b = int(vs), int(math.ceil(ve))
             items, more = t.track.query(t.seqid, a, b, DENSE)
-            if b >= ed.length and not more:   # the sites after the last base, which no window holds (as track_features.items_in)
-                items += [i for i in t.track.query(t.seqid, max(ed.length - 1, 0), ed.length + 1, DENSE)[0] if i[0] == i[1] == ed.length]
+            if b >= ed.length and not more:
+                items += track_features.end_sites(t, ed.length, DENSE)
             if more:
                 self.need.pop(t.name, None)   # (a plot: the row's own height)
                 counts = t.track.density(t.seqid, a, b, max(1, int(W // 2)))

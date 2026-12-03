@@ -56,7 +56,7 @@ def genbank_records(path):
 
 
 def split_genbank(path, folder):
-    """Yield (name, Path of a temporary one-record file) for each record of a multi-record GenBank file, one at a time."""
+    """Yield the Path of a temporary one-record file for each record of a multi-record GenBank file, one at a time."""
     chunk, n = [], 0
     with open(path, encoding="utf-8", errors="replace") as fh:
         for line in itertools.chain(fh, ["//\n"]):   # the extra "//" closes a last record that has none

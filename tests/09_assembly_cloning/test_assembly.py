@@ -223,13 +223,15 @@ def test_09_01_fragment_and_gibson_products():
     # Short homology still fits but is flagged.
     short = A.analyse([frag("a", dna(200) + shared[:16]), frag("b", shared[:16] + dna(300))], 0, False)
     assert short.joints[0].kind == "existing overlap" and find_check(short, "Homology (a → b)")[1] == "warn"
-    # An overlap the two fragments already share is used as it is up to the longest overlap the panel can ask for (80), not only up
-    # to 60 (an 80-base one had a second overlap added to it).
+    # An overlap the two fragments already share is used as it is up to MAX_EXISTING (100), the length the analysis reads as existing
+    # too (a 100-base one had a second overlap added to it by the design, then was reported as already there).
     own = random.Random(80)   # (bases of its own: the tests below draw from the shared generator)
     bases = lambda n: "".join(own.choice("ACGT") for _ in range(n))
-    long_one = bases(80)
-    g = A.design_gibson([frag("a", bases(200) + long_one), frag("b", long_one + bases(300))], False)
-    assert g.junctions == ["a → b: existing 80 bp overlap, no tail"] and len(g.product()) == 580
+    long_one = bases(A.MAX_EXISTING)
+    pair = [frag("a", bases(200) + long_one), frag("b", long_one + bases(300))]
+    g = A.design_gibson(pair, False)
+    assert g.junctions == ["a → b: existing 100 bp overlap, no tail"] and len(g.product()) == 600
+    assert len(A.analyse_gibson(pair, False).joints[0].seq) == 100, "the analysis reads the same overlap as existing"
 
     # --- every junction sits where it says in the product ---
     f = frags()

@@ -176,7 +176,7 @@ def test_03_06_importing_a_file_takes_a_part_through_the_origin_and_names_the_mu
     path = tmp_path / "p.gb"
     doc.write_genbank(str(path), None)
     rejected = []
-    assert annotation.import_files([path], rejected) == 2
+    assert pl.add_parts(annotation.read_parts([path], rejected)[0], rejected) == 2   # (what Import Features does)
     parts = {p.name: p for p in pl.load_parts()}
     assert parts["across"].sequence == (bases[190:] + bases[:10]).upper() and parts["plain"].sequence == bases[20:40].upper()
     assert [name for name, _ in rejected] == ["spliced"] and "p.gb" in rejected[0][1] and "several parts" in rejected[0][1]
@@ -191,6 +191,6 @@ def test_03_06_importing_a_file_takes_a_part_through_the_origin_and_names_the_mu
     assert [p[0] for p in new] == ["fine"]
     assert [(p[0], why.split(" (")[0]) for p, why in outside] == [("tiny", "it is shorter than 6 bp"), ("huge", "it is longer than 10,000 bp"),
                                                                  ("RBS 201..220 (b.gb)", "it has no label")]
-    assert annotation.import_files([big_path]) == 1 and "tiny" not in {p.name for p in pl.load_parts()}
-    assert annotation.import_files([big_path], everything=True) == 3
+    assert pl.add_parts(new) == 1 and "tiny" not in {p.name for p in pl.load_parts()}
+    assert pl.add_parts(new + [part for part, _ in outside]) == 3   # (Import All)
     assert {"fine", "tiny", "huge", "RBS 201..220 (b.gb)"} <= {p.name for p in pl.load_parts()}

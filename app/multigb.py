@@ -241,25 +241,27 @@ def rewrite_records(path, names):
         with open(path, "rb") as src, open(tmp, "wb") as out:
             eol = b"\r\n" if src.readline().endswith(b"\r\n") else b"\n"
             src.seek(0)
-            out.write(src.read(prefix))
+            _copy(src, out, prefix)
             for name in names:
                 start, end = where[name]
                 src.seek(start)
-                left, last = end - start, b""
-                while left > 0:
-                    block = src.read(min(left, 1 << 22))
-                    if not block:
-                        break
-                    out.write(block)
-                    left -= len(block)
-                    last = block
-                if not last.endswith(b"\n"):
+                if not _copy(src, out, end - start).endswith(b"\n"):
                     out.write(eol)   # the old last record had no line ending: it may not be last any more
         fileio.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
     if is_fasta_file(path):
         Path(str(path) + ".fai").unlink(missing_ok=True)
+
+
+def _copy(src, out, n):
+    """Copy the next `n` bytes of `src` to `out`, in blocks (the file can be hundreds of Mb); returns the last block written."""
+    last = b""
+    while n > 0 and (block := src.read(min(n, 1 << 22))):
+        out.write(block)
+        n -= len(block)
+        last = block
+    return last
 
 
 def write_record(path, name, text):
@@ -276,7 +278,7 @@ def write_record(path, name, text):
         with open(path, "rb") as src, open(tmp, "wb") as out:
             eol = "\r\n" if src.readline().endswith(b"\r\n") else "\n"
             src.seek(0)
-            out.write(src.read(span[0]))
+            _copy(src, out, span[0])
             out.write((text if text.endswith("\n") else text + "\n").replace("\r\n", "\n").replace("\n", eol).encode("utf-8"))
             src.seek(span[1])
             shutil.copyfileobj(src, out)

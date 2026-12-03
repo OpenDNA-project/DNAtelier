@@ -948,6 +948,22 @@ impl Document {
         Ok(first)
     }
 
+    /// Add features the file is taken to have held all along (the highlights of a project saved before they were features):
+    /// no undo step, and the document is no more modified than it was. For a document just opened: an undo step made
+    /// before this call would take them away again.
+    pub fn adopt_features(&mut self, features: Vec<Feature>) -> io::Result<()> {
+        if !self.undo_stack.is_empty() || !self.redo_stack.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::InvalidInput, "adopt_features: the document has already been edited"));
+        }
+        let mut new = Vec::with_capacity(features.len());
+        for mut f in features {
+            check_feature(&mut f, self.len() as i64, self.circle())?;
+            new.push(f);
+        }
+        self.record.features.extend(new); // (all checked first: none is added when one is refused)
+        Ok(())
+    }
+
     /// Range inside the sequence and only DNA letters.
     fn check_edit(&self, start: usize, end: usize, bases: &[u8]) -> io::Result<()> {
         if start > end || end > self.len() {

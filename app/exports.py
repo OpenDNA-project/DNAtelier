@@ -24,7 +24,7 @@ from pathlib import Path
 from cut_sites import CAS9_KEY
 import units
 from units import TU_KEY
-from editor import COLOR_KEYS, HIDDEN_KINDS
+from editor import COLOR_KEYS, annotations
 import fileio
 import codon_usage
 import genetic_code
@@ -63,7 +63,7 @@ def _gff_escape(text):
 def _listed(editor):
     """The features the text formats list: not the whole-record source, not the primer sites (Save writes those), not a remote location
     (no base of this record: GFF, BED and the feature table have no coordinates to give it; Save keeps it)."""
-    return [f for f in editor.features if f.kind not in HIDDEN_KINDS and f.spans]
+    return [f for f in annotations(editor.features) if f.spans]
 
 
 def gff3_text(editor):
@@ -129,7 +129,7 @@ def left_out(editor, make):
     on another record (no base of this one to give coordinates) and, in a feature table, the sites between two bases."""
     if make not in (gff3_text, bed_text, tbl_text):
         return []
-    remote = [f.label or f.kind for f in editor.features if f.kind not in HIDDEN_KINDS and not f.spans]
+    remote = [f.label or f.kind for f in annotations(editor.features) if not f.spans]
     sites = tbl_omitted(editor) if make is tbl_text else []
     return ([f"{len(remote)} feature(s) located on another record: " + ", ".join(remote)] if remote else []) + \
            ([f"{len(sites)} site(s) between two bases, which the feature table has no form for: " + ", ".join(sites)] if sites else [])

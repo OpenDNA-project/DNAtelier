@@ -28,9 +28,9 @@ import plannotate_tool
 import runner
 import tool_settings
 import units
-from editor import HIDDEN_KINDS, reverse_complement, site_location
+from editor import annotations, reverse_complement, site_location
 import parts_library
-from parts_library import add_parts, describe, load_parts
+from parts_library import describe, load_parts
 from tools import ToolDialog
 from data_table import DataTable
 from uikit import fit_columns, no_auto_default, plural, run_busy
@@ -69,8 +69,8 @@ def read_parts(paths, rejected=None):
     new, outside = [], []
     for path in paths:
         doc = Document(str(path))
-        for f in doc.features():
-            if f.kind in HIDDEN_KINDS or f.kind == genes.GENE:
+        for f in annotations(doc.features()):
+            if f.kind == genes.GENE:
                 continue
             if len(units.spans(f, doc.length, doc.circular)) != 1:
                 if rejected is not None:
@@ -87,13 +87,6 @@ def read_parts(paths, rejected=None):
             part = (name if named else f"{kind} {s + 1}..{e} ({source})", kind, seq, source)
             (outside.append((part, "; ".join(why))) if why else new.append(part))
     return new, outside
-
-
-def import_files(paths, rejected=None, everything=False):
-    """The features of these files (see `read_parts`) into the user library: the ones within the guidelines, and with `everything`
-    the others too. Returns how many parts were added; `rejected` receives (name, why) of those not stored."""
-    new, outside = read_parts(paths, rejected)
-    return add_parts(new + ([part for part, _ in outside] if everything else []), rejected)
 
 
 def detect(editor, kinds=None, run=None):

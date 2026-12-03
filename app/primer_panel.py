@@ -77,13 +77,17 @@ def tm_sort_key(seq):
     return -1e9 if t is None else t
 
 
+def salt(cond):
+    """The salt part of `conditions()`: what hairpin and dimer take."""
+    return {k: cond[k] for k in ("na_mm", "mg_mm", "dntp_mm")}
+
+
 def structure(seq):
     """Secondary structure ΔG (kcal/mol, 37 °C) and warnings for one primer, by the ? limits of Settings > Primer checks
     (hairpin, self-dimer). `excess`: how far beyond those limits, summed (kcal/mol; the score's share of the two checks)."""
-    c = conditions()
-    salt = {k: c[k] for k in ("na_mm", "mg_mm", "dntp_mm")}
-    hp, hp3 = hairpin(seq, **salt)
-    sd, sd3 = dimer(seq, seq, **salt)
+    ions = salt(conditions())
+    hp, hp3 = hairpin(seq, **ions)
+    sd, sd3 = dimer(seq, seq, **ions)
     warnings = []
     over_hp = max(0.0, limit("hairpin_warn3") - hp3) + max(0.0, limit("hairpin_warn") - hp)
     over_sd = max(0.0, limit("dimer3_warn") - sd3) + max(0.0, limit("dimer_warn") - sd)
@@ -115,8 +119,7 @@ def pair_check(forward, reverse):
     name = "Heterodimer (F × R)"
     if is_degenerate(forward) or is_degenerate(reverse):
         return Check(name, "info", "not calculated for a degenerate primer")
-    c = conditions()
-    anywhere, end = dimer(forward.upper(), reverse.upper(), **{k: c[k] for k in ("na_mm", "mg_mm", "dntp_mm")})
+    anywhere, end = dimer(forward.upper(), reverse.upper(), **salt(conditions()))
     excess = max(0.0, limit("dimer3_warn") - end) + max(0.0, limit("dimer_warn") - anywhere)
     return Check(name, dimer_level(anywhere, end), f"ΔG {anywhere:.1f} (3′ end {end:.1f}) kcal/mol", excess)
 

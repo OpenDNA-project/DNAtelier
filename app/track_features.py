@@ -13,14 +13,20 @@ def default_type(label):
     return "CDS" if stem.endswith(("_cds", "-cds", " cds")) or stem == "cds" else "misc_feature"
 
 
+def end_sites(entry, length, limit=1 << 40):
+    """The sites after the last base of annotation track `entry` (position `length`), which no window [start, end) holds: whoever
+    reads a track up to the end of the sequence adds them."""
+    return [i for i in entry.track.query(entry.seqid, max(length - 1, 0), length + 1, limit)[0] if i[0] == i[1] == length]
+
+
 def items_in(entry, spans, length=None):
     """The items of annotation track `entry` that overlap any of `spans` [(start, end)], each once, in order of start. A site between
     two bases at the edge of a span is not in it, except at the two ends of the sequence (0 and `length`), which no span can go past."""
     seen = {}
     for s, e in spans:
         found = entry.track.query(entry.seqid, s, e, 1 << 40)[0]
-        if e == length:   # the sites after the last base
-            found += [i for i in entry.track.query(entry.seqid, max(e - 1, 0), e + 1, 1 << 40)[0] if i[0] == i[1] == e]
+        if e == length:
+            found += end_sites(entry, length)
         for item in found:
             seen.setdefault(item[:5], item)
     return sorted(seen.values(), key=lambda i: (i[0], i[1]))

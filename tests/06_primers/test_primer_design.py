@@ -427,13 +427,13 @@ def test_06_21_designed_pairs_are_listed_best_first_and_scored_by_the_pair_rule(
     the pair's heterodimer check: how far the ΔG is below the dimer ? limits (anywhere and at the 3' ends), plus what a ✗ costs."""
     from dnatelier_core import dimer
     import primer_design as PD
-    from primer_design import design, salt
+    from primer_design import design
     ed = Editor(Document.new_sequence("r", random_dna(1500, 8), False), tmp_path / "r.gb")
     pairs = design(ed, 600, 800, window=40, count=10, tm_tolerance=5)
     assert len(pairs) == 10 and pairs.more, "ten listed, and more existed"
 
     def pair_term(f, r):   # the heterodimer's share, computed here from the two ΔG and the four limits
-        anywhere, end = dimer(f["seq"], r["seq"], **salt(PP.conditions()))
+        anywhere, end = dimer(f["seq"], r["seq"], **PP.salt(PP.conditions()))
         bad = end < PP.limit("dimer3_bad") or anywhere < PP.limit("dimer_bad")
         return max(0.0, PP.limit("dimer3_warn") - end) + max(0.0, PP.limit("dimer_warn") - anywhere) + (PP.BAD if bad else 0.0)
     for p in pairs:

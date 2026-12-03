@@ -21,10 +21,6 @@ DEFAULT_TM, DEFAULT_MIN_LEN, DEFAULT_MAX_LEN, DEFAULT_WINDOW = 60.0, 18, 25, 0  
 LIMITS = {"tm": (45.0, 75.0), "min_len": (12, 35), "max_len": (12, 40), "window": (0, 2000)}   # what the panel's boxes accept; the command line warns beyond
 
 
-def salt(cond):
-    return {k: cond[k] for k in ("na_mm", "mg_mm", "dntp_mm")}
-
-
 def candidate(seq, tm_target, cond, tolerance):
     """Penalty and properties of one primer sequence (uppercase), or None if hopeless (its Tm more than `tolerance` °C from
     the target). `cond`: PCR conditions, read once per design run. The penalty is the Tm distance plus the score of the primer's

@@ -13,7 +13,7 @@ from types import SimpleNamespace
 
 import genetic_code
 import units
-from editor import complement, reverse_complement
+from editor import PRIMER_KIND, STORED_KINDS, annotations, complement, reverse_complement
 from genetic_code import translate
 from user_error import UserError
 
@@ -50,9 +50,9 @@ def arc(f, n, circular):
 def find_feature(doc, name):
     """The one feature called `name` (its label, case ignored, or #INDEX). A gene and its CDS share a label: the CDS is the one meant."""
     if name.startswith("#") and name[1:].isdigit():
-        found = [f for f in doc.features() if f.index == int(name[1:])]
+        found = [f for f in annotations(doc.features(), STORED_KINDS) if f.index == int(name[1:])]
     else:
-        found = [f for f in doc.features() if f.label.lower() == name.lower() and f.kind != "source"]
+        found = [f for f in annotations(doc.features(), (PRIMER_KIND,)) if f.label.lower() == name.lower()]   # (`source` is reached by its #INDEX only)
     if not found:
         raise UserError(f"No feature called {name!r}. Run `inspect` for the names.")
     if len(found) > 1:

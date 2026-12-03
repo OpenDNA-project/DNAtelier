@@ -171,11 +171,12 @@ def save_user(table):
         raise ValueError("A codon table needs a name.")
     if is_builtin(table.name):
         raise ValueError(f"'{table.name}' is a built-in table and cannot be changed: give your copy another name.")
-    tmp = _file(table.name).with_suffix(".tmp")
+    path = _file(table.name)
+    tmp = path.with_suffix(".tmp")
     try:
         tmp.write_text(json.dumps({"name": table.name, "source": table.source, "note": table.note,
                                    "code": table.code, "per_thousand": table.per_thousand}, indent=1), encoding="utf-8")
-        fileio.replace(tmp, _file(table.name))
+        fileio.replace(tmp, path)
     except OSError as e:
         raise ValueError(f"The table '{table.name}' could not be saved ({e}). Nothing was changed on disk.") from None
     tool_settings.notifier.changed.emit(genetic_code.TOOL)
@@ -220,8 +221,8 @@ def adopt(entry):
     try:
         base = name = entry["name"]
         mine = _table(name, entry["per_thousand"], entry.get("source", ""), entry.get("note", ""))
-        k = 0
-        while (have := all_tables().get(name)) is not None and any(abs(have.per_thousand[c] - mine.per_thousand[c]) > 1e-6 for c in CODONS):
+        k, tables = 0, all_tables()
+        while (have := tables.get(name)) is not None and any(abs(have.per_thousand[c] - mine.per_thousand[c]) > 1e-6 for c in CODONS):
             k += 1
             mine.name = name = f"{base} (from project{f' {k}' if k > 1 else ''})"
         if have is None:

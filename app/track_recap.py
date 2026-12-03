@@ -15,8 +15,9 @@ import io
 import itertools
 import math
 
+import track_features
 import units
-from editor import HIDDEN_KINDS
+from editor import annotations
 
 PER_BASE = 1000      # bp: the longest region whose values are given base by base
 DEPTH_BINS = 2000    # the highest depth is the highest of this many bins (exact on a region of at most this many bases)
@@ -48,6 +49,8 @@ def _item(item, start, end):
 def _track(entry, start, end, per_base, length):
     if entry.kind == "track":
         items, more = entry.track.query(entry.seqid, start, end, 100_000)
+        if end == length:
+            items += track_features.end_sites(entry, length)
         found = [_item(i, start, end) for i in items]
         if getattr(entry, "wraps", False):   # items across the origin end past the length: their part after it is one turn on
             seen = {i[:5] for i in items}
@@ -85,7 +88,7 @@ def recap(editor, regions, per_base=False):
                      "end": (f.spans[-1][1] - 1) % n + 1 if circular else f.spans[-1][1],   # (end before start: through the origin)
                      "strand": "+" if f.strand > 0 else "-" if f.strand < 0 else ".",   # (".": a feature with no direction, as for a track's item)
                      "covers": round(sum(_overlap(s, e, start, end) for s, e in units.pieces(f, n, circular)) / (end - start), 4)}
-                    for f in editor.doc.features_in(start, end) if f.kind not in HIDDEN_KINDS]
+                    for f in annotations(editor.doc.features_in(start, end))]
         tracks = [{"track": e.name, "label": layout.label(e.name), "group": group_of.get(e.name), "kind": e.kind,
                    **_track(e, start, end, per_base, editor.length)} for e in entries]
         out.append({"name": name, "start": start + 1, "end": end, "length": end - start, "gc": _number(gc * 100 if gc == gc else None),

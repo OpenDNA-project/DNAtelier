@@ -22,6 +22,7 @@ GG_ENZYMES = {"BsaI": ("BsaI", "GGTCTC", 1, 4), "BsmBI / Esp3I": ("BsmBI", "CGTC
               "BbsI": ("BbsI", "GAAGAC", 2, 4), "SapI": ("SapI", "GCTCTTC", 1, 3)}
 PAD = "ttt"                # extra bases 5' of a Golden Gate site so the enzyme can bind near an end
 MIN_EXISTING = 15          # bp: adjacent fragments overlapping at least this much need no tail
+MAX_EXISTING = 100         # bp: the longest overlap two fragments already share that is looked for (designing and analysing alike)
 # Orange is kept for what a primer adds (TAIL_COLOR, like the tails written in orange in the sequence view), so no fragment is orange;
 # a junction (the homology or overhang) is a dark slate no fragment has.
 FRAG_COLORS = ["#4fc3f7", "#9ccc65", "#fdd835", "#ba68c8", "#4db6ac", "#f06292", "#a1887f", "#7986cb"]
@@ -410,7 +411,7 @@ def design_gibson(frags, circular, min_ov=20, max_ov=40, min_tm=52.0, target=60.
         a, b = j, (j + 1) % n
         sa, sb = seqs[a], seqs[b]
         # Longest existing overlap: end of A = start of B (no tail needed then).
-        ex = 0 if a == b else next((k for k in range(min(max(max_ov, GIBSON_LIMITS["max_overlap"][1]), len(sa), len(sb)), MIN_EXISTING - 1, -1) if sa[-k:] == sb[:k]), 0)
+        ex = 0 if a == b else next((k for k in range(min(max(max_ov, MAX_EXISTING), len(sa), len(sb)), MIN_EXISTING - 1, -1) if sa[-k:] == sb[:k]), 0)
         ha = hb = 0
         if ex:
             ov = sa[-ex:]
@@ -606,7 +607,7 @@ def tail_intervals(d, frags):
         pos += end - start
 
 
-def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=100):
+def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=MAX_EXISTING):
     """Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp)."""
     d = Design(frags, circular)
     d.vectors = [False] * len(frags)
@@ -660,7 +661,7 @@ def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=100):
             d.check(f"Homology ({label})", "bad", d.problems[j], junction=j, short="ends fit")
             continue
         ov = jt.seq
-        long = len(ov) > 100   # only a recombineering homology: its Tm and hairpin mean nothing at that length, and cost a lot to compute
+        long = len(ov) > 100   # (not MAX_EXISTING: another rule) only a recombineering homology: its Tm and hairpin mean nothing at that length, and cost a lot to compute
         t = None if long else melting_temp(ov)
         gc = gc_percent(ov)
         hits = occurrences(product, ov, circular)
@@ -1082,7 +1083,7 @@ def junction_cards(d):
     return cards
 
 
-def analyse(frags, method, circular, enzyme="BsaI", min_ov=20, min_tm=52.0, tm=60.0, enzymes=("EcoRI", "BamHI"), max_ov=100):
+def analyse(frags, method, circular, enzyme="BsaI", min_ov=20, min_tm=52.0, tm=60.0, enzymes=("EcoRI", "BamHI"), max_ov=MAX_EXISTING):
     """Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises
     ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites)."""
     if method == 2:

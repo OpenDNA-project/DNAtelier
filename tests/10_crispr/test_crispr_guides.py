@@ -153,6 +153,17 @@ def test_10_02_other_guide_sites_here_and_in_a_genome():
         ref_in = Document.new_sequence("host", at_dna(40) + inside + at_dna(40) + GUIDE + "AGG" + at_dna(40), False)
         (spec,) = cas9.scan(solo, False, "plasmid", [g0], SP, 3, ref_in)
         assert spec.genome == [1, 0, 0, 0] and cas9.verdict(spec, g0) == ("bad", "1 perfect site in host")
+    # The genome's copy differs from the open sequence (one base changed far from the site, or a circle cut at another place): the
+    # site is still the guide's own, known by the bases around it; with other bases around it, it is another site.
+    edited = solo[:5] + ("A" if solo[5] == "T" else "T") + solo[6:]
+    circle = Document.new_sequence("host", solo[50:] + solo[:50], True)
+    for ref_in in (Document.new_sequence("host", at_dna(40) + edited + at_dna(40), False), circle):
+        (spec,) = cas9.scan(solo, ref_in.circular, "plasmid", [g0], SP, 3, ref_in)
+        assert spec.genome == [0, 0, 0, 0] and cas9.verdict(spec, g0)[0] == "ok"
+    # ... once: a genome that holds the place twice (the edited copy, then the same again) has one other perfect site, which is bad
+    twice_in = Document.new_sequence("host", at_dna(40) + edited + at_dna(40) + edited + at_dna(40), False)
+    (spec,) = cas9.scan(solo, False, "plasmid", [g0], SP, 3, twice_in)
+    assert spec.genome == [1, 0, 0, 0] and cas9.verdict(spec, g0) == ("bad", "1 perfect site in host")
     # A Cas12a site is counted with its PAM before the protospacer.
     pad = "CA" * 25
     text = pad + "TTTA" + GUIDE23 + pad + "TTTC" + GUIDE23 + pad

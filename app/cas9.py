@@ -159,6 +159,37 @@ def _counts(hits, length, max_mm, own=None, distal=None, inside=None):
     return counts
 
 
+FLANK, MIN_FLANK = 50, 20   # bases read on each side of a site to tell whether two sites are the same place; fewer in all: not told
+
+
+def _flanks(n, circular, start, end, strand):
+    """(bases before, bases after) the site start..end, along `strand`, that a sequence of `n` bases has, up to FLANK each."""
+    if circular:
+        return (max(0, min(FLANK, (n - (end - start)) // 2)),) * 2
+    before, after = min(FLANK, start), min(FLANK, n - end)
+    return (before, after) if strand > 0 else (after, before)
+
+
+def _around(text, circular, start, end, strand, before, after):
+    """The site start..end with `before` bases before it and `after` after it, read along `strand`, in upper case; None when the
+    sequence ends first."""
+    lo, hi, n = start - (before if strand > 0 else after), end + (after if strand > 0 else before), len(text)
+    if circular and 0 < hi - lo <= n:
+        out = "".join(text[i % n] for i in range(lo, hi))
+    elif lo < 0 or hi > n:
+        return None
+    else:
+        out = text[lo:hi]
+    return out.upper() if strand > 0 else reverse_complement(out).upper()
+
+
+def _same_place(own, other, flank):
+    """Is a perfect site of the genome (`other`: the site and its flanks) the guide's own site (`own`)? Yes when their `flank` bases
+    around it agree but for one in ten: the genome's copy of the open sequence, even edited elsewhere or cut at another place. The
+    caller takes one such site per guide: the next one is a second copy of the place, which the guide cuts too."""
+    return own is not None and other is not None and flank >= MIN_FLANK and sum(x != y for x, y in zip(own, other)) <= flank // 10
+
+
 def _search(text, circular, seqs, nuclease, max_mm):
     """core.find_guide_sites -> (sites per guide, places hidden by an N per guide); a guide the core refuses (length) is a UserError."""
     try:
@@ -185,20 +216,34 @@ def scan(text, circular, name, guides, nuclease, max_mm=3, ref=None, cancel=None
     if ref is not None and not same:
         far = [[0] * (max_mm + 1) for _ in guides]
         far_distal = [[0] * (max_mm + 1) for _ in guides]
+        needles = (text.upper(), reverse_complement(text).upper())
+        owns = []   # per guide: its own site with its flanks, to know it again in the genome
+        known = [False] * len(guides)   # ... once: a second place like it (a locus the genome holds twice) is another site
+        for g in guides:
+            s = g.start % n if n else 0
+            e = s + g.end - g.start
+            before, after = _flanks(n, circular, s, e, g.strand)
+            owns.append((_around(text, circular, s, e, g.strand, before, after), before, after))
         for rname, rtext, rcircular in ref.sequences():
             if cancel is not None and cancel():
                 raise Cancelled()
             if not ref.single and (rname, len(rtext)) == (name, n):
                 continue   # the open sequence is one of the genome's: not compared with itself
             sites, more = _search(rtext, rcircular, seqs, nuclease, max_mm)
-            # the open sequence inside a longer record (either strand): its copy is the guide's own site, not another one
-            # shortcut: a circular open sequence cut at another place, or an edited copy, is not recognised; the sites then count as other sites
+            # the open sequence inside a longer record (either strand): its copy holds the guide's own site and the near ones counted "here"
+            # shortcut: in a copy that is edited or cut at another place only the own site is known again (by its flanks); its near sites count twice
             ru = rtext.upper()
-            at = max(ru.find(text.upper()), ru.find(reverse_complement(text).upper()))
+            at = max(ru.find(needle) for needle in needles)
             inside = (at, at + n) if at >= 0 and n else None
             for k, (total, hits) in enumerate(zip(far, sites)):
-                total[:] = [a + b for a, b in zip(total, _counts(hits, nuclease.length, max_mm, None, None, inside))]
-                far_distal[k][:] = [a + b for a, b in zip(far_distal[k], _counts(hits, nuclease.length, max_mm, None, nuclease.pam_first, inside))]
+                own, before, after = owns[k]
+                known[k] = known[k] or inside is not None   # (the copy found whole holds the own site)
+                for i, h in enumerate(hits):
+                    if not (known[k] or h[3]) and _same_place(own, _around(rtext, rcircular, h[0], h[1], h[2], before, after), before + after):
+                        known[k], hits = True, hits[:i] + hits[i + 1:]
+                        break
+                total[:] = [a + b for a, b in zip(total, _counts(hits, nuclease.length, max_mm, inside=inside))]
+                far_distal[k][:] = [a + b for a, b in zip(far_distal[k], _counts(hits, nuclease.length, max_mm, distal=nuclease.pam_first, inside=inside))]
                 skipped[k] += more[k]
     out = []
     for g, h, f, fd, k in zip(guides, here, far or [None] * len(guides), far_distal or [None] * len(guides), skipped):

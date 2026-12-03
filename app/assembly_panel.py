@@ -30,11 +30,11 @@ from PySide6.QtWidgets import (
 import recombineering as R
 import runner
 from assembly import (
-    FRAG_COLORS, GG_ENZYMES, GIBSON_DEFAULTS, GIBSON_LIMITS, JOINT_COLOR, RESTRICTION, TAIL_COLOR, Frag, analyse, auto_primers, cut_fragment, digest_pieces, end_words,
+    FRAG_COLORS, GG_ENZYMES, GIBSON_DEFAULTS, GIBSON_LIMITS, JOINT_COLOR, MAX_EXISTING, RESTRICTION, TAIL_COLOR, Frag, analyse, auto_primers, cut_fragment, digest_pieces, end_words,
     joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, junction_window, oligo_checks, piece_doc, row_template, simulate, snapshot, transfer_primers,
 )
 from kld import KldPage
-from editor import Editor, feature_color, stored_primers
+from editor import STORED_KINDS, Editor, annotations, feature_color, stored_primers
 from primer_db import add_primers, db
 from primer_panel import MARKS, checks_html, melting_temp, score, worst
 from sequence_view import SequenceView
@@ -92,7 +92,7 @@ class AssemblyMap(QWidget):
         super().__init__()
         self.slots, self.circular, self.cards, self.hints, self.fchecks = [], False, [], [], {}
         self.titles = None   # recombineering: what the boxes are called instead of "Fragment n"
-        self.current, self.dragging, self.tracks = -1, False, []
+        self.current, self.dragging, self.tracks, self.counts = -1, False, [], []
         self.boxes, self.card_rects = [], []   # card_rects: where each junction (its pill) is
         self.loop = None                       # the return arrow of a circular assembly: (leave x, y, right x, top y, left x)
         self.mono_font, self.small = mono(8.5), QFont(self.font())
@@ -109,6 +109,7 @@ class AssemblyMap(QWidget):
             self.current = select
         self.current = min(self.current, len(self.slots) - 1)
         self.tracks = [self._track(f) if f else [] for f in self.slots]
+        self.counts = [len(annotations(f.doc.features(), STORED_KINDS)) if f else 0 for f in self.slots]   # for the tooltip, not at every move
         self._compute()
         self.update()
 
@@ -117,7 +118,7 @@ class AssemblyMap(QWidget):
         """[(parts, lane, colour, strand, label)], parts as fractions of the fragment's length; features that would
         overlap go in the next lane (2 lanes, 300 features)."""
         length, lanes, out = max(len(f.seq), 1), [], []
-        for ft in sorted((x for x in f.doc.features() if x.spans), key=lambda x: x.spans[0][0])[:300]:
+        for ft in sorted((x for x in annotations(f.doc.features(), STORED_KINDS) if x.spans), key=lambda x: x.spans[0][0])[:300]:
             parts = [(s / length, e / length) for s, e in units.pieces(ft, f.doc.length, f.doc.circular)]
             first, last = min(a for a, _ in parts), max(b for _, b in parts)
             lane = next((k for k, end in enumerate(lanes) if end <= first), len(lanes))
@@ -381,7 +382,7 @@ class AssemblyMap(QWidget):
                 return
             feature = self._feature_at(i, event.position())
             flags = "\n".join(f"{MARKS[lv][0]} {t}" for _, lv, t in self.fchecks.get(i, []))
-            self.setToolTip((f"{feature}\n\n" if feature else "") + f"{f.name}\n{len(f.seq):,} bp, {plural(len(f.doc.features()), 'feature')}"
+            self.setToolTip((f"{feature}\n\n" if feature else "") + f"{f.name}\n{len(f.seq):,} bp, {plural(self.counts[i], 'feature')}"
                             + ("\nreverse-complemented" if f.flipped else "") + ("\nvector (kept whole, cut by the design)" if f.vector else "")
                             + (f"\n\n{flags}" if flags else ""))
         else:
@@ -1229,7 +1230,7 @@ class AssemblyPanel(QWidget):
     def params(self):
         return dict(method=self.method.currentIndex(), circular=self.is_circular(), enzyme=self.enzyme.currentText(),
                     min_ov=self.min_ov.value(), min_tm=self.ov_tm.value(), tm=self.anneal_tm.value(),
-                    max_ov=R.MAX_HOMOLOGY if self.recombining() else 100)
+                    max_ov=R.MAX_HOMOLOGY if self.recombining() else MAX_EXISTING)
 
     def analyse(self):
         """Check the junctions of the fragments as they are now and show everything that follows from it."""

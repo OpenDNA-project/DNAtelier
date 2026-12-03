@@ -420,13 +420,14 @@ def cmd_export(args):
     doc = C.load(args.file)
     out = new_path(args.out)
     ed = doc_editor(doc)
+    make = {"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text, "proteins": exports.proteins_fasta}.get(args.format)
     if args.format == "genbank":
         doc.write_genbank(str(out), None)   # (also how a Benchling, APE or EMBL file becomes a plain GenBank file)
     elif args.format == "fasta":
         out.write_text(exports.sequence_fasta(ed), encoding="utf-8")
     else:
-        out.write_text({"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text, "proteins": exports.proteins_fasta}[args.format](ed), encoding="utf-8")
-    left = exports.left_out(ed, {"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text}.get(args.format))
+        out.write_text(make(ed), encoding="utf-8")
+    left = exports.left_out(ed, make)
     warnings = {"warnings": ["Not in the file: " + text for text in left]} if left else {}
     return answer({"export": {"format": {"value": args.format}}}, file=str(out), bytes=out.stat().st_size, features=len(ed.features), **warnings)
 
@@ -500,9 +501,9 @@ def cmd_variants(args):
 def doc_editor(doc):
     """What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection,
     tracks or primer sites. A module that reads one more attribute needs it here (tests/14_agent_cli/test_agent_cli.py runs every command)."""
-    from editor import HIDDEN_KINDS
-    return SimpleNamespace(doc=doc, length=doc.length, circular=doc.circular, features=doc.features(), groups={}, fasta_record=None, tracks=[], primer_sites=[], start=0, end=0,
-                           visible_features=lambda start, end, overlays=True: [f for f in doc.features_in(start, end) if f.kind not in HIDDEN_KINDS])
+    from editor import annotations
+    return SimpleNamespace(doc=doc, length=doc.length, circular=doc.circular, features=annotations(doc.features()), groups={}, fasta_record=None, tracks=[], primer_sites=[], start=0, end=0,
+                           visible_features=lambda start, end, overlays=True: annotations(doc.features_in(start, end)))
 
 
 @contextmanager
@@ -634,7 +635,7 @@ def cmd_gibson(args):
     circular = g["circular"]
     A.auto_primers(frags, 0, circular, min_ov=g["min_overlap"], max_ov=g["max_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])
     try:
-        d = A.analyse(frags, 0, circular, min_ov=g["min_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"], max_ov=100)
+        d = A.analyse(frags, 0, circular, min_ov=g["min_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])
     except ValueError as e:
         raise UserError(str(e))
     product = A.simulate(frags, d)
@@ -861,7 +862,7 @@ def cmd_track_features(args):
     return answer({"track-features": {"type": {"value": kind, "source": "command line" if args.type else "from the track's name"},
                                       "name_in": {"value": args.name_in}}},
                   caps=warnings + ([f"{plural(skipped, 'item')} already features of the sequence (same type, place and strand): not added again"] if skipped else []),
-                  file=str(out), added=len(feats), skipped=skipped, features=len(ed.doc.features()))
+                  file=str(out), added=len(feats), skipped=skipped, features=len(doc_editor(ed.doc).features))
 
 
 def cmd_signal_regions(args):

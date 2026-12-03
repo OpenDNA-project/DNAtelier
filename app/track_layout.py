@@ -162,7 +162,6 @@ class Layout:
         """Highlight `regions` (Region): one feature each, as one undo step."""
         if self.editor is not None and regions:
             self.editor.write_highlights(add=[_feature_of(r, self.editor) for r in regions])
-            self.on_change(True)
         self.on_change(True)
 
     def change_regions(self, regions, **fields):
@@ -172,13 +171,11 @@ class Layout:
         changed = [Region(r.start, r.end, fields.get("name", r.name), fields.get("color", r.color), r.index) for r in regions]
         self.editor.write_highlights(changes=[(r.index, _feature_of(r, self.editor)) for r in changed])
         self.on_change(True)
-        self.on_change(True)
 
     def remove_regions(self, regions):
         if self.editor is None or not regions:
             return
         self.editor.write_highlights(changes=[(r.index, None) for r in regions if r.index is not None])
-        self.on_change(True)
         self.on_change(True)
 
     def ungroup(self, name):
@@ -272,9 +269,8 @@ class Layout:
         # A project saved before the highlights were features of the file: they become features now, which is not an edit of it.
         old = [r for r in data.get("regions") or [] if isinstance(r, dict) and _region(r) and (length is None or r["end"] <= length)]
         if old and self.editor is not None:
-            was = self.editor.doc.modified
-            self.add_regions([Region(r["start"], r["end"], str(r.get("name", "")), r.get("color") or REGION_COLOR) for r in old])
-            self.editor.doc.modified = was
+            self.editor.adopt_highlights([_feature_of(Region(r["start"], r["end"], str(r.get("name", "")), r.get("color") or REGION_COLOR), self.editor)
+                                          for r in old])
         self.on_change(False)
 
 

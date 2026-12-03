@@ -127,9 +127,10 @@ def feature_span(doc, f):
 
 
 def cmd_inspect(args):
+    from editor import STORED_KINDS, annotations
     doc = load(args.file)
     out = {"file": str(args.file), "name": doc.name, "length": doc.length, "circular": doc.circular, "features": []}
-    for f in doc.features():
+    for f in annotations(doc.features(), STORED_KINDS):   # (everything the file holds but the highlighted regions)
         item = {"index": f.index, "kind": f.kind, "label": f.label, **feature_span(doc, f), "strand": f.strand, "location": f.location}
         if f.kind == "CDS":
             item["protein"] = protein(doc, f)

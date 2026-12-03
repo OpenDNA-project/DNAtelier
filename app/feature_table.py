@@ -22,8 +22,8 @@ import genes
 import runner
 import value_filter
 from uikit import fit_columns, plural
-from annotation import add_parts, feature_part
-from parts_library import source_of
+from annotation import feature_part
+from parts_library import add_parts, source_of
 from editor import arrow, feature_key, reverse_complement
 from file_tabs import page_of
 from primer_db import db, remove_primers
