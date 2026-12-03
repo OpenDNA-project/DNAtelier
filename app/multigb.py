@@ -272,8 +272,10 @@ def to_utf8(path):
         return
     except UnicodeDecodeError:
         pass
-    # shortcut: the file is held in memory to be written again (a file that is not UTF-8 is one somebody edited by hand, so it
-    # is small); transcode it block by block if a genome ever arrives in Windows-1252.
+    # shortcut: the file is held in memory to be written again, about four times over. True of a plasmid somebody edited by
+    # hand; a genome FASTA whose only odd byte is in a contig name would run out of memory here. Transcode it block by block
+    # (the encodings left are one byte per character, so a block never splits one) when such a file turns up.
+    path = Path(path)
     tmp = path.with_name(path.name + ".saving")
     try:
         tmp.write_bytes(decode_text(path.read_bytes())[0].encode("utf-8"))

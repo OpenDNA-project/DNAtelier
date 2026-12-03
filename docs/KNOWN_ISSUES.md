@@ -78,6 +78,9 @@ are no longer listed. What is left:
   failure the encoding work removed everywhere else, and `core::text::decode` is one module away; the track reader simply never got it.
 - `app/track_hub.py`: a hub file **on disk** (`hub.txt`, `trackDb.txt`) is still read with `errors="replace"`, so an accented track label is lost. The
   decision to leave the hub readers alone was about the ones downloaded over the network; the local branch is a file the user brings, like any other.
+- `app/multigb.py` (`to_utf8`): a file that is not UTF-8 is read whole to be written again, about four times its size in
+  memory. A genome FASTA whose only odd byte is in a contig name would run out of memory on a save that used to stream. A
+  `shortcut:` comment says what to do: the encodings left are one byte per character, so it transcodes block by block.
 - `app/multigb.py` (`to_utf8`): a file that is not UTF-8 is converted by a rename of its own, before the writer's own rename. If the save then fails,
   the user's file has been rewritten as UTF-8 with nothing saved into it. Nothing is lost, but "a failed save changes nothing" is no longer quite true.
 - `app/multigb.py` (`to_utf8`): every save of a record re-reads the whole file to decide whether it is UTF-8 -- a question `Document.open` already
