@@ -403,13 +403,27 @@ impl Document {
         // gb-io returns one `Seq` per record in the file (an EMBL file is first turned into GenBank text).
         let embl = crate::embl::looks_like_embl(&head);
         let mut notes = Vec::new();
+        let decoded = |notes: &mut Vec<String>| -> io::Result<String> {
+            let (text, charset) = crate::text::decode(std::fs::read(path)?);
+            if let Some(charset) = charset {
+                notes.push(crate::text::note(charset));
+            }
+            Ok(text)
+        };
         let mut records = if embl {
-            let text = String::from_utf8_lossy(&std::fs::read(path)?).into_owned();
-            let (genbank, found) = crate::embl::to_genbank(&text);
-            notes = found;
+            let (genbank, found) = crate::embl::to_genbank(&decoded(&mut notes)?);
+            notes.extend(found);
             gb_io::reader::parse_slice(genbank.as_bytes())
         } else {
-            gb_io::reader::parse_file(path)
+            // The file is handed to the parser as it is: a GenBank file is UTF-8, and streaming it keeps a genome out of
+            // memory. Only when that fails is it read again and decoded, so a Windows-1252 file is not refused whole.
+            match gb_io::reader::parse_file(path) {
+                Err(e) => match decoded(&mut notes)? {
+                    _ if notes.is_empty() => Err(e), // valid UTF-8: the parser means it
+                    text => gb_io::reader::parse_slice(text.as_bytes()),
+                },
+                ok => ok,
+            }
         }
         .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, format!("{}: {e}", if embl { "EMBL" } else { "GenBank" })))?;
         match records.len() {

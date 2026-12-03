@@ -203,3 +203,44 @@ def test_01_02_corrupt_and_truncated_files_are_a_clear_error(tmp_path):
     with pytest.raises(OSError, match="2 GenBank records") as err:
         Document(path)
     assert "reference genome" in str(err.value), "the message says what such a file can be used for"
+
+
+GENBANK_1252 = """LOCUS       TEST                      10 bp    DNA     linear   UNA 01-JAN-2026
+DEFINITION  {}
+FEATURES             Location/Qualifiers
+ORIGIN
+        1 acgtacgtac
+//
+"""
+
+EMBL_1252 = """ID   TEST; SV 1; linear; DNA; STD; UNC; 10 BP.
+DE   {}
+SQ   Sequence 10 BP;
+     acgtacgta c                                                           10
+//
+"""
+
+
+@pytest.mark.parametrize("fmt, ext", [(GENBANK_1252, ".gb"), (EMBL_1252, ".embl")])
+def test_01_48_a_file_that_is_not_utf_8_is_read_and_the_user_is_told(tmp_path, fmt, ext):
+    """A file written by a Windows program holds bytes that are not UTF-8 (a right single quote is one byte, 0x92). Such a file
+    used to be refused whole, or -- for EMBL -- read with the byte quietly replaced. It is now decoded (UTF-8, then Windows-1252,
+    then Latin-1, the first that works) and a note tells the user, because the next save writes the file as UTF-8.
+
+    The last case is a byte Windows-1252 itself does not define (0x81): the decode must still not fail, or one odd byte would
+    again cost the user the whole file."""
+    path = tmp_path / ("quote" + ext)
+    path.write_bytes(fmt.format("it’s mine").encode("cp1252"))
+    doc = Document(str(path))
+    assert "it’s mine" in doc.definition, "the right single quote is the character, not the byte"
+    assert any("1252" in n for n in doc.notes), doc.notes
+
+    utf8 = tmp_path / ("utf8" + ext)
+    utf8.write_bytes(fmt.format("it’s mine").encode("utf-8"))
+    doc = Document(str(utf8))
+    assert "it’s mine" in doc.definition
+    assert not any("1252" in n for n in doc.notes), "a UTF-8 file is read as it always was, with nothing to tell"
+
+    undefined = tmp_path / ("odd" + ext)
+    undefined.write_bytes(fmt.format("one odd X byte").replace("X", "\u0081").encode("latin-1"))
+    assert "\u0081" in Document(str(undefined)).definition, "a byte Windows-1252 has no character for still reads"

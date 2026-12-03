@@ -919,7 +919,8 @@ class MainWindow(QMainWindow):
             if frozen:
                 self.setUpdatesEnabled(True)
         if doc.notes:
-            QMessageBox.warning(self, "Part of the File Was Not Read", f"{path}\n\n" + "\n".join(doc.notes))
+            # (not only parts that were not read: a file that is not UTF-8 says so here too)
+            QMessageBox.warning(self, "About This File", f"{path}\n\n" + "\n".join(doc.notes))
         if carry:
             # (each with the types and fields chosen when it was imported)
             skipped = [Path(e.path).name for e in carry

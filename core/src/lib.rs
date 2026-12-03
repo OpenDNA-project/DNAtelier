@@ -21,6 +21,7 @@ pub mod signals;
 pub mod thal;
 pub mod dna_file;
 pub mod tracks;
+pub mod text;
 
 use gb_io::seq::Topology;
 use pyo3::prelude::*;
@@ -736,6 +737,13 @@ fn is_bigwig(path: PathBuf) -> bool {
     signals::is_bigwig(&path)
 }
 
+/// Python `decode_text(bytes) -> (text, charset)`: the text of a file that does not say its encoding, and the encoding it
+/// had to be read as (`None` when it was UTF-8). The one chain, so the windows, the command line and the core agree.
+#[pyfunction]
+fn decode_text(bytes: Vec<u8>) -> (String, Option<&'static str>) {
+    text::decode(bytes)
+}
+
 /// Python class `dnatelier_core.Bam(path)`: a sorted BAM file with its .bai/.csi index
 /// (written next to it if missing).
 #[pyclass]
@@ -1155,6 +1163,7 @@ fn dnatelier_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(register_genetic_code, m)?)?;
     m.add_function(wrap_pyfunction!(translate, m)?)?;
     m.add_function(wrap_pyfunction!(is_bigwig, m)?)?;
+    m.add_function(wrap_pyfunction!(decode_text, m)?)?;
     m.add_function(wrap_pyfunction!(dimer, m)?)?;
     m.add_function(wrap_pyfunction!(hairpin, m)?)?;
     m.add_function(wrap_pyfunction!(salis_repeats, m)?)?;

@@ -4,13 +4,14 @@ file: the map lists the records, one is open at a time, and Save puts it back in
 The Rust document holds one record, so a record is cut out of the file into a temporary one-record file and read from there
 (the file is streamed: nothing but the open record is held in memory). Records are told apart by their LOCUS name.
 """
+import codecs
 import os
 import re
 import shutil
 import tempfile
 from pathlib import Path
 
-from dnatelier_core import Document
+from dnatelier_core import Document, decode_text
 
 import fileio
 from reference import genbank_records, is_fasta_file
@@ -147,6 +148,7 @@ def _write_appended(path, write_more):
     """Copy `path` to a temporary file, let `write_more(out, eol)` add to its end, then rename it over the original (a crash
     never leaves half a file). `eol` is the file's own line ending ("\\r\\n" for a Windows file), so nothing comes out mixed."""
     path = Path(path)
+    to_utf8(path)
     tmp = path.with_name(path.name + ".saving")
     try:
         with open(path, "rb") as src, open(tmp, "wb") as out:
@@ -230,6 +232,7 @@ def rewrite_records(path, names):
     is copied byte for byte, through a temporary file renamed over the original; a FASTA file's `.fai` is deleted (rebuilt the
     next time the file is read)."""
     path = Path(path)
+    to_utf8(path)
     prefix, spans = record_spans(path)
     where = {n: (s, e) for n, s, e in spans}
     if len(where) != len(spans):
@@ -256,6 +259,29 @@ def rewrite_records(path, names):
         Path(str(path) + ".fai").unlink(missing_ok=True)
 
 
+def to_utf8(path):
+    """Write the file again as UTF-8 if it is not (a file from a Windows program), and say whether it did. Once: it is UTF-8
+    afterwards, and every save below copies the records it does not touch byte for byte -- which is right for a UTF-8 file, and
+    would otherwise leave the saved record UTF-8 and the others in the old encoding, a file no reader can get right."""
+    dec = codecs.getincrementaldecoder("utf-8")()
+    try:
+        with open(path, "rb") as fh:
+            while block := fh.read(1 << 22):   # in blocks: a genome of gigabytes is not held in memory to find it was UTF-8
+                dec.decode(block)
+            dec.decode(b"", True)
+        return False
+    except UnicodeDecodeError:
+        pass
+    path = Path(path)
+    tmp = path.with_name(path.name + ".saving")
+    try:
+        tmp.write_bytes(decode_text(path.read_bytes())[0].encode("utf-8"))
+        fileio.replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+    return True
+
+
 def _copy(src, out, n):
     """Copy the next `n` bytes of `src` to `out`, in blocks (the file can be hundreds of Mb); returns the last block written."""
     last = b""
@@ -271,6 +297,7 @@ def write_record(path, name, text):
     copied byte for byte (a byte that is not UTF-8 stays what it was). Written to a temporary file first and renamed over the
     original, so a crash never leaves half a file."""
     path = Path(path)
+    to_utf8(path)
     _, spans = record_spans(path)
     span = next(((s, e) for n, s, e in spans if n == name), None)
     if span is None:

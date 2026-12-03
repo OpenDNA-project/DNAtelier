@@ -73,32 +73,17 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     assert doc.modified, "a record that could not be written is still unsaved"
     assert path.read_bytes() == saved and not list(tmp_path.glob("*.saving")), "nothing half written, no stray file"
 
-    # --- a Windows file with a byte that is not UTF-8 in another record: the other records keep every byte, the saved one the line endings
+    # --- a Windows file (CRLF): the records that were not saved keep every byte, the saved one the file's line endings.
+    # (A file whose bytes are not UTF-8 is written again whole instead: test_01_49.)
     raw = chunks(path)
-    odd = raw[c].replace(b"FEATURES ", b"COMMENT     caf\xe9\nFEATURES ", 1)
-    assert odd != raw[c]
     win = tmp_path / "win.gb"
-    win.write_bytes((raw[a] + raw[b] + odd).replace(b"\n", b"\r\n"))
+    win.write_bytes((raw[a] + raw[b] + raw[c]).replace(b"\n", b"\r\n"))
     doc = multigb.read_record(win, a)
     doc.insert(0, "A")
     multigb.save_document(win, a, doc)
     after = chunks(win)
-    assert after[b] == raw[b].replace(b"\n", b"\r\n") and after[c] == odd.replace(b"\n", b"\r\n")
+    assert after[b] == raw[b].replace(b"\n", b"\r\n") and after[c] == raw[c].replace(b"\n", b"\r\n")
     assert b"\n" not in after[a].replace(b"\r\n", b"") and multigb.read_record(win, a).sequence().startswith("A" + seq[:10])
-
-    # --- the same byte in the record that is OPENED: it is handed to the core as bytes, so the file is refused exactly as opening
-    # that record as a file of its own is. It used to be read as UTF-8 with errors="replace": the record opened, and the byte was
-    # written back changed.
-    bad = raw[a].replace(b"FEATURES ", b"COMMENT     caf\xe9\nFEATURES ", 1)
-    assert bad != raw[a]
-    own = tmp_path / "own.gb"
-    own.write_bytes(bad + raw[b])
-    with pytest.raises(OSError):
-        multigb.read_record(own, a)
-    alone = tmp_path / "alone.gb"
-    alone.write_bytes(bad)
-    with pytest.raises(OSError):
-        Document(str(alone))
 
     # --- contig names of tracks; the note when one record of a FASTA is saved alone
     assert match_contig(["chr1", "chr2"], "chr2") == "chr2"
@@ -214,3 +199,27 @@ def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path, m
     assert b"\n" not in data.replace(b"\r\n", b""), "only Windows line endings"
     assert b">p1\r\n" + b"A" * 60 + b"\r\n" + b"A" * 10 + b"\r\n" in data   # 60 bases a line
     assert Document.from_fasta(str(target), "chrB").sequence() == "GGCC" * 10, "the old last line was ended, not joined"
+
+
+def test_01_49_saving_one_record_of_a_file_that_is_not_utf_8_writes_the_whole_file_as_utf_8(tmp_path):
+    """The records a save does not touch are copied byte for byte, which is right for a UTF-8 file and wrong for one that is not:
+    the saved record comes back as UTF-8 and the others stay Windows-1252, leaving a file in two encodings that no reader can
+    get right. A file that was not UTF-8 is therefore written whole, once; after that it is UTF-8 and the byte-for-byte copy
+    takes over again."""
+    one = PLASMID.read_text(encoding="utf-8").rstrip("\n") + "\n"
+    two = one.replace(Document(str(PLASMID)).name, "copy", 1)
+    path = tmp_path / "two.gb"
+    said = lambda text, which: text.replace("FEATURES ", f"DEFINITION  it’s the {which} one\nFEATURES ", 1)
+    path.write_bytes((said(one, "first") + said(two, "second")).encode("cp1252"))
+
+    name = multigb.records(path)[0][0]
+    doc = multigb.read_record(path, name)
+    multigb.save_document(path, name, doc)
+
+    path.read_text(encoding="utf-8")   # raises if any record was left in Windows-1252
+    assert [multigb.read_record(path, n).definition for n, *_ in multigb.records(path)] \
+        == ["it’s the first one", "it’s the second one"], "both records keep their text"
+
+    before = path.read_bytes()
+    multigb.save_document(path, name, multigb.read_record(path, name))
+    assert path.read_bytes() == before, "the file is UTF-8 now: saving again changes nothing"
