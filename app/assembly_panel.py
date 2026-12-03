@@ -38,7 +38,7 @@ from editor import Editor, feature_color, stored_primers
 from primer_db import add_primers, db
 from primer_panel import MARKS, checks_html, melting_temp, score, worst
 from sequence_view import SequenceView
-from sourcefiles import OPEN_FILTER, add_recent, read_document, recent_files
+from sourcefiles import OPEN_FILTER, add_recent, reachable, read_document, recent_files, shown_name
 from uikit import fit_columns, plural, right_aligned, run_busy
 import button_style
 import theme
@@ -876,7 +876,7 @@ class AssemblyPanel(QWidget):
         recent = menu.addMenu("Recently Opened Files")
         paths = recent_files()
         for path in paths:
-            recent.addAction(Path(path).name, lambda path=path: self._open_path(i, path)).setToolTip(path)
+            recent.addAction(shown_name(path), lambda path=path: reachable(self, path) and self._open_path(i, path)).setToolTip(path)
         recent.setEnabled(bool(paths))
         menu.addAction("Browse…", lambda: self._browse(i))
 

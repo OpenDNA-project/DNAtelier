@@ -18,6 +18,7 @@ from dnatelier_core import Document
 from editor import Editor
 from file_tabs import FileSet
 from single_instance import Listener, send_to_running
+import sourcefiles
 
 
 def page(path=None, unsaved=False):
@@ -81,3 +82,25 @@ def test_15_12_a_second_launch_hands_its_files_to_the_running_program(tmp_path):
     assert sender.wait(10) == 0
     assert got == [files], "every file arrives, in order, whatever the characters in the names"
     listener.server.close()
+
+
+def test_15_29_a_recent_file_that_is_not_found_stays_listed_until_it_is_removed(tmp_path, monkeypatch):
+    """A recent or pinned file that cannot be reached (deleted, or on a drive that is not connected) stays in the lists, shown
+    with "(not found)"; opening it asks whether to remove it, and only Yes takes it off; a file that is there is not asked about."""
+    here, gone = str(tmp_path / "here.gb"), str(tmp_path / "gone.gb")
+    for f in (here, gone):
+        Path(f).write_text("")
+        sourcefiles.add_recent(f)
+    sourcefiles.set_pinned(gone, True)
+    Path(gone).unlink()
+    assert sourcefiles.recent_files() == [gone, here] and sourcefiles.pinned_files() == [gone]
+    assert [sourcefiles.shown_name(f) for f in (here, gone)] == ["here.gb", "gone.gb (not found)"]
+    asked = []
+    answer = sourcefiles.QMessageBox.No
+    monkeypatch.setattr(sourcefiles.QMessageBox, "question", lambda parent, title, text: asked.append(text) or answer)
+    assert sourcefiles.reachable(None, here) and not asked
+    assert not sourcefiles.reachable(None, gone) and gone in asked[0]
+    assert sourcefiles.recent_files() == [gone, here] and sourcefiles.pinned_files() == [gone]   # No: it stays
+    answer = sourcefiles.QMessageBox.Yes
+    assert not sourcefiles.reachable(None, gone)
+    assert sourcefiles.recent_files() == [here] and sourcefiles.pinned_files() == []

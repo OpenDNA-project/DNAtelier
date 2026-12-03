@@ -384,6 +384,24 @@ def test_04_07_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tm
     assert cu.active().name == "Recoded host"
     cu.delete_user("Recoded host")
     assert cu.user_tables() == {} and cu.active_name() == "" and cu.active().name == cu.DEFAULT   # the table in use went
+    # two names that differ only by punctuation are two tables, each saved again and deleted in its own file
+    cu.save_user(flat("Host A/B", CTG=1.0))
+    cu.save_user(flat("Host A:B", CTG=2.0))
+    cu.save_user(flat("Host A:B", CTG=3.0))
+    assert {n: t.per_thousand["CTG"] for n, t in cu.user_tables().items()} == {"Host A/B": 1.0, "Host A:B": 3.0}
+    cu.delete_user("Host A/B")
+    assert list(cu.user_tables()) == ["Host A:B"]
+    cu.delete_user("Host A:B")
+    # a project's table of a name already here with other numbers is kept beside it, and so is the next project's
+    cu.save_user(flat("Lab", CTG=1.0))
+    saved_with = lambda ctg: {"name": "Lab", "per_thousand": flat("Lab", CTG=ctg).per_thousand}
+    for ctg, name in ((2.0, "Lab (from project)"), (3.0, "Lab (from project 2)"), (2.0, "Lab (from project)"), (1.0, "Lab")):
+        cu.adopt(saved_with(ctg))
+        assert (cu.active_name(), cu.active().per_thousand["CTG"]) == (name, ctg)
+    assert sorted(cu.user_tables()) == ["Lab", "Lab (from project 2)", "Lab (from project)"]
+    for name in list(cu.user_tables()):
+        cu.delete_user(name)
+    assert cu.user_tables() == {}
 
     # --- a table that cannot be written is reported, not lost ---
     def locked(tmp, target, *a, **k):

@@ -53,18 +53,16 @@ file keeps the usual `join(...)`), and `app/units.py` is the way to read it (`sp
 Silent drops:
 - `core/src/tracks.rs` `query`: a site after the last base (position n) is in no window that ends at n, so the Alignment view does not draw it (copying a track's items to features and exporting them do find it: `track_features.items_in`).
 - `app/track_layout.py`: a saved highlight past the end of the sequence is dropped on load with no message.
-- `app/sourcefiles.py`: a recent or pinned file that is not reachable now (a network drive) is removed from the list for good.
 - `app/assembly.py` `digest_pieces`: a piece whose site is not found is skipped; `core/src/signals.rs` and `tracks.rs`: a data line whose sequence is named `track...` or `browser...` is taken for a header.
 - `core/src/alignments.rs`: a reference shorter than the BAM header says is not reported; a deletion marker at gap 0 is lost by a feature-only edit.
 
 Wrong or inconsistent:
 - `core/src/annotate.rs`: a protein hit whose stop codon is past a linear end gets wrong coordinates.
 - `core/src/dna_file.rs`: one bad feature range refuses the whole `.dna` file; XML entities in names are not decoded.
-- `core/src/document.rs`: `edit_across_origin` checks after it has changed the document (a refused edit loses the redo list); a copy keeps a part on another record, which the paste then refuses; reverse complement leaves a location kept as text where it was.
+- `core/src/document.rs`: a copy keeps a part on another record, which the paste then refuses; reverse complement leaves a location kept as text where it was.
 - `core/src/embl.rs`: the molecule type is `rna` when the ID line contains "rna" anywhere (a name such as `tRNA_region`).
 - `core/src/alignments.rs`: two insertions with the same count are ordered by chance (the variant shown can differ between runs).
 - `app/checkup.py`: an RBS is predicted with prediction switched off; a CDS in several parts is read as one stretch.
-- `app/codon_usage.py`: two table names that differ only by punctuation share one file (the second replaces the first); a project's table can be replaced by another project's "(from project)" table of the same name.
 - `app/codon_tools.py` `stretch_source`: with `/codon_start` 2 or 3 the bases before the frame are missing from the context the rules read.
 - `app/search_bar.py`: Next and Previous in a multi-record file follow the order the hits arrived in, not their position.
 - `app/reference.py`: a multi-record EMBL file as background genome is reported as "no genome set".
@@ -72,7 +70,6 @@ Wrong or inconsistent:
 - `app/sequence_view.py`: End puts the cursor at the start of the next row; pressed again it goes down one row.
 - `app/search.py`: the frame number of a reverse protein hit through the origin is off by `n % 3`.
 - `app/msa_view.py`: an inverted block is drawn one column off.
-- `app/main.py` `open_path`: the safety copy of the open file is dropped before the new file has been read.
 
 Can stop with an error:
 - `app/cli.py`: only `UserError` is caught, so `--out` to a folder that cannot be written shows a traceback.
@@ -80,7 +77,7 @@ Can stop with an error:
 - `app/runner.py` `summary`: a truncated `fastp.json` or a QUAST report with `-` stops the Terminal before "Done." is written.
 - `app/codon_dialog.py`: `nan` or `inf` typed in a number box; `export_csv` to a file that cannot be written.
 - `app/alignments.py` `start_scan` and `app/annotation.py` `add`: only some exceptions of the worker are caught.
-- `app/terminal.py`: a tool's output can imitate the "done" marker; the scratch folder is never deleted.
+- `app/terminal.py`: the scratch folder is never deleted.
 - `app/folder_search.py` `stop` and `app/workspace.py`: work that waits on the window's thread.
 
 Slow on a genome (measured by nobody yet): the codon repair loop above 30,000 bases runs on the window's thread; a restriction-site tooltip scans the whole sequence twice;
@@ -100,16 +97,15 @@ Tests:
 - The Windows installer's replacement of an installed openDNA (`packaging/DNAtelier.iss`, `PrepareToInstall`) has not been compiled or run: see `docs/RELEASE_CHECKLIST.md`.
 
 Left out of the first version of this list (same review, same status: read, not reproduced, not fixed):
-- `app/multigb.py` `write_record`: the file is read as UTF-8 with `errors="replace"` and rewritten, so saving one record can change a byte that is not UTF-8, and the line ends, in the other records.
-- `app/terminal.py` `open_kind`: a file a tool names is opened whatever its type (a program too). `app/updater.py`: the path check compares case; a full disk is reported as "could not reach GitHub". `app/vienna_install.py`: an unexpected answer stops with a `KeyError`.
+- `app/multigb.py` `read_record`: the record that is open is read as UTF-8 with `errors="replace"`, so a byte that is not UTF-8 in that record changes when it is saved (the other records are now copied byte for byte).
+- `app/updater.py`: the path check compares case; a full disk is reported as "could not reach GitHub". `app/vienna_install.py`: an unexpected answer stops with a `KeyError`.
 - `app/track_recap.py`: a feature with no strand is reported as `-`. `app/track_features.py`: Previous Item picks the wrong item when a long item covers the others.
-- `app/inventory.py`: the file is written in place (a stop in the middle leaves half a file).
 - `app/structure_dialog.py`: the protein is sent as typed, not cleaned; Esc leaves a local prediction running; a hit's text is shown as rich text unescaped. `app/structure.py` `mean_bfactor`: a malformed line stops with a `ValueError`.
 - `app/synthesis_panel.py`: the keyring warning is erased by the next status line. `app/sequence_view.py` `feature_at` and `primer_at`: the column is not limited to the row.
 - `app/cas9.py`: the off-target count assumes the guide's own site is in the background genome; a manual check during the automatic one mixes the two statuses.
 - `app/checkup.py`: the `TRE` pattern has no word boundary and the origin patterns are loose (false matches in names).
 - `app/main.py`: Go to Position does not count the same way from Ctrl+G and from the toolbar; the label of a translation exported through the origin. `app/ncbi_dialog.py`: the buttons stay disabled after one failure path.
 - `app/genome_view.py`: a selection through the origin is drawn as one stretch. `app/annotation.py` `save_record_of`: an `OSError` is not caught. `app/add_record.py`: the name shown and the name written can differ.
-- `core/src/fasta.rs`: a file that holds only a byte-order mark stops the indexer; two records of the same name in `write_replacing`. `core/src/document.rs`: `rotate` does not check that the document is circular (the window does). `core/src/bio.rs`: an ORF start past the end after a full lap (made-up input only).
+- `core/src/fasta.rs`: a file that holds only a byte-order mark stops the indexer. `core/src/document.rs`: `rotate` does not check that the document is circular (the window does). `core/src/bio.rs`: an ORF start past the end after a full lap (made-up input only).
 - Tests: `test_08_02` does not check every common enzyme.
 - Cleanups the reviewers proposed and nobody applied: unused names and parameters (`assembly_panel.mono`, `AssemblyPanel.move/flip/toggle_vector/clear`, `sequence_view.HIT_COLOR` and `CODONS`, `enzymes._IUPAC`, `EnzymeTable.names`, `view_help.open_options`, `annotate::translate`, `Fasta.search`), about fifteen stale comments and docstrings, the one-file Windows mode in the spec and `smoke_exe`, the Recombineering panel repeating `design_primers`' orchestration, three copies of complement in the core.

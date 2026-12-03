@@ -306,7 +306,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `active_name()` — (no description)
 - `set_active(name)` — (no description)
 - `project_entry()` — The table in use, for a DNAtelier Project (None when there is none).
-- `adopt(entry)` — Use the codon usage table a project was saved with; one that is missing here is added, and one of the same name with other numbers is kept beside it as "name (from project)". Returns a sentence for the status bar ('' when nothing changed).
+- `adopt(entry)` — Use the codon usage table a project was saved with; one that is missing here is added, and one of the same name with other numbers is kept beside it as "name (from project)", then "name (from project 2)" when that one is another project's. Returns a sentence for the status bar ('' when nothing changed).
 - `active()` — The table in use: the one chosen in Settings, or the built-in DEFAULT when none is chosen or the chosen one is gone.
 - `active_source()` — Where `active()` comes from, for a settings report: the table chosen in DNAtelier, or the built-in default.
 - `adaptiveness(table, code=None)` — codon -> w, its frequency over the highest frequency of the codons of the same amino acid (0 for a codon never used, and the stops, Met and Trp, which have no synonym, are left out of the index).
@@ -694,7 +694,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `append_fasta(path, records)` — Add sequences [(name, Document)] at the end of the FASTA file `path` (only the bases: FASTA has no features). Its `.fai` index is deleted, so it is built again, with the new sequences, the next time the file is read.
 - `record_spans(path)` — (bytes before the first record, [(name, start, end)]) of the records of a GenBank or FASTA file, in file order: each record runs from its LOCUS / '>' line to the next one (blank lines between records go with the one before). The file is scanned in blocks for the start of a line ("\nLOCUS", "\n>"), not read line by line, so a genome of gigabytes is quick.
 - `rewrite_records(path, names)` — Write the file with its records in the order of `names` (record names it has; a record left out is removed). Each record is copied byte for byte, through a temporary file renamed over the original; a FASTA file's `.fai` is deleted (rebuilt the next time the file is read).
-- `write_record(path, name, text)` — Replace record `name` of the file by `text` (one GenBank record); the others pass through unchanged. Written to a temporary file first and renamed over the original, so a crash never leaves half a file.
+- `write_record(path, name, text)` — Replace record `name` of the file by `text` (one GenBank record, written with the file's own line endings); the others are copied byte for byte (a byte that is not UTF-8 stays what it was). Written to a temporary file first and renamed over the original, so a crash never leaves half a file.
 
 ## app/mutation.py
 
@@ -917,14 +917,16 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `inputs_for(pipeline, preset)` — (no description)
 - `diagram(pipeline, options, inputs)` — The flow chart of a pipeline as the Terminal draws it: [(kind, text)] in order, kind "input", "step", "skipped" (a choice that does nothing, e.g. cleanup off) or "output". Read from tools.toml alone, so a new pipeline gets its diagram with no code: a step that is one {choice} becomes "<option label>: <choice>", each tool of `needs` in a step becomes "<tool> <subcommand>", the other choices of the step are added in brackets, `open` is the output, and steps that only set variables are left out.
 - `tools_in(text, tools)` — [(tool, subcommand or None)] for each of `tools` that starts a command in the bash `text` (not a word inside one: `quast -o quast` is one quast). Used for the tools a run checks first and for the diagram's boxes.
-- `build(pipeline, options, files, threads, folder, marks=False)` — (bash command, tools it uses) for a run: steps joined with &&, run in `folder` in a subshell (so the session's own directory and variables stay as they were). `files`: {placeholder: path or ""}. `marks`: print "__STEP__ i" after step i, which the Terminal turns into the diagram's progress.
+- `marker(tag)` — The word the session prints at the start of a line to tell the Terminal something (PID, DONE, OPEN, OPENMSA, STEP).
+- `marked(line)` — (tag, the rest of the line) when `line` is one of the session's markers, else None (a line to show).
+- `build(pipeline, options, files, threads, folder, marks=False)` — (bash command, tools it uses) for a run: steps joined with &&, run in `folder` in a subshell (so the session's own directory and variables stay as they were). `files`: {placeholder: path or ""}. `marks`: print the STEP marker and i after step i, which the Terminal turns into the diagram's progress.
 - `install(tools, env=ENV, after='')` — bash that installs `tools` from bioconda into the conda env `env` (dnatelier-tools by default; created if missing), installing Miniforge into ~/miniforge3 first when no conda is found. `after`: a command run when that worked, with $E the env's folder.
 - `terminal_tools()` — The tools the pipelines call (their `needs` in tools.toml): what `install` puts in the dnatelier-tools environment.
 - `installed_tools_script(tools)` — bash that prints, one per line, which of `tools` the dnatelier-tools environment has (a look into its bin folder).
 - `session_setup(folder)` — What the session runs first: its PID (for Stop), tools on PATH, the `need` and `open` commands, the start folder.
 - `wrap(command)` — A user's line as the session runs it: eval (a syntax error must not end the shell), no stdin (a program waiting for input would read the next commands), then the exit status after a marker.
 - `stop_children(pid, keep)` — bash that stops every program the session started (all descendants of its shell), not the shell and not `keep` (the cat that carries the session's output).
-- `open_kind(path, msa=False)` — What `open` does with a file: "track" (genome view), "msa" (Multiple alignment tab), "document" (a new window) or "browser" (the system's default program: HTML reports and anything else).
+- `open_kind(path, msa=False)` — What `open` does with a file: "track" (genome view), "msa" (Multiple alignment tab), "document" (a new window), "browser" (the system's viewer, for a report: REPORT_EXT) or "folder" (anything else, a program included, is never started: its folder is shown).
 - `is_alignment(fasta_text)` — An aligned FASTA: at least two records, all of one length, with gaps.
 - `summary(folder)` — The QC summary lines of a run, read from what its tools left in `folder`.
 - `reports(folder)` — The tools' own HTML reports in a run folder.
@@ -990,9 +992,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/sourcefiles.py
 
-- `recent_files()` — Paths opened lately, newest first, that still exist.
+- `shown_name(path)` — The file's name as a list shows it: with "(not found)" when it cannot be reached now (deleted, or on a drive that is not connected). Such a file stays in the lists until it is removed by hand.
+- `reachable(parent, path)` — True when the file is there. Else asks whether to take it off the lists (it may only be on a drive that is not connected), and returns False.
+- `recent_files()` — Paths opened lately, newest first (one that is gone or out of reach is kept: see `shown_name`).
 - `add_recent(path)` — (no description)
-- `pinned_files()` — Paths pinned on the start page (kept on top, never pushed out by newer files), that still exist.
+- `pinned_files()` — Paths pinned on the start page (kept on top, never pushed out by newer files).
 - `set_pinned(path, pinned)` — (no description)
 - `remove_recent(path)` — Off the start page: out of the recent list and unpinned (the file itself is not touched).
 - `read_document(parent, path)` — The Document of a GenBank / .dna / FASTA file (a multi-sequence FASTA asks which one), or None after telling the user why not.

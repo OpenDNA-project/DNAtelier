@@ -12,15 +12,30 @@ from reference import FASTA_EXT
 OPEN_FILTER = "Sequences (*.gb *.gbk *.gbff *.genbank *.ape *.embl *.dna *.fa *.fasta *.fna *.fas);;All files (*)"
 
 
-def _existing(key):
+def _stored(key):
     value = recent_store().value(key, [])
-    paths = [value] if isinstance(value, str) else list(value or [])
-    return [p for p in paths if Path(p).exists()]
+    return [value] if isinstance(value, str) else list(value or [])
+
+
+def shown_name(path):
+    """The file's name as a list shows it: with "(not found)" when it cannot be reached now (deleted, or on a drive that is not
+    connected). Such a file stays in the lists until it is removed by hand."""
+    return Path(path).name + ("" if Path(path).exists() else " (not found)")
+
+
+def reachable(parent, path):
+    """True when the file is there. Else asks whether to take it off the lists (it may only be on a drive that is not connected),
+    and returns False."""
+    if Path(path).exists():
+        return True
+    if QMessageBox.question(parent, "File Not Found", f"{path}\n\nThis file was not found. Remove it from the list?") == QMessageBox.Yes:
+        remove_recent(path)
+    return False
 
 
 def recent_files():
-    """Paths opened lately, newest first, that still exist."""
-    return _existing(KEY)
+    """Paths opened lately, newest first (one that is gone or out of reach is kept: see `shown_name`)."""
+    return _stored(KEY)
 
 
 def add_recent(path):
@@ -30,8 +45,8 @@ def add_recent(path):
 
 
 def pinned_files():
-    """Paths pinned on the start page (kept on top, never pushed out by newer files), that still exist."""
-    return _existing(PIN_KEY)
+    """Paths pinned on the start page (kept on top, never pushed out by newer files)."""
+    return _stored(PIN_KEY)
 
 
 def set_pinned(path, pinned):

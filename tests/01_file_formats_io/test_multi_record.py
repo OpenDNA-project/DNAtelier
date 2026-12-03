@@ -75,6 +75,19 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     assert doc.modified, "a record that could not be written is still unsaved"
     assert path.read_bytes() == saved and not list(tmp_path.glob("*.saving")), "nothing half written, no stray file"
 
+    # --- a Windows file with a byte that is not UTF-8 in another record: the other records keep every byte, the saved one the line endings
+    raw = chunks(path)
+    odd = raw[c].replace(b"FEATURES ", b"COMMENT     caf\xe9\nFEATURES ", 1)
+    assert odd != raw[c]
+    win = tmp_path / "win.gb"
+    win.write_bytes((raw[a] + raw[b] + odd).replace(b"\n", b"\r\n"))
+    doc = multigb.read_record(win, a)
+    doc.insert(0, "A")
+    multigb.save_document(win, a, doc)
+    after = chunks(win)
+    assert after[b] == raw[b].replace(b"\n", b"\r\n") and after[c] == odd.replace(b"\n", b"\r\n")
+    assert b"\n" not in after[a].replace(b"\r\n", b"") and multigb.read_record(win, a).sequence().startswith("A" + seq[:10])
+
     # --- contig names of tracks; the note when one record of a FASTA is saved alone
     assert match_contig(["chr1", "chr2"], "chr2") == "chr2"
     assert match_contig(["1", "2"], "chr2") == "2" and match_contig(["Chr1", "Chr2"], "chr1") == "Chr1"

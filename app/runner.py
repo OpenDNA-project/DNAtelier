@@ -10,6 +10,7 @@ Each pipeline run gets a folder next to its output (<out>_run/) with its inputs,
 """
 import json
 import re
+import secrets
 import shlex
 import sys
 import tomllib
@@ -30,7 +31,9 @@ TRACK_EXT = (".bam", ".vcf", ".vcf.gz", ".gff", ".gff3", ".gtf", ".bed")
 SEQ_FILTER = OPEN_FILTER   # the sequence files DNAtelier opens (reference, files to align)
 FASTA_EXT = tuple(_FASTA)
 SEQ_EXT = FASTA_EXT + tuple(GENBANK_EXT) + (".dna",)
+REPORT_EXT = (".html", ".htm", ".txt", ".log", ".tsv", ".csv", ".pdf", ".png", ".svg")   # what a tool's report is: shown by the system's viewer
 MSA_SNIFF_LIMIT = 50_000_000   # bytes: a bigger FASTA is not read to look for an alignment
+KEY = secrets.token_hex(4)   # in every marker of this run of the program, so that a tool's output cannot imitate one
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
@@ -122,10 +125,23 @@ def tools_in(text, tools):
     return re.findall(rf"(?:^|[;|&(]|\bthen\b|\bdo\b|\belse\b)\s*({names})\b(?: ([a-z]\w*))?", text)
 
 
+def marker(tag):
+    """The word the session prints at the start of a line to tell the Terminal something (PID, DONE, OPEN, OPENMSA, STEP)."""
+    return f"__{tag}_{KEY}__"
+
+
+def marked(line):
+    """(tag, the rest of the line) when `line` is one of the session's markers, else None (a line to show)."""
+    for tag in ("PID", "DONE", "OPEN", "OPENMSA", "STEP"):
+        if line.startswith(marker(tag) + " "):
+            return tag, line[len(marker(tag)) + 1:]
+    return None
+
+
 def build(pipeline, options, files, threads, folder, marks=False):
     """(bash command, tools it uses) for a run: steps joined with &&, run in `folder` in a subshell
     (so the session's own directory and variables stay as they were). `files`: {placeholder: path or ""}.
-    `marks`: print "__STEP__ i" after step i, which the Terminal turns into the diagram's progress."""
+    `marks`: print the STEP marker and i after step i, which the Terminal turns into the diagram's progress."""
     values = {key: shlex.quote(shell_path(v)) if v else "''" for key, v in files.items()}
     values["threads"] = int(threads)
     for key, opt in pipeline.get("options", {}).items():
@@ -133,7 +149,7 @@ def build(pipeline, options, files, threads, folder, marks=False):
         values[key] = opt["choices"][value] if "choices" in opt else value
     # two passes: a choice's text holds placeholders of its own ({threads}, {min_qual}…)
     steps = [fill(fill(step, values), values) for step in pipeline["steps"]]
-    body = " && ".join(f"{s} && echo '__STEP__ {i + 1} {len(steps)}'" if marks else s for i, s in enumerate(steps))
+    body = " && ".join(f"{s} && echo '{marker('STEP')} {i + 1} {len(steps)}'" if marks else s for i, s in enumerate(steps))
     used = sorted({tool for tool, _ in tools_in(body, pipeline.get("needs", []))}, key=pipeline.get("needs", []).index)
     need = f"need {' '.join(used)} && " if used else ""
     return f"( {need}cd {shlex.quote(shell_path(folder))} && {body} )", used
@@ -172,12 +188,12 @@ def session_setup(folder):
     return "\n".join([
         # output through a pipe: in WSL it is a socket otherwise, and tools that open /dev/stderr (MAFFT) fail on it
         'exec > >(cat) 2>&1',
-        'echo "__PID__ $$ $!"',
+        f'echo "{marker("PID")} $$ $!"',
         f'export PATH="{":".join(TOOL_DIRS)}:$PATH"; set -o pipefail',
         'need() { local m=; for t; do command -v "$t" >/dev/null || m="$m $t"; done; '
         '[ -z "$m" ] || { echo "Missing tools:$m. Press Install in the pipeline form."; return 1; }; }',
         # open: the app catches the marker; a path outside /mnt goes through wslpath so Windows can read it
-        'open() { local tag=__OPEN__; [ "$1" = --msa ] && { tag=__OPENMSA__; shift; }; local f p; for f; do '
+        f'open() {{ local tag={marker("OPEN")}; [ "$1" = --msa ] && {{ tag={marker("OPENMSA")}; shift; }}; local f p; for f; do '
         'p=$(realpath -- "$f") || return 1; case "$p" in /mnt/*) ;; *) command -v wslpath >/dev/null && p=$(wslpath -w "$p");; esac; '
         'echo "$tag $p"; done; }',
         f"cd {shlex.quote(shell_path(folder))} 2>/dev/null",
@@ -188,7 +204,7 @@ def session_setup(folder):
 def wrap(command):
     """A user's line as the session runs it: eval (a syntax error must not end the shell), no stdin (a
     program waiting for input would read the next commands), then the exit status after a marker."""
-    return f"eval {shlex.quote(command)} </dev/null; printf '\\n__DONE__ %s\\n' $?\n"
+    return f"eval {shlex.quote(command)} </dev/null; printf '\\n{marker('DONE')} %s\\n' $?\n"
 
 
 def stop_children(pid, keep):
@@ -201,7 +217,8 @@ def stop_children(pid, keep):
 
 def open_kind(path, msa=False):
     """What `open` does with a file: "track" (genome view), "msa" (Multiple alignment tab), "document"
-    (a new window) or "browser" (the system's default program: HTML reports and anything else)."""
+    (a new window), "browser" (the system's viewer, for a report: REPORT_EXT) or "folder" (anything else, a program
+    included, is never started: its folder is shown)."""
     name = str(path).lower()
     if msa:
         return "msa"
@@ -210,7 +227,7 @@ def open_kind(path, msa=False):
     if name.endswith(FASTA_EXT) and Path(path).is_file() and Path(path).stat().st_size <= MSA_SNIFF_LIMIT:
         if is_alignment(Path(path).read_text(encoding="utf-8", errors="replace")):
             return "msa"
-    return "document" if name.endswith(SEQ_EXT) else "browser"
+    return "document" if name.endswith(SEQ_EXT) else "browser" if name.endswith(REPORT_EXT) else "folder"
 
 
 def is_alignment(fasta_text):

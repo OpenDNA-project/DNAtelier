@@ -32,7 +32,7 @@ from perf import PerfWindow
 from primer_panel import PrimerDialog, PrimerPanel, export_file, export_for_ordering, import_file, melting_temp
 from assembly_panel import AssemblyPanel, RecombineeringPanel
 from citations import CitationsDialog
-from sourcefiles import add_recent, pinned_files, recent_files
+from sourcefiles import add_recent, pinned_files, reachable, recent_files, shown_name
 from codon_tools import RecodeDialog
 import updater
 import button_style
@@ -791,8 +791,8 @@ class MainWindow(QMainWindow):
         pinned = pinned_files()
         paths = pinned + [p for p in recent_files() if p not in pinned]
         for i, path in enumerate(paths):
-            a = menu.addAction(f"{'&' + str(i + 1) + ' ' if i < 9 else ''}{Path(path).name.replace('&', '&&')}",
-                               lambda _=False, path=path: self.open_path(path))
+            a = menu.addAction(f"{'&' + str(i + 1) + ' ' if i < 9 else ''}{shown_name(path).replace('&', '&&')}",
+                               lambda _=False, path=path: reachable(self, path) and self.open_path(path))
             a.setToolTip(path)
             a.setStatusTip(path)
             if path in pinned:
@@ -2021,6 +2021,7 @@ class MainWindow(QMainWindow):
         if self._autosaving is not None:
             self._autosaving.join()   # a recovery copy being written must not land after it is dropped
         self._autosave_gen += 1
+        self.autosaved_version = None   # no copy any more: if this document stays open and unsaved, the next autosave writes one
         if self.autosave_file is not None:
             autosave.drop(self.autosave_file)
             self.autosave_file = None

@@ -12,7 +12,7 @@ from datetime import date
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication, QPixmap
+from PySide6.QtGui import QDesktopServices, QFont, QGuiApplication, QPalette, QPixmap
 from PySide6.QtWidgets import (
     QCheckBox, QDialog, QDialogButtonBox, QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton,
     QScrollArea, QTextBrowser, QVBoxLayout, QWidget,
@@ -27,7 +27,7 @@ import tool_settings
 import updater
 from citations import CitationsDialog
 from storage import window_state
-from sourcefiles import pinned_files, recent_files, remove_recent, set_pinned
+from sourcefiles import pinned_files, reachable, recent_files, remove_recent, set_pinned, shown_name
 
 FILE = Path(__file__).with_name("sponsors.json")
 # The demo plasmid: next to the modules in the exe (the spec bundles it), in the repository's demo folder when run from source.
@@ -272,8 +272,10 @@ class SponsorsDialog(QDialog):
         self.recent.clear()
         pinned = pinned_files()
         for path in pinned + [p for p in recent_files() if p not in pinned]:
-            item = QListWidgetItem(f"{Path(path).name}    {Path(path).parent}")
+            item = QListWidgetItem(f"{shown_name(path)}    {Path(path).parent}")
             item.setData(Qt.UserRole, path)
+            if not Path(path).exists():
+                item.setForeground(self.palette().color(QPalette.Disabled, QPalette.Text))
             item.setToolTip(path + ("\nPinned" if path in pinned else ""))
             if path in pinned:
                 font = QFont(item.font())
@@ -307,7 +309,9 @@ class SponsorsDialog(QDialog):
     def _open_recent(self, item):
         """Open the file in the window behind (or a new one), then leave the page."""
         path = item.data(Qt.UserRole)
-        if path and hasattr(self.parent(), "open_path"):
+        if path and not reachable(self, path):
+            self.fill_recent()
+        elif path and hasattr(self.parent(), "open_path"):
             self.accept()
             self.parent().open_path(path)
 

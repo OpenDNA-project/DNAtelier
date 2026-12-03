@@ -111,7 +111,19 @@ def folder():
 
 
 def _file(name):
-    return folder() / (re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_") + ".json")
+    """The file of the table `name`: the one that holds it, else a free one named after it (two names that differ only by
+    punctuation make the same file name: the second gets "_2")."""
+    held = {}
+    for path in folder().glob("*.json"):
+        try:
+            held[path] = json.loads(path.read_text(encoding="utf-8"))["name"]
+        except (OSError, ValueError, KeyError, TypeError):
+            held[path] = None   # a file that is not a table is left alone
+    base, n = re.sub(r"[^A-Za-z0-9_.-]+", "_", name).strip("_"), 1
+    free = lambda: folder() / f"{base}{f'_{n}' if n > 1 else ''}.json"
+    while free() in held:
+        n += 1
+    return next((path for path, table in held.items() if table == name), free())
 
 
 def user_tables():
@@ -192,16 +204,17 @@ def project_entry():
 
 def adopt(entry):
     """Use the codon usage table a project was saved with; one that is missing here is added, and one of the same name with other
-    numbers is kept beside it as "name (from project)". Returns a sentence for the status bar ('' when nothing changed)."""
+    numbers is kept beside it as "name (from project)", then "name (from project 2)" when that one is another project's. Returns a
+    sentence for the status bar ('' when nothing changed)."""
     if not entry:
         return ""
     try:
-        name = entry["name"]
+        base = name = entry["name"]
         mine = _table(name, entry["per_thousand"], entry.get("source", ""), entry.get("note", ""))
-        have = all_tables().get(name)
-        if have is not None and any(abs(have.per_thousand[c] - mine.per_thousand[c]) > 1e-6 for c in CODONS):
-            mine.name = name = f"{name} (from project)"
-            have = all_tables().get(name)
+        k = 0
+        while (have := all_tables().get(name)) is not None and any(abs(have.per_thousand[c] - mine.per_thousand[c]) > 1e-6 for c in CODONS):
+            k += 1
+            mine.name = name = f"{base} (from project{f' {k}' if k > 1 else ''})"
         if have is None:
             save_user(mine)
     except (KeyError, TypeError, ValueError) as e:

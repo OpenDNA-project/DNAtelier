@@ -1,10 +1,13 @@
 """The restriction cut finder: the common list, the filter, and what a cut says about itself."""
 
+import json
 import os
 import random
 import re
 import tempfile
 from pathlib import Path
+
+import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
@@ -12,6 +15,8 @@ os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 from dnatelier_core import Document
 import cut_sites as cs
 import enzymes
+import fileio
+import inventory
 from editor import Editor
 from enzymes import Enzyme, EnzymeFilter, wanted
 
@@ -79,6 +84,17 @@ def test_08_01_cut_finder_the_common_list_and_the_filter():
     assert not wanted(EnzymeFilter(1, None, 1), ENZ["DpnI"], 1) and wanted(EnzymeFilter(1, None, 1, methylated=None), ENZ["DpnI"], 1)
     assert wanted(EnzymeFilter(1, None, 1, methylated=True), ENZ["DpnI"], 1) and not wanted(EnzymeFilter(1, None, 1, methylated=True), ENZ["EcoRI"], 1)
     assert enzymes.is_owned(ENZ["MfeI"], {"MunI"}) and not enzymes.is_owned(ENZ["MfeI"], {"EcoRI"})
+    # The freezer list is saved whole or not at all: a write that cannot finish leaves the list that was on disk, and no stray file.
+    inventory.set_owned("EcoRI", True)
+    assert json.loads(inventory._file().read_text(encoding="utf-8")) == ["EcoRI"]
+
+    def locked(tmp, target, *a, **k):
+        raise PermissionError(13, "being used by another process")
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(fileio, "replace", locked)
+        inventory.set_owned("BamHI", True)
+    assert json.loads(inventory._file().read_text(encoding="utf-8")) == ["EcoRI"] and not list(inventory._file().parent.glob("*.saving"))
+    assert inventory.owned() == {"EcoRI", "BamHI"}   # (still held until the program closes)
     # The commercial enzymes beyond the first 47 (enzyme_table.py), with cuts worked out from the suppliers' notation:
     # Acc65I G^GTACC; SfiI GGCCNNNN^NGGCC (3' overhang 3 nt); BstEII G^GTNACC; BcgI cuts on both sides.
     assert ENZ["Acc65I"].cuts == ((1, 5),) and ENZ["SfiI"].cuts == ((8, 5),) and ENZ["BstEII"].cuts == ((1, 6),)

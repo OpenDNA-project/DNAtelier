@@ -21,6 +21,14 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The protein motif search says that it stopped at 500 matches also when the next match is in another protein.
 - "Add to Features Database" says how many of the selected features were left out, and why.
 - Exporting GFF3, BED or a feature table says which features are not in the file because they are located on another record.
+- Saving one record of a GenBank file of several records no longer changes the line endings, or a character that is not UTF-8, of the other records.
+- Saving a sequence of a FASTA file that holds two sequences of the same name no longer overwrites the second one.
+- An edit across the origin that is refused (a letter that is not DNA) no longer empties Redo.
+- Two codon usage tables whose names differ only by punctuation no longer replace each other, and a project's table no longer takes the place of another project's table of the same name.
+- The list of the enzymes you own is no longer left half written when the program stops while saving it.
+- A recent or pinned file that cannot be reached (a drive that is not connected) stays in the lists, marked "(not found)"; opening it offers to remove it. It was dropped for good.
+- Terminal: `open` no longer starts a program, or any file that is neither read here nor a report (its folder is shown), and a line a tool prints can no longer pass for the end of a run.
+- When a file cannot be opened over a document with unsaved changes, that document gets its safety copy again at the next autosave.
 
 **UI/UX**
 

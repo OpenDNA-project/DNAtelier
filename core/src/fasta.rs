@@ -197,7 +197,8 @@ pub fn write_replacing(src: &Path, dst: &Path, name: &str, seq: &[u8]) -> io::Re
             first_line = false;
             if line[bom] == b'>' {
                 let header = String::from_utf8_lossy(&line[bom + 1..]);
-                skipping = header.split_whitespace().next() == Some(name);
+                // Only the first record of that name: it is the one `fetch` reads, so the one that was opened.
+                skipping = !found && header.split_whitespace().next() == Some(name);
                 out.write_all(&line)?;
                 // The new bases end their lines like this header does ("\r\n" in a Windows file), so the record
                 // does not come out with mixed line endings.
@@ -391,6 +392,10 @@ ACGTACGTAC
         assert_eq!(back.fetch("c", 0, 99).unwrap(), b"GGGAATTCGG");
         assert!(std::fs::read_to_string(&out).unwrap().starts_with(">a first\n"));
         assert!(write_replacing(&p, &out, "zzz", b"A").is_err());
+        // Two records of one name: only the first (the one that opens) is replaced, its namesake keeps its bases.
+        let twins = write_tmp("ge_test_twins.fa", ">a\nACGT\n>b\nTTTT\n>a\nGGGG\n");
+        write_replacing(&twins, &out, "a", b"CCCCCC").unwrap();
+        assert_eq!(std::fs::read_to_string(&out).unwrap(), ">a\nCCCCCC\n>b\nTTTT\n>a\nGGGG\n");
     }
 
     #[test]

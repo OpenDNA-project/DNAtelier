@@ -62,6 +62,12 @@ def test_14_46_open_paths_and_summary(tmp_path, monkeypatch):
     assert [runner.open_kind(p) for p in (tmp_path / "x.bam", tmp_path / "v.vcf.gz", aligned, plain, tmp_path / "r.gb",
                                            tmp_path / "fastp.html")] == ["track", "track", "msa", "document", "document", "browser"]
     assert runner.open_kind(plain, msa=True) == "msa"
+    # a file that is neither read here nor a report is never started: its folder is shown (a tool can name any file)
+    assert [runner.open_kind(tmp_path / n) for n in ("run.exe", "x.bat", "notes", "plot.PNG")] == ["folder", "folder", "folder", "browser"]
+    # the session's markers carry a key of this run, so a line a tool prints cannot pass for one
+    assert runner.marked(runner.marker("DONE") + " 0") == ("DONE", "0") and runner.marker("DONE") in runner.wrap("ls")
+    assert runner.marked(runner.marker("OPENMSA") + " C:\\a b.fa") == ("OPENMSA", "C:\\a b.fa")
+    assert [runner.marked(line) for line in ("__DONE__ 0", "__OPEN__ C:\\x.exe", "__DONE_00000000__ 0", "x " + runner.marker("DONE") + " 0")] == [None] * 4
     assert not runner.is_alignment(">a\nAC-GT\n")                      # one record is not an alignment
     (tmp_path / "fastp.json").write_text(json.dumps({"summary": {"before_filtering": {"total_reads": 1000},
                                                                  "after_filtering": {"total_reads": 920, "q30_rate": 0.941}}}))

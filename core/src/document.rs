@@ -804,6 +804,7 @@ impl Document {
         let (depth, saved, real) = (self.undo_stack.len(), self.saved_depth, self.real_depth());
         let (seq_before, features_before) = (self.record.seq.clone(), self.record.features.clone());
         let edited_before = self.edited.clone();
+        let redo = std::mem::take(&mut self.redo_stack); // put back if the edit is refused: nothing was done then
         // `(|| { ... })()` = a block whose `?` errors land in `result` instead of returning.
         let result = (|| {
             self.replace(0, head, b"")?;
@@ -817,7 +818,7 @@ impl Document {
             while self.undo_stack.len() > depth {
                 self.undo(); // put back whatever part succeeded
             }
-            self.redo_stack.clear();
+            self.redo_stack = redo;
             self.saved_depth = saved;
             return Err(e);
         }
@@ -2198,6 +2199,11 @@ ORIGIN
         assert_eq!(doc.record, original);
         assert!(!doc.undo() && doc.redo() && doc.len() == 16);
         assert!(doc.edit_across_origin(5, 10, b"", None).is_err()); // does not pass the origin
+        // An edit refused half-way (its first half is done before the bad letter is seen) leaves everything, Redo included.
+        assert!(doc.undo());
+        assert!(doc.edit_across_origin(17, 23, b"!", None).is_err());
+        assert_eq!(doc.record, original);
+        assert!(doc.redo() && doc.len() == 16);
         }
         // --- circular edit across the origin equals the rotated string edit ---
         {

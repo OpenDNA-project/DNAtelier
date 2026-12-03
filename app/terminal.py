@@ -419,23 +419,24 @@ class Terminal(QWidget):
         plain = []   # output lines between markers, shown in one go (one append and one log write per chunk)
         for line in lines:
             line = line.rstrip("\r")
-            if not line.startswith(("__PID__ ", "__DONE__ ", "__OPEN__ ", "__OPENMSA__ ", "__STEP__ ")):
+            mark = runner.marked(line)
+            if mark is None:
                 plain.append(line)
                 continue
+            tag, rest = mark
             self._append(plain)
             plain = []
-            if line.startswith("__PID__ "):
-                self.pid, self.keep = line.split()[1:3]
-            elif line.startswith("__DONE__ "):
-                self._finish(int(line.split()[1]))
-            elif line.startswith("__STEP__ "):
-                done, total = map(int, line.split()[1:3])
+            if tag == "PID":
+                self.pid, self.keep = rest.split()[:2]
+            elif tag == "DONE":
+                self._finish(int(rest.split()[0]))
+            elif tag == "STEP":
+                done, total = map(int, rest.split()[:2])
                 if self.run is not None:
                     self.diagram.progress = done / total
                     self.diagram.update()
             else:
-                tag, path = line.split(" ", 1)
-                self.open_file(path, msa=tag == "__OPENMSA__")
+                self.open_file(rest, msa=tag == "OPENMSA")
         self._append(plain)
 
     def _finish(self, code):
@@ -508,6 +509,9 @@ class Terminal(QWidget):
             kind = runner.open_kind(path, msa)
             if kind == "browser":
                 QDesktopServices.openUrl(QUrl.fromLocalFile(path))
+            elif kind == "folder":
+                QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent)))
+                self._say(f"{Path(path).name} is not a file this program opens: its folder is shown.")
             elif kind == "document":
                 self.window.open_path(path)
             elif kind == "track":

@@ -6,6 +6,7 @@ The Rust document holds one record, so a record is cut out of the file into a te
 """
 import os
 import re
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -262,21 +263,23 @@ def rewrite_records(path, names):
 
 
 def write_record(path, name, text):
-    """Replace record `name` of the file by `text` (one GenBank record); the others pass through unchanged. Written to a
-    temporary file first and renamed over the original, so a crash never leaves half a file."""
+    """Replace record `name` of the file by `text` (one GenBank record, written with the file's own line endings); the others are
+    copied byte for byte (a byte that is not UTF-8 stays what it was). Written to a temporary file first and renamed over the
+    original, so a crash never leaves half a file."""
     path = Path(path)
+    _, spans = record_spans(path)
+    span = next(((s, e) for n, s, e in spans if n == name), None)
+    if span is None:
+        raise OSError(f"{path.name}: no record named {name}")
     tmp = path.with_name(path.name + ".saving")
-    replaced = False
     try:
-        with open(tmp, "w", encoding="utf-8", newline="\n") as out:
-            for found, lines in _chunks(path):
-                if found == name and not replaced:
-                    out.write(text if text.endswith("\n") else text + "\n")
-                    replaced = True
-                else:
-                    out.writelines(lines)
-        if not replaced:
-            raise OSError(f"{path.name}: no record named {name}")
+        with open(path, "rb") as src, open(tmp, "wb") as out:
+            eol = "\r\n" if src.readline().endswith(b"\r\n") else "\n"
+            src.seek(0)
+            out.write(src.read(span[0]))
+            out.write((text if text.endswith("\n") else text + "\n").replace("\r\n", "\n").replace("\n", eol).encode("utf-8"))
+            src.seek(span[1])
+            shutil.copyfileobj(src, out)
         fileio.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
