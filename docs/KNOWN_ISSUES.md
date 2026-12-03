@@ -103,3 +103,18 @@ Tests:
 - `test_01_08` writes to the shared primer database; `dna()` in `test_primer_binding.py` and `test_repeats_msa.py` draws from a generator other tests advance.
 - `cli print` builds a view (a widget) outside category 16; `fake_ncbi` and `test_10_03` use folders outside `tmp_path`.
 - The Windows installer's replacement of an installed openDNA (`packaging/DNAtelier.iss`, `PrepareToInstall`) has not been compiled or run: see `docs/RELEASE_CHECKLIST.md`.
+
+Left out of the first version of this list (same review, same status: read, not reproduced, not fixed):
+- `app/multigb.py` `write_record`: the file is read as UTF-8 with `errors="replace"` and rewritten, so saving one record can change a byte that is not UTF-8, and the line ends, in the other records.
+- `app/terminal.py` `open_kind`: a file a tool names is opened whatever its type (a program too). `app/updater.py`: the path check compares case; a full disk is reported as "could not reach GitHub". `app/vienna_install.py`: an unexpected answer stops with a `KeyError`.
+- `app/track_recap.py`: a feature with no strand is reported as `-`. `app/track_features.py`: Previous Item picks the wrong item when a long item covers the others.
+- `app/inventory.py`: the file is written in place (a stop in the middle leaves half a file).
+- `app/structure_dialog.py`: the protein is sent as typed, not cleaned; Esc leaves a local prediction running; a hit's text is shown as rich text unescaped. `app/structure.py` `mean_bfactor`: a malformed line stops with a `ValueError`.
+- `app/synthesis_panel.py`: the keyring warning is erased by the next status line. `app/sequence_view.py` `feature_at` and `primer_at`: the column is not limited to the row.
+- `app/cas9.py`: the off-target count assumes the guide's own site is in the background genome; a manual check during the automatic one mixes the two statuses.
+- `app/checkup.py`: the `TRE` pattern has no word boundary and the origin patterns are loose (false matches in names).
+- `app/main.py`: Go to Position does not count the same way from Ctrl+G and from the toolbar; the label of a translation exported through the origin. `app/ncbi_dialog.py`: the buttons stay disabled after one failure path.
+- `app/genome_view.py`: a selection through the origin is drawn as one stretch. `app/annotation.py` `save_record_of`: an `OSError` is not caught. `app/add_record.py`: the name shown and the name written can differ.
+- `core/src/fasta.rs`: a file that holds only a byte-order mark stops the indexer; two records of the same name in `write_replacing`. `core/src/document.rs`: `rotate` does not check that the document is circular (the window does). `core/src/bio.rs`: an ORF start past the end after a full lap (made-up input only).
+- Tests: `test_10_02` can compare two empty lists; one loop of `test_15_16` can run on nothing; the report's case C of `test_10_03` gives wrong numbers; `test_08_03` asserts the same thing twice; `test_08_02` does not check every common enzyme; `test_14_03` does not check that a command ran.
+- Cleanups the reviewers proposed and nobody applied: unused names and parameters (`assembly_panel.mono`, `AssemblyPanel.move/flip/toggle_vector/clear`, `sequence_view.HIT_COLOR` and `CODONS`, `enzymes._IUPAC`, `EnzymeTable.names`, `view_help.open_options`, `annotate::translate`, `Fasta.search`), about fifteen stale comments and docstrings, the one-file Windows mode in the spec and `smoke_exe`, the Recombineering panel repeating `design_primers`' orchestration, three copies of complement in the core.
