@@ -196,7 +196,7 @@ pub fn write_replacing(src: &Path, dst: &Path, name: &str, seq: &[u8]) -> io::Re
             let bom = if first_line && line.starts_with(UTF8_BOM) { UTF8_BOM.len() } else { 0 };
             first_line = false;
             if line.get(bom) == Some(&b'>') {
-                let header = String::from_utf8_lossy(&line[bom + 1..]);
+                let header = crate::text::decode(line[bom + 1..].to_vec()).0;
                 // Only the first record of that name: it is the one `fetch` reads, so the one that was opened.
                 skipping = !found && header.split_whitespace().next() == Some(name);
                 out.write_all(&line)?;
@@ -266,7 +266,7 @@ pub fn build_fai(path: &Path) -> io::Result<Vec<FaiEntry>> {
 
         if line.get(bom) == Some(&b'>') {
             // Header: the name is the first word after '>' (same rule as samtools).
-            let header = String::from_utf8_lossy(&line[bom + 1..]);
+            let header = crate::text::decode(line[bom + 1..].to_vec()).0;
             let name = header.split_whitespace().next().unwrap_or("").to_string();
             entries.push(FaiEntry { name, length: 0, offset: pos, line_bases: 0, line_width: 0 });
             ended = false;
@@ -303,7 +303,9 @@ pub fn build_fai(path: &Path) -> io::Result<Vec<FaiEntry>> {
 }
 
 fn read_fai(path: &Path) -> io::Result<Vec<FaiEntry>> {
-    let text = std::fs::read_to_string(path)?;
+    // Decoded like the headers it holds: an index another program wrote from a file that is not UTF-8 is in that
+    // same encoding, and refusing it would cost the user the whole file.
+    let text = crate::text::decode(std::fs::read(path)?).0;
     let bad = || io::Error::new(io::ErrorKind::InvalidData, format!("malformed index {}", path.display()));
     let mut entries = Vec::new();
     for l in text.lines().filter(|l| !l.is_empty()) {

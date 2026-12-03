@@ -109,3 +109,25 @@ def test_01_07_genome_fasta_fetch_and_search_match_slicing_and_brute_force(genom
                 expect.append((i, -1))
         assert fa.search("s", m) == expect, m
     assert fa.search("s", "") == [] and fa.search("s", "G" * 500) == []
+def test_01_51_a_fasta_header_that_is_not_utf_8_keeps_its_name(tmp_path):
+    """A sequence's name is the first word of its header, and the header is the one piece of a FASTA file that is text rather
+    than bases. A file from a Windows program holds `é` as the single byte 0xE9, which is not UTF-8: the name used to be read
+    with the byte replaced by U+FFFD, so the name shown was wrong, and saving that record as GenBank wrote the wrong name into
+    the LOCUS line, where it stays.
+
+    The index (`.fai`) holds the names too. One written by another program from the same file is in the same encoding, and
+    refusing it cost the user the whole file."""
+    name = "plasmide_modifié"
+    path = tmp_path / "win.fa"
+    path.write_bytes(f">{name} un essai\nACGTACGTAC\n>second\nGGGGCCCC\n".encode("cp1252"))
+
+    fa = core.Fasta(str(path))
+    assert [n for n, _ in fa.sequences()] == [name, "second"], "the name is the character, not a replacement"
+    assert fa.fetch(name, 0, 4) == "ACGT"
+    assert core.Document.from_fasta(str(path), name).name == name, "and it is the name a document saved as GenBank keeps"
+
+    # the index another program wrote from the same file, in the same encoding
+    index = Path(str(path) + ".fai")
+    assert index.exists(), "opening the file wrote one"
+    index.write_bytes(index.read_bytes().decode("utf-8").encode("cp1252"))
+    assert [n for n, _ in core.Fasta(str(path)).sequences()] == [name, "second"]

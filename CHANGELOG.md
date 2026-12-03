@@ -25,6 +25,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
   saving it writes it as UTF-8.
 - Saving one record of a multi-record file that was not UTF-8 now writes the whole file as UTF-8, once, instead of leaving the
   saved record in one encoding and the others in the other.
+- A FASTA sequence whose name holds an accented character written by a Windows program keeps that character, in the list of
+  records and in the LOCUS line when it is saved as GenBank; it was shown and saved as `?`. Such a file's `.fai` index,
+  written by another program, is read instead of refusing the file.
 - Editing the bases of a large sequence (over 50 kb) no longer leaves the primer binding sites drawn where they were before the edit
   while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive.
 - TscAI: the cut on the bottom strand was placed one base out, which also made the enzyme cut differently depending on which way round
