@@ -260,7 +260,7 @@ def rewrite_records(path, names):
 
 
 def to_utf8(path):
-    """Write the file again as UTF-8 if it is not (a file from a Windows program), and say whether it did. Once: it is UTF-8
+    """Write the file again as UTF-8 if it is not (a file from a Windows program). Once: it is UTF-8
     afterwards, and every save below copies the records it does not touch byte for byte -- which is right for a UTF-8 file, and
     would otherwise leave the saved record UTF-8 and the others in the old encoding, a file no reader can get right."""
     dec = codecs.getincrementaldecoder("utf-8")()
@@ -269,17 +269,17 @@ def to_utf8(path):
             while block := fh.read(1 << 22):   # in blocks: a genome of gigabytes is not held in memory to find it was UTF-8
                 dec.decode(block)
             dec.decode(b"", True)
-        return False
+        return
     except UnicodeDecodeError:
         pass
-    path = Path(path)
+    # shortcut: the file is held in memory to be written again (a file that is not UTF-8 is one somebody edited by hand, so it
+    # is small); transcode it block by block if a genome ever arrives in Windows-1252.
     tmp = path.with_name(path.name + ".saving")
     try:
         tmp.write_bytes(decode_text(path.read_bytes())[0].encode("utf-8"))
         fileio.replace(tmp, path)
     finally:
         tmp.unlink(missing_ok=True)
-    return True
 
 
 def _copy(src, out, n):

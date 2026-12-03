@@ -646,10 +646,7 @@ class Editor(QObject):
         self._keep_site_choices(list(rule), primers, prune)
         self._say_cut_primers()
         self.match_elsewhere()   # (no-op unless the file has several records, and the primers are the same as last time)
-        self.site_by_key = {s.key: s for s in sites}
         self._pack_primers()
-        if self.current_primer not in self.site_by_key:
-            self.current_primer = None
         self.primers_changed.emit()
 
     _matched_with = None  # (binding(), tm_rule()) of the last match_primers
@@ -740,13 +737,14 @@ class Editor(QObject):
         """After an edit at `pos` on a sequence long enough for the match to run in a thread: the sites that reach `pos` or beyond
         have moved or changed, so they stop being drawn until the match returns. The ones wholly before it are still where they were."""
         self.primer_sites = [s for s in self.primer_sites if s.extent and max(b for _, b in s.extent) <= pos]
-        self.site_by_key = {s.key: s for s in self.primer_sites}
-        if self.current_primer not in self.site_by_key:
-            self.current_primer = None
         self._pack_primers()
 
     def _pack_primers(self):
-        """Own lanes per strand for the drawn sites: forward primers above the bases, reverse below."""
+        """Own lanes per strand for the drawn sites: forward primers above the bases, reverse below. Every change of
+        `primer_sites` ends here, so the key index and the chosen primer are put back in step with it in one place."""
+        self.site_by_key = {s.key: s for s in self.primer_sites}
+        if self.current_primer not in self.site_by_key:
+            self.current_primer = None
         self.primer_lanes = {}
         best_only = tool_settings.value(BINDING, "best_only")
         for strand in (1, -1):
@@ -942,7 +940,8 @@ class Editor(QObject):
         self.reveal.emit(self.start)
 
     def _changed(self, keep_lanes=False, moved_from=None):
-        """`moved_from`: the position an edit of the BASES started at (None when only features changed, so nothing moved)."""
+        """`moved_from`: the position an edit of the BASES started at, 0 for one that can move any base (undo, a rotation, a
+        reverse complement). None when only features changed, so no site moved: pass a position whenever the bases change."""
         with timed("editor: refresh after an edit"):
             self._refresh(keep_lanes, moved_from)
         self.version += 1
@@ -1546,7 +1545,7 @@ class Editor(QObject):
         if not self.doc.circular or not self.dna_editable():
             return
         self.doc.linearize(pos % max(1, self.length))
-        self._changed()
+        self._changed(moved_from=0)
         self.set_cursor(0)
 
     def set_origin(self, pos):
@@ -1556,7 +1555,7 @@ class Editor(QObject):
         if not self.doc.circular or not self.dna_editable() or pos == 0:
             return False
         self.doc.rotate(pos)
-        self._changed()
+        self._changed(moved_from=0)
         self.set_cursor(0)
         return True
 
@@ -1564,14 +1563,14 @@ class Editor(QObject):
         """Plasmid or linear: changes the map, cut sites and primer sites across the origin."""
         if circular != self.doc.circular:
             self.doc.set_topology(circular)  # an undo step, like any edit
-            self._changed()
+            self._changed(moved_from=0)   # (a site across the origin is a site no more, or the other way round)
 
     def reverse_complement(self):
         if not self.dna_editable():
             return
         start, end = self.start, self.end
         self.doc.reverse_complement()
-        self._changed()
+        self._changed(moved_from=0)
         self.select(self.length - end, self.length - start)  # same bases, now flipped
 
     # ---- loaded tracks: the Alignment view's rows (track_layout) --------------------------------------------------------------

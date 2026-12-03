@@ -403,24 +403,26 @@ impl Document {
         // gb-io returns one `Seq` per record in the file (an EMBL file is first turned into GenBank text).
         let embl = crate::embl::looks_like_embl(&head);
         let mut notes = Vec::new();
-        let decoded = |notes: &mut Vec<String>| -> io::Result<String> {
-            let (text, charset) = crate::text::decode(std::fs::read(path)?);
-            if let Some(charset) = charset {
-                notes.push(crate::text::note(charset));
-            }
-            Ok(text)
-        };
+        // The text of the file, and the encoding it had to be read as (`None`: it was UTF-8).
+        let decoded = || -> io::Result<(String, Option<&'static str>)> { Ok(crate::text::decode(std::fs::read(path)?)) };
         let mut records = if embl {
-            let (genbank, found) = crate::embl::to_genbank(&decoded(&mut notes)?);
+            let (text, charset) = decoded()?;
+            let (genbank, found) = crate::embl::to_genbank(&text);
+            notes.extend(charset.map(crate::text::note));
             notes.extend(found);
             gb_io::reader::parse_slice(genbank.as_bytes())
         } else {
             // The file is handed to the parser as it is: a GenBank file is UTF-8, and streaming it keeps a genome out of
             // memory. Only when that fails is it read again and decoded, so a Windows-1252 file is not refused whole.
+            // shortcut: a file that fails to parse for any other reason is read whole before that error is reported;
+            // check for valid UTF-8 by streaming if opening a corrupt genome ever feels slow.
             match gb_io::reader::parse_file(path) {
-                Err(e) => match decoded(&mut notes)? {
-                    _ if notes.is_empty() => Err(e), // valid UTF-8: the parser means it
-                    text => gb_io::reader::parse_slice(text.as_bytes()),
+                Err(e) => match decoded()? {
+                    (_, None) => Err(e), // it was valid UTF-8, so the parser means it
+                    (text, Some(charset)) => {
+                        notes.push(crate::text::note(charset));
+                        gb_io::reader::parse_slice(text.as_bytes())
+                    }
                 },
                 ok => ok,
             }

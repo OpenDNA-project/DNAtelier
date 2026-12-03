@@ -20,7 +20,7 @@ def cuts_of(d):
     The overhang's LENGTH is the one `ovhgseq` spells out: for TscAI (the only one of the 252 where the two disagree) `ovhg` says 10
     where `ovhgseq` names 9 bases, which would put the bottom cut one base out and make a palindromic site cut asymmetrically."""
     ovhg = d["ovhg"]
-    if d["ovhgseq"] and set(d["ovhgseq"]) <= set("ACGTRYSWKMBDHVN") and abs(ovhg) != len(d["ovhgseq"]):
+    if d["ovhgseq"] and set(d["ovhgseq"]) <= set("ACGTRYSWKMBDHVN"):
         ovhg = len(d["ovhgseq"]) * (1 if ovhg > 0 else -1)
     return tuple((c, c - ovhg) for c in (d["fst5"], d["scd5"]) if c is not None)
 

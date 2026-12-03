@@ -697,9 +697,10 @@ class MainWindow(QMainWindow):
             return False
         title = "Import as New Chromosome"
         # A file we only read (.dna, EMBL) is never changed, and an unsaved sequence or a project has no GenBank file to add to: save one first.
-        if ed.untitled or (ed.path.suffix.lower() in READ_ONLY_EXT or exports.is_project(ed.path)):
+        ext = ed.path.suffix.lower()
+        if ed.untitled or (ext in READ_ONLY_EXT or exports.is_project(ed.path)):
             why = ("is not saved yet" if ed.untitled else
-                   f"is a {ed.path.suffix.lower()} file, which DNAtelier never changes" if ed.path.suffix.lower() in READ_ONLY_EXT else "is a project")
+                   f"is a {ext} file, which DNAtelier never changes" if ext in READ_ONLY_EXT else "is a project")
             if QMessageBox.question(self, title, f"{ed.path.name} {why}. Save it as a GenBank file first? The new chromosome is "
                                     "then added to that file.", QMessageBox.Save | QMessageBox.Cancel) != QMessageBox.Save:
                 return False

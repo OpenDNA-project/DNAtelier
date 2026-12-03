@@ -29,7 +29,8 @@ from uikit import fit_columns, plural
 
 SEQUENCE_EXT = multigb.GENBANK_EXT | FASTA_EXT | {".dna"}
 PER_FILE = 5          # hits kept per file: one repetitive genome must not flood the list
-STOP_WAIT = 2.0       # seconds the closing dialog waits for the search thread before leaving it to finish on its own
+STOP_WAIT = 2.0       # seconds the closing dialog waits for the search thread; the thread itself runs on until the `align` it
+                      # is inside returns (the tool's `time_limit` setting is what bounds that), writing to a state nobody reads
 FOLDER_KEY = "folder_search/folder"
 
 

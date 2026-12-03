@@ -200,11 +200,10 @@ def test_08_02_what_a_cut_says_about_itself(monkeypatch):
                     assert f"{kind} overhang of {hi - lo} nt: {held} " in t, (e.name, strand, t)
                 outside = min(a, b) >= len(site) or max(a, b) <= 0
                 assert ("Type IIS: it cuts outside its site" in t) == outside, (e.name, strand, t)
-                # (TscAI CASTG, cutting 7 / -3, reads as its own reverse complement: find_cuts looks for it in one orientation only, so the
-                # mirrored cut is not there; the tooltip of that cut is checked above all the same. Recorded in docs/KNOWN_ISSUES.md.)
-                mirrored = sorted((len(site) - y, len(site) - x) for x, y in e.cuts) != sorted(e.cuts)
-                if strand > 0 or not (enzymes.is_palindromic(e) and mirrored):
-                    assert (top, bottom) in enzymes.find_cuts(seq, False, [e])[e.name], (e.name, strand, "find_cuts lacks this cut")
+                # find_cuts looks for a palindromic site in one orientation only, so a site that reads as its own reverse
+                # complement must cut the same both ways, or its mirrored cut would be missing here. TscAI was the one that
+                # did not (its bottom cut was a base out) and no enzyme is exempt from this any more.
+                assert (top, bottom) in enzymes.find_cuts(seq, False, [e])[e.name], (e.name, strand, "find_cuts lacks this cut")
 
     # --- the cuts made from the sites are what find_cuts gives, and a tooltip scans the sequence once, not twice ---
     for circular in (True, False):

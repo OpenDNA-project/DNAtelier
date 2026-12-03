@@ -33,7 +33,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
   records and in the LOCUS line when it is saved as GenBank; it was shown and saved as `?`. Such a file's `.fai` index,
   written by another program, is read instead of refusing the file.
 - Editing the bases of a large sequence (over 50 kb) no longer leaves the primer binding sites drawn where they were before the edit
-  while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive.
+  while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive. The same for setting the
+  origin, Linearize, Plasmid/Linear and Reverse Complement, which move every base.
 - TscAI: the cut on the bottom strand was placed one base out, which also made the enzyme cut differently depending on which way round
   its site was read. Its site reads the same both ways, so it now cuts the same both ways (a 9-base overhang, as the supplier lists).
 - A protein mutation (`p.Lys4Glu`) in a gene that runs through the origin of a plasmid is now made, including one whose residue the origin

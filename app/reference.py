@@ -36,31 +36,25 @@ def is_fasta_file(path):
         return False
 
 
-def _name(raw, index):
-    """Word `index` of a record's line, as a name: decoded with the core's chain, so the same bytes give the same name
-    here and in the core's FASTA index. A name read one way here and another way there is a record that cannot be found."""
-    return decode_text(raw.split()[index])[0]
-
-
 def genbank_records(path):
     """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines
     (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed."""
     out = []
-    with open(path, "rb") as fh:   # the name is decoded on its own below: the rest of the line is not text we keep
-        for raw in fh:
-            # shortcut: the length and topology words are read as ASCII, so a LOCUS or ID line whose numbers are not ASCII
-            # is misread (no such file exists); the name, which is the part that is text, comes from `raw` below.
-            line = raw.decode("ascii", "replace")
+    with open(path, "rb") as fh:   # bytes, because the file can be a genome: only a record's own line is text, and it is
+        for raw in fh:             # decoded as the core decodes it, so the same bytes give the same name on both sides
+            if not raw.startswith((b"LOCUS", b"ID   ")):
+                continue
+            line = decode_text(raw)[0]
             if line.startswith("LOCUS"):
                 parts = line.split()
                 try:
-                    out.append((_name(raw, 1), int(parts[2]), "circular" in line.lower()))
+                    out.append((parts[1], int(parts[2]), "circular" in line.lower()))
                 except (IndexError, ValueError):
-                    out.append((_name(raw, 1) if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
-            elif line.startswith("ID   "):
+                    out.append((parts[1] if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
+            else:
                 words = line[5:].replace(";", " ").split()
                 size = next((int(a) for a, b in zip(words, words[1:]) if b.rstrip(".").upper() == "BP" and a.isdigit()), 0)
-                out.append((_name(raw[5:].replace(b";", b" "), 0) if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
+                out.append((words[0] if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
     return out
 
 

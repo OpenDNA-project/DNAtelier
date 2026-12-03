@@ -71,3 +71,16 @@ are no longer listed. What is left:
   last scanned sequence in memory for the tooltip's second call); `structure.Hits` and `ncbi.Records`; `track_actions.named_pieces` and `cli_tools.named`
   (the command line names an unnamed region by its place, the window does not); the write-to-a-temporary-file-then-rename lines of ten modules.
 - `pytest -n 6` over the whole suite failed once on `test_09_06` and `test_16_02`; both pass alone and in the serial run CI makes. Not looked into.
+
+## 8. Found by /simplify and /code-review of the encoding work, 2026-12-03 (read in the code, not fixed)
+
+- `core/src/tracks.rs` (`Track::open`): one byte that is not UTF-8 anywhere in a BED / GFF / GTF / VCF track file refuses the whole file. This is the
+  failure the encoding work removed everywhere else, and `core::text::decode` is one module away; the track reader simply never got it.
+- `app/track_hub.py`: a hub file **on disk** (`hub.txt`, `trackDb.txt`) is still read with `errors="replace"`, so an accented track label is lost. The
+  decision to leave the hub readers alone was about the ones downloaded over the network; the local branch is a file the user brings, like any other.
+- `app/multigb.py` (`to_utf8`): a file that is not UTF-8 is converted by a rename of its own, before the writer's own rename. If the save then fails,
+  the user's file has been rewritten as UTF-8 with nothing saved into it. Nothing is lost, but "a failed save changes nothing" is no longer quite true.
+- `app/multigb.py` (`to_utf8`): every save of a record re-reads the whole file to decide whether it is UTF-8 -- a question `Document.open` already
+  answered and recorded in `doc.notes`. Measured at about +0.1 s per 240 MB warm, so it is a cold-read cost on a very large file only.
+- `app/editor.py`: `moved_from` means three things (`None` keep every site, `0` drop them all, `n` drop from `n`). `0` reads as "everything" only
+  because no edit that starts at base 0 wants the optimisation. It will stop reading that way when one does.

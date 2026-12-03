@@ -255,6 +255,10 @@ def _protein_change(doc, f, seq, kind, g, usage, warnings, spec):
     if b < a:
         raise UserError(f"{spec!r}: the first residue is after the last one.")
     codons = {"a": 3 * a - 2, "b": 3 * b}   # the residues' bases as a c. range: the c. path reads it through the origin, or refuses a gap
+    if kind == "dup":
+        return _dna_change(f, seq, "dup", codons, warnings, spec, doc.circular)
+    # The same call for its range alone: "del" because it is the kind that only reads the residues' bases, and the range is
+    # what the others need. (It must stay above the kinds that use `lo, hi`, and a second call would warn twice.)
     lo, hi, _ = _dna_change(f, seq, "del", codons, warnings, spec, doc.circular)
     out = reverse_complement if f.strand < 0 else str
     if kind == "sub":
@@ -268,8 +272,6 @@ def _protein_change(doc, f, seq, kind, g, usage, warnings, spec):
         return lo, hi, out(codon)
     if kind == "del":
         return lo, hi, ""
-    if kind == "dup":
-        return _dna_change(f, seq, "dup", codons, warnings, spec, doc.circular)
     new = letters(g["alt"])
     chosen = [_best(code, usage, aa) for aa in new]
     note = ", ".join(f"{LETTER3.get(aa, aa)} {c}" for aa, (c, _) in zip(new, chosen))

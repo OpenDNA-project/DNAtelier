@@ -1053,3 +1053,14 @@ def test_06_34_an_edit_stops_drawing_the_primer_sites_it_moved_until_the_match_r
     assert [s.start for s in ed.primer_sites] == [100], "the site before the edit stays, the one after it goes"
     assert ed.site_by_key.keys() == {s.key for s in ed.primer_sites}
     ed._primer_job.cancel()
+
+    # An operation that moves every base, not only the typing path: a rotation puts every site somewhere else, so none of them
+    # may stay drawn where it was. (Also linearize, Plasmid/Linear and Reverse Complement, which go the same way.)
+    ed = editor_with(template, True, [("early", p1), ("late", p2)])
+    ed._primer_job.run(lambda: find_primers(template, True, [p1, p2], 2, SEED, True, **primer_db.tm_rule()),
+                       lambda hits: ed._set_sites(ed.primer_list(), hits, primer_db.binding()), True)
+    assert sorted(s.start for s in ed.primer_sites) == [100, 400]
+    ed.set_origin(50)
+    assert ed.primer_sites == [], "every base moved: no site is left drawn at the place it had before the rotation"
+    assert ed.site_by_key == {} and ed.current_primer is None
+    ed._primer_job.cancel()
