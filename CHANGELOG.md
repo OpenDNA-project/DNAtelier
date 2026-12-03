@@ -18,6 +18,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
+- A protein mutation (`p.Lys4Glu`) in a gene that runs through the origin of a plasmid is now made, including one whose residue the origin
+  splits. It was refused with "those residues cross the origin": only `c.` and plasmid positions worked there.
 - Command line: a highlighted region saved in a file is no longer read as a feature (`inspect` listed it, `checkup` analysed it, and one named like a gene made that name ambiguous).
 - Opening a project saved by an older version no longer leaves an Undo step that removes its highlighted regions.
 - The GC % track of the Alignment view no longer shows small notches along its bottom edge at some zoom levels with Windows display scaling at 125 % or 175 %.

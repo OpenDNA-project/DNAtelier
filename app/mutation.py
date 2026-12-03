@@ -254,10 +254,8 @@ def _protein_change(doc, f, seq, kind, g, usage, warnings, spec):
             raise UserError(f"{spec!r}: residue {p} of {f.label!r} is {LETTER3.get(protein[p - 1], protein[p - 1])} ({cod[p - 1]}), not {letter}.")
     if b < a:
         raise UserError(f"{spec!r}: the first residue is after the last one.")
-    span = idx[3 * (a - 1):3 * b]
-    lo, hi = min(span), max(span) + 1
-    if hi - lo != len(span):
-        raise UserError(f"{spec!r}: those residues cross the origin or a gap of the feature: write the change with o. positions.")
+    codons = {"a": 3 * a - 2, "b": 3 * b}   # the residues' bases as a c. range: the c. path reads it through the origin, or refuses a gap
+    lo, hi, _ = _dna_change(f, seq, "del", codons, warnings, spec, doc.circular)
     out = reverse_complement if f.strand < 0 else str
     if kind == "sub":
         new = one(g["alt"])
@@ -271,7 +269,7 @@ def _protein_change(doc, f, seq, kind, g, usage, warnings, spec):
     if kind == "del":
         return lo, hi, ""
     if kind == "dup":
-        return hi, hi, seq[lo:hi]
+        return _dna_change(f, seq, "dup", codons, warnings, spec, doc.circular)
     new = letters(g["alt"])
     chosen = [_best(code, usage, aa) for aa in new]
     note = ", ".join(f"{LETTER3.get(aa, aa)} {c}" for aa, (c, _) in zip(new, chosen))
@@ -281,7 +279,7 @@ def _protein_change(doc, f, seq, kind, g, usage, warnings, spec):
         return lo, hi, text
     if b != a + 1:
         raise UserError(f"{spec!r}: an insertion goes between two neighbouring residues (p.Lys12_Gly13insAla).")
-    # (kind == "ins": a and b are the neighbours; `span` covers both residues)
+    # (kind == "ins": a and b are the neighbours, so the insertion goes between their codons)
     mid = idx[3 * a - 1]   # last base of residue a in coding order
     at = mid + 1 if f.strand > 0 else mid
     return at, at, text

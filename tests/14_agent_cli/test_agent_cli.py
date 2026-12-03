@@ -229,6 +229,11 @@ def test_14_44_hgvs_changes_at_the_origin_wrap_and_every_cds_a_change_falls_in_i
     r = mutation.resolve(doc, "oc:c.9_10insCCC")
     assert (r.start, r.end, r.text, r.effect, r.effects[0].hgvs_protein) == (n, n, "CCC", "in-frame insertion", "p.(Glu3_Lys4insPro)")
     assert mutation.resolve(doc, "o.71_1insCCC").effect == "in-frame insertion"
+    # residues on both sides of the origin: codon 3 (GAA) is bases 69..71, codon 4 (AAA) bases 1..3; the protein form gives the c. change
+    r = mutation.resolve(doc, "oc:p.Glu3_Lys4del")
+    assert (r.hgvs_dna, r.effect, r.effects[0].hgvs_protein) == ("o.69_3del", "in-frame deletion", "p.(Glu3_Lys4del)")
+    r = mutation.resolve(doc, "oc:p.Glu3_Lys4delinsGln")   # GAAAAA -> CAA: the first base and the last two go, G -> C
+    assert (r.effect, r.effects[0].hgvs_protein) == ("in-frame deletion-insertion", "p.(Glu3_Lys4delinsGln)")
     # c.-N: a CDS that starts at base 3 has c.-3 on the last base of the plasmid (the plasmid is a circle)
     ring = Document.new_sequence("t", "TT" + CDS + dna(30, 7), True)
     ring.add_features([("CDS", "3..23", [("label", "gx")])])
@@ -1209,12 +1214,15 @@ def test_14_34_circular_tools_give_the_same_answers_on_a_plasmid_turned_round_th
     assert answer(capsys, "inspect", turned)["features"][0]["crosses_origin"] is True
     wrapped = [c for c in answer(capsys, "checkup", turned, "--no-predict", "--no-library")["cds"] if c["cds"] == "wrapCDS"][0]   # (the checkup says where a CDS across the origin is)
     assert (wrapped["start"], wrapped["end"], wrapped["crosses_origin"]) == (start, start + 59 - n, True)
-    # a residue that is split by the origin cannot be one block of bases: said, not turned into a change over the whole plasmid
-    split = Document(str(gb))
-    split.rotate(721)
-    split.write_genbank(str(tmp_path / "split.gb"), None)
+    # a residue split by the origin is read across it: the same protein change as on the unturned plasmid, on the two bases either side
     kld_table.write_text("id,mutation" + chr(10) + "m,wrapCDS:p.His8Ala" + chr(10), encoding="utf-8")
-    assert "cross the origin" in json.loads(run(capsys, "kld", "check", tmp_path / "split.gb", kld_table)[1])["rows"][0]["error"]
+    whole = json.loads(run(capsys, "kld", "check", gb, kld_table)[1])["rows"][0]
+    for k in (721, 722):   # the origin after the first base of the codon, then after the second
+        split = Document(str(gb))
+        split.rotate(k)
+        split.write_genbank(str(tmp_path / "split.gb"), None)
+        row = json.loads(run(capsys, "kld", "check", tmp_path / "split.gb", kld_table)[1])["rows"][0]
+        assert (row["hgvs_protein"], row["effect"]) == (whole["hgvs_protein"], whole["effect"]) == ("p.(His8Ala)", "missense"), k
     # the recoded plasmid keeps the protein, the gene's place and every base outside it
     answer(capsys, "codon", "run", turned, codon_table, "--usage", usage, "--out", tmp_path / "recoded")
     before, after = Document(str(turned)), Document(str(tmp_path / "recoded" / "c.gb"))
