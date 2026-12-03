@@ -100,6 +100,12 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The Multiple alignment tab has a synteny plot above the alignment: each sequence's blocks in the colour of the stretch of the first sequence they match, and hovering a block draws lines that follow its stretch row by row from the first sequence down to it (they lean to a moved block and cross at an inverted one); a click on a block shows it in the alignment, and a legend under the alignment names the underline colours.
 
 
+## 0.9.4 (2026-12-02)
+
+**Features**
+- Changed: openDNA continues under the name **DNAtelier**. This is the last openDNA: its next update installs DNAtelier in its place. DNAtelier starts with fresh settings; your saved primers, settings and downloaded genomes are not carried over and stay, untouched, in the openDNA data folders.
+- Changed: the links to the project, its releases and its issues go to the DNAtelier repository.
+
 ## 0.9.3 (2026-11-30)
 
 **Bugfixes**
