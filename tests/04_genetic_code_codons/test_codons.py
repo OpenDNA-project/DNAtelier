@@ -292,7 +292,7 @@ def test_04_05_recoding_warns_when_a_codon_that_cannot_change_is_a_stop_in_the_n
 
 def test_04_06_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_transl_table():
     """A selenocysteine codon (/transl_except) must never be rewritten silently: it stays as written and is reported, the CDS is only read when the dialog asks
-    for it (the command line still refuses it), and Apply writes the other codons and the CDS's /transl_table (two undo steps: the bases, then the qualifier)."""
+    for it (the command line still refuses it), and Apply writes the other codons and the CDS's /transl_table as one undo step."""
     seq = "ATG" + "TGA" + "GCT" + "GCT" + "TAA"
     doc = Document.new_sequence("t", seq, False)
     doc.add_features([("CDS", "1..15", [("label", "sec"), ("transl_except", "(pos:4..6,aa:Sec)")])])
@@ -304,12 +304,14 @@ def test_04_06_recoding_a_cds_with_transl_except_keeps_that_codon_and_updates_tr
     r = ct.recode_source(s, uneven_table(), 4, method=ct.HIGHEST)
     assert r.kept == [2] and r.seq[3:6] == "TGA" and r.differ == []
     assert any("kept as written" in text for text, _ in ct.summary(s, r, 4))
+    steps = len(ed.doc.history()[0])
     assert ct.apply_recode(ed, s, r, 4)
     assert ed.doc.sequence() == r.seq and dict(ed.features[0].qualifiers)["transl_table"] == "4"
+    assert len(ed.doc.history()[0]) == steps + 1, "the bases and the qualifier are one step"
     ed.undo()
-    assert "transl_table" not in dict(ed.features[0].qualifiers) and ed.doc.sequence() == r.seq
+    assert "transl_table" not in dict(ed.features[0].qualifiers) and ed.doc.sequence() == seq, "one Undo takes back both"
+    assert ed.redo() and ed.doc.sequence() == r.seq and dict(ed.features[0].qualifiers)["transl_table"] == "4"
     ed.undo()
-    assert ed.doc.sequence() == seq
 
 
 # ---- the usage tables and the genetic codes --------------------------------------------------------------------------

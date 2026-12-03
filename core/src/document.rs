@@ -1001,6 +1001,13 @@ impl Document {
     /// (Some(index), None) delete. Indexes refer to the features before the call.
     /// Nothing changes if any of them is invalid.
     pub fn edit_features(&mut self, changes: Vec<(Option<usize>, Option<Feature>)>) -> io::Result<()> {
+        let after = self.features_with_changes(changes)?;
+        self.push_features(after);
+        Ok(())
+    }
+
+    /// The feature list `changes` gives (see `edit_features`), checked; the document itself is not touched.
+    fn features_with_changes(&self, changes: Vec<(Option<usize>, Option<Feature>)>) -> io::Result<Vec<Feature>> {
         let n = self.record.features.len();
         let bad = |msg: String| io::Error::new(io::ErrorKind::InvalidInput, msg);
         // `Option<Feature>` per old index: None = deleted. Built first, then compacted,
@@ -1023,8 +1030,26 @@ impl Document {
             }
         }
         // `flatten` drops the Nones (deleted features).
-        let after: Vec<Feature> = slots.into_iter().flatten().chain(added).collect();
-        self.push_features(after);
+        Ok(slots.into_iter().flatten().chain(added).collect())
+    }
+
+    /// `overwrite` (across the origin too) and the feature changes of `edit_features`, as ONE undo step: recoding a CDS
+    /// writes its new bases and its /transl_table together.
+    pub fn overwrite_with_features(&mut self, pos: usize, bases: &[u8], changes: Vec<(Option<usize>, Option<Feature>)>) -> io::Result<()> {
+        if bases.is_empty() {
+            return self.edit_features(changes);
+        }
+        let after = self.features_with_changes(changes)?; // checked before anything is written
+        if pos + bases.len() <= self.len() {
+            self.overwrite(pos, bases)?;
+        } else {
+            self.overwrite_across_origin(pos, bases)?;
+        }
+        // That edit carries the features as they were (an overwrite moves nothing): give it the changed ones instead.
+        if let Some(edit) = self.undo_stack.last_mut() {
+            edit.features_after = Some(after.clone());
+        }
+        self.record.features = after;
         Ok(())
     }
 

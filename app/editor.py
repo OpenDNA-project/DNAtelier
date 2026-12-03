@@ -1252,15 +1252,17 @@ class Editor(QObject):
             return self._edit(lambda: self.doc.paste(s, e, bases, features), s + len(bases))
         return self._edit(lambda: self.doc.replace(s, e, bases), s + len(bases))
 
-    def overwrite_bases(self, pos, bases):
+    def overwrite_bases(self, pos, bases, features=()):
         """Replace the bases from `pos` by `bases` of the same length (a recoded CDS): nothing moves, so no feature changes. One
-        undo step. The new bases stay selected."""
+        undo step. `features`: feature changes (as `edit_features`) written in that same step. The new bases stay selected."""
         if not self.dna_editable():
             return False
         n = self.doc.length
 
         def write():
-            if pos + len(bases) <= n:
+            if features:
+                self.doc.overwrite_with_features(pos, bases, list(features))
+            elif pos + len(bases) <= n:
                 self.doc.overwrite(pos, bases)
             else:   # through the origin of a circular sequence: still one undo step
                 self.doc.overwrite_across_origin(pos, bases)

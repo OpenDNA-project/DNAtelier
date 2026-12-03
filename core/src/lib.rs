@@ -356,6 +356,15 @@ impl Document {
         Ok(self.inner.overwrite(pos, bases.as_bytes())?)
     }
 
+    /// Substitute bases at `pos` (across the origin too) and change features (as `edit_features`), as ONE undo step.
+    fn overwrite_with_features(&mut self, pos: usize, bases: &str, changes: Vec<(Option<usize>, Option<FeatureTuple>)>) -> PyResult<()> {
+        let changes = changes
+            .into_iter()
+            .map(|(i, f)| Ok((i, f.map(to_gb).transpose()?)))
+            .collect::<PyResult<Vec<_>>>()?;
+        Ok(self.inner.overwrite_with_features(pos, bases.as_bytes(), changes)?)
+    }
+
     /// Substitute `bases` from `pos` on a circular sequence, passing the end round to the start (`pos + len(bases) > length`):
     /// features do not move; ONE undo step.
     fn overwrite_across_origin(&mut self, pos: usize, bases: &str) -> PyResult<()> {

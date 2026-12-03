@@ -74,6 +74,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The standard colours of the annotation types (Defaults tab of the colour picker, Settings > Colors) are laid out in three columns, all in view without scrolling.
 - Go to Position (Ctrl+G) asks for the same number as the position box of the toolbar, so both put the cursor in the same place.
 - The warning that your IDT login could not be stored securely is now a box of its own: the next status line erased it.
+- Recode CDS: Apply is one Undo step. The bases and the CDS's /transl_table were two.
 
 ## 0.9.9 (2026-12-02)
 

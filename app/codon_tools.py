@@ -177,16 +177,19 @@ def recoded_bases(s, r):
 
 
 def apply_recode(editor, s, r, table):
-    """Write the result `r` over the CDS `s` and give the CDS feature the /transl_table `table`: the bases are one undo step, the qualifier a second
-    one (the document's history has no way to join them). Bare DNA (`s.index` None) only gets its bases. False when the bases were refused."""
-    if r.changed and not editor.overwrite_bases(s.start, recoded_bases(s, r)):
-        return False
+    """Write the result `r` over the CDS `s` and give the CDS feature the /transl_table `table`, as ONE undo step. Bare DNA
+    (`s.index` None) only gets its bases. False when the bases were refused."""
     f = editor.by_index.get(s.index) if s.index is not None else None
+    changes = []
     if f is not None and str(table) != dict(f.qualifiers).get("transl_table", str(s.table)):
         quals = [(k, str(table) if k == "transl_table" else v) for k, v in f.qualifiers]
         if not any(k == "transl_table" for k, _ in quals):
             quals.append(("transl_table", str(table)))
-        editor.edit_features([(f.index, (f.kind, f.location, quals))])
+        changes = [(f.index, (f.kind, f.location, quals))]
+    if r.changed:
+        return editor.overwrite_bases(s.start, recoded_bases(s, r), changes)
+    if changes:
+        editor.edit_features(changes)
     return True
 
 
@@ -556,7 +559,7 @@ class RecodeDialog(ToolDialog):
         self.split.setSizes([left, panel])
 
     def apply(self):
-        """Write the recoded bases (one edit, so one Undo restores them) and the CDS's /transl_table."""
+        """Write the recoded bases and the CDS's /transl_table: one edit, so one Undo restores both."""
         r = self.result
         if r is None:   # a CDS too long for the preview
             r = self._compute()
