@@ -442,7 +442,7 @@ def test_06_21_designed_pairs_are_listed_best_first_and_scored_by_the_pair_rule(
     # reverse primers start inside it) and the pairs that stick pay limit - dimer3 on top of the two primers and the Tm difference ---
     base = random_dna(1500, 8)
     plain = design(Editor(Document.new_sequence("p", base, False), tmp_path / "p.gb"), 300, 400, window=0, count=500, tm_tolerance=None)
-    assert not any("cross-dimer" in n for p in plain for n in p["notes"])
+    assert plain and not any("cross-dimer" in n for p in plain for n in p["notes"])
     assert all(p["penalty"] == pytest.approx(p["fwd"]["penalty"] + p["rev"]["penalty"] + abs(p["fwd"]["tm"] - p["rev"]["tm"])) for p in plain)
     planted = base[:313] + "GCGCCGCG" + base[321:379] + "GCGCCGCG" + base[387:]
     stuck = design(Editor(Document.new_sequence("s", planted, False), tmp_path / "s.gb"), 300, 400, window=0, count=500, tm_tolerance=None)

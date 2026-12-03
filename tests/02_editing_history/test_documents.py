@@ -142,6 +142,8 @@ def test_02_02_edited_base_ranges_follow_edits_undo_redo_and_saves(tmp_path):
     assert ed.doc.edited_ranges() == []
     ed.redo()
     assert ed.doc.edited_ranges() == [], "redo back onto the saved state: nothing differs from the file"
+    ed.type_bases("C")
+    assert ed.doc.edited_ranges(), "something is marked, so the next line clears something"
     ed.doc.modified = False       # FASTA and project saves mark the document saved this way
     assert ed.doc.edited_ranges() == []
 

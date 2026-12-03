@@ -89,7 +89,7 @@ Slow on a genome (measured by nobody yet): the codon repair loop above 30,000 ba
 - `app/assembly.py` `auto_primers` (Golden Gate): the tail a primer adds can make a second enzyme site with the first bases of the fragment; the analysis then reports it as an extra site, but the designer does not avoid it.
 
 Tests:
-- `test_01_14` only writes the primers of the top strand (6 of 15 are on the other one); `test_02_02` line 145 and `test_06_21` (`plain`) can pass on nothing; the `evidence` text of 01_14, 07_01 and 07_07 still describes gaps their `fixed` notes close.
+- `test_01_14` only writes the primers of the top strand (6 of 15 are on the other one).
 - Every test file still makes an empty `dnatelier_test_*` folder in the temporary folder (the shared one made by `tests/conftest.py` is removed at the end of the run).
 - `test_01_08` writes to the shared primer database; `dna()` in `test_primer_binding.py` and `test_repeats_msa.py` draws from a generator other tests advance.
 - `cli print` builds a view (a widget) outside category 16; `fake_ncbi` and `test_10_03` use folders outside `tmp_path`.
@@ -107,5 +107,5 @@ Left out of the first version of this list (same review, same status: read, not 
 - `app/main.py`: Go to Position does not count the same way from Ctrl+G and from the toolbar; the label of a translation exported through the origin. `app/ncbi_dialog.py`: the buttons stay disabled after one failure path.
 - `app/genome_view.py`: a selection through the origin is drawn as one stretch. `app/annotation.py` `save_record_of`: an `OSError` is not caught. `app/add_record.py`: the name shown and the name written can differ.
 - `core/src/fasta.rs`: a file that holds only a byte-order mark stops the indexer; two records of the same name in `write_replacing`. `core/src/document.rs`: `rotate` does not check that the document is circular (the window does). `core/src/bio.rs`: an ORF start past the end after a full lap (made-up input only).
-- Tests: `test_10_02` can compare two empty lists; one loop of `test_15_16` can run on nothing; the report's case C of `test_10_03` gives wrong numbers; `test_08_03` asserts the same thing twice; `test_08_02` does not check every common enzyme; `test_14_03` does not check that a command ran.
+- Tests: `test_08_02` does not check every common enzyme.
 - Cleanups the reviewers proposed and nobody applied: unused names and parameters (`assembly_panel.mono`, `AssemblyPanel.move/flip/toggle_vector/clear`, `sequence_view.HIT_COLOR` and `CODONS`, `enzymes._IUPAC`, `EnzymeTable.names`, `view_help.open_options`, `annotate::translate`, `Fasta.search`), about fifteen stale comments and docstrings, the one-file Windows mode in the spec and `smoke_exe`, the Recombineering panel repeating `design_primers`' orchestration, three copies of complement in the core.

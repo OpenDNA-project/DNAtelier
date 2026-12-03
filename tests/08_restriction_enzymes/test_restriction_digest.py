@@ -68,9 +68,8 @@ def test_08_03_restriction_cuts_and_digests_match_biopython():
     # BsaI GGTCTC(1/5): cuts 1 base after the site on the top strand, 5 on the bottom
     fwd = pad + "GGTCTC" + pad
     rev = pad + rc("GGTCTC") + pad               # GAGACC: the site on the bottom strand, cut upstream, mirrored
-    assert enzymes.find_cuts(fwd, False, [bsai])["BsaI"] == [(27, 31)]
+    assert enzymes.find_cuts(fwd, False, [bsai])["BsaI"] == [(27, 31)]   # a 4 base 5' overhang
     assert enzymes.find_cuts(rev, False, [bsai])["BsaI"] == [(15, 19)]
-    assert enzymes.find_cuts(fwd, False, [bsai])["BsaI"][0][1] - 27 == 4, "4 base 5' overhang"
     # BsaI: the cuts of the bottom-strand site are mirrored copies of the top-strand ones
     # Across the origin of a circle (GAATTC split) the site is found, on a line it is not
     circ = "ATTC" + "A" * 20 + "GA"

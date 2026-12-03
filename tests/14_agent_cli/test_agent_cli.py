@@ -167,10 +167,13 @@ def test_14_03_every_recipe_example_still_runs(capsys, tmp_path, monkeypatch):
             continue   # (needs ViennaRNA, which is optional)
         code, text, _ = run(capsys, "skills", "show", name)
         assert code == 0
+        ran = 0
         for block in re.findall(r"## Example.*?```\n(.*?)```", text, re.S):
             for line in block.splitlines():
+                ran += 1
                 code, _, err = run(capsys, *shlex.split(line.replace("demo/", (ROOT / "demo").as_posix() + "/").replace("app/agent/", (ROOT / "app" / "agent").as_posix() + "/")))
                 assert code == 0, f"{name}: {line}: {err}"
+        assert ran or name == "index", f"{name}: no command in its example"
 
 
 def test_14_04_hgvs_mutations_become_the_change_they_name():
