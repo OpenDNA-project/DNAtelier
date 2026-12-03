@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 import units
 from editor import reverse_complement
-from enzymes import COMMON, find_cuts, notation, site_spans
+from enzymes import COMMON, cut_pairs, notation, site_spans
 
 # ---- Cas nucleases ----------------------------------------------------------------------------------------------------
 
@@ -258,7 +258,7 @@ def hover_site(editor, key):
     if enzyme is None:
         return None
     if pair is None:
-        pair = next(((t, b) for t, b in find_cuts(seq, circular, [enzyme]).get(name, []) if t == top), None)
+        pair = next(((t, b) for t, b in cut_pairs(seq, circular, enzyme) if t == top), None)
         if pair is None:
             return None
     found = locate_site(enzyme, seq, circular, *pair)
@@ -272,7 +272,7 @@ def unique_site_tip(editor, name, pos):
     if enzyme is None:
         return ""
     seq = editor.doc.sequence()
-    pair = next(((t, b) for t, b in find_cuts(seq, editor.doc.circular, [enzyme]).get(name, []) if t == pos), None)
+    pair = next(((t, b) for t, b in cut_pairs(seq, editor.doc.circular, enzyme) if t == pos), None)
     return _rich(enzyme, seq, editor.doc.circular, *pair) if pair else ""
 
 

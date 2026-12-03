@@ -29,7 +29,7 @@ from editor import gc_percent as gc, mono_font, reverse_complement
 from genetic_code import translate
 from enzymes import COMMON, site_spans
 from tools import ToolDialog
-from uikit import Latest, no_auto_default, plural
+from uikit import Latest, no_auto_default, plural, run_cancellable
 
 RBS = "AGGAGG"          # the Shine-Dalgarno core: inside a CDS it makes the ribosome start (or stall) in the wrong place
 MAX_RUN = 5             # no more than this many identical bases in a row
@@ -91,6 +91,10 @@ def stretch_source(doc, start, end, strand, label, table, frame, exceptions=None
 
 
 # ---- recoding ---------------------------------------------------------------------------------------------------------------
+class Stopped(Exception):
+    """`recode` was told to stop (its `stop` function gave True)."""
+
+
 def problems(text, lo, hi, avoid, max_run, rbs, gc_range, window):
     """What is wrong in the part [lo, hi) of `text` (the rest of `text` is only the neighbours, read so that a site across the edge
     is seen): [(what, start, end)] with positions in `text`. `avoid` are Enzyme tuples, `gc_range` (low, high) per cent or None."""
@@ -205,7 +209,7 @@ def would_change(s, r, table):
 
 
 def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_WINDOW, max_run=MAX_RUN, rbs=True,
-           left="", right="", seed=0, target=None, keep=None):
+           left="", right="", seed=0, target=None, keep=None, stop=None):
     """Rewrite the codons of `seq` (a whole number of codons, A/C/G/T) for the codon usage `table`, keeping the protein that `code`
     (a codon → letter dict) reads in it, with codons the genetic code `target` reads (default: `code`). Returns SimpleNamespace(seq,
     codons, changed, gc_before, gc_after, unmet, kept, a, b, differ, gained, lost, dna_a, dna_b): `unmet` is a list of sentences for
@@ -217,7 +221,8 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
     method: MATCHED picks each codon at random in proportion to its frequency in `table` (no long run of the best codon, no
     depleted tRNA); HIGHEST always takes the most used synonym. A codon the table never uses is not chosen unless it is the
     only choice. The same `seed` gives the same result. The rules are then enforced by changing one codon at a time, always
-    to a synonym, keeping a change only when it leaves fewer problems."""
+    to a synonym, keeping a change only when it leaves fewer problems. `stop`: a function called between two trials (a long gene
+    takes minutes); when it gives True, `Stopped` is raised and nothing is returned."""
     if len(seq) % 3 or not set(seq) <= BASES:
         raise ValueError("A coding sequence is a whole number of codons made of A, C, G and T.")
     target, keep = target or code, keep or {}
@@ -255,6 +260,8 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
                 for alt in options[i]:
                     if alt == new[i]:
                         continue
+                    if stop and stop():
+                        raise Stopped("Recoding was cancelled.")
                     trial = new[:i] + [alt] + new[i + 1:]
                     score = _score(full(trial), lo, lo + len(seq), *rules)
                     if score < best:
@@ -494,17 +501,20 @@ class RecodeDialog(ToolDialog):
             return None
         src, usage, code, seed, rules = self.src, self.tables[self.usage.currentText()], self.code.currentData(), self.attempt, self.rules()
 
-        def work():
+        def work(stop=None):
             try:
-                return recode_source(src, usage, code, seed=seed, **rules), None
+                return recode_source(src, usage, code, seed=seed, stop=stop, **rules), None
+            except Stopped:
+                return None, None
             except (ValueError, RuntimeError) as e:
                 return None, str(e)
         return work
 
     def _compute(self):
-        """The recoding for what the boxes say, now, or None with the reason shown (Apply on a CDS too long for the preview)."""
+        """The recoding for what the boxes say, or None with the reason shown (Apply on a CDS too long for the preview: it takes minutes, so
+        it runs off the GUI thread behind a progress dialog with Cancel, which also gives None)."""
         work = self._work()
-        r, why = work() if work else (None, None)
+        r, why = run_cancellable(self, "Recoding", lambda state: work(lambda: state["cancel"])) if work else (None, None)
         if why:
             button_style.set_status(self.report, why, "bad")
         return r

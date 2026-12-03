@@ -17,7 +17,7 @@ import cut_sites as cs
 import enzymes
 import fileio
 import inventory
-from editor import Editor
+from editor import Editor, reverse_complement
 from enzymes import Enzyme, EnzymeFilter, wanted
 
 ENZ = {e.name: e for e in enzymes.COMMON}
@@ -133,7 +133,7 @@ def test_08_01_cut_finder_the_common_list_and_the_filter():
     assert 0 < len(ed.shown_sites()) <= enzymes.MAX_DRAWN_CUTS and ed.withheld_sites() == 0
 
 
-def test_08_02_what_a_cut_says_about_itself():
+def test_08_02_what_a_cut_says_about_itself(monkeypatch):
     """The tooltip of a 5' overhang, a 3' overhang, a blunt and a Type IIS enzyme, of a site on the bottom strand and of
     one across the origin of a circle; every common enzyme has one at each of its cuts."""
     # --- 5' overhang ---
@@ -175,3 +175,24 @@ def test_08_02_what_a_cut_says_about_itself():
         for top, bottom in cuts:
             t = plain(cs.enzyme_tip(ENZ[name], seq, True, top, bottom))
             assert name in t and "Cuts after base" in t and "Recognition site" in t
+
+    # --- the cuts made from the sites are what find_cuts gives, and a tooltip scans the sequence once, not twice ---
+    for circular in (True, False):
+        every = enzymes.find_cuts(seq, circular, enzymes.COMMON)
+        assert every and all(enzymes.cut_pairs(seq, circular, e) == every.get(e.name, []) for e in enzymes.COMMON)
+    flip = reverse_complement(seq)   # (every site on the other strand)
+    assert all(enzymes.cut_pairs(flip, False, e) == enzymes.find_cuts(flip, False, [e]).get(e.name, []) for e in enzymes.COMMON)
+    # the hover tooltip of a drawn enzyme name (it finds the cut, then the site) reads the sequence once, and says what it said
+    seq = ("TTGGTCTCAAGGAATTTT" * 3) + "GAGACCTTGAATTCAA"   # a fresh string: BsaI three times on the top strand, once on the bottom
+    editor = type("E", (), {"doc": type("D", (), {"sequence": lambda self: seq, "circular": False})()})()
+    calls = []
+    real = enzymes.find_motifs
+    monkeypatch.setattr(enzymes, "find_motifs", lambda *a: calls.append(a) or real(*a))
+    monkeypatch.setattr(cs, "_rich", cs.enzyme_tip)   # (no picture here: the words are the same)
+    top, bottom = enzymes.find_cuts(seq, False, [ENZ["BsaI"]])["BsaI"][0]
+    calls.clear()
+    tipped = cs.unique_site_tip(editor, "BsaI", top)
+    assert len(calls) == 1, "one scan for the cut and the site together"
+    assert tipped == cs.enzyme_tip(ENZ["BsaI"], seq, False, top, bottom)
+    calls.clear()
+    assert cs.hover_site(editor, ("site", "BsaI", top)) == (2, 8, top, bottom) and len(calls) <= 1

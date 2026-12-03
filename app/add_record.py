@@ -6,6 +6,7 @@ append_fasta), because every tool that works across the records of a file (the m
 sites on the other records, Detect Features) reads them from the file. The open record keeps its unsaved edits until Save.
 """
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
@@ -17,7 +18,7 @@ from dnatelier_core import Document, Fasta
 import button_style
 import exports
 import multigb
-from reference import is_fasta_file
+from reference import is_fasta_file, split_genbank
 from uikit import plural, right_aligned
 
 
@@ -26,15 +27,27 @@ def files_records(paths, topology=False):
     by the file ("name (stem)")."""
     out, taken = [], set()
     for path in paths:
-        for rec in source_records(path):
+        recs = source_records(path)
+        for rec, doc in zip(recs, _documents(path, recs), strict=True):
             name, n = rec.name, 0
             while name in taken:   # a name the file itself repeats gets a number too
                 n += 1
                 name = f"{rec.name} ({Path(path).stem})" + (f" {n}" if n > 1 else "")
             taken.add(name)
-            doc = rec.load()
             out.append((name, doc.sequence(), doc.circular) if topology else (name, doc.sequence()))
     return out
+
+
+def _documents(path, recs):
+    """The Document of each record of `recs` (source_records of `path`), in order. A multi-record GenBank file is split in one pass:
+    the `load` of each record reads the file again from its start (4.0 s for 8 records of 214 MB, 0.5 s in one pass)."""
+    if multigb.is_multi_genbank(path) and not is_fasta_file(path):
+        with TemporaryDirectory(prefix="dnatelier_records_") as folder:
+            for part in split_genbank(path, folder):
+                yield Document(str(part))
+    else:
+        for rec in recs:
+            yield rec.load()
 
 
 def open_name(editor):

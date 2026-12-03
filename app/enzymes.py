@@ -166,8 +166,33 @@ def site_spans(seq, circular, enzyme):
     """[(start, end, strand)] of every recognition site of `enzyme` (an Enzyme), on either strand, in order of position; an enzyme
     that is its own reverse complement is listed once (strand 1). On a circular sequence a site can run across the origin (end
     passes the length)."""
+    global _last_spans
+    key = (circular, enzyme.site)
+    if _last_spans and _last_spans[0] is seq and _last_spans[1] == key:   # the same scan again (a tooltip asks twice): not repeated
+        return list(_last_spans[2])
     L = len(enzyme.site)
-    return sorted((i, i + L, strand) for i, strand in find_motifs(seq, [enzyme.site], circular)[0])
+    spans = sorted((i, i + L, strand) for i, strand in find_motifs(seq, [enzyme.site], circular)[0])
+    _last_spans = (seq, key, spans)   # (holds `seq` until the next scan: the open document holds it anyway)
+    return list(spans)
+
+
+_last_spans = None
+
+
+def cut_pairs(seq, circular, enzyme):
+    """What `find_cuts(seq, circular, [enzyme])` gives for that one enzyme, made from its sites (`site_spans`), so a caller that
+    then needs the sites too (cut_sites.locate_site) scans the sequence once."""
+    n, L = len(seq), len(enzyme.site)
+    out = set()
+    for s, _, strand in site_spans(seq, circular, enzyme):
+        for top, bottom in enzyme.cuts:
+            t, b = (top, bottom) if strand > 0 else (L - bottom, L - top)
+            t, b = s + t, s + b
+            if circular:
+                out.add((t % n, b % n))
+            elif 0 < t < n and 0 < b < n:
+                out.add((t, b))
+    return sorted(out)
 
 
 def find_sites(seq, circular):

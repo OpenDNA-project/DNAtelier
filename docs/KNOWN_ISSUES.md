@@ -59,8 +59,13 @@ Can stop with an error:
 - `app/terminal.py`: the scratch folder is never deleted.
 - `app/folder_search.py` `stop` and `app/workspace.py`: work that waits on the window's thread.
 
-Slow on a genome (measured by nobody yet): the codon repair loop above 30,000 bases runs on the window's thread; a restriction-site tooltip scans the whole sequence twice;
-`specificity_checks` scans the template three times per primer; `files_records` reads a multi-record GenBank once per record; `hairpin_dg` fills its table twice.
+Slow on a genome, measured on 2026-12-03 (E. coli 4.6 Mb and human chromosome 1, 249 Mb) and left as they are: `hairpin_dg` fills
+its table twice (microseconds); `core/src/document.rs` feature lookup is a linear scan (0.4 ms on 10,092 features);
+`app/folder_search.py` `stop` waits on the window's thread for the file being searched (milliseconds on a plasmid, seconds on a
+multi-record genome: it checks for a stop only between files).
+
+- `app/enzymes.py` `cut_pairs` works out a cut's place from its site a second time, beside the core's `find_cuts` (so that a
+  tooltip scans the sequence once). `test_08_02` compares the two for every common enzyme: keep it that way or they drift.
 
 
 Tests:

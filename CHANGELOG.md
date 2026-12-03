@@ -15,6 +15,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: importing features to the Features Database asks about the ones under 6 bp, over 10,000 bp or with no label (Import All, only the others, or Cancel), each with its reason. They were left out without a word.
 - Changed: a highlighted region of the Alignment view is now a feature of the file: it follows an edit, comes back with Undo, travels through a rotation or a reverse complement, and is saved in the GenBank file instead of only in a project.
 - Changed: a highlight through the origin of a circular sequence is one region (it was two), drawn, exported and recapped as its two pieces.
+- Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
 - The GC % track of the Alignment view no longer shows small notches along its bottom edge at some zoom levels with Windows display scaling at 125 % or 175 %.
@@ -71,6 +72,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Tracks: the recap shows `.` for a feature with no direction, not `-`; Previous Item picks the nearest item before the cursor even where a long item covers it.
 - Add Sequences: the name box shows the name that will really be written (spaces become `_`).
 - The updater no longer refuses a release because of the case of the project's name in its address.
+- Recoding a long CDS no longer freezes the window: it runs in the background with a Cancel button, and cancelling changes nothing.
+- Adding sequences from a GenBank file that repeats a LOCUS name now takes each record's own bases; both records got the first one's.
 
 **UI/UX**
 - The standard colours of the annotation types (Defaults tab of the colour picker, Settings > Colors) are laid out in three columns, all in view without scrolling.

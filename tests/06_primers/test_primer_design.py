@@ -376,6 +376,23 @@ def test_06_20_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it(tmp_
         off = nonspecific(primes)
         site = next(h for h in primes.binding_sites(clean, 0, 12, **PP.tm_rule()) if h[0] >= 600)
         assert off[1] == "warn" and off.excess > 0 and off.excess == pytest.approx(PP.site_melts(primes, clean, site) - 20.0)
+        # the three scans (binds here, the whole annealing part, the 3' end) are each made once, side by side, and answer as before
+        asked = []
+
+        class Watch:
+            def __init__(self, doc):
+                self.doc = doc
+
+            def binding_sites(self, *args, **kw):
+                asked.append(args)
+                return self.doc.binding_sites(*args, **kw)
+
+            def __getattr__(self, name):
+                return getattr(self.doc, name)
+        seed3, exact, mismatches = PP.binding()
+        seed, mm = PP.homology_settings()
+        assert specificity_checks(Watch(primes), clean) == specificity_checks(primes, clean)
+        assert sorted(asked) == sorted([(clean, mismatches, seed3, exact), (clean, 0, len(clean)), (clean, mm, seed)])
 
     # --- the lazy best-first scan settles exactly what a full scan would, whatever the cut would have dropped ---
     block = random_dna(300, 3)

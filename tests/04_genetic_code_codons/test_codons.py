@@ -168,6 +168,14 @@ def test_04_02_codon_choice_follows_the_table_and_the_edit_is_one_undo_step():
     with pytest.raises(ValueError, match="whole number of codons"):
         ct.recode("ATGAA", code, table)
 
+    # --- a long recoding can be stopped between two trials (Cancel in the window); asking changes nothing in the answer ---
+    asked = []
+    rules = dict(gc_range=(60, 70), window=30, seed=5)   # a random gene is far from this: the repair loop works on many trials
+    plain = ct.recode(seq, code, table, **rules)
+    assert ct.recode(seq, code, table, stop=lambda: asked.append(1) or False, **rules).seq == plain.seq and len(asked) > 10
+    with pytest.raises(ct.Stopped):
+        ct.recode(seq, code, table, stop=lambda: len(asked) > 0, **rules)
+
     # --- what the selection is read as ---
     ed.select(0, 10)
     assert "whole number of codons" in ct.cds_source(ed)

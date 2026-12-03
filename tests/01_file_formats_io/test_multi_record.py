@@ -105,7 +105,7 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     assert [(n, length) for n, length, _ in multigb.records(VIBRIO)] == [("NC_002505", 2961149), ("NC_002506", 1072315)]
 
 
-def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path):
+def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path, monkeypatch):
     """Records are reordered and removed with each copied byte for byte (GenBank, and FASTA with a byte order mark, CRLF, no final
     line ending and a stale index), and bad orders are refused; a new record gets a free name; a plasmid added to a one-record
     GenBank file keeps the first byte for byte (a .dna source brings its primers as primer_bind features); FASTA sequences are
@@ -159,6 +159,11 @@ def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path):
     multigb.append_genbank(one, [multigb.renamed_genbank(dna, "from_dna", primers)])
     assert names(one) == [first, name, "from_dna"]
     assert any(f.kind == "primer_bind" for f in multigb.read_record(one, "from_dna").features())
+    # every record's bases are read in one pass over the file (read_record starts from the top of the file at each one)
+    expected = [(n, multigb.read_record(one, n).sequence()) for n in names(one)]
+    with monkeypatch.context() as m:
+        m.setattr(multigb, "read_record", lambda *a: pytest.fail("a record read on its own: the file is read again from the start"))
+        assert add_record.files_records([one]) == expected and [n for n, _, _ in add_record.files_records([one], True)] == names(one)
     # Every primer comes back, in order, with its name, location and sequence (not just one of them); the bases at
     # each location are the primer itself, read from the saved record.
     rec = multigb.read_record(one, "from_dna")
