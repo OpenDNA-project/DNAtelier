@@ -6,7 +6,8 @@ same list of defaults is the General → Colors page of Settings (KindList)."""
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QColor, QIcon, QPalette, QPixmap
 from PySide6.QtWidgets import (
-    QColorDialog, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton,
+    QColorDialog, QDialog, QDialogButtonBox, QGridLayout, QHBoxLayout, QLabel, QListView, QListWidget, QListWidgetItem,
+    QPushButton,
     QTabWidget, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -59,6 +60,16 @@ class KindList(QWidget):
         column.addWidget(self.list)
         column.addLayout(row)
         self._paint()
+        # every type in view at once: 3 columns filled top to bottom, sized to their contents (no scroll bar)
+        self.list.setFlow(QListView.TopToBottom)
+        self.list.setWrapping(True)
+        self.list.setUniformItemSizes(True)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        cell = QSize(self.list.sizeHintForColumn(0) + 16, self.list.sizeHintForRow(0))
+        self.list.setGridSize(cell)
+        frame = 2 * self.list.frameWidth()
+        self.list.setFixedSize(3 * cell.width() + frame, -(-self.list.count() // 3) * cell.height() + frame + 2)
 
     def _paint(self):
         for i in range(self.list.count()):

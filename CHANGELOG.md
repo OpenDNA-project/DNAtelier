@@ -12,6 +12,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: Gibson uses an overlap two fragments already share up to 80 bases (it looked up to 60, and added a second overlap to a longer one).
 
 **Bugfixes**
+- The GC % track of the Alignment view no longer shows small notches along its bottom edge at some zoom levels with Windows display scaling at 125 % or 175 %.
 - Sorting a table column: a cell such as `1,2` was read as 12. A comma now counts as a thousands separator only before three digits (`1,200`).
 - A GFF track that writes `note=` in lower case has its notes read, as with `Note=`.
 - Golden Gate messages about an internal, extra or left-over site now give where the site is (`101–106`), not where the enzyme cuts.
@@ -42,6 +43,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - 3D structure: a structure file with a line that has no B-factor is read without it.
 
 **UI/UX**
+- The standard colours of the annotation types (Defaults tab of the colour picker, Settings > Colors) are laid out in three columns, all in view without scrolling.
 
 ## 0.9.9 (2026-12-02)
 

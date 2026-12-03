@@ -639,7 +639,8 @@ class GenomeCanvas(QWidget):
             p.setBrush(QColor(self.row_color("GC %")))
             for i, v in enumerate(values):
                 if v == v:  # not NaN
-                    y = top + h * (1 - min(1.0, max(0.0, (v - 0.2) / 0.6)))
+                    # whole px: a fractional top made the bottom land on a half device pixel at 125 % scaling, column by column
+                    y = round(top + h * (1 - min(1.0, max(0.0, (v - 0.2) / 0.6))))
                     p.drawRect(QRectF(left + i * W / bins, y, W / bins + 0.5, top + h - y))
         lap("GC %")
 
