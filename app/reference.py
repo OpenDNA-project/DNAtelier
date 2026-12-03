@@ -48,7 +48,9 @@ def genbank_records(path):
     out = []
     with open(path, "rb") as fh:   # the name is decoded on its own below: the rest of the line is not text we keep
         for raw in fh:
-            line = raw.decode("ascii", "replace")   # the numbers and `circular`; a name that is not ASCII comes from `raw`
+            # shortcut: the length and topology words are read as ASCII, so a LOCUS or ID line whose numbers are not ASCII
+            # is misread (no such file exists); the name, which is the part that is text, comes from `raw` below.
+            line = raw.decode("ascii", "replace")
             if line.startswith("LOCUS"):
                 parts = line.split()
                 try:
