@@ -100,5 +100,7 @@ def test_15_03_table_sort_key_puts_numbers_in_order_before_words():
     assert ordered[:7] == ["10 bp", "94 % (protein)", "95 bp", "1,200 bp", "2013-09-26", "5,704–5,808 →", "5,859–5,902 ←"]   # by the first number, not the text
     assert ordered[7:] == ["", "alpha", "NC_000913", "Zeta", "–"]   # then the words, without case: empty first, a dash placeholder last
     assert sort_key("1,200 bp") > sort_key("95 bp") > sort_key("10 bp")   # thousands commas are read
+    assert sort_key("1,2")[1] == 1.0 and sort_key("1,2345")[1] == 1.0 and sort_key("12,345.6 kb")[1] == 12345.6   # a comma is one only before three digits
+    assert sort_key("1,2") < sort_key("3") < sort_key("12")   # (was read as 12)
     assert sort_key("2013-09-26") < sort_key("2013-10-01")   # equal first number: the text decides, and an ISO date sorts as a date
     assert sort_key("-5 bp") < sort_key("3 bp")

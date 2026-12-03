@@ -90,6 +90,10 @@ Slow on a genome (measured by nobody yet): the codon repair loop above 30,000 ba
 
 Tests:
 - `test_01_14` only writes the primers of the top strand (6 of 15 are on the other one).
+- From the test review of 2026-12-02 (the rest of its list is closed), both waiting for a decision on what is meant:
+  `app/msa.py`: an aligned FASTA whose rows differ in width is read, then `Alignment()` stops with a raw `ValueError` (`test_07_06` pins neither);
+  `app/annotation.py` `import_files`: features under 6 or over 10,000 bases and features with no label are skipped with no count (hidden types and genes too, by design); not tested (`test_03_06`).
+- Left as they are on purpose (same review): the timing in `test_14_43`, `test_15_12`, `test_15_14` and `test_01_01` (to revisit if one fails by chance); tests that assert exact user-facing sentences (`test_08_02`, `test_09_04`); the tests that check many things in a row are not split.
 - Every test file still makes an empty `dnatelier_test_*` folder in the temporary folder (the shared one made by `tests/conftest.py` is removed at the end of the run).
 - `test_01_08` writes to the shared primer database; `dna()` in `test_primer_binding.py` and `test_repeats_msa.py` draws from a generator other tests advance.
 - `cli print` builds a view (a widget) outside category 16; `fake_ncbi` and `test_10_03` use folders outside `tmp_path`.

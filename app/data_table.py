@@ -30,7 +30,7 @@ from PySide6.QtWidgets import QMenu, QTableWidget, QTableWidgetItem
 import value_filter
 
 INDEX = Qt.UserRole + 1   # in the first cell of a row: the number the row was filled as
-LEADING_NUMBER = re.compile(r"\s*([-+]?\d[\d,]*\.?\d*)")
+LEADING_NUMBER = re.compile(r"\s*([-+]?(?:\d{1,3}(?:,\d{3})+(?!\d)|\d+)\.?\d*)")   # a comma only between groups of three digits (1,200): "1,2" is 1, then text
 
 
 def sort_key(text):

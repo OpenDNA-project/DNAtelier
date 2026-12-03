@@ -331,7 +331,7 @@ fn parse_gff(line: &str) -> Parsed {
     let first = |keys: &[&str]| keys.iter().find_map(|k| attrs.get(*k).filter(|v| !v.is_empty())).cloned(); // an empty `Name=` falls through
     let name = first(&["Name", "gene_name", "gene", "locus_tag", "gene_id", "ID", "transcript_id"]).unwrap_or_else(|| f[2].to_string());
     let color = first(&["color", "colour", "Color", "Colour"]).map(String::into_boxed_str);
-    let note = first(&["Note", "product", "description"]).map(String::into_boxed_str);
+    let note = first(&["Note", "note", "product", "description"]).map(String::into_boxed_str);
     let start = if site { end } else { start - 1 };
     Ok(Some((f[0].to_string(), Item { start, end, strand, name, kind: f[2].to_string(), color, note, extra: None, site })))
 }

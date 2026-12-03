@@ -12,6 +12,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: Gibson uses an overlap two fragments already share up to 80 bases (it looked up to 60, and added a second overlap to a longer one).
 
 **Bugfixes**
+- Sorting a table column: a cell such as `1,2` was read as 12. A comma now counts as a thousands separator only before three digits (`1,200`).
+- A GFF track that writes `note=` in lower case has its notes read, as with `Note=`.
 - Golden Gate messages about an internal, extra or left-over site now give where the site is (`101–106`), not where the enzyme cuts.
 - A site between two bases at the very start or the very end of the sequence is no longer left out when a track's items are copied to features or exported for the whole sequence; the one before the first base is now also drawn.
 - The NCBI genome search says when NCBI has more assemblies than the 25 it lists.

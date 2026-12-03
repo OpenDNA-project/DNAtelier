@@ -77,7 +77,7 @@ def test_03_08_tracks_gff_bed_parsing_query_density_and_search(track_of_many, tm
                     "##FASTA\n>chr1\nACGT\n")
     t = core.Track(str(path))
     assert ("region", 1, True) in t.types() and ("gene", 4, False) in t.types()
-    assert t.colors() == [("red", 1)] and t.field_counts() == (1, 0)
+    assert t.colors() == [("red", 1)] and t.field_counts() == (1, 1), "one colour; one note, written in lower case (note=x on the exon)"
     assert t.keep([k for k, _, whole in t.types() if not whole], "chr1") == 0
     items, more = t.query("chr1", 0, 1000, 100)
     assert not more

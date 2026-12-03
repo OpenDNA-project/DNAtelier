@@ -221,7 +221,9 @@ def test_06_03_binding_agrees_with_the_documented_rules_written_in_python(tmp_pa
     chr2 = "".join(g.choice("ACGT") for _ in range(1400))
     primer = "TTAC" + chr2[300:324]                       # a tail, then 24 bases that bind chr2 at 300
     chr2 = chr2[:700] + rc(chr2[300:324]) + chr2[724:]   # and a copy on the other strand
-    chr1 = chr1[:100] + chr2[300:312] + chr1[112:]       # a partial copy of the 3' end of the site in chr1 is not a binding site
+    chr1 = chr1[:100] + chr2[300:312] + chr1[112:]       # a copy of the 5' half of the site in chr1 is not a binding site
+    chr1 = chr1[:700] + chr2[312:324] + chr1[712:]       # nor is its 3' half: 12 bases, fewer than the 3' end that must match (SEED, 15)
+    chr1 = chr1[:500] + chr2[309:324] + chr1[515:]       # the last 15 bases are one: the primer primes there with the rest as a tail
     path = tmp_path / "genome.fa"
     write_fasta(path, [("chr1", chr1), ("chr2", chr2)])
     fa = Fasta(str(path))
@@ -236,7 +238,8 @@ def test_06_03_binding_agrees_with_the_documented_rules_written_in_python(tmp_pa
         exact = [(s, e, strand, 0) for s, e, strand, mm in fa.search_motif(name, primer[4:], 0, False, True)]
         assert sorted(exact) == sorted(h for h in doc.binding_sites(primer[4:], 0) if h[1] - h[0] == len(primer) - 4)
     assert len(Document.from_fasta(str(path), "chr2").binding_sites(primer, 0)) == 2
-    assert Document.from_fasta(str(path), "chr1").binding_sites(primer, 0) == []
+    (partial,) = Document.from_fasta(str(path), "chr1").binding_sites(primer, 0)
+    assert partial[1:] == (515, 1, 0) and 15 <= partial[1] - partial[0] < 24, "only the copy of the last 15 bases, top strand"
     # lines of any width and CRLF endings give the same sites
     path2 = tmp_path / "genome_crlf.fa"
     write_fasta(path2, [("chr1", chr1), ("chr2", chr2)], width=70, crlf=True)
