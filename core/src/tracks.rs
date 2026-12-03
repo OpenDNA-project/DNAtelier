@@ -406,7 +406,8 @@ mod tests {
 
     #[test]
     fn t03_17_gff_bed_and_queries() {
-        let dir = std::env::temp_dir();
+        let dir = std::env::temp_dir().join(format!("dnatelier_tracks_{}", std::process::id()));   // a folder of this run: two runs never share a file
+        std::fs::create_dir_all(&dir).unwrap();
         let gff = dir.join("ge_test.gff3");
         std::fs::write(&gff, "##gff-version 3\n\
 chr1\tsrc\tregion\t1\t1000\t.\t+\t.\tID=chr1\n\
@@ -453,11 +454,14 @@ chr1\t100\t.\tA\tG\t50\nchr1\t200\trs7\tACGT\tA\t.\n").unwrap();
         let hits = v.query("chr1", 0, 1000, 10).0;
         assert_eq!((hits[0].start, hits[0].end, hits[0].name.as_str()), (99, 100, "A>G"));
         assert_eq!((hits[1].end, hits[1].name.as_str(), hits[1].kind.as_str()), (203, "rs7 ACGT>A", "variant"));
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn t03_16_partial_regions_colours_notes_and_features_across_the_origin() {
-        let gff = std::env::temp_dir().join("ge_test_wrap.gff3");
+        let dir = std::env::temp_dir().join(format!("dnatelier_tracks_wrap_{}", std::process::id()));   // a folder of this run: two runs never share a file
+        std::fs::create_dir_all(&dir).unwrap();
+        let gff = dir.join("ge_test_wrap.gff3");
         std::fs::write(&gff, "##gff-version 3
 ##sequence-region c 1 1000
 c\tsrc\tregion\t100\t500\t.\t.\t.\tID=a;Name=one;color=#257215
@@ -481,11 +485,11 @@ c\tsrc\tgene\t600\t700\t.\t+\t.\tID=g;product=lacZ
         assert_eq!(linear.keep(&["region".into()], "c", None), 1);
         assert_eq!(linear.sequences(), vec![("c".to_string(), 1)]);
         // --- with no stated length, a gene from the first base to the end is a gene, not "the whole sequence" ---
-        let one = std::env::temp_dir().join("ge_test_one.gff3");
+        let one = dir.join("ge_test_one.gff3");
         std::fs::write(&one, "c\tsrc\tgene\t1\t5000\t.\t+\t.\tName=lacZ\n").unwrap();
         assert_eq!(Track::open(&one).unwrap().types(), vec![("gene".into(), 1, false)]);
         // --- a BED colour (itemRgb), "0" meaning none ---
-        let bed = std::env::temp_dir().join("ge_test_rgb.bed");
+        let bed = dir.join("ge_test_rgb.bed");
         std::fs::write(&bed, "c\t0\t10\tx\t0\t+\t0\t10\t255,0,0
 c\t20\t30\ty\t0\t+\t20\t30\t0
 ").unwrap();
@@ -496,5 +500,6 @@ c\t20\t30\ty\t0\t+\t20\t30\t0\t2\t3,4,\t0,6,\tTU=1\nc\t40\t50\tz\n").unwrap();
         let extras: Vec<Option<String>> = Track::open(&bed).unwrap().query("c", 0, 100, 10).0.iter()
             .map(|i| i.extra.as_deref().map(str::to_string)).collect();
         assert_eq!(extras, vec![Some("height=81\tRSPM=12".into()), Some("TU=1".into()), None]);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

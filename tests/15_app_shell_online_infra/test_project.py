@@ -179,7 +179,7 @@ def test_15_16_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):
     from datetime import date
     import json
     import sponsors
-    for s in sponsors.load()[0]:   # the shipped file
+    for s in sponsors.load(date(2000, 1, 1))[0]:   # the shipped file, read at a date before any slot expires: every slot is checked
         for key in ("image", "image_dark"):
             assert key not in s or (sponsors.FILE.parent / s[key]).is_file(), s[key]
     f = tmp_path / "s.json"

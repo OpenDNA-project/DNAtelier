@@ -765,7 +765,9 @@ mod tests {
 
     #[test]
     fn t12_04_reads_mismatches_and_coverage() {
-        let path = std::env::temp_dir().join("ge_test_reads.bam");
+        let dir = std::env::temp_dir().join(format!("dnatelier_reads_{}", std::process::id()));   // a folder of this run: two runs never share a file
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ge_test_reads.bam");
         let _ = std::fs::remove_file(path.with_added_extension("bai"));
         let op = |k, n| Op::new(k, n);
         // Reference: 1000 x 'A'.
@@ -789,7 +791,7 @@ mod tests {
         let bam = Bam::open(&path).unwrap();
         assert!(path.with_added_extension("bai").exists(), "index written next to the BAM");
         // Export as SAM: a text header naming the reference, then one line per read.
-        let sam_path = std::env::temp_dir().join("ge_test_reads.sam");
+        let sam_path = dir.join("ge_test_reads.sam");
         bam.write_sam(&sam_path).unwrap();
         let sam_text = std::fs::read_to_string(&sam_path).unwrap();
         assert!(sam_text.contains("@SQ	SN:ref	LN:1000"));
@@ -874,7 +876,7 @@ mod tests {
         let with = |from: usize, to: usize, subs: &[usize]| -> String { // rf[from..to] with the bases at the offsets in `subs` changed
             rf[from..to].iter().enumerate().map(|(i, &b)| (if subs.contains(&i) { flip(b) } else { b }) as char).collect()
         };
-        let path2 = std::env::temp_dir().join("ge_test_reads_errors.bam");
+        let path2 = dir.join("ge_test_reads_errors.bam");
         let _ = std::fs::remove_file(path2.with_added_extension("bai"));
         let ins = format!("{}TT{}", with(70, 78, &[]), with(78, 86, &[2])); // 8M 2I 8M, one substitution at 80 in the second part
         write_bam(&path2, &[
@@ -923,5 +925,6 @@ mod tests {
         assert_eq!(find_on_circle(&rf, &t(&[7])), Some(990));
         assert_eq!(find_on_circle(&rf, &t(&[7, 20])), Some(990));
         assert_eq!(find_on_circle(&rf, &t(&[3, 12, 25])), None);
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
