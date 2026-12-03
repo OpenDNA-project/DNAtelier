@@ -781,9 +781,11 @@ def spans_of(editor, text):
     return split_at_origin(first - 1, last, editor.length)
 
 
-def named(regions):
-    """[(name, start, end)] of highlights (track_layout.Region), an unnamed one named by its place."""
-    return [(r.name or f"{r.start + 1}..{r.end}", r.start, r.end) for r in regions]
+def named(regions, length=None):
+    """[(name, start, end)] of highlights (track_layout.Region), an unnamed one named by its place; one through the origin is
+    given as its two pieces under one name (the recap reads a stretch of the sequence)."""
+    import track_layout
+    return [(r.name or f"{r.start + 1}..{r.end}", s, e) for r in regions for s, e in track_layout.region_pieces(r, length)]
 
 
 def cmd_recap(args):
@@ -793,7 +795,7 @@ def cmd_recap(args):
     import track_recap
     ed, warnings = track_editor(args.source, args.track)
     if not (args.where or args.regions):
-        regions = named(ed.track_layout.regions)
+        regions = named(ed.track_layout.regions, ed.length)
     else:
         regions = [(args.where, s, e) for s, e in spans_of(ed, args.where)] if args.where else []
     if args.regions:

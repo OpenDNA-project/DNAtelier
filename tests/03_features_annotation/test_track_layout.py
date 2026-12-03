@@ -121,15 +121,42 @@ def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers():
     L.add_regions([track_layout.Region(50, 60, "b", "#26a69a"), track_layout.Region(10, 20, "a")])
     L.change_regions(L.regions[:1], name="first")
     assert [(r.start, r.end, r.name, r.color) for r in L.regions] == [(10, 20, "first", "#ffb300"), (50, 60, "b", "#26a69a")]
-    again = track_layout.Layout()
-    again.load_json(L.to_json() | {"regions": L.to_json()["regions"] + [{"start": 30, "end": 20}, {"start": "x"}]}, ed.row_keys())
-    assert again.regions == L.regions   # (the two that cannot be read are left out)
-    bed = track_layout.regions_bed(L.regions, "t")
+    # each is a feature of its own kind: not in the file's feature lists, and the layout no longer carries them
+    assert [f.kind for f in ed.highlights] == ["highlight", "highlight"] and not [f for f in ed.features if f.kind == "highlight"]
+    assert "regions" not in L.to_json()
+    # so they follow an edit and come back with Undo
+    ed.select(0, 0)
+    ed.type_bases("AAAA")
+    assert [(r.start, r.end) for r in L.regions] == [(14, 24), (54, 64)]
+    ed.undo()
+    assert [(r.start, r.end, r.name) for r in L.regions] == [(10, 20, "first"), (50, 60, "b")]
+    bed = track_layout.regions_bed(L.regions, "t", ed.length)
     assert bed == "t\t10\t20\tfirst\t0\t.\t10\t20\t255,179,0\nt\t50\t60\tb\t0\t.\t50\t60\t38,166,154\n"
     read, unread = track_layout.read_regions_bed("track name=x\n" + bed + "t 5 8\nt\t90\t200\nnot a line\n", 100)
     assert read == L.regions + [track_layout.Region(5, 8)] and unread == ["line 5: 90-200 is not within 0-100", "line 6: not sequence, start, end"]
     L.remove_regions(L.regions[:1])
     assert [r.name for r in L.regions] == ["b"]
+    # a project saved before they were features: its regions become features, which does not make the file modified
+    old_project = Editor(Document.new_sequence("p", "ACGT" * 25, False), "p.dnatelier")
+    old_project.doc.modified = False
+    old_project.track_layout.load_json({"nodes": [], "styles": {}, "regions": [
+        {"start": 10, "end": 20, "name": "kept", "color": "#26a69a"}, {"start": 30, "end": 20}, {"start": "x"},
+        {"start": 90, "end": 200}]}, old_project.row_keys(), old_project.length)
+    assert [(r.start, r.end, r.name) for r in old_project.track_layout.regions] == [(10, 20, "kept")]
+    assert not old_project.doc.modified
+    # on a circle, a region through the origin is ONE region (its end past the length), drawn, exported and recapped in two pieces
+    ring = Editor(Document.new_sequence("r", "ACGT" * 25, True), "r.gb")
+    ring.track_layout.add_regions([track_layout.Region(90, 110, "over")])
+    (over,) = ring.track_layout.regions
+    assert (over.start, over.end) == (90, 110) and track_layout.region_pieces(over, ring.length) == [(90, 100), (0, 10)]
+    assert track_layout.regions_bed([over], "r", ring.length) == "r\t90\t100\tover\t0\t.\t90\t100\t255,179,0\nr\t0\t10\tover\t0\t.\t0\t10\t255,179,0\n"
+    assert ring.doc.features()[0].location == "join(91..100,1..10)"
+    # and the file keeps them: saved and read back, the highlights are there and still out of the feature list
+    path = Path(tempfile.mkdtemp(prefix="dnatelier_test_")) / "ring.gb"
+    ring.doc.write_genbank(str(path), None)
+    again = Editor(Document(str(path)), path)
+    assert [(r.start, r.end, r.name, r.color) for r in again.track_layout.regions] == [(90, 110, "over", "#ffb300")]
+    assert not again.features
     assert ed.track_layout.style("x.bw").overlay is None
     sig = track_layout.Layout()
     sig.load_json({"nodes": ["s"], "styles": {"s": {"render": "heatmap", "summary": "max", "range": "fixed", "low": -2, "high": 5.5,

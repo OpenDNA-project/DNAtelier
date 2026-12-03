@@ -831,10 +831,12 @@ class GenomeCanvas(QWidget):
         """The highlighted regions in view: a light band of each one's colour across the tracks, its name at the top."""
         vs, ve = self.panel.vstart, self.panel.vend
         top = self.header_h
-        for r in self.editor.track_layout.regions:
-            if r.end <= vs or r.start >= ve:
+        # A region through the origin is one region: it is drawn as the two pieces it covers.
+        pieces = [(r, s, e) for r in self.editor.track_layout.regions for s, e in track_layout.region_pieces(r, self.editor.length)]
+        for r, start, end in pieces:
+            if end <= vs or start >= ve:
                 continue
-            x0, x1 = self.x(max(r.start, vs)), self.x(min(r.end, ve))
+            x0, x1 = self.x(max(start, vs)), self.x(min(end, ve))
             band = QColor(r.color)
             band.setAlpha(55)
             p.fillRect(QRectF(x0, top, max(2.0, x1 - x0), self.bottom - top), band)

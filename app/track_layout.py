@@ -8,8 +8,10 @@ holds rows, never groups). Each row has a `Style`. Every change made through a m
 Editor's: the views and the Tracks panel follow it, and a change made by hand, `edited`, is something new for a project to save;
 adding and removing rows and loading a saved layout are not).
 
-The layout also holds the highlighted regions (`regions`, a list of `Region`): bands drawn across every track, listed in the
-panel's Regions tab, recapped and exported as BED, saved with the rest.
+The highlighted regions (`regions`) are bands drawn across every track, listed in the panel's Regions tab, recapped and
+exported as BED. They are not kept here: each is a feature of the document (`editor.HIGHLIGHT_KIND`), so it follows every
+edit, Undo, a rotation and a reverse complement, and is written into the file. One through the origin is ONE region whose
+`end` passes the length (`region_pieces` splits it for drawing, BED and the recap).
 """
 import re
 from collections import Counter
@@ -58,11 +60,13 @@ def default_style(key):
 
 @dataclass
 class Region:
-    """A highlighted region: bases start..end (0-based, end excluded), a name and a colour ("#rrggbb")."""
+    """A highlighted region: bases start..end (0-based, end excluded; `end` passes the length when it runs through the
+    origin), a name, a colour ("#rrggbb") and the index of the feature it is (None for one not yet added)."""
     start: int
     end: int
     name: str = ""
     color: str = REGION_COLOR
+    index: int = field(default=None, compare=False)
 
 
 @dataclass
@@ -73,11 +77,16 @@ class Group:
 
 
 class Layout:
-    def __init__(self, on_change=None):
+    def __init__(self, on_change=None, editor=None):
         self.nodes = [Group(SEQUENCE, list(BUILTIN))]
         self.styles = {}
-        self.regions = []
+        self.editor = editor   # the highlights are features of its document (`regions`)
         self.on_change = on_change or (lambda edited=True: None)
+
+    @property
+    def regions(self):
+        """The highlighted regions, in the order of the document's highlight features (by start)."""
+        return [] if self.editor is None else sorted((_region_of(f) for f in self.editor.highlights), key=lambda r: (r.start, r.end))
 
     # ---- reading ---------------------------------------------------------------------------------------------------------------
     def style(self, key):
@@ -150,20 +159,26 @@ class Layout:
         self.restyle_each({k: {"overlay": None} for k, st in self.styles.items() if k in hosts or st.overlay in hosts})
 
     def add_regions(self, regions):
-        """Highlight `regions` (Region), kept in order of start."""
-        self.regions = sorted(self.regions + list(regions), key=lambda r: (r.start, r.end))
+        """Highlight `regions` (Region): one feature each, as one undo step."""
+        if self.editor is not None and regions:
+            self.editor.write_highlights(add=[_feature_of(r, self.editor) for r in regions])
+            self.on_change(True)
         self.on_change(True)
 
     def change_regions(self, regions, **fields):
-        """Rename or recolour highlights (`name`, `color`)."""
-        for r in regions:
-            for name, value in fields.items():
-                setattr(r, name, value)
+        """Rename or recolour highlights (`name`, `color`), as one undo step."""
+        if self.editor is None or not regions:
+            return
+        changed = [Region(r.start, r.end, fields.get("name", r.name), fields.get("color", r.color), r.index) for r in regions]
+        self.editor.write_highlights(changes=[(r.index, _feature_of(r, self.editor)) for r in changed])
+        self.on_change(True)
         self.on_change(True)
 
     def remove_regions(self, regions):
-        gone = {id(r) for r in regions}
-        self.regions = [r for r in self.regions if id(r) not in gone]
+        if self.editor is None or not regions:
+            return
+        self.editor.write_highlights(changes=[(r.index, None) for r in regions if r.index is not None])
+        self.on_change(True)
         self.on_change(True)
 
     def ungroup(self, name):
@@ -232,12 +247,13 @@ class Layout:
         for k, s in self.styles.items():
             base = asdict(default_style(k))
             styles[k] = {f: v for f, v in asdict(s).items() if v != base[f]}
-        return {"nodes": nodes, "styles": {k: s for k, s in styles.items() if s}, **({"regions": [asdict(r) for r in self.regions]} if self.regions else {})}
+        return {"nodes": nodes, "styles": {k: s for k, s in styles.items() if s}}   # (the highlights are features of the file)
 
     def load_json(self, data, present, length=None):
         """A saved layout, for the rows this file has now (`present`): rows it no longer has are dropped, rows it did not know
         are added at the end, and a style value that cannot be read is left at its default (an older or hand-edited project); a
-        highlight that cannot be read, or that ends past `length` (the sequence's), is left out."""
+        highlight that cannot be read, or that ends past `length` (the sequence's), is left out; the ones a project saved before they
+        were features of the file become features now."""
         if not data:
             return
         present = list(present)
@@ -253,8 +269,12 @@ class Layout:
                 for f, v in values.items():
                     if f in DEFAULT and _valid(f, v):
                         setattr(self.style(k), f, v)
-        self.regions = [Region(r["start"], r["end"], str(r.get("name", "")), r.get("color") or REGION_COLOR)
-                        for r in data.get("regions") or [] if isinstance(r, dict) and _region(r) and (length is None or r["end"] <= length)]
+        # A project saved before the highlights were features of the file: they become features now, which is not an edit of it.
+        old = [r for r in data.get("regions") or [] if isinstance(r, dict) and _region(r) and (length is None or r["end"] <= length)]
+        if old and self.editor is not None:
+            was = self.editor.doc.modified
+            self.add_regions([Region(r["start"], r["end"], str(r.get("name", "")), r.get("color") or REGION_COLOR) for r in old])
+            self.editor.doc.modified = was
         self.on_change(False)
 
 
@@ -286,12 +306,32 @@ def _region(r):
     return type(r.get("start")) is int and type(r.get("end")) is int and 0 <= r["start"] < r["end"] and _valid("color", r.get("color"))
 
 
-def regions_bed(regions, seqid):
+
+def _region_of(f):
+    """The Region a highlight feature is (its colour from the ApE colour qualifier, its name from /label)."""
+    quals = dict(f.qualifiers)
+    return Region(f.spans[0][0], f.spans[-1][1], f.label or "", quals.get("ApEinfo_fwdcolor") or REGION_COLOR, f.index)
+
+
+def _feature_of(r, editor):
+    """(kind, location, qualifiers) of a highlight: one feature, its location through the origin when `end` passes the length."""
+    from editor import COLOR_KEYS, HIGHLIGHT_KIND, site_location   # here: editor imports this module
+    return (HIGHLIGHT_KIND, site_location(r.start, r.end, 1, editor.length, editor.doc.circular),
+            ([("label", r.name)] if r.name else []) + [(k, r.color) for k in COLOR_KEYS])
+
+
+def region_pieces(r, length):
+    """[(start, end)] of a region: two when it runs through the origin (for drawing, BED and the recap, which know no wrap)."""
+    return [(r.start, length), (0, r.end - length)] if length and r.end > length else [(r.start, r.end)]
+
+
+def regions_bed(regions, seqid, length=None):
     """Highlights as BED lines (sequence, start, end, name, score 0, strand ., thickStart, thickEnd, itemRgb), so a genome
-    browser shows them in their colours."""
+    browser shows them in their colours. `length`: of the sequence, to write a region through the origin as its two pieces."""
     def rgb(color):
         return ",".join(str(int(color[i:i + 2], 16)) for i in (1, 3, 5))
-    return "".join(f"{seqid}\t{r.start}\t{r.end}\t{r.name or '.'}\t0\t.\t{r.start}\t{r.end}\t{rgb(r.color)}\n" for r in regions)
+    return "".join(f"{seqid}\t{s}\t{e}\t{r.name or '.'}\t0\t.\t{s}\t{e}\t{rgb(r.color)}\n"
+                   for r in regions for s, e in region_pieces(r, length))   # one through the origin: a line per piece
 
 
 def read_regions_bed(text, length):

@@ -58,7 +58,7 @@ What PRs 3 and 4 built:
   `Signal.stats` (exact: never a zoom level) and `Signal.runs` (stretches at or over a threshold).
 - Commands `recap`, `print`, `track-features`, `signal-regions`, with recipes and tests. The command line sets a Windows font
   folder and Segoe UI for offscreen drawing (else images had boxes for text).
-- Shortcuts: a selection or item across the origin becomes two regions (renamed or deleted one at a time); a BAM's
+- Shortcuts: a BAM's
   highest depth is the highest of 2,000 bins; item line numbers (PR 5 needs them) are not kept yet.
 
 Measured on the Meso_v7 data (offscreen): a bigWig bins query 0.1-3 ms; 13 signals and a gene track redrawn in 15 ms.
@@ -95,7 +95,7 @@ rebuilds the same copy.
   it came from, not BED columns past the colour. PR 4 (extra columns as notes) and PR 5 (writing back) need both kept.
 - Track styles (`GenomeCanvas.styles`: mode, height, scale) live in the view, keyed by track name, and are lost when the
   file closes. PR 1 moves them to the `Editor` and the project.
-- Tracks do not follow sequence edits: inserting bases leaves track items after the edit off by that many bp. Features
+- Tracks do not follow sequence edits: inserting bases leaves track items after the edit off by that many bp. Features Highlights do: each is a feature of the document (`editor.HIGHLIGHT_KIND`), so it follows an edit, Undo, a rotation and a reverse complement, and is written into the file.
   do follow them, by a rule in the core. PR 5 reuses that rule.
 - Export > Image of the current tab already writes the Alignment view as SVG (`app/image_export.py`, vector while
   `image_export.ACTIVE`). PR 3 reuses it for `print` and "Export this region as image".

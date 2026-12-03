@@ -13,6 +13,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: opening a FASTA file that holds gaps (`-`) while a file is open shows it as an alignment (Local Align, Multiple alignment tab) and does not open its rows as sequences.
 - Changed: an aligned FASTA whose rows differ in length is shown with the short rows padded with gaps at the end, as alignment viewers do, and says how many. It stopped with an error.
 - Changed: importing features to the Features Database asks about the ones under 6 bp, over 10,000 bp or with no label (Import All, only the others, or Cancel), each with its reason. They were left out without a word.
+- Changed: a highlighted region of the Alignment view is now a feature of the file: it follows an edit, comes back with Undo, travels through a rotation or a reverse complement, and is saved in the GenBank file instead of only in a project.
+- Changed: a highlight through the origin of a circular sequence is one region (it was two), drawn, exported and recapped as its two pieces.
 
 **Bugfixes**
 - The GC % track of the Alignment view no longer shows small notches along its bottom edge at some zoom levels with Windows display scaling at 125 % or 175 %.

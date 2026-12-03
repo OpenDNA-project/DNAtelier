@@ -34,10 +34,13 @@ import track_layout
 from primer_db import BINDING, PCR, binding, db, edit_label, notifier, tm_rule, unique_name
 
 PRIMER_KIND = "primer_bind"
+# A highlighted region of the Alignment view: a feature of its own kind, so it follows every edit, Undo, a rotation and a
+# reverse complement, and is written into the file. Hidden from the feature lists: only the Regions tab and the band show it.
+HIGHLIGHT_KIND = "highlight"
 # `source` spans the whole record (.dna files hide it too). `primer_bind` features stored in
 # files are not drawn: primers come from the primer database and their sites are
 # recomputed on the current sequence (see Editor.match_primers).
-HIDDEN_KINDS = {"source", PRIMER_KIND}
+HIDDEN_KINDS = {"source", PRIMER_KIND, HIGHLIGHT_KIND}
 # A GenBank COMMENT holding the primers and sites hidden in the file (other programs show it as a line of text, nothing more)
 DISPLAY_NOTE = "DNAtelier-display:"
 CLIP_MIME = "application/x-dnatelier-clip"  # copied bases + features, JSON
@@ -435,7 +438,7 @@ class Editor(QObject):
         # The Alignment view's rows: {key: (kind, loaded track or None)}, the built-in ones then each loaded track's (rows_of), and
         # their order, groups and look (saved in a project; a change made through it emits tracks_changed).
         self.row_table = {key: (kind, None) for key, kind in track_layout.BUILTIN.items()}
-        self.track_layout = track_layout.Layout(self._layout_changed)
+        self.track_layout = track_layout.Layout(self._layout_changed, self)
         self.query_hits = []         # Local Align hits (SimpleNamespace), drawn by the genome view, one row each
         self.current_query_hit = -1  # index in query_hits of the picked one
         self.dna_locked = False      # lock button of the toolbar: bases cannot change (features etc. still can)
@@ -457,6 +460,7 @@ class Editor(QObject):
         everything = self.doc.features()
         self.features = [f for f in everything if f.kind not in HIDDEN_KINDS]
         self.file_primers = [f for f in everything if f.kind == PRIMER_KIND]  # as stored in the file
+        self.highlights = [f for f in everything if f.kind == HIGHLIGHT_KIND]  # the Alignment view's regions (track_layout)
         self.by_index = {f.index: f for f in self.features}
         # Transcription units and the count of every other type, once per edit (the Display panel and the filter asked each
         # feature again on every edit and display switch: tens of thousands of qualifier lists read from the core on a genome)
@@ -1449,6 +1453,17 @@ class Editor(QObject):
         self.doc.edit_features(changes)
         self._changed()
         self.set_cursor(self.start)
+
+    def write_highlights(self, add=(), changes=()):
+        """Write highlight features (`add`: (kind, location, qualifiers)) or change them (`changes`: as `edit_features`), as one
+        undo step. Unlike `add_features` nothing is selected: a highlight is not one of the listed features."""
+        if add:
+            self.doc.add_features(list(add))
+        elif changes:
+            self.doc.edit_features(list(changes))
+        else:
+            return
+        self._changed()
 
     def add_features(self, features):
         """Add (kind, location, qualifiers) tuples as one undo step; selects the first."""

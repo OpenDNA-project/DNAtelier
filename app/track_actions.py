@@ -20,8 +20,7 @@ import button_style
 import color_dialog
 import track_features
 import track_recap
-from editor import split_at_origin
-from track_layout import REGION_COLOR, Region, read_regions_bed, regions_bed
+from track_layout import REGION_COLOR, Region, read_regions_bed, region_pieces, regions_bed
 from uikit import plural, run_busy
 
 _SWATCHES = {}   # colour -> its icon
@@ -74,7 +73,7 @@ def highlight_actions(menu, view, regions):
                    else f"Remove {len(regions)} Highlights", lambda: layout.remove_regions(regions))
     menu.addAction("Colour…", lambda: recolor_regions(view, regions))
     menu.addAction("Recap Highlight…" if one else f"Recap {len(regions)} Highlights…",
-                   lambda: show_recap(view, [(r.name, r.start, r.end) for r in regions]))
+                   lambda: show_recap(view, named_pieces(view.editor, regions)))
 
 
 def region_actions(menu, view, pos=None):
@@ -89,7 +88,7 @@ def region_actions(menu, view, pos=None):
     menu.addAction("Export This Region as Image…", lambda: export_region_image(view, *spans[0])).setEnabled(len(spans) == 1)
     regions = ed.track_layout.regions
     menu.addAction(f"Recap Highlighted Regions ({len(regions)})…",
-                   lambda: show_recap(view, [(r.name, r.start, r.end) for r in regions])).setEnabled(bool(regions))
+                   lambda: show_recap(view, named_pieces(view.editor, regions))).setEnabled(bool(regions))
 
 
 def track_actions(menu, view, keys):
@@ -115,8 +114,7 @@ def item_actions(menu, view, entry, item):
     menu.addAction("Add as Feature", lambda: add_item_feature(view, entry, item))
     if e == s:   # a site between two bases has no base to highlight
         return
-    parts = split_at_origin(s, e, view.editor.length)
-    menu.addAction("Highlight This Item", lambda: view.editor.track_layout.add_regions([Region(a, b, name) for a, b in parts]))
+    menu.addAction("Highlight This Item", lambda: view.editor.track_layout.add_regions([Region(s, e, name)]))
 
 
 # ---- regions -----------------------------------------------------------------------------------------------------------------
@@ -154,7 +152,7 @@ def highlight_selection(view):
     dialog = RegionDialog(view, "Highlight region")
     if dialog.exec() == QDialog.Accepted:
         name = dialog.name.text().strip()
-        ed.track_layout.add_regions([Region(s, e, name, dialog.color) for s, e in spans])
+        ed.track_layout.add_regions([Region(ed.start, ed.end, name, dialog.color)])   # one region, through the origin too
 
 
 def jump_to(view, start, end):
@@ -184,7 +182,7 @@ def export_regions(view, regions):
     path, _ = QFileDialog.getSaveFileName(view, "Export Highlighted Regions", "regions.bed", "BED (*.bed)")
     if path:
         try:
-            Path(path).write_text(regions_bed(regions, view.editor.doc.name), encoding="utf-8")
+            Path(path).write_text(regions_bed(regions, view.editor.doc.name, view.editor.length), encoding="utf-8")
         except OSError as e:
             QMessageBox.critical(view, "Export Regions", f"{path}\n\n{e}")
 
@@ -205,6 +203,11 @@ def export_region_image(view, start, end):
 
 
 # ---- recap -------------------------------------------------------------------------------------------------------------------
+def named_pieces(editor, regions):
+    """[(name, start, end)] for the recap, which reads a stretch: a region through the origin gives its two pieces."""
+    return [(r.name, s, e) for r in regions for s, e in region_pieces(r, editor.length)]
+
+
 def show_recap(view, regions):
     if regions:
         RecapDialog(view, view.editor, regions).show()
@@ -334,7 +337,7 @@ def scope_spans(view, scope):
     """[(start, end)] of a scope, SCOPES[scope]."""
     ed = view.editor
     return (lambda: [(0, ed.length)], lambda: [(int(view.vstart), int(view.vend + 0.999))], lambda: selection_spans(ed),
-            lambda: [(r.start, r.end) for r in ed.track_layout.regions])[scope]()
+            lambda: [p for r in ed.track_layout.regions for p in region_pieces(r, ed.length)])[scope]()
 
 
 def copy_to_features(view, entries):
@@ -519,7 +522,7 @@ class RegionsTab(QWidget):
 
     def _recap(self):
         regions = self._chosen() or self.editor.track_layout.regions
-        show_recap(self.view, [(r.name, r.start, r.end) for r in regions])
+        show_recap(self.view, named_pieces(self.editor, regions))
 
     def _recolor(self):
         recolor_regions(self.view, self._chosen())
