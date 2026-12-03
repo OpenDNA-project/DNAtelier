@@ -757,7 +757,7 @@ mod tests {
         assert_eq!(hits.len(), 1);
         assert_eq!((hits[0].start, hits[0].end, hits[0].qstart, hits[0].qend), (960, 1060, 0, 100));
         assert_eq!(align(&t, &wrap, false, 10).len(), 2);
-        // A 60 base query sharing only 15 bases with the template end: below the score threshold
+        // A 75 base query (15 + 60 random) sharing only 15 bases with the template end: below the score threshold
         // (min(1.2 * 75, 40) = 40 points = 20 matching bases), so nothing is reported.
         let mut q = t[985..].to_vec();
         q.extend_from_slice(&random_dna(60, 12));

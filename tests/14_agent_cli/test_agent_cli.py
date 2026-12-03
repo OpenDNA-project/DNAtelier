@@ -232,7 +232,7 @@ def test_14_05_hgvs_mistakes_say_what_to_fix_and_ambiguities_only_warn():
             mutation.resolve(doc, spec)
     r = mutation.resolve(doc, "gx:p.Ala2Gly")   # GCT -> GGT is one change; GGC, GGA, GGG are two: no tie, no warning
     assert (r.start, r.end, r.text) == (104, 105, "G") and not any("chosen" in w for w in r.warnings)
-    r = mutation.resolve(doc, "gx:p.Ala2Ser")   # GCT -> TCT or AGT (one change each)... TCT, TCC, TCA, TCG, AGT, AGC: TCT is nearest
+    r = mutation.resolve(doc, "gx:p.Ala2Ser")   # GCT -> TCT is one change; TCC, TCA, TCG, AGT, AGC need two: TCT is nearest
     assert (r.start, r.end, r.text) == (103, 104, "T")
     r = mutation.resolve(doc, "gx:p.Glu3Asp")   # GAA -> GAT or GAC: two codons one change apart: a default (alphabetical without a usage table) and a warning naming the other
     assert r.text == "C" and any("GAC chosen" in w and "GAT" in w for w in r.warnings)   # (no usage table: alphabetical)

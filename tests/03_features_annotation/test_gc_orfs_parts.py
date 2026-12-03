@@ -105,7 +105,7 @@ def test_03_01_gc_bins_match_an_exact_count():
     assert narrow == pytest.approx([sum(c in "GC" for c in seq[i * 1000:(i + 1) * 1000]) / 1000 for i in range(100)], abs=1e-6)
     # --- edges: an end past the sequence, empty bins, more bins than bases ---
     circ = Document.new_sequence("c", "G" * 10 + "A" * 10, True)
-    # The bins never wrap round the origin of a circular sequence: an end past the length is cut to the length.
+    # Several bins never wrap round the origin of a circular sequence: an end past the length is cut to the length.
     assert circ.gc_bins(0, 1000, 2) == circ.gc_bins(0, 20, 2) == [1.0, 0.0]
     assert circ.gc_bins(5, 15, 1) == [0.5]
     # More bins than bases: the bins that hold no base are NaN, the others are the base itself.
@@ -199,7 +199,7 @@ def test_03_03_find_parts_identity_coding_and_repeated_parts():
     rng = random.Random(41)
     part = rand_dna(rng, 100)
     left, right = rand_dna(rng, 300), rand_dna(rng, 300)
-    # mismatches 15 bases apart so that exact 12-mers remain for the seeds
+    # mismatches 16 bases apart so that exact 12-mers remain for the seeds
     spaced = [8, 24, 40, 56, 72, 88]
     for strand, make in ((1, lambda s: s), (-1, rc)):
         assert core.find_parts(left + make(part) + right, False, [part], [False]) == [(0, 300, 400, strand, 1.0, False)]

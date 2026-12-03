@@ -83,7 +83,7 @@ def test_15_02_label_text_is_black_or_white_by_contrast_and_always_readable():
     from editor import contrast, text_color_on
     assert round(contrast(QColor("black"), QColor("white")), 6) == 21.0   # the definition's own value
     worst = 21.0
-    for r, g, b in product(range(0, 256, 15), repeat=3):   # the colour cube on a 17 x 17 x 17 grid
+    for r, g, b in product(range(0, 256, 15), repeat=3):   # the colour cube on an 18 x 18 x 18 grid
         c = QColor(r, g, b)
         pick, other = (QColor("black"), QColor("white")) if text_color_on(c).lightness() == 0 else (QColor("white"), QColor("black"))
         assert contrast(pick, c) >= contrast(other, c)   # the better of the two

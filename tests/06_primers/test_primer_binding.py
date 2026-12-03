@@ -827,7 +827,6 @@ def test_06_11_a_primer_pairs_pcr_product():
     doc = tools.pcr_product(ed, f, r)
     assert doc.sequence() == f_tail + template[100:324] + rc(r_tail)
     assert doc.length == 224 + 8 + 10 and not doc.circular
-    # the dialog (built, not run) says the same size and makes the same product
     # --- reverse primer upstream of the forward one ---
     template = dna(500)
     # the forward primer at 350, the reverse one at 50..74

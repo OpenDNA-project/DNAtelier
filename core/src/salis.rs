@@ -181,7 +181,7 @@ mod tests {
 
     #[test]
     fn t11_17_a_direct_repeat_is_found_once_at_its_full_length_with_both_starts() {
-        // Hand-built: the same 12-mer twice with a 20-base spacer; nothing else is 9 bases long.
+        // Hand-built: the same 12-mer twice with a 20-base spacer (the spacer repeats itself too, so only the 12-base pair is counted).
         let x = "GATTACAGGCTA";
         let y = "CCTTGGAACCTTGGTTCCAA";
         let seq = format!("{x}{y}{x}");

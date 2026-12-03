@@ -2846,7 +2846,7 @@ ORIGIN
         }
         // --- edited ranges basics origin and save ---
         // Typing a run joins into one stretch, a deletion leaves nothing, an edit across the
-        // origin marks the new bases on both sides of it, and a save empties the list.
+        // origin marks the new bases as one range (the result starts after the origin), and a save empties the list.
         {
         let mut doc = doc_with(b"ACGTACGTACGTACGTACGT", false, vec![]);
         assert!(doc.edited_ranges().is_empty(), "nothing is edited when opened");

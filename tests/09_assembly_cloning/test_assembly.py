@@ -349,7 +349,7 @@ def test_09_03_products_keep_every_orf_on_its_own_bases():
     """Whatever supplies the bases of a junction, every ORF is still annotated over all of its bases: Gibson (linear and
     circular, every frame offset), Golden Gate (the overhang eats into an end), an ORF on the minus strand and
     one that starts inside an overlap the fragments already share."""
-    # --- Gibson with new primers: half of the overlap sits on the neighbour (10 to 13 bases: every frame offset) ---
+    # --- Gibson with new primers: half of the overlap sits on the neighbour (overlaps of 20 to 25 bases: every frame offset) ---
     for overlap in range(20, 26):
         f, orfs = three_orfs()
         A.auto_primers(f, 0, False, min_ov=overlap, max_ov=overlap)

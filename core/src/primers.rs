@@ -562,7 +562,7 @@ mod tests {
     #[test]
     fn t06_27_a_degenerate_primer_binds_every_site_it_matches_on_either_strand() {
         let flank = "T".repeat(20);
-        let (a, g) = ("ACGTTGCAGGCTAGCTAGGA", "ACGTTGCAGGCTAGCTAGGA");
+        let a = "ACGTTGCAGGCTAGCTAGGA";
         // three degenerate positions: R (A/G), N, Y (C/T); the template carries three variants of the site
         let variant = |r: char, n: char, y: char| {
             let mut v: Vec<char> = a.chars().collect();
@@ -571,7 +571,7 @@ mod tests {
         };
         let template = format!("{flank}{}{flank}{}{flank}{}{flank}", variant('A', 'C', 'C'), variant('G', 'T', 'T'), variant('G', 'A', 'C'));
         let primer = {
-            let mut v: Vec<char> = g.chars().collect();
+            let mut v: Vec<char> = a.chars().collect();
             (v[2], v[8], v[12]) = ('R', 'N', 'Y');
             v.into_iter().collect::<String>()
         };

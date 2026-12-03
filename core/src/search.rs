@@ -348,7 +348,7 @@ mod tests {
         //           0         1         2
         //           012345678901234567890123
         let seq = b"TTGAATTCAAAAGGATCCAAGTTT";
-        // GAATTC is its own reverse complement: once. GGATCC too.
+        // GAATTC is its own reverse complement: once.
         assert_eq!(starts(&find_motif(seq, b"GAATTC", 0, true, true, false, 100)), vec![(2, true, 0)]);
         // "AAGG" occurs at 10 on the top strand; CCTT, its reverse complement, is found at the same place on the bottom strand.
         assert_eq!(starts(&find_motif(seq, b"AAGG", 0, true, true, false, 100)), vec![(10, true, 0)]);
