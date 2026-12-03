@@ -10,7 +10,7 @@ EXE_NAME = "oDNA_beta"
 # The program continues under the name DNAtelier: this last openDNA looks for its updates among DNAtelier's releases (REPO below),
 # whose files are named after it (updater.release_asset). Installing one replaces openDNA.
 UPDATE_NAME = "DNAtelier"
-VERSION = "0.9.3"
+VERSION = "0.9.4"
 AUTHOR = "Antoine Champie"
 CONTACT_EMAIL = ""   # a project-only address, to be filled in by the author before the first release (empty: not shown)
 REPO = "OpenDNA-project/DNAtelier"   # owner/name on GitHub
