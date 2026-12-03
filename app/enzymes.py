@@ -41,7 +41,7 @@ ENZYMES = [
     ("Sau3AI", "GATC", 0, 4), ("TaqI", "TCGA", 1, 3),
 ]
 _IUPAC = {"A": "A", "C": "C", "G": "G", "T": "T", "R": "AG", "Y": "CT", "S": "CG", "W": "AT", "K": "GT", "M": "AC", "B": "CGT",
-          "D": "AGT", "H": "ACT", "V": "ACG", "N": "ACGT"}
+          "D": "AGT", "H": "ACT", "V": "ACG", "N": "ACGT"}   # (what each code allows; tests/08 builds sites with it)
 # Above this many cuts to draw (the Digest's ticked enzymes, or the sites the Display filter shows), drawing them froze DNAtelier (AciI on a
 # 4.6 Mb genome: 57,000 cuts, about a minute): none are drawn, and a warning says how many and how to narrow them.
 MAX_DRAWN_CUTS = 1000

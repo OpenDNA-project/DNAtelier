@@ -2,25 +2,25 @@
 primer lists. Each bad input is refused with a reason and never reaches the database."""
 
 import os
-import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 import validate
 from editor import clean_pasted_protein
 from main import parse_range, selection_name, selection_range
 from range_boxes import grouped
+import primer_db
 from primer_db import PrimerDB, add_primers, db, primer_problem
 from primer_panel import import_primer_file, parse_primer_list
 
 
-def test_01_08_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path):
+def test_01_08_typed_or_imported_text_is_parsed_or_refused_with_a_reason(tmp_path, monkeypatch):
     """The range box reads the usual ways of writing a stretch (and refuses the rest); pasted protein text is cleaned or refused;
     names and the NCBI key are checked; a primer and a primer list are checked line by line, every refused line named with its
     number and reason, and nothing invalid reaches the primer database whichever way it comes (a list, add_primers, update);
     a primer's note survives export and re-import, and a third column counts as a note only when its header says so."""
+    monkeypatch.setattr(primer_db, "_db", PrimerDB(tmp_path / "primers.tsv"))   # (a database of its own, not the shared one)
     # --- the range box
     assert parse_range("101..200", 3780, True) == (100, 200)
     assert parse_range(" 101-200 ", 3780, True) == parse_range("101 to 200", 3780, True) == parse_range("200..101", 3780, False)

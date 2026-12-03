@@ -10,12 +10,9 @@ every format over every file of demo/, which is how an export that only breaks o
 origin, a minus-strand join, a record of a multi-record file) gets caught.
 """
 
-import os
-import tempfile
 from pathlib import Path
 import pytest
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

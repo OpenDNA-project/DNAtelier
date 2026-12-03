@@ -4,14 +4,11 @@ survives, and the real demo files keep everything through a save.
 Real files (copies of demo/, see sample_files.py) are used when present (skipped otherwise); everything is written in tmp_path.
 The reading, writing and agreement with Biopython of the demo files is in files/."""
 
-import os
 import random
-import tempfile
 from collections import Counter
 from pathlib import Path
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 from Bio import SeqIO

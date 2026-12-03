@@ -155,7 +155,8 @@ fn mismatch_nn(top: &[u8], bottom: &[u8]) -> Option<(f64, f64)> {
     MISMATCH_NN.iter().find(|(k, _, _)| *k == key || *k == turned).map(|&(_, h, s)| (h, s))
 }
 
-fn complement(b: u8) -> u8 {
+/// The complement of one base; anything that is not A, C, G or T is left alone (`revcomp` maps the IUPAC letters too).
+pub fn complement(b: u8) -> u8 {
     match b {
         b'A' => b'T',
         b'T' => b'A',

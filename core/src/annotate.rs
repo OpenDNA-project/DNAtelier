@@ -34,12 +34,6 @@ pub struct Hit {
     pub protein: bool,
 }
 
-/// Amino acids of `seq` read from its first base ('X' for codons with N or other letters), standard code.
-/// The genetic code itself lives in code.rs (`GeneticCode`); `translate_with` takes any table.
-pub fn translate(seq: &[u8]) -> Vec<u8> {
-    translate_with(seq, code::standard())
-}
-
 pub fn translate_with(seq: &[u8], table: &GeneticCode) -> Vec<u8> {
     table.translate(seq)
 }

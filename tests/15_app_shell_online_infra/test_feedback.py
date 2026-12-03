@@ -7,14 +7,12 @@ import contextlib
 import logging
 import os
 import sys
-import tempfile
 import threading
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import feedback
 import project

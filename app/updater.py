@@ -414,7 +414,7 @@ def _swap(new, current, relaunch=None):
     start = relaunch if relaunch is not None else globals()["relaunch"]
     if not new.exists() or not current.exists():
         raise UpdateError("The new version or the running program could not be found on disk.")
-    if new.parent != current.parent:
+    if os.path.normcase(str(new.parent)) != os.path.normcase(str(current.parent)):   # (Windows: the same folder written in another case)
         raise UpdateError("The new version must be in the same folder as the program (it is moved by renaming).")
     old = current.with_name(current.name + ".old")
     if old.exists():     # left by an earlier update that could not clean up: the new .old must be the version we are leaving

@@ -1,13 +1,10 @@
 """The Features Database: sources (one file each, your own ones the source "Local", which can be removed again), the strength a
 source measured, and switching a source off; and the data-quality rules every shipped part must meet."""
 
-import os
 import sys
-import tempfile
 from pathlib import Path
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import parts_library as pl
 import tool_settings

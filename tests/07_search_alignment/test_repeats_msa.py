@@ -2,11 +2,8 @@
 stretches of two sequences, and the built-in multiple aligner with its consensus, identity, column mapping and aligned-FASTA
 reader."""
 
-import os
 import random
-import tempfile
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from types import SimpleNamespace
 
@@ -17,8 +14,13 @@ import repeats
 
 COMP = str.maketrans("ACGTacgt", "TGCAtgca")
 rng = random.Random(11)
-random.seed(3)   # (the module-level generator, as before: the planted 3-base deletion must not be able to slide)
-BASE = "".join(random.choice("ACGT") for _ in range(200))
+base_rng = random.Random(3)
+BASE = "".join(base_rng.choice("ACGT") for _ in range(200))   # (the same bases as ever: the planted 3-base deletion must not be able to slide)
+
+
+@pytest.fixture(autouse=True)
+def own_sequences():
+    rng.seed(11)   # (the random sequences a test draws do not depend on the tests that ran before it)
 
 
 def rc(s):

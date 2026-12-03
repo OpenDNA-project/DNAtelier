@@ -4,11 +4,9 @@ unit features (app/units.py) those checkups add to a document."""
 
 import os
 import random
-import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest

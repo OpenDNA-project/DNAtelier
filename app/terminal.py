@@ -9,6 +9,7 @@ from functools import partial
 import os
 import re
 import shlex
+import shutil
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
@@ -466,6 +467,7 @@ class Terminal(QWidget):
         self.closing = True
         self.process.kill()
         self.process.waitForFinished(2000)
+        shutil.rmtree(self.scratch, ignore_errors=True)   # the reference FASTA written for $REF: nothing to keep
 
     # ---- output --------------------------------------------------------------------------------------------------------------------
     def _append(self, lines, bold=False):

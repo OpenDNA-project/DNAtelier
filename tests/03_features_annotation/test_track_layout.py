@@ -1,12 +1,10 @@
 """Alignment-view track layout: moving, grouping, reloading and the bulk helpers."""
 
-import os
 import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

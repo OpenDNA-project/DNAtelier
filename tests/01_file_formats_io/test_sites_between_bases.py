@@ -12,11 +12,8 @@ format has to say the same thing about it, and the places that read it back have
 """
 
 import json
-import os
 import random
-import tempfile
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
 import dnatelier_core as core
 from dnatelier_core import Document

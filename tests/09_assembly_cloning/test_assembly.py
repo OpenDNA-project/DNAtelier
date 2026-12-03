@@ -3,11 +3,9 @@ with the features and primers they must carry; no window, panel or drawing is in
 
 import os
 import random
-import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 from dnatelier_core import Document

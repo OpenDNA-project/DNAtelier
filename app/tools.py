@@ -532,10 +532,6 @@ class EnzymeTable(QTreeWidget):
         self.setMinimumWidth(min(width, 260))
         return width
 
-    def names(self):
-        """The enzymes listed, in the order shown."""
-        return [self.topLevelItem(i).data(self.NAME, Qt.UserRole) for i in range(self.topLevelItemCount())]
-
     def _changed(self, item, column):
         name = item.data(self.NAME, Qt.UserRole)
         if column == self.NAME:

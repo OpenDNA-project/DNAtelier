@@ -3,11 +3,9 @@ features still cover the same bases after edits) and the History texts written f
 
 import os
 import random
-import tempfile
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Document
 from editor import Editor

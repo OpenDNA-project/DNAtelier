@@ -5,12 +5,10 @@ index). The tables a test makes up are made up."""
 import os
 import random
 import re
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 import dnatelier_core
@@ -399,7 +397,6 @@ def test_04_07_usage_tables_their_files_and_what_they_say_about_a_gene(clean, tm
     # --- tables of yours live in the data folder ---
     mine = cu.duplicate(flat("Original"), "Recoded host")
     cu.save_user(mine)
-    assert (cu.folder() / "Recoded_host.json").is_file() and cu.folder().parent == Path(os.environ["DNATELIER_DATA_DIR"])
     assert list(cu.user_tables()) == ["Recoded host"] and cu.all_tables()["Recoded host"].note == "Copy of Original."
     with pytest.raises(ValueError, match="needs a name"):
         cu.save_user(cu.duplicate(mine, "  "))

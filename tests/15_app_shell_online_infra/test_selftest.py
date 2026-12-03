@@ -1,10 +1,8 @@
 """Runs every in-app self-test check (Help > Troubleshooting > Self-Test) under pytest."""
 
 import os
-import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import selftest
 

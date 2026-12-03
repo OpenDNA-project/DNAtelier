@@ -8,13 +8,11 @@ import platform
 import shutil
 import subprocess
 import sys
-import tempfile
 import threading
 from pathlib import Path
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
@@ -504,6 +502,10 @@ def test_15_25_install_refuses_or_rolls_back_leaving_the_old_program(tmp_path, m
     with pytest.raises(UpdateError, match="same folder"):
         updater._swap(other / "new.exe", current, relaunch=lambda p: None)
     assert current.read_bytes() == b"OLD"
+    # the same folder written in another case is the same folder (Windows): the swap goes ahead
+    same_case = Path(str(new).upper()) if os.name == "nt" else new
+    updater._swap(same_case, current, relaunch=lambda p: None)
+    assert current.read_bytes() == b"NEW"
 
     # --- the new file cannot be moved in: rolled back
     current, new = installed_in(tmp_path / "movein")

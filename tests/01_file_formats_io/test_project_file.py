@@ -7,14 +7,11 @@ temporary file so a crash mid-save cannot leave a half-written project where the
 """
 
 import json
-import os
-import tempfile
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

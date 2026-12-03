@@ -2,10 +2,7 @@
 
 The only tests that build a real widget (offscreen); the rest of the suite stays below the window."""
 
-import os
-import tempfile
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
 import random
 from types import SimpleNamespace
@@ -171,3 +168,20 @@ def test_16_05_next_and_previous_hit_of_a_file_search_follow_the_order_of_the_re
     assert [bar.hits[bar._pick(d)].start for d in (1, -1)] == [30, 10]
     bar.editor.fasta_record, bar.editor.start, bar.editor.end = "c", 4, 6
     assert [(bar.hits[bar._pick(d)].record) for d in (1, -1)] == ["a", "b"], "Next wraps to the first record; Previous goes to the one before"
+
+
+def test_16_06_compare_two_sequences_says_they_were_compared_as_linear_sequences(app, tmp_path):
+    """Compare A with B (paired mode of the local alignment window) writes its status line: the sizes, the identity over the columns and the
+    note that the two were compared as linear sequences (a circle's origin is not looked across); the same sequence in both is 100 %."""
+    from PySide6.QtWidgets import QWidget
+    from local_align import LocalAlignDialog
+    seq = "ACGTTGCAAGCTTGGATCCAGGCATTCGA" * 2   # 58 bases
+    editor = Editor(Document.new_sequence("s", SEQ, True), tmp_path / "s.gb")
+    dialog = LocalAlignDialog(QWidget(), editor)
+    dialog.paired.setChecked(True)
+    dialog.query.setPlainText(seq)
+    dialog.query_b.setPlainText(seq)
+    dialog.run()
+    status = dialog.status.text()
+    assert "A 58 bp, B 58 bp: 100.0 % identity over 58 columns" in status
+    assert status.endswith("Compared as linear sequences."), status

@@ -1,10 +1,7 @@
 """A site between two bases (`340^341`) covers no base, so the views give it one cell: the base after the gap (the last base for the gap
 after the end). The core's window query and the views' own rule (`units.site_cell`) must be the same rule."""
 
-import os
-import tempfile
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
 from dnatelier_core import Document
 import units

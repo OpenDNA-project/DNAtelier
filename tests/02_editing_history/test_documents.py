@@ -2,14 +2,11 @@
 exact through undo / redo (bases, features, edited-base ranges, primer steps of the History), copy keeps annotations, the text
 exports and the DNAtelier Project file, and the gene groups of the features."""
 
-import os
 import random
-import tempfile
 import time
 from pathlib import Path
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

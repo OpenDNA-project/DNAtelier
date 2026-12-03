@@ -1,17 +1,15 @@
 """Files of several records (a GenBank file of several LOCUS records, a multi-FASTA): one record is read and saved back among the
 others unchanged; records are added, reordered and removed with every other record copied byte for byte."""
 
-import os
-import tempfile
+import re
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Document, Fasta
 import add_record
 import fileio
 import multigb
-from editor import Editor
+from editor import Editor, reverse_complement
 from main import match_contig, other_records_note
 from sample_files import DNA_FILE, PLASMID, PLASMID2, VIBRIO
 
@@ -153,9 +151,8 @@ def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path, m
     assert multigb.read_record(one, name).sequence() == Document(str(PLASMID)).sequence()
     assert Document(str(PLASMID)).name == first, "renaming the copy leaves the source document alone"
     dna = Document(str(DNA_FILE))
-    primers = [("primer_bind", f"{s + 1}..{s + len(seq)}", [("label", n), ("note", f"sequence: {seq}")])
-               for n, seq in dna.primers() for s in [dna.sequence().upper().find(seq.upper())] if s >= 0]
-    assert primers
+    primers = Editor(dna, DNA_FILE).file_primer_features()   # what the Add Records window writes for a .dna source
+    assert len(primers) == len(dna.primers()) == 15, "one site for each of the file's primers"
     multigb.append_genbank(one, [multigb.renamed_genbank(dna, "from_dna", primers)])
     assert names(one) == [first, name, "from_dna"]
     assert any(f.kind == "primer_bind" for f in multigb.read_record(one, "from_dna").features())
@@ -164,14 +161,23 @@ def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path, m
     with monkeypatch.context() as m:
         m.setattr(multigb, "read_record", lambda *a: pytest.fail("a record read on its own: the file is read again from the start"))
         assert add_record.files_records([one]) == expected and [n for n, _, _ in add_record.files_records([one], True)] == names(one)
-    # Every primer comes back, in order, with its name, location and sequence (not just one of them); the bases at
-    # each location are the primer itself, read from the saved record.
+    # Every primer comes back, in order, with its name, location and sequence (not just one of them), those of the top strand and
+    # those of the bottom strand (complement(...), some across the origin): read from the saved record, the bases at each location
+    # are the end of the primer itself (its 3' end, read straight on the top strand, or as the reverse complement on the bottom one).
     rec = multigb.read_record(one, "from_dna")
     got = [(f.label, f.location, dict(f.qualifiers).get("note")) for f in rec.features() if f.kind == "primer_bind"]
     assert got == [(q[0][1], loc, q[1][1]) for _, loc, q in primers]
-    for _, loc, q in primers:
-        a, b = (int(x) for x in loc.split(".."))
-        assert rec.sequence()[a - 1:b].upper() == q[1][1][len("sequence: "):].upper(), loc
+    assert sorted(n for n, _ in dna.primers()) == sorted(n for n, _, _ in got)
+    seq, bottom = rec.sequence().upper(), 0
+    for name_, loc, note in got:
+        under = "".join(seq[int(x) - 1:int(y)] for x, y in re.findall(r"(\d+)\.\.(\d+)", loc))   # (join(a..n,1..b): in the order written)
+        primer = note[len("sequence: "):].upper()
+        if loc.startswith("complement("):
+            bottom += 1
+            under = reverse_complement(under)
+        assert under and primer.endswith(under), (name_, loc)
+    assert 0 < bottom < len(got), "both strands are covered"
+    assert [f.strand for f in rec.features() if f.kind == "primer_bind"] == [-1 if loc.startswith("complement(") else 1 for _, loc, _ in got]
 
     # --- FASTA sequences added: the file's line endings, the old last line ended, the index rebuilt
     target = tmp_path / "genome.fa"

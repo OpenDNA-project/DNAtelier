@@ -4,15 +4,12 @@ A release bumps the version in three places (project.py, core/Cargo.toml, core/p
 Also: the data folder of the program's old name is copied over once.
 """
 
-import os
 import re
 import struct
 import sys
-import tempfile
 import tomllib
 from pathlib import Path
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import project

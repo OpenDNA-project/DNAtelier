@@ -4,13 +4,11 @@ import json
 import os
 import random
 import re
-import tempfile
 from pathlib import Path
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Document
 import cut_sites as cs
@@ -22,6 +20,7 @@ from enzymes import Enzyme, EnzymeFilter, wanted
 
 ENZ = {e.name: e for e in enzymes.COMMON}
 rng = random.Random(7)
+FIRST_BASE = dict(R="A", Y="C", S="C", W="A", K="G", M="A", B="C", D="A", H="A", V="A", N="A")   # one base each ambiguity code allows
 
 
 def plain(html):
@@ -135,7 +134,8 @@ def test_08_01_cut_finder_the_common_list_and_the_filter():
 
 def test_08_02_what_a_cut_says_about_itself(monkeypatch):
     """The tooltip of a 5' overhang, a 3' overhang, a blunt and a Type IIS enzyme, of a site on the bottom strand and of
-    one across the origin of a circle; every common enzyme has one at each of its cuts."""
+    one across the origin of a circle; every common enzyme has one at each of its cuts, and what it says (cut positions, overhang,
+    Type IIS) agrees with the enzyme's own cuts, on a built sequence and on its other strand."""
     # --- 5' overhang ---
     t = tip("EcoRI", "TTGAATTCAA")
     assert "EcoRI" in t and "G^AATTC" in t and "bases 3–8" in t and "Type IIS" not in t
@@ -175,6 +175,37 @@ def test_08_02_what_a_cut_says_about_itself(monkeypatch):
         for top, bottom in cuts:
             t = plain(cs.enzyme_tip(ENZ[name], seq, True, top, bottom))
             assert name in t and "Cuts after base" in t and "Recognition site" in t
+
+    # --- what every common enzyme's tooltip says agrees with the enzyme's own definition, on a sequence built so the answer is known:
+    # the site (each ambiguity code read as its first base) placed at base 70 of an otherwise plain sequence, then the same sequence
+    # as its other strand. The cuts, as offsets from the site's start, say where the strands are cut (after base start + offset) and which bases
+    # hang over (those between the two cuts); the tooltip must say the same, whatever the enzyme (Type IIS, both sides, 3' or 5').
+    start = 70
+    for e in enzymes.COMMON:
+        site = "".join(FIRST_BASE.get(c, c) for c in e.site)
+        flank = "".join(random.Random(e.name).choice("ACGT") for _ in range(150))   # (mixed bases: an overhang outside the site is not "AAAA")
+        top_seq = flank[:start] + site + flank[start:]
+        for strand, seq in ((1, top_seq), (-1, reverse_complement(top_seq))):
+            n = len(seq)
+            for a, b in e.cuts:
+                lo, hi = start + min(a, b), start + max(a, b)
+                # the gaps as numbered on `seq`: on the other strand the picture is mirrored
+                top, bottom = (start + a, start + b) if strand > 0 else (n - (start + b), n - (start + a))
+                t = plain(cs.enzyme_tip(e, seq, False, top, bottom))
+                assert f"Cuts after base {top} on the top strand and after base {bottom} on the bottom strand." in t, (e.name, strand, t)
+                if a == b:
+                    assert "Blunt ends" in t and "overhang of" not in t, (e.name, strand)
+                else:
+                    kind = "5′" if a < b else "3′"
+                    held = top_seq[lo:hi] if strand > 0 else seq[n - hi:n - lo]
+                    assert f"{kind} overhang of {hi - lo} nt: {held} " in t, (e.name, strand, t)
+                outside = min(a, b) >= len(site) or max(a, b) <= 0
+                assert ("Type IIS: it cuts outside its site" in t) == outside, (e.name, strand, t)
+                # (TscAI CASTG, cutting 7 / -3, reads as its own reverse complement: find_cuts looks for it in one orientation only, so the
+                # mirrored cut is not there; the tooltip of that cut is checked above all the same. Recorded in docs/KNOWN_ISSUES.md.)
+                mirrored = sorted((len(site) - y, len(site) - x) for x, y in e.cuts) != sorted(e.cuts)
+                if strand > 0 or not (enzymes.is_palindromic(e) and mirrored):
+                    assert (top, bottom) in enzymes.find_cuts(seq, False, [e])[e.name], (e.name, strand, "find_cuts lacks this cut")
 
     # --- the cuts made from the sites are what find_cuts gives, and a tooltip scans the sequence once, not twice ---
     for circular in (True, False):

@@ -6,11 +6,8 @@ label text stays readable on any colour, and the order a table sorts its rows in
 file for its own sake.
 """
 
-import os
-import tempfile
 from pathlib import Path
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

@@ -16,13 +16,10 @@ rather than read as Python strings. The rules they check, all from document.rs `
   * a flag such as /pseudo has no value and is written without "=".
 """
 
-import os
 import random
-import tempfile
 from pathlib import Path
 import pytest
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

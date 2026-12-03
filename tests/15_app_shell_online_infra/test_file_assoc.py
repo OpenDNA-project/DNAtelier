@@ -3,12 +3,10 @@ Never touches the real registry (a dictionary-backed fake stands in for it) nor 
 
 import os
 import sys
-import tempfile
 from pathlib import Path
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 
 import file_assoc as F
 from project import FILE_TYPES

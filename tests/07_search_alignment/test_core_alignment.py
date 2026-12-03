@@ -5,14 +5,11 @@ matches, the origin of a circle, and structural-variant queries ([A] + 200 unmat
 Nothing here needs a window.
 """
 
-import os
 import random
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import dnatelier_core as core
 from dnatelier_core import Document

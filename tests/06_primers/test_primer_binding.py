@@ -13,13 +13,11 @@ The rules, from core/src/primers.rs (what these tests pin down):
   pass the length on a circular template; the list follows the scan along the template (by the position of the seed).
 """
 
-import os
 import random
 import tempfile
 from pathlib import Path
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Document, Fasta, find_primers
 import primer_db
@@ -75,6 +73,7 @@ def sites_at(template, primer, lo, hi, circular=False, max_mismatches=1, seed=SE
 def private_state(tmp_path, monkeypatch):
     """Never the user's primer database or settings: a private database, the binding rule at its defaults with 2 mismatches
     (whatever the settings file says), no background genome."""
+    rng.seed(11)   # (the random sequences a test draws do not depend on the tests that ran before it)
     monkeypatch.setattr(primer_db, "_db", primer_db.PrimerDB(tmp_path / "primers.tsv"))
     monkeypatch.setattr(primer_panel, "genome", lambda: None)
     rule = {(primer_db.BINDING, p.key): p.default for p in tool_settings.TOOLS[primer_db.BINDING]}

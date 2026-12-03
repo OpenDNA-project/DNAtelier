@@ -1,13 +1,10 @@
 """The search engine: DNA with IUPAC / mismatches, proteins, names, primers, enzymes, scope and FASTA files."""
 
-import os
 import random
-import tempfile
 import threading
 from pathlib import Path
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Document, find_motif
 import primer_db

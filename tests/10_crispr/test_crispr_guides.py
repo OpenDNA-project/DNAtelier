@@ -3,11 +3,8 @@
 import os
 import random
 import re
-import tempfile
-from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 from Bio import SeqIO
@@ -227,7 +224,7 @@ def test_10_02_other_guide_sites_here_and_in_a_genome():
     assert (spec.here, spec.skipped) == ([0, 0], 1) and cas9.verdict(spec, mine)[0] == "warn"
 
 
-def test_10_03_a_saved_guide_site_is_read_back_and_round_trips_in_the_file():
+def test_10_03_a_saved_guide_site_is_read_back_and_round_trips_in_the_file(tmp_path):
     """What the feature of a saved guide says (protospacer, PAM, cut, on both strands, Cas12a's two cuts, across the
     origin), the qualifier value read back, the file it makes (byte for byte, a plain misc_feature to other readers, the
     old key of the program's former name) and the exports that leave the program's own qualifier out."""
@@ -276,7 +273,7 @@ def test_10_03_a_saved_guide_site_is_read_back_and_round_trips_in_the_file():
     assert cs.cas9_layout(SP, [r.start + i for i in range(23)], -1, len(seq)).gaps == [r.cut]
 
     # --- the file: byte for byte, and a plain misc_feature to another reader ---
-    tmp = Path(tempfile.mkdtemp(prefix="dnatelier_guide_"))
+    tmp = tmp_path
     doc, lead, n = guide_doc(1)
     p1, p2 = tmp / "a.gb", tmp / "b.gb"
     doc.save_genbank(str(p1))

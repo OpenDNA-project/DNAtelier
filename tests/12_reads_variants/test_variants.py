@@ -3,12 +3,10 @@ right-click "Apply" and "Annotate". Applying changes the user's bases, so each k
 string edit of the same sequence, together with the order of the edits, the DNA lock, and the `variation` features."""
 
 import os
-import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Document
 from assembly_panel import FragmentEditor

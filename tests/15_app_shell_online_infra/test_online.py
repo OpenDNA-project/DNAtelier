@@ -4,13 +4,11 @@ safety, PDB entry lists and the model read from a PDB text."""
 
 import json
 import os
-import tempfile
 import time
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest

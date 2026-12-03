@@ -1,10 +1,8 @@
 """Protein properties (app/protein.py): mass, isoelectric point, charge, and the numbered layout of the letters."""
 
 import os
-import tempfile
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 import protein

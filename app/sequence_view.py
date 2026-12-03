@@ -51,9 +51,6 @@ def primer_color(site):
     this file), else orange when it binds with mismatches, else the regular primer colour."""
     return TEMP_COLOR if getattr(site, "provisional", site.temporary) else ALMOST_COLOR if site.mismatches else theme.hex("primer")
 STOP_COLOR = "#e53935"     # stop codons in translations
-HIT_COLOR = QColor(255, 214, 0, 130)   # what the search bar found, light theme (drawn with theme.hit_color(), which follows the theme)
-
-CODONS = genetic_code.TABLES[1].codons   # the standard code (table 1); other tables: genetic_code.codon_map(id)
 
 
 def codons(doc, spans, strand, frame=0, table=1, exceptions=None, first_met=False):

@@ -13,7 +13,6 @@ from types import SimpleNamespace
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
@@ -102,10 +101,10 @@ HUB = ROOT / "demo" / "hub" / "pBAD30_eilR"   # plus.bw: 10 over [0, 2000), 30 t
 PLASMID = ROOT / "demo" / "pBAD30_eilR.gb"
 
 
-def fake_ncbi(monkeypatch):
+def fake_ncbi(monkeypatch, tmp_path):
     """Replace the one network call of ncbi.py with a canned NCBI: a search finds pUC19-like record L09137.2 (60 bp); the requests made are listed."""
     import ncbi
-    gb = Path(tempfile.mkdtemp()) / "r.gb"
+    gb = tmp_path / "r.gb"
     Document.new_sequence("L09137", dna(60, 3), True).write_genbank(str(gb), None)
     asked = []
 
@@ -119,7 +118,7 @@ def fake_ncbi(monkeypatch):
         return gb.read_text(encoding="utf-8")
     monkeypatch.setattr(ncbi, "fetch", fetch)
     monkeypatch.setattr(ncbi.time, "sleep", lambda s: None)
-    monkeypatch.setattr(ncbi, "path_of", lambda record: Path(tempfile.mkdtemp()) / "cache.gb")   # (never a file left by an earlier test)
+    monkeypatch.setattr(ncbi, "path_of", lambda record: Path(tempfile.mkdtemp(dir=tmp_path)) / "cache.gb")   # (never a file left by an earlier test)
     return asked
 
 
@@ -160,7 +159,7 @@ def test_14_03_every_recipe_example_still_runs(capsys, tmp_path, monkeypatch):
     """The `## Example` block of each recipe is a list of commands, one per line: all of them must succeed (a recipe that drifted from
     the tool is caught here)."""
     monkeypatch.chdir(tmp_path)   # (an example that writes a file writes it here)
-    fake_ncbi(monkeypatch)        # (and none of them reaches the network)
+    fake_ncbi(monkeypatch, tmp_path)        # (and none of them reaches the network)
     code, out, _ = run(capsys, "skills", "list")
     names = [line.split(":")[0] for line in out.splitlines()]
     assert code == 0 and {"index", "inspect", "kld", "pcr", "recombineering", "sites", "guides", "repeats", "search", "align", "msa", "codon", "export", "order", "variants", "checkup", "annotate", "gibson", "ncbi", "synthesis"} <= set(names)
@@ -902,7 +901,7 @@ def test_14_30_gibson_command_adds_overlaps_and_builds_the_product_the_panel_bui
 
 
 def test_14_31_ncbi_command_searches_and_fetches_through_the_import_dialogs_functions(tmp_path, capsys, monkeypatch):
-    seen = fake_ncbi(monkeypatch)
+    seen = fake_ncbi(monkeypatch, tmp_path)
     res = answer(capsys, "ncbi", "search", "pUC19", "--limit", "3")
     assert [(r["accession"], r["length"], r["topology"]) for r in res["records"]] == [("L09137.2", 60, "circular")] and "pUC19" in res["settings"]["ncbi"]["sends"]["value"]
     assert "retmax=3" in seen[0] and all("eutils.ncbi.nlm.nih.gov" in u for u in seen) and not any("api_key" in u for u in seen)    # only the words are sent
@@ -1229,7 +1228,7 @@ def test_14_35_a_limit_that_is_reached_is_always_a_warning(tmp_path, capsys, mon
     assert any("only the longest 1 of" in w for w in answer(capsys, "repeats", gb, "--min-len", "20")["warnings"])
     monkeypatch.setattr(local_align, "MAX_HITS", 1)
     assert any("Only 1 pieces are listed" in w for w in answer(capsys, "align", gb, seq[10:40] + seq[100:130])["warnings"])
-    asked = fake_ncbi(monkeypatch)
+    asked = fake_ncbi(monkeypatch, tmp_path)
     plain = ncbi.fetch
     monkeypatch.setattr(ncbi, "fetch", lambda url, timeout=60: plain(url).replace('"idlist"', '"count": "40", "idlist"') if "esearch" in url else plain(url))
     words = answer(capsys, "ncbi", "search", "pUC19", "--limit", 1)["warnings"]

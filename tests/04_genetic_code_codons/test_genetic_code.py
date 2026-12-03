@@ -3,11 +3,8 @@ protein search, alternative start codons and table-dependent stops in the ORF fi
 /codon_start and /transl_except, exports following the setting, and the /translation refresh."""
 
 import itertools
-import os
-import tempfile
 from pathlib import Path
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 import pytest
 from Bio.Data import CodonTable

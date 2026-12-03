@@ -74,6 +74,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The updater no longer refuses a release because of the case of the project's name in its address.
 - Recoding a long CDS no longer freezes the window: it runs in the background with a Cancel button, and cancelling changes nothing.
 - Adding sequences from a GenBank file that repeats a LOCUS name now takes each record's own bases; both records got the first one's.
+- The Terminal deletes the folder it wrote the open sequence into when its session ends.
+- The updater no longer refuses to install because the folder's name is written in another case (Windows).
 
 **UI/UX**
 - The standard colours of the annotation types (Defaults tab of the colour picker, Settings > Colors) are laid out in three columns, all in view without scrolling.

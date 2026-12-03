@@ -1137,9 +1137,6 @@ class AssemblyPanel(QWidget):
                             + (", PCR with " + " + ".join(p[0] for p in (fwd, rev)) if fwd else "") + ")")
 
     # -- editing the list
-    def move(self, step):
-        self._move_to(self.current, self.current + step)
-
     def _move_to(self, i, j):
         if 0 <= i < len(self.slots) and 0 <= j < len(self.slots) and i != j:
             for lst in (self.slots, self.sources):
@@ -1148,16 +1145,10 @@ class AssemblyPanel(QWidget):
             self.analyse()
             self._show_source(j)
 
-    def flip(self):
-        self._flip_at(self.current)
-
     def _flip_at(self, i):
         if 0 <= i < len(self.slots) and self.slots[i]:
             self.slots[i].flip()
             self.analyse()
-
-    def toggle_vector(self):
-        self._toggle_vector_at(self.current)
 
     def _toggle_vector_at(self, i):
         f = self.slots[i] if 0 <= i < len(self.slots) else None
@@ -1167,9 +1158,6 @@ class AssemblyPanel(QWidget):
                 f.fwd = f.rev = None   # a vector is cut, not amplified
             f.rebuild()
             self.analyse()
-
-    def clear(self):
-        self._clear_at(self.current)
 
     def _clear_at(self, i):
         if 0 <= i < len(self.slots):

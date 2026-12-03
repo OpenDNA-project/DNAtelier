@@ -1,12 +1,9 @@
 """Off-target search against every record of a reference genome."""
 
-import os
 import random
-import tempfile
 from pathlib import Path
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Document
 import cas9

@@ -27,20 +27,9 @@ pub struct GuideSite {
     pub mask: u64,
 }
 
-/// The complement of one base; anything that is not A, C, G or T is left alone.
-fn complement(b: u8) -> u8 {
-    match b {
-        b'A' => b'T',
-        b'T' => b'A',
-        b'C' => b'G',
-        b'G' => b'C',
-        other => other,
-    }
-}
-
 /// The other strand, read in its own 5'->3' direction (upper case).
 fn revcomp(seq: &[u8]) -> Vec<u8> {
-    seq.iter().rev().map(|b| complement(b.to_ascii_uppercase())).collect()
+    seq.iter().rev().map(|b| crate::primers::complement(b.to_ascii_uppercase())).collect()
 }
 
 /// Does the DNA base `base` (upper case) fit the IUPAC letter `code` of a PAM pattern?

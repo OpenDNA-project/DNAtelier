@@ -2,12 +2,9 @@
 
 import io
 import json
-import os
-import tempfile
 import zipfile
 import pytest
 
-os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 from dnatelier_core import Fasta
 import ncbi

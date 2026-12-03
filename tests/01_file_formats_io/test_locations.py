@@ -11,12 +11,9 @@ The sequence is always a 200 bp circle, so a location may run through the origin
 whose end is past the length, and written as the usual join(...) only when the file is saved.
 """
 
-import os
-import tempfile
 from pathlib import Path
 import pytest
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

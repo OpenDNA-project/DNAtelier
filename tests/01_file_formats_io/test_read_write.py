@@ -8,12 +8,9 @@ one pass/fail line each.
 Nothing is written next to the demo files: the copies in sample_files are read, everything written goes to tmp_path.
 """
 
-import os
-import tempfile
 from pathlib import Path
 import pytest
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parents[2]
 
 from dnatelier_core import Document

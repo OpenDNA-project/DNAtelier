@@ -3,11 +3,8 @@
 Biopython is an independent reader: when it finds the same bases, features, locations and qualifiers in a file as we do, a
 reader that quietly drops something cannot hide behind its own writer (save, reload, agree with itself).
 """
-import os
-import tempfile
 from pathlib import Path
 
-os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_test_"))
 ROOT = Path(__file__).resolve().parent.parent
 
 from Bio import SeqIO
