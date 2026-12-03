@@ -166,6 +166,11 @@ class PdbHit:
     chains: str = ""          # the chains that are this protein ("A, C")
 
 
+class Hits(list):
+    """The entries a PDB search listed; `total` is how many the PDB says match (more than were listed when the limit was reached)."""
+    total = 0
+
+
 def search_pdb(sequence, identity=0.5, rows=25, details=True):
     """[PdbHit] of the PDB entries with a chain like the amino acids `sequence` (RCSB's sequence search, best first). `details`: also
     ask RCSB's data API for their titles, methods, resolutions, organisms and chains."""
@@ -177,10 +182,11 @@ def search_pdb(sequence, identity=0.5, rows=25, details=True):
                                                                   "results_verbosity": "verbose"}}
     try:
         answer = fetch("https://search.rcsb.org/rcsbsearch/v2/query", json.dumps(query).encode(), {"Content-Type": "application/json"})
-        found = json.loads(answer).get("result_set", []) if answer else []   # no answer at all: nothing matches
+        data = json.loads(answer) if answer else {}   # no answer at all: nothing matches
+        found = data.get("result_set", [])
     except (StructureError, ValueError) as e:
         raise StructureError(f"The PDB search failed ({e})") from None
-    hits, entities = [], []
+    hits, entities = Hits(), []
     for item in found:
         try:
             match = item["services"][0]["nodes"][0]["match_context"][0]
@@ -196,6 +202,7 @@ def search_pdb(sequence, identity=0.5, rows=25, details=True):
             _pdb_details(hits, entities)
         except (StructureError, ValueError, KeyError, TypeError, AttributeError):
             pass   # the list without its titles is still worth showing
+    hits.total = len(hits) + max(0, int(data.get("total_count") or 0) - len(found))   # (the matches past the `rows` asked for)
     return hits
 
 
@@ -265,11 +272,17 @@ def linked_pdb(sequence, codes=(), accession="", most=100):
                  "return_type": "entry", "request_options": {"paginate": {"start": 0, "rows": most}}}
         try:
             answer = fetch("https://search.rcsb.org/rcsbsearch/v2/query", json.dumps(query).encode(), {"Content-Type": "application/json"})
-            found = json.loads(answer).get("result_set", []) if answer else []
+            data = json.loads(answer) if answer else {}
+            found = data.get("result_set", [])
         except (StructureError, ValueError) as e:
             raise StructureError(f"The PDB could not be asked about {acc} ({e})") from None
         codes += [str(item.get("identifier", "")).upper() for item in found]
-    codes = [c for i, c in enumerate(codes) if re.fullmatch(r"[0-9A-Z]{4,12}", c) and c not in codes[:i]][:most]
+        left = max(0, int(data.get("total_count") or 0) - len(found))   # entries of the accession past the `most` asked for
+    else:
+        left = 0
+    codes = [c for i, c in enumerate(codes) if re.fullmatch(r"[0-9A-Z]{4,12}", c) and c not in codes[:i]]
+    left += max(0, len(codes) - most)
+    codes = codes[:most]
     if not codes:
         return []
     graphql = ("{ entries(entry_ids: %s) { rcsb_id struct { title } exptl { method } rcsb_entry_info { resolution_combined } "
@@ -278,7 +291,7 @@ def linked_pdb(sequence, codes=(), accession="", most=100):
     try:
         data = json.loads(fetch("https://data.rcsb.org/graphql", json.dumps({"query": graphql}).encode(),
                                 {"Content-Type": "application/json"}))["data"]
-        hits = []
+        hits = Hits()
         for e in data.get("entries") or []:
             best = None
             for entity in e.get("polymer_entities") or []:
@@ -299,6 +312,7 @@ def linked_pdb(sequence, codes=(), accession="", most=100):
     except (StructureError, ValueError, KeyError, TypeError, AttributeError) as e:
         raise StructureError(f"The linked PDB entries could not be described ({e})") from None
     hits.sort(key=lambda h: (-round(h.identity, 2), -round(h.covered, 2), h.resolution or 99))
+    hits.total = len(hits) + left
     return hits
 
 

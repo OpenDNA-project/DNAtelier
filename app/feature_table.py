@@ -249,9 +249,11 @@ class FeatureTable(QWidget):
     def add_to_library(self, indices):
         """Selected features go in the Features Database as Local features (found by Detect Features)."""
         ed = self.editor
-        feats = [ed.by_index[i] for i in indices if i in ed.by_index and len(ed.by_index[i].spans) == 1]
-        added = add_parts([feature_part(ed.doc, f, ed.path.name) for f in feats if f.kind != genes.GENE])
-        ed.error.emit(f"{plural(added, 'feature')} added to the Features Database (Local).")  # status bar message
+        chosen = [ed.by_index[i] for i in indices if i in ed.by_index]
+        added = add_parts([feature_part(ed.doc, f, ed.path.name) for f in chosen if len(f.spans) == 1 and f.kind != genes.GENE])
+        left = len(chosen) - added
+        ed.error.emit(f"{plural(added, 'feature')} added to the Features Database (Local)." +   # status bar message
+                      (f" {left} left out: a gene, a feature in several parts, one the database already has, or one it cannot hold." if left else ""))
         return added
 
     def _follow_selection(self):

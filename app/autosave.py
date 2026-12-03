@@ -2,7 +2,6 @@
 program's data folder (autosave/), not beside the user's files; each has a small `.src` file next to it saying which file it is for."""
 import hashlib
 import os
-import shutil
 import time
 from pathlib import Path
 
@@ -31,11 +30,6 @@ def autosave_path(path, record=None):
     return folder() / f"{_name(path, record)}-{key}.autosave.gb"
 
 
-def old_path(path, record=None):
-    """Where earlier versions wrote it: beside the file (plasmid.dna.autosave.gb)."""
-    return Path(path).with_name(_name(path, record) + ".autosave.gb")
-
-
 def remember_source(target, path):
     """Note which file the copy `target` is for (sweep needs it)."""
     target.with_suffix(".src").write_text(str(path), encoding="utf-8")
@@ -47,26 +41,8 @@ def drop(target):
 
 
 def drop_all(path, record=None):
-    """Every recovery copy of this file (record), wherever a version of the program put it."""
+    """The recovery copy of this file (record)."""
     drop(autosave_path(path, record))
-    old_path(path, record).unlink(missing_ok=True)
-
-
-def adopt_old(path, record=None):
-    """A copy an earlier version left beside the file moves into the data folder, to be offered like any other (once: declining or
-    saving deletes it). The newer one is kept if both exist."""
-    old = old_path(path, record)
-    if not old.exists():
-        return
-    new = autosave_path(path, record)
-    try:
-        if new.exists() and new.stat().st_mtime >= old.stat().st_mtime:
-            old.unlink()
-        else:
-            shutil.move(str(old), str(new))
-            remember_source(new, path)
-    except OSError:
-        pass   # (a read-only folder: the copy stays where it is and is simply not offered)
 
 
 def sweep():

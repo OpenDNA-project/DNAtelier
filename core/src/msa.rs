@@ -390,7 +390,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_22_every_kind_of_block_and_every_base_kept_once() {
+    fn t07_21_every_kind_of_block_and_every_base_kept_once() {
         let (x, mid, y, foreign) = (random_dna(400, 1), random_dna(100, 2), random_dna(400, 3), random_dna(60, 4));
         let reference = cat(&[&x, &mid, &y]);
         let mut snp = reference.clone();

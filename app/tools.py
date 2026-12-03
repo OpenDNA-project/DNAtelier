@@ -259,16 +259,20 @@ class OrfDialog(ToolDialog):
         frames = [(f.label, cds_codons(ed.doc, f)) for f in ed.features if f.kind == "CDS"]
         frames += [(f"ORF {s + 1:,}–{e:,}", codons(ed.doc, [(s, e)], strand, 0, table))
                    for (s, e, strand), f in zip(self.orfs, self.links) if f is None]
+        more = False
         for name, cods in frames:
             protein = "".join(aa for _, aa, _, _ in cods)
             i = protein.find(motif)
-            while i >= 0 and len(self.found) < 500:
+            while i >= 0 and not more:
+                if len(self.found) >= 500:
+                    more = True   # (in this protein or in a later one)
+                    break
                 part = cods[i:i + len(motif)]
                 self.found.append((min(c[2] for c in part), max(c[3] for c in part)))
                 self.hits.addItem(f"{name}: {motif} at aa {i + 1}")
                 i = protein.find(motif, i + 1)
-                if i >= 0 and len(self.found) >= 500:
-                    self.hits.addItem("The list stops at 500 matches: there are more.")   # (never a silent cut)
+        if more:
+            self.hits.addItem("The list stops at 500 matches: there are more.")   # (never a silent cut)
         if not self.found:
             self.hits.addItem("No match")
 

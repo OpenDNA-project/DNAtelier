@@ -225,6 +225,13 @@ def test_09_01_fragment_and_gibson_products():
     # Short homology still fits but is flagged.
     short = A.analyse([frag("a", dna(200) + shared[:16]), frag("b", shared[:16] + dna(300))], 0, False)
     assert short.joints[0].kind == "existing overlap" and find_check(short, "Homology (a → b)")[1] == "warn"
+    # An overlap the two fragments already share is used as it is up to the longest overlap the panel can ask for (80), not only up
+    # to 60 (an 80-base one had a second overlap added to it).
+    own = random.Random(80)   # (bases of its own: the tests below draw from the shared generator)
+    bases = lambda n: "".join(own.choice("ACGT") for _ in range(n))
+    long_one = bases(80)
+    g = A.design_gibson([frag("a", bases(200) + long_one), frag("b", long_one + bases(300))], False)
+    assert g.junctions == ["a → b: existing 80 bp overlap, no tail"] and len(g.product()) == 580
 
     # --- every junction sits where it says in the product ---
     f = frags()
@@ -300,6 +307,15 @@ def test_09_02_golden_gate_products_and_overhang_checks():
     inner = ring(ov, [dna(120) + "GGTCTC" + dna(120), dna(250), dna(250)])
     d = A.analyse(inner, 1, True, "BsaI")
     assert find_check(d, "BsaI sites in g0")[1] == "bad" and not d.ok
+    # ... and names it by where the site is (it gave where the enzyme cuts, 7 bases further on)
+    import re
+    a, b = (int(x.replace(",", "")) for x in re.search(r"site at ([\d,]+)–([\d,]+) ", find_check(d, "BsaI sites in g0")[2]).groups())
+    assert inner[0].seq[a - 1:b] == "GGTCTC" and 100 < a < len(inner[0].seq) - 100
+    own = random.Random(81)
+    bases = lambda n: "".join(own.choice("AT") for _ in range(n))   # (no BsaI site can be in it)
+    plain = A.design_golden_gate([frag("x", bases(100) + "GAGACC" + bases(100)), frag("y", bases(300))], False, "BsaI")
+    assert find_check(plain, "BsaI sites in x")[2] == "internal site at 101–106 (domesticate: mutate them)"
+    assert find_check(plain, "BsaI sites left in product")[1] == "warn" and "at " in find_check(plain, "BsaI sites left in product")[2]
 
     # --- poor overhang choices ---
     def chips(ov):
@@ -317,12 +333,9 @@ def test_09_02_golden_gate_products_and_overhang_checks():
     # --- the paper's overhang sets ---
     assert len(OH.VALIDATED) == 25 == len(set(OH.VALIDATED)) and all(len(o) == 4 for o in OH.VALIDATED)
     # the published set passes by design (the paper's data beats the one-base-apart rule); the rule still flags what is not published
-    assert not [c for c in OH.assess(OH.VALIDATED) if c[1] in ("bad", "warn")]
     one_apart = [(a, b) for a in OH.VALIDATED for b in OH.VALIDATED if a < b and OH.mismatches(a, b)[0] == 1]
     assert one_apart and all(OH.pair_risk(a, b) is None for a, b in one_apart), "published pairs one base apart are allowed"
     assert OH.pair_risk("ACCA", "ACCT") == "warn" and OH.pair_risk("GGAG", "GGAT") == "warn", "not both published: flagged"
-    assert [c for c in OH.assess(["ACCA", "ACCT", "TCGC"]) if c[1] == "warn"], "a non-published set with a one-base pair is flagged"
-    assert [c for c in OH.assess(OH.POOR_EXAMPLE) if c[1] == "warn"], "the paper's low-fidelity set is flagged"
     assert OH.pair_risk("GGAG", "CTCC") == "bad" and OH.pair_risk("GGAG", "GGAA") == "warn"
     assert {s: lv for s, lv, _ in OH.junction_checks("GGAG", ["TCGC", "CAGT"])} == {
         "unique": "ok", "not palindromic": "ok", "orthogonal": "ok", "GC mix": "ok", "validated": "ok"}
@@ -634,10 +647,9 @@ def test_09_07_assembly_reports_bad_input_instead_of_failing():
     assert A.analyse(ring(["GGAG", "TCGC", "CAGT"]), 1, True, "BsaI").ok   # the same ring with three different ones is fine
 
 
-def test_09_08_recombineering_design_and_check():
+def test_09_08_recombineering_design():
     """A cassette replaces, deletes or inserts at the right bases of a circular genome (also across its origin); the primers
-    carry the genome's homologies; the check finds the same site from the fragment or from the primers, and reports a mutated
-    arm and a near-copy of an arm elsewhere."""
+    carry the genome's homologies."""
     g, cas = random_dna(1000, 11), random_dna(200, 12)
     genome, cassette = Document.new_sequence("g", g, True), Document.new_sequence("c", cas, False)
     seq = lambda doc: doc.sequence(0, None)
@@ -655,39 +667,6 @@ def test_09_08_recombineering_design_and_check():
     assert seq(wrap.product) == g[30:950] + cas and (wrap.left, wrap.right) == (g[900:950], g[30:80])
     with pytest.raises(ValueError):
         R.design(Document.new_sequence("l", g, False), cassette, 10, 100)    # no room for 50 nt of homology on a line
-    # --- the check, from the fragment and from the primers, either strand ---
-    fragment = d.rows[0][1][:50] + cas + rc(d.rows[1][1][:50])
-    for query, forward in ((fragment, True), (rc(fragment), False)):
-        r = R.check(genome, query)
-        assert (r.region, r.forward, r.checks) == ((400, 500), forward, []) and seq(r.product) == seq(d.product)
-    # a left homology that runs through the origin: found, and the replaced stretch is the same as designed
-    through = R.design(genome, cassette, 20, 100)
-    across = through.rows[0][1][:50] + cas + rc(through.rows[1][1][:50])
-    r = R.check(genome, across)
-    assert (r.region, r.checks) == ((20, 100), []) and seq(r.product) == seq(through.product)
-    template = Document.new_sequence("t", random_dna(300, 13) + cas + random_dna(300, 14), False)
-    assert R.amplicon(seq(template), False, d.rows[0][1], d.rows[1][1]) == fragment
-    twice = seq(template) + seq(template)   # the primers bind twice: the product is not defined, and it is said so
-    with pytest.raises(ValueError, match="more than once"):
-        R.amplicon(twice, False, d.rows[0][1], d.rows[1][1])
-    # --- a mutated arm and a near-copy of an arm elsewhere ---
-    mutated = fragment[:10] + ("A" if fragment[10] != "A" else "C") + fragment[11:]
-    r = R.check(genome, mutated)
-    assert r.region == (400, 500) and [(c[0], c[1]) for c in r.checks] == [("left homology", "bad")] and "1 mismatch" in r.checks[0][2]
-    assert seq(r.product) == g[:350] + mutated + g[550:]  # the fragment's bases win: the mutation is introduced
-    copy = g[:700] + g[350:400][:20] + ("A" if g[370] != "A" else "C") + g[371:400] + g[751:]
-    r = R.check(Document.new_sequence("g2", copy, True), fragment)
-    assert r.region == (400, 500) and any("also matches" in c[2] and "701..750" in c[2] for c in r.checks)
-    assert R.check(genome, random_dna(200, 15)).region is None
-    # --- one arm on the wrong strand only: the left arm is the genome's own bases (+ strand, g[350:400]) but the right arm is
-    # written as the reverse complement of g[500:550], so it matches the genome on the - strand only. Neither orientation of
-    # the fragment puts both arms on the same strand in order, so there is no site, no product, and the one check says so.
-    wrong = fragment[:50] + cas + rc(g[500:550])
-    r = R.check(genome, wrong)
-    assert r.region is None and r.product is None
-    assert r.checks == [("Integration", "bad", "the two homologies do not land in order on the genome")]
-    assert (350, 400, 1, 0) in r.hits["left"] and (500, 550, -1, 0) in r.hits["right"], "each arm IS found, but the right one on the other strand"
-    assert all(h[2] == -1 for h in r.hits["right"]) and r.forward is True
 
 
 def test_09_09_kld_primers_for_unsaved_edits():

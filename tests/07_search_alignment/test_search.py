@@ -51,7 +51,7 @@ def brute_force(seq, query, max_mm):
     return out
 
 
-def test_07_08_sequence_search_engine(tmp_path):
+def test_07_07_sequence_search_engine(tmp_path):
     """The search engine: DNA on both strands with IUPAC, mismatches and their limit, a site across a circle's origin, protein
     motifs on both strands; names, details, primers and enzymes found by name only with their option; the selection scope and
     the search in a FASTA file."""

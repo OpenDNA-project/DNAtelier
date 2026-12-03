@@ -1303,7 +1303,7 @@ KLD (kinase, ligase, DpnI) changes a circular plasmid by PCR around it, so you e
 
 ## 4. Restriction sites
 
-- DNAtelier knows **252 common enzymes**: 43 are Type IIS (`BsaI`, `BsmBI`, `BbsI`, `SapI`…), 45 blunt, 161 have aliases (isoschizomers: `AarI` is also `PaqCI`). Sites of 4 to 15 bases, with degenerate (`GGYRCC`) and interrupted (`CCANNNNNTGG`) sites. Both strands are searched, across the origin of a circular sequence.
+- DNAtelier knows **252 common enzymes**: 54 are Type IIS (`BsaI`, `BsmBI`, `BbsI`, `SapI`…), 45 blunt, 161 have aliases (isoschizomers: `AarI` is also `PaqCI`). Sites of 4 to 15 bases, with degenerate (`GGYRCC`) and interrupted (`CCANNNNNTGG`) sites. Both strands are searched, across the origin of a circular sequence.
 - Only four enzymes cut *only* methylated DNA (`BisI`, `BlsI`, `DpnI`, `GlaI`) and are hidden by default. Blocking by Dam, Dcm or CpG methylation is **not** modelled.
 - **Owned** marks the enzymes in your own inventory (a list kept in your data folder).
 

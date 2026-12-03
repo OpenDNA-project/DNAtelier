@@ -67,6 +67,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `frag_rows(frags, kind)` — The primers the fragments carry, as oligo rows.
 - `tail_intervals(d, frags)` — d.tails: for each fragment, where in the product the bases its primers' tails added sit; d.tail_primers: whose they are. A tail counts where a neighbour carries the same bases (d.shared): they are still the fragment's own bases there, as when each of two primers adds half of a Gibson overlap. Round the origin of a circle an interval is cut in two.
 - `analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=100)` — Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp).
+- `site_places(seq, circular, ename)` — Where enzyme `ename` reads its site in `seq`, on either strand, as text: ["41–46", "300–305"] (1-based; a site through the origin of a circle ends below its start). The site, not the cut: it is the site that is mutated away.
 - `site_events(seq, enzyme, circular)` — Where a Type IIS enzyme cuts `seq`: sorted [(top-strand cut, orientation)]. Orientation +1: the site is on the top strand and the enzyme cuts to its right; -1: on the bottom strand, cut to its left. The overhang is seq[cut:cut + k]; the bottom strand is cut k bases further right.
 - `clipped_sites(seq, enzyme)` — The sites of a linear `seq` whose cut falls off one of its ends, as text for a failed junction (what site_events skips): ["BsaI site at 41-46 is too close to the end: its overhang runs off the fragment (add at least 3 bases after it)"].
 - `analyse_golden_gate(frags, circular, enzyme)` — Golden Gate: each fragment is digested at the sites it carries (a site near its start facing in, one near its end facing in); neighbours fit when the overhang one ends with is the one the next starts with.
@@ -99,11 +100,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `folder()` — (no description)
 - `autosave_path(path, record=None)` — The recovery copy of a file: plasmid.dna -> autosave/plasmid.dna-3fa9c1d2.autosave.gb. The 8 hex digits come from the file's full path, so two files of one name in different folders never share a copy. FASTA: one per sequence (genome.fa.chr2-...).
-- `old_path(path, record=None)` — Where earlier versions wrote it: beside the file (plasmid.dna.autosave.gb).
 - `remember_source(target, path)` — Note which file the copy `target` is for (sweep needs it).
 - `drop(target)` — (no description)
-- `drop_all(path, record=None)` — Every recovery copy of this file (record), wherever a version of the program put it.
-- `adopt_old(path, record=None)` — A copy an earlier version left beside the file moves into the data folder, to be offered like any other (once: declining or saving deletes it). The newer one is kept if both exist.
+- `drop_all(path, record=None)` — The recovery copy of this file (record).
 - `sweep()` — At start: delete the copies of files that no longer exist and are older than SWEEP_DAYS. A copy of a file that is still there is never deleted: it waits until the file is opened.
 
 ## app/button_style.py
@@ -414,7 +413,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `is_owned(enzyme, mine)` — Is the enzyme, under any of its names, in the user's inventory `mine` (a set of names)?
 - `is_palindromic(enzyme)` — (no description)
-- `is_type_iis(enzyme)` — Cuts outside its recognition site (BsaI, BbsI...).
+- `is_type_iis(enzyme)` — Cuts outside its recognition site (BsaI, BbsI...), on one side or on both (BcgI, BaeI).
 - `wanted(f, enzyme, count, owned=False)` — Does the display filter `f` (an EnzymeFilter) draw the sites of `enzyme`, which cuts `count` times here? `owned`: the enzyme is in the user's inventory.
 - `notation(e)` — The site with its cuts marked the way suppliers write them: G^AATTC for EcoRI, GGTCTC(1/5) for a Type IIS enzyme (the two numbers are the bases between the site and the cut on each strand). An enzyme that also cuts upstream (BcgI) stays plain.
 - `describe(e)` — One line on an enzyme: where it cuts and the ends it leaves ("GAATTC: G^AATTC, 5' overhang 4 nt"). An enzyme that cuts outside its site (Type IIS: BsaI, BbsI...) is written the way suppliers do, GGTCTC(1/5), so the overhang's sequence is whatever you put there.
@@ -433,6 +432,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cds_phases(pieces, strand, qualifiers)` — The GFF3 phase (0, 1 or 2: the bases to drop from the start of this part to reach a codon) of each part of a CDS, as text, from the bases of the parts read before it (the rightmost part first on the minus strand), the first one from /codon_start.
 - `bed_text(editor)` — BED6: one line per part of each feature (0-based starts).
 - `tbl_omitted(editor)` — The labels of the features `tbl_text` leaves out: the sites between two bases (`340^341`), which the feature table has no way to write.
+- `left_out(editor, make)` — What the file made by `make` (gff3_text, bed_text or tbl_text) does not hold, as phrases to show after "without": the features on another record (no base of this one to give coordinates) and, in a feature table, the sites between two bases.
 - `tbl_text(editor)` — NCBI 5-column feature table (without the sites between two bases: `tbl_omitted`). Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial end is marked < (5') or > (3'). The label becomes a note when nothing else names the feature.
 - `write_submission(editor, path)` — table2asn input: `path` with .fsa (sequence) and .tbl (features) suffixes; returns both paths.
 - `cds_features(editor)` — (no description)
@@ -740,7 +740,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `is_weak(o)` — All one base, all G/C or all A/T.
 - `mismatches(a, b)` — (count, wobble count) of the bases where overhang `a` differs from `b`. A mismatch is wobble-capable when it is a transition (A<->G, C<->T): the two then pair as G:T.
 - `pair_risk(a, b)` — How likely overhangs a and b are to be joined to each other by mistake: 'bad' (equal or reverse complements: certain), 'warn' (one base apart: allowed when both are in the published set) or None. Compared as written and as reverse complement (b could also pair with a's complement). The published fidelity data beats the rule of thumb: two overhangs from VALIDATED pass even when one base apart, since the paper built one assembly from all 25 of them.
-- `assess(overhangs)` — Checks for the overhangs of one assembly: [(name, level, text)] with level ok / warn / bad / info.
 - `junction_checks(overhang, others)` — The checks of one overhang among the `others` of the same assembly, for its junction's card: [(short name, level, text)].
 - `preference(overhang, chosen)` — Penalty for picking `overhang` after the ones in `chosen` (lower is better): used when DNAtelier chooses overhangs itself.
 
@@ -761,10 +760,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `part_problem(name, kind, seq, source='')` — Why a part cannot go in the library (a sentence), or "". The file is tab-separated, so a tab or line break in a text would break it; the search only knows A, C, G, T and N.
 - `add_parts(new, rejected=None)` — Append (name, kind, sequence, source) rows to the user's collection, skipping sequences any collection already has. Returns how many were added. A part that cannot be stored (part_problem) is left out, and `rejected` (a list) receives (name, why) for it.
 - `remove_parts(keys)` — Take your own (Local) features out of the library: `keys` = [(name, sequence)]. The file keeps its header lines and every other row as they were. Returns how many rows went.
-
-## app/pcr.py
-
-- `heterodimer(forward, reverse)` — The ("Heterodimer (F × R)", level, text) check of a pair: how well the two primers pair with each other (ΔG, kcal/mol, anywhere and at the 3′ ends: a 3′ pairing is what makes primer dimers), judged by the self-dimer limits of Tools > Settings.
 
 ## app/perf.py
 
@@ -810,12 +805,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/primer_design.py
 
 - `salt(cond)` — (no description)
-- `candidate(seq, tm_target, cond, tolerance=5)` — Penalty and properties of one primer sequence (uppercase), or None if hopeless (its Tm more than `tolerance` °C from the target). `cond`: PCR conditions, read once per design run. The penalty is the Tm distance plus the score of the primer's own checks (`intrinsic_checks`); `settle` adds where else it binds.
+- `candidate(seq, tm_target, cond, tolerance)` — Penalty and properties of one primer sequence (uppercase), or None if hopeless (its Tm more than `tolerance` °C from the target). `cond`: PCR conditions, read once per design run. The penalty is the Tm distance plus the score of the primer's own checks (`intrinsic_checks`); `settle` adds where else it binds.
 - `notes_of(checks)` — (no description)
 - `settle(doc, side)` — The KEEP best of `side` once each one's specificity in `doc` is scored. That score only adds, so candidates are checked in order of penalty until no unchecked one can still enter the best KEEP: the same answer as checking them all.
 - `design(editor, start, end, tm_target=60.0, min_len=18, max_len=25, window=0, count=5, tm_tolerance=5)` — Best primer pairs whose product contains [start, end). Returns a list of dicts: fwd/rev candidates, their positions, product size, pair penalty. The forward primer starts (5') at most `window` bases before `start`, the reverse primer starts (5') at most `window` bases after `end`: with the default 0 the product is exactly the target, the primers sitting on its two ends. A primer whose Tm is more than `tm_tolerance` °C from `tm_target` is not considered (None: any Tm, ranked by its penalty).
 - `editor_like(doc)` — What `design` and the primer checks read of an editor: its length and its document.
-- `design_region(doc, start, end, tm_target=DEFAULT_TM, min_len=DEFAULT_MIN_LEN, max_len=DEFAULT_MAX_LEN, window=DEFAULT_WINDOW)` — `design` as the PCR panel calls it, for the region [start, end) of `doc`: the longest allowed length is never below the shortest, and on a fixed place (window 0) the best pair whatever its Tm, else only primers within 5 degrees of the target.
+- `design_region(doc, start, end, tm_target=DEFAULT_TM, min_len=DEFAULT_MIN_LEN, max_len=DEFAULT_MAX_LEN, window=DEFAULT_WINDOW)` — `design` as the PCR panel calls it, for the region [start, end) of `doc`: the longest allowed length is never below the shortest, and on a fixed place (window 0) the best pair whatever its Tm, else only primers within the Tm window of Settings > Primer checks (5 °C) of the target.
 
 ## app/primer_panel.py
 
@@ -828,6 +823,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `structure(seq)` — Secondary structure ΔG (kcal/mol, 37 °C) and warnings for one primer, by the ? limits of Settings > Primer checks (hairpin, self-dimer). `excess`: how far beyond those limits, summed (kcal/mol; the score's share of the two checks).
 - `hairpin_level(s)` — ok / warn / bad of a `structure` result's hairpin.
 - `dimer_level(anywhere, end)` — ok / warn / bad of a dimer's ΔG (anywhere, at the 3′ ends): a self-dimer or two primers of a pair, the same limits.
+- `pair_check(forward, reverse)` — The ("Heterodimer (F × R)", level, text) check of a pair: how well the two primers pair with each other (ΔG, kcal/mol, anywhere and at the 3′ ends: a 3′ pairing is what makes primer dimers), judged by the self-dimer limits of Tools > Settings. Its `excess` is the pair's share of a score, counted like a self-dimer's.
 - `homology_settings()` — (3'-end bases that must match, mismatches allowed in them) for the mis-priming check. Default 12 nt exact: ~0.5 chance hits per primer in a 5 Mb genome (1 mismatch: ~15).
 - `genome_path()` — Off-target genome file, or "" when the check is off / none is set (the default: no background genome).
 - `genome()` — The background genome (a `reference.Reference`: one or many sequences), or None when off / unreadable.
@@ -889,8 +885,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `primer_rows(left, right, c, tm=DEFAULT_TM, stem='Rec')` — The two primers that amplify cassette `c` (bases, in the orientation it goes in) with the homologies as 5' tails.
 - `design(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — The cassette (a Document) replaces genome[start:end]. `flip`: it goes in reverse-complemented. An empty cassette is a deletion (no primers: nothing to amplify), start == end an insertion. Returns SimpleNamespace(left, right: the homologies; rows: [(name, 5'->3' sequence, annealing length, "recombineering")]; product: the recombinant Document).
 - `design_primers(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — `design` without the recombinant genome (a bacterial genome is megabytes to copy): SimpleNamespace(left, right, rows) only.
-- `amplicon(template, circular, fwd, rev)` — The PCR product of primers `fwd` and `rev` (5'->3', tails allowed) on a template string, tails included.
-- `check(genome, fragment, arm=HOMOLOGY, max_mismatches=MAX_MISMATCHES)` — Where would `fragment` (a string, tails included; its first and last `arm` bases are the homologies) integrate? Each arm is searched on both strands with up to `max_mismatches` mismatches. The intended site is the best pair of hits that puts the fragment in order on the genome (either orientation); every other hit is non-specific. Returns SimpleNamespace( region: (start, end) or None, forward: orientation of the fragment, hits: {"left"|"right": [(start, end, strand, mismatches)]}, checks: [(name, level, text)], product: the recombinant Document or None).
 
 ## app/reference.py
 
@@ -908,7 +902,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/repeats.py
 
-- `find_repeats(seq, circular=False, min_direct=20, min_inverted=12, min_tandem=20, mismatches=0, max_loop=200)` — A Result: the repeats of `seq`, direct ones of at least `min_direct` bases, inverted of `min_inverted`, tandem arrays of `min_tandem` bases in all (and at least three copies), each allowing `mismatches` differences between its copies. The two arms of an inverted repeat are at most `max_loop` bases apart (None: any distance): a stem of 12 pairs up by chance somewhere in a long enough sequence, a hairpin needs its arms close. Longest first. Shortcut: with mismatches, only matches that hold an exact stretch of `seed` bases (at least 8) are found.
 - `pair_dots(a, b, k=12)` — (direct, inverted, note): the dots of `a` (x) against `b` (y): a direct dot is where the window at x equals the window at y, an inverted dot where it equals the reverse complement of the one at y (the window middles, in bases). With the same sequence twice only the pairs off the main diagonal are listed (both ways round).
 - `pair_repeats(a, b, min_len=12, mismatches=0, same=None, circular=False)` — A Result whose repeats are the stretches `a` and `b` share, (kind, start in a, start in b, length, differences), longest first: "direct" (same orientation) and "inverted" (one is the reverse complement of the other; start in b is the left end of the stretch on b's top strand). With `same` (one sequence compared with itself; default: when the two are equal) each pair is listed once and the main diagonal is left out; two different files that hold equal bases are not `same`: they share their whole length. `circular`: both sequences are circles, so a stretch may run through an origin (starts stay inside the sequence, ends may pass its length); one that reaches WRAP bases past the origin is cut there and the result says so.
 
@@ -1147,7 +1140,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/track_features.py
 
 - `default_type(label)` — The feature type a track's items become unless chosen: CDS for a track named like "RefSeq_2022_CDS", else misc_feature.
-- `items_in(entry, spans)` — The items of annotation track `entry` that overlap any of `spans` [(start, end)], each once, in order of start.
+- `items_in(entry, spans, length=None)` — The items of annotation track `entry` that overlap any of `spans` [(start, end)], each once, in order of start. A site between two bases at the edge of a span is not in it, except at the two ends of the sequence (0 and `length`), which no span can go past.
 - `item_feature(item, track_label, kind, name_key, length, circular=True)` — (type, location, qualifiers) of one item: its name in `name_key`, a note "from track <label>", its own note, and each BED column past itemRgb as a note of its own. An item with start = end is a site between two bases.
 - `feature_keys(features)` — What tells two features apart for `to_features`: {(type, spans, strand)} of `features`.
 - `to_features(items, track_label, kind, name_key, have, length, circular=True)` — (features to add [(type, location, qualifiers)], how many were skipped): an item matching a feature already there, or one added before it (same type, span and strand), is skipped. `have`: feature_keys of the sequence's features, to which the new ones are added (one set for several tracks: the same item in two of them is added once).
@@ -1263,7 +1256,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `check_url(url)` — Raise UpdateError unless `url` is HTTPS on one of ALLOWED_HOSTS (no login part, no odd port).
 - `fetch(url, timeout=TIMEOUT, sink=None, progress=None, cancel=None)` — The bytes at `url`; or, when `sink` (a binary file object) is given, write them there in chunks and return None. progress(done, total) is called after each chunk (total 0 = unknown); `cancel` is a threading.Event that stops a download. UpdateError when the address is not allowed, cannot be reached or says no. Tests replace this function by a fake.
 - `check(current_version=None, fetch=None)` — Ask GitHub for the latest release and compare. Never raises: see Check.
-- `check_for_update(current_version=None, fetch=None)` — The Update when a newer release can be installed, else None (up to date, or no network: use check() to know which).
 - `parse_checksum(text, filename)` — The 64-hex digest for `filename` from a checksum file (bytes or str), or None. Accepts "<hex> name", "<hex> *name" and a bare "<hex>". PowerShell's `>` writes UTF-16, so a byte order mark is honoured.
 - `sha256_of(path)` — (no description)
 - `download_update(update, folder, progress=None, fetch=None, cancel=None)` — Download the release file into `folder` (see download_folder), verify it, and return its path (PREFIX<name>.new). UpdateError when the checksum is missing or does not match (the file is deleted), when an address is not allowed, on a network error or when `cancel` (a threading.Event) is set. Meant to run in a worker thread.

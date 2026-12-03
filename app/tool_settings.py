@@ -11,7 +11,7 @@ import os
 from contextlib import contextmanager
 from types import SimpleNamespace
 
-from PySide6.QtCore import QObject, QSettings, Qt, Signal
+from PySide6.QtCore import QObject, Qt, Signal
 from PySide6.QtGui import QPalette
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFileDialog, QFrame, QGroupBox, QLabel, QLineEdit, QDialog, QDialogButtonBox, QDoubleSpinBox,
@@ -91,31 +91,8 @@ def stamp_format():
         saved = int(s.value(FORMAT_KEY, 0))
     except (TypeError, ValueError):
         saved = 0
-    if saved < 2:
-        _to_layout_2(s)
     if saved < FORMAT:
         s.setValue(FORMAT_KEY, FORMAT)
-
-
-def _to_layout_2(settings):
-    """Layout 2 (1.0): every key in its file. window.ini held two choices, the Terminal's history and the window size at its top
-    level; file_assoc.ini was a fourth file."""
-    window, recent = storage.window_state(), storage.recent_store()
-    moves = [(window, "open_in_tabs", settings, f"{VIEW}/open_in_tabs"), (window, "sponsors/every_start", settings, f"{START_PAGE}/every_start"),
-             (window, "terminal/history", recent, "terminal/history"), (window, "geometry", window, "window/geometry")]
-    old_assoc = storage.data_dir() / "file_assoc.ini"
-    assoc = QSettings(str(old_assoc), QSettings.IniFormat) if old_assoc.exists() else None
-    if assoc is not None:
-        moves += [(assoc, key, window, f"file_assoc/{key}") for key in assoc.allKeys()]
-    for source, key, target, new in moves:
-        if source.contains(key):
-            if not target.contains(new):
-                target.setValue(new, source.value(key))
-            source.remove(key)
-    for s in (settings, window, recent) + ((assoc,) if assoc is not None else ()):
-        s.sync()   # (an unsynced QSettings would write file_assoc.ini again when it goes)
-    if assoc is not None:
-        old_assoc.unlink(missing_ok=True)
 
 
 def register(tool, params, check=None):

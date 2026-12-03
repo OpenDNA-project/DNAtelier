@@ -12,12 +12,10 @@ from PySide6.QtWidgets import (
 
 from html import escape
 
-from dnatelier_core import dimer
-
 import button_style
 from primer_db import add_primers
-from primer_design import DEFAULT_MAX_LEN, DEFAULT_MIN_LEN, DEFAULT_TM, DEFAULT_WINDOW, LIMITS, design_region, salt
-from primer_panel import (MARKS, MAX_NAME, ReportView, conditions, dimer_level, is_degenerate, primer_checks, primer_problem,
+from primer_design import DEFAULT_MAX_LEN, DEFAULT_MIN_LEN, DEFAULT_TM, DEFAULT_WINDOW, LIMITS, design_region
+from primer_panel import (MARKS, MAX_NAME, ReportView, pair_check, primer_checks, primer_problem,
                           warm_genome, worst)
 from tools import ToolDialog, pcr_product, product_range
 from data_table import DataTable
@@ -151,7 +149,7 @@ class PcrPage(ToolDialog):
         span = product_range(self.editor, f, r)
         designed = self.temp is not None and f is self.temp["fwd"] and r is self.temp["rev"]   # (the pair clicked in the table)
         self._can_save(designed)
-        self._show_details(self.temp["checks"] if designed else None, heterodimer(f.sequence, r.sequence))
+        self._show_details(self.temp["checks"] if designed else None, pair_check(f.sequence, r.sequence))
         if not span:
             return self._show(None, "No product: the reverse primer is not downstream.", True)
         try:
@@ -433,11 +431,3 @@ class PcrPage(ToolDialog):
         return self.product_doc
 
 
-def heterodimer(forward, reverse):
-    """The ("Heterodimer (F × R)", level, text) check of a pair: how well the two primers pair with each other (ΔG, kcal/mol, anywhere
-    and at the 3′ ends: a 3′ pairing is what makes primer dimers), judged by the self-dimer limits of Tools > Settings."""
-    name = "Heterodimer (F × R)"
-    if is_degenerate(forward) or is_degenerate(reverse):
-        return (name, "info", "not calculated for a degenerate primer")
-    anywhere, end = dimer(forward.upper(), reverse.upper(), **salt(conditions()))
-    return (name, dimer_level(anywhere, end), f"ΔG {anywhere:.1f} (3′ end {end:.1f}) kcal/mol")

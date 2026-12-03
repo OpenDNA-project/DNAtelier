@@ -348,7 +348,7 @@ def copy_to_features(view, entries):
     added, skipped = [], 0
     have = track_features.feature_keys(ed.features)
     for entry, label in zip(entries, labels):
-        feats, n = track_features.to_features(track_features.items_in(entry, spans), label, kind, name_key, have, ed.length, ed.circular)
+        feats, n = track_features.to_features(track_features.items_in(entry, spans, ed.length), label, kind, name_key, have, ed.length, ed.circular)
         added += feats
         skipped += n
     if added and QMessageBox.question(view, "Copy to Features", f"Add {plural(len(added), 'feature')} ({kind}) to this sequence?"
@@ -384,7 +384,7 @@ def export_items_bed(view, entry):
     path, _ = QFileDialog.getSaveFileName(view, "Export Items as BED", Path(entry.name).stem + ".bed", "BED (*.bed)")
     if path:
         try:
-            Path(path).write_text(track_features.items_bed(track_features.items_in(entry, spans), entry.seqid), encoding="utf-8")
+            Path(path).write_text(track_features.items_bed(track_features.items_in(entry, spans, view.editor.length), entry.seqid), encoding="utf-8")
         except OSError as e:
             QMessageBox.critical(view, "Export Items as BED", f"{path}\n\n{e}")
 

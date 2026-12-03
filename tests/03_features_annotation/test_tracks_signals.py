@@ -159,6 +159,17 @@ def test_03_08_tracks_gff_bed_parsing_query_density_and_search(track_of_many, tm
     assert [i[3] for i in t.query("chr1", 5, 15)[0]] == ["empty"]
     assert t.query("chr1", 10, 20)[0] == []
     assert [i[3] for i in t.query("chr1", 0, 11)[0]] == ["empty"]
+    # ... except at the two ends of the sequence, which no window can contain: the site before the first base is in the windows that
+    # start at 0, and the whole sequence (what "Add as Feature" asks for) also holds the site after the last base
+    import track_features
+    from types import SimpleNamespace
+    p.write_text("chr1\t0\t0\tfirst\nchr1\t10\t10\tmiddle\nchr1\t50\t50\tlast\nchr1\t50\t60\tpast\n")
+    ends = core.Track(str(p))
+    assert [i[3] for i in ends.query("chr1", 0, 5)[0]] == ["first"] and ends.query("chr1", 1, 5)[0] == []
+    entry = SimpleNamespace(track=ends, seqid="chr1")
+    assert [i[3] for i in track_features.items_in(entry, [(0, 50)], 50)] == ["first", "middle", "last"], "the sites at 0 and at 50 of a 50-base sequence"
+    assert [i[3] for i in track_features.items_in(entry, [(0, 50)])] == ["first", "middle"], "50 is only the end of the window"
+    assert [i[3] for i in track_features.items_in(entry, [(10, 50)], 50)] == ["last"], "the edge rule holds inside the sequence"
     for bad in ("chr1\tnot-a-number\t10\n", "chr1\t30\t10\n", "chr1\t30\n"):
         p.write_text(bad)
         with pytest.raises(OSError):

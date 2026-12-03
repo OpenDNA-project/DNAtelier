@@ -6,9 +6,8 @@ It is the paired view of Local Align: with two sequences in the boxes, `pair_rep
 Why it matters: two copies of the same 20+ bases let the cell's own recombination delete what lies between them, an inverted
 repeat folds into a hairpin that stalls polymerases, and synthesis companies refuse sequences full of either.
 
-Engine (no GUI): `find_repeats` lists direct repeats (the same stretch twice, same orientation), inverted repeats (a stretch
-and its reverse complement, arms apart) and tandem arrays (a unit repeated head to tail, three times or more), each with all
-its copies. `pair_dots` gives the dots of the plot. Both work the way core/src/align.rs does: every k-mer of the sequence is
+Engine (no GUI): `pair_repeats` lists the stretches two sequences share, in the same orientation (direct) or as reverse
+complements (inverted). `pair_dots` gives the dots of the plot. Both work the way core/src/align.rs does: every k-mer of the sequence is
 put in a dictionary, a k-mer seen twice is a seed, and a seed is stretched along its diagonal while mismatches stay within the
 allowance. Pure Python, no numpy (it is not a dependency of the program): 10 kb takes well under a second, 100 kb a few.
 
@@ -35,16 +34,11 @@ MAX_OCCURRENCES = 200      # a k-mer seen more often than this is skipped (poly-
 MAX_SEEDS = 2_000_000      # seed pairs examined in one search
 MAX_REPEATS = 500          # repeats listed
 MAX_DOTS = 300_000         # dots drawn
-MAX_UNIT = 200             # longest unit of a tandem array
 MIN_SEED = 8               # shortest seed: below it random matches swamp the real ones
 DEFAULT_MIN_LEN, DEFAULT_MISMATCHES = 12, 0   # the Compare view's "Shared >=" and "Mismatches" boxes
 LIMITS = {"min_len": (8, 500), "mismatches": (0, 3)}
 WRAP = 1000                # on a circle, a repeat that runs over the origin is found if it is shorter than this
 
-# One repeat: kind ("direct", "inverted", "tandem"), length (of one copy), copies [(start, end, strand)] (0-based, end exclusive,
-# on a circle end may pass the length; strand -1 = the copy reads as the reverse complement of the first), mismatches (the
-# most between any two copies seen, 0 = exact), unit (tandem only: the unit's length).
-Repeat = namedtuple("Repeat", "kind length copies mismatches unit")
 Result = namedtuple("Result", "repeats capped")
 
 
@@ -106,128 +100,6 @@ def _segments(a, b, d, starts, k, mismatches):
         cursor = end
         out.append((start, end - start, sum(a[y] != b[y + d] for y in range(start, end))))
     return out
-
-
-def _overlap(a, b, n):
-    """Bases two copies (start, length) share, on a circle of n (n huge for a line)."""
-    best = 0
-    for (s1, l1), (s2, l2) in ((a, b), (b, a)):
-        d = (s2 - s1) % n
-        if d < l1:
-            best = max(best, min(l1 - d, l2))
-    return best
-
-
-def _group(pairs, n):
-    """Copies that are the same repeat into one group: [(length, [(start, strand)], mismatches)]. A pair whose copies overlap
-    (by half or more) copies already in a group joins it; the copy it adds that the group lacks is added to the group."""
-    groups = []
-    for (s1, st1, s2, st2, length, mm) in pairs:
-        found = None
-        for g in groups:
-            for c in g["copies"]:
-                if _overlap((c[0], g["length"]), (s1, length), n) * 2 >= min(length, g["length"]) or \
-                        _overlap((c[0], g["length"]), (s2, length), n) * 2 >= min(length, g["length"]):
-                    found = g
-                    break
-            if found:
-                break
-        if not found:
-            found = {"length": length, "copies": [], "mm": 0}
-            groups.append(found)
-        found["mm"] = max(found["mm"], mm)
-        found["length"] = max(found["length"], length)
-        for start, strand in ((s1, st1), (s2, st2)):
-            if not any(_overlap((c[0], found["length"]), (start, length), n) * 2 >= min(length, found["length"]) for c in found["copies"]):
-                found["copies"].append((start, strand))
-    return groups
-
-
-def find_repeats(seq, circular=False, min_direct=20, min_inverted=12, min_tandem=20, mismatches=0, max_loop=200):
-    """A Result: the repeats of `seq`, direct ones of at least `min_direct` bases, inverted of `min_inverted`, tandem arrays
-    of `min_tandem` bases in all (and at least three copies), each allowing `mismatches` differences between its copies.
-    The two arms of an inverted repeat are at most `max_loop` bases apart (None: any distance): a stem of 12 pairs up by chance
-    somewhere in a long enough sequence, a hairpin needs its arms close. Longest first. Shortcut: with mismatches, only matches that hold an exact stretch of `seed` bases (at least 8) are found."""
-    seq = _clean(seq)
-    notes = []
-    if len(seq) > MAX_LENGTH:
-        seq = seq[:MAX_LENGTH]
-        notes.append(f"only the first {MAX_LENGTH:,} bp were searched")
-    n = len(seq)
-    wide = n if circular else 10 ** 12
-    t = seq + seq[:min(n - 1, WRAP)] if circular else seq
-    seed = max(MIN_SEED, min(min_direct, min_inverted, min_tandem) // (mismatches + 1)) if n else MIN_SEED
-    seed = min(seed, min(min_direct, min_inverted))   # (never a seed longer than the shortest repeat asked for)
-    if n < 2 * seed:
-        return Result([], "; ".join(notes))
-    # ---- same orientation: direct repeats and tandem arrays
-    diagonals, note = _seeds(t, t, seed, True, MAX_SEEDS)
-    notes += [note] if note else []
-    direct, tandem = [], []
-    cut = 0
-    for d, starts in diagonals.items():
-        if circular and d == n:
-            continue   # the sequence against its own copy in the tail
-        for i, length, mm in _segments(t, t, d, starts, seed, mismatches):
-            if circular and i >= n:
-                continue   # entirely in the copied tail: the same as one that starts at the front
-            cut += circular and i + length >= len(t) and length >= min_direct   # (read on to the end of the copy: it may be longer)
-            if d >= length and length >= min_direct:
-                direct.append((i % n, 1, (i + d) % n, 1, length, mm))
-            elif d < length and d <= MAX_UNIT and (length + d) // d >= 3 and length + d >= min_tandem:
-                tandem.append((d, i, length + d, mm))
-            elif d < length and d >= min_direct:
-                direct.append((i % n, 1, (i + d) % n, 1, d, mm))   # a unit repeated less than three times (or too long for an array): its first two copies
-    # tandem arrays, smallest unit first: ACACAC is a unit of 2, not also of 4 and 6
-    arrays = []
-    for d, i, total, mm in sorted(tandem):
-        if any(a0 <= i and i + total <= a1 for _, a0, a1, _ in arrays):
-            continue
-        arrays.append((d, i, i + total, mm))
-    found = []
-    for d, i, end, mm in arrays:
-        copies = (end - i) // d
-        found.append(Repeat("tandem", d, [(i + c * d, i + (c + 1) * d, 1) for c in range(copies)], mm, d))
-    # a direct or inverted pair inside one array is the array's own doing
-    def inside_array(s1, s2, length):
-        return any(a0 <= s1 and s1 + length <= a1 and a0 <= s2 and s2 + length <= a1 for _, a0, a1, _ in arrays)
-    direct = [p for p in direct if not inside_array(p[0], p[2], p[4])]
-    # ---- opposite orientation: inverted repeats (the sequence against its reverse complement)
-    r = reverse_complement(t)
-    m = len(t)
-    inverted, palindromes = [], 0
-    diagonals, note = _seeds(t, r, seed, False, MAX_SEEDS)
-    notes += [note] if note and note not in notes else []
-    for d, starts in diagonals.items():
-        for i, length, mm in _segments(t, r, d, starts, seed, mismatches):
-            j = m - (i + d) - length   # where the matching stretch lies in t, read as its reverse complement
-            if length < min_inverted or (circular and (i >= n or j >= n)):
-                continue
-            if i > j:
-                continue   # the same pair seen from the other arm
-            if j < i + length:
-                palindromes += 1   # arms that overlap: a palindrome, not a hairpin (counted, and said)
-                continue
-            loop = j - (i + length)
-            if circular:
-                loop = min(loop, n - (j + length) + i)   # (the way round the origin may be the short one)
-            if max_loop is not None and loop > max_loop:
-                continue
-            if not inside_array(i, j, length):
-                inverted.append((i % n, 1, j % n, -1, length, mm))
-    for kind, pairs in (("direct", direct), ("inverted", inverted)):
-        for g in _group(pairs, wide):
-            copies = sorted(((s, s + g["length"], st) for s, st in g["copies"]), key=lambda c: c[0])
-            found.append(Repeat(kind, g["length"], copies, g["mm"], 0))
-    found.sort(key=lambda r: (-r.length, r.copies[0][0]))
-    if palindromes:
-        notes.append(f"{plural(palindromes, 'self-complementary stretch')} (arms that overlap) not listed as inverted repeats")
-    if cut:
-        notes.append(f"{plural(cut, 'repeat')} through the origin: read only {WRAP:,} bp past it: they may be longer")
-    if len(found) > MAX_REPEATS:
-        notes.append(f"only the longest {MAX_REPEATS} of {len(found):,} repeats are listed")
-        found = found[:MAX_REPEATS]
-    return Result(found, "; ".join(notes))
 
 
 def pair_dots(a, b, k=12):

@@ -350,7 +350,10 @@ class GenomeDialog(QDialog):
                 for c, v in enumerate(values):
                     self.table.put(i, c, v, key={4: a.length, 5: a.sequences}.get(c), right=c in (4, 5), tip=a.category or None)
         hint = " Untick “NCBI reference genomes only” to see every assembly." if self.reference_only.isChecked() else ""
-        self.status.setText(f"{plural(len(assemblies), 'assembly')}." if assemblies
+        total = getattr(assemblies, "total", len(assemblies))
+        more = (f" NCBI lists {total:,}: only the first {len(assemblies)} are shown. Type a narrower name (a strain) or the assembly's accession."
+                if total > len(assemblies) else "")
+        self.status.setText(f"{plural(len(assemblies), 'assembly')}." + more if assemblies
                             else "Nothing found: check the spelling, or try the taxonomy number." + hint)
         if assemblies:
             self.table.select_data_row(0)

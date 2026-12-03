@@ -145,10 +145,9 @@ def test_15_19_the_function_index_lists_every_function_as_it_stands():
     assert "`score(checks)`" in page and "`intrinsic_checks(sequence, core=None)`" in page, "the one primer ruleset is findable"
 
 
-def test_15_17_previous_name_data_comes_along_and_old_layout_is_converted(tmp_path, monkeypatch):
+def test_15_17_previous_name_data_comes_along_and_the_layout_number_is_stamped(tmp_path, monkeypatch):
     """After a rename (project.PREVIOUS_NAME) the data folder of the previous name comes along once and stays as it was (its downloads
-    move instead), and the saved files of layout 1 are converted: two choices and the Terminal's history out of window.ini, the
-    window size into a group, file_assoc.ini into window.ini."""
+    move instead); the settings file is stamped with the number of its layout, and a number a newer version wrote is never lowered."""
     import storage
     import tool_settings
     old, new = tmp_path / "OldName", tmp_path / "DNAtelier"
@@ -167,28 +166,11 @@ def test_15_17_previous_name_data_comes_along_and_old_layout_is_converted(tmp_pa
     data = tmp_path / "data"
     monkeypatch.setenv("DNATELIER_DATA_DIR", str(data))
     monkeypatch.setattr(tool_settings, "_cache", {})
-    storage.settings_store().setValue(tool_settings.FORMAT_KEY, 1)
-    window = storage.window_state()
-    for key, value in (("open_in_tabs", "false"), ("sponsors/every_start", "true"), ("sponsors/last_shown", "2026-01-02"),
-                       ("terminal/history", ["ls", "pwd"]), ("geometry", b"size"), ("columns/A|B/A", 80)):
-        window.setValue(key, value)
-    window.sync()
-    from PySide6.QtCore import QSettings
-    assoc = QSettings(str(data / "file_assoc.ini"), QSettings.IniFormat)
-    assoc.setValue("dont_ask", "true")
-    assoc.sync()
-    del assoc
     tool_settings.stamp_format()
-    assert tool_settings.value(tool_settings.VIEW, "open_in_tabs") is False and tool_settings.value(tool_settings.START_PAGE, "every_start") is True
-    assert storage.recent_store().value("terminal/history") == ["ls", "pwd"]
-    window = storage.window_state()
-    assert window.value("window/geometry") == b"size" and window.value("file_assoc/dont_ask") == "true"
-    assert window.value("sponsors/last_shown") == "2026-01-02" and int(window.value("columns/A|B/A")) == 80, "what is already in place stays"
-    assert not {"open_in_tabs", "sponsors/every_start", "terminal/history", "geometry"} & set(window.allKeys()), "moved, not copied"
-    assert not (data / "file_assoc.ini").exists() and int(storage.settings_store().value(tool_settings.FORMAT_KEY)) == tool_settings.FORMAT
-    storage.window_state().setValue("geometry", b"again")   # a second start does nothing: the layout number says it is done
+    assert int(storage.settings_store().value(tool_settings.FORMAT_KEY)) == tool_settings.FORMAT
+    storage.settings_store().setValue(tool_settings.FORMAT_KEY, tool_settings.FORMAT + 1)
     tool_settings.stamp_format()
-    assert storage.window_state().value("geometry") == b"again"
+    assert int(storage.settings_store().value(tool_settings.FORMAT_KEY)) == tool_settings.FORMAT + 1, "a number a newer version wrote is not lowered"
 
 
 def test_15_16_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):

@@ -26,58 +26,15 @@ def dna(n):
     return "".join(rng.choice("ACGT") for _ in range(n))
 
 
-def kinds(result, kind):
-    return [r for r in result.repeats if r.kind == kind]
-
-
 def planted():
     """Four copies of BASE: one identical, one with the base at 50 changed, one with the base at 120 changed, one missing 3 bases at 80."""
     swap = lambda s, i: s[:i] + ("A" if s[i] != "A" else "C") + s[i + 1:]
     return ["ref", "sub50", "sub120", "del80"], [BASE, swap(BASE, 50), swap(BASE, 120), BASE[:80] + BASE[83:]]
 
 
-def test_07_05_repeats_are_found_where_planted_and_not_in_random_dna():
-    """Planted direct (3 copies), inverted and tandem repeats come back at their places; random DNA has none at the default
-    thresholds; thresholds and mismatches decide what is listed; a repeat over the origin of a circle; a long input is
-    capped and says so; the stretches two sequences share, in both orientations, and a sequence against itself."""
-    d, h, unit = dna(30), dna(16), "GATTACAGCT"
-    seq = dna(100) + d + dna(150) + d + dna(80) + d + dna(60) + h + dna(90) + rc(h) + dna(70) + unit * 5 + dna(100)
-    found = repeats.find_repeats(seq)
-    (direct,) = kinds(found, "direct")
-    # (a random neighbouring base may match by chance and lengthen a repeat by a base: positions are checked within that)
-    near = lambda got, want: len(got) == len(want) and all(abs(g - w) <= 2 for g, w in zip(got, want))
-    assert 30 <= direct.length <= 32 and near([c[0] for c in direct.copies], [seq.find(d), seq.find(d, 140), seq.rfind(d)])
-    assert all(d in seq[s - 2:e + 2] for s, e, _ in direct.copies)
-    (inv,) = kinds(found, "inverted")
-    assert 16 <= inv.length <= 18 and near([c[0] for c in inv.copies], [seq.find(h), seq.find(rc(h))])
-    assert [c[2] for c in inv.copies] == [1, -1]
-    (tandem,) = kinds(found, "tandem")
-    assert tandem.unit == 10 and len(tandem.copies) == 5 and abs(tandem.copies[0][0] - seq.find(unit)) <= 2
-    assert not found.capped
-    # --- random DNA ---
-    assert not repeats.find_repeats(dna(20_000)).repeats
-    assert not repeats.find_repeats(dna(5_000), circular=True).repeats
-    assert len(repeats.find_repeats(dna(20_000), max_loop=None).repeats) > 0, "a 12-base stem anywhere in 20 kb is chance, hence the loop limit"
-    # --- thresholds and mismatches ---
-    d = dna(14)
-    seq = dna(80) + d + dna(80) + d + dna(80)
-    assert not kinds(repeats.find_repeats(seq), "direct")
-    assert len(kinds(repeats.find_repeats(seq, min_direct=12), "direct")) == 1
-    long_one = dna(30)
-    bent = long_one[:15] + ("A" if long_one[15] != "A" else "C") + long_one[16:]
-    seq = dna(80) + long_one + dna(80) + bent + dna(80)
-    assert not [r for r in kinds(repeats.find_repeats(seq), "direct") if r.length >= 30]
-    (r,) = kinds(repeats.find_repeats(seq, mismatches=1), "direct")
-    assert r.length >= 30 and r.mismatches >= 1
-    # --- over the origin of a circle ---
-    d = dna(25)
-    near = lambda got, want: len(got) == len(want) and all(abs(g - w) <= 2 for g, w in zip(got, want))
-    seq = d[10:] + dna(100) + d + dna(100) + d[:10]
-    (r,) = kinds(repeats.find_repeats(seq, circular=True), "direct")
-    assert 25 <= r.length <= 28 and near(sorted(c[0] for c in r.copies), [115, 240])
-    # --- a long input is capped ---
-    result = repeats.find_repeats("ACGT" * 200_000)   # nothing but a microsatellite: every k-mer is skipped
-    assert result.capped and "skipped" in result.capped
+def test_07_05_the_stretches_two_sequences_share_and_their_dots():
+    """The stretches two sequences share come back at their places, in both orientations; random DNA shares none; a sequence
+    against itself lists a repeat once; the dots of the plot are those of a brute-force comparison."""
     # --- two sequences ---
     d, e = dna(40), dna(30)
     a = dna(50) + d + dna(60) + e + dna(50)
@@ -162,19 +119,3 @@ def test_07_06_multiple_alignment_consensus_identity_and_parsing():
         msa.align(["a"], ["ACGT"])
     with pytest.raises(ValueError):
         msa.align(["a", "b"], ["A" * (msa.MAX_BUILTIN + 1), "A"])
-
-
-def test_07_07_repeats_left_out_are_said_and_a_unit_repeated_twice_and_a_half_is_found():
-    """A unit that repeats 2.5 times is a direct repeat of its unit (it was dropped: neither a pair nor an array of three), and a palindrome,
-    which is not listed as a hairpin, is counted in the note instead of vanishing."""
-    import random
-    rng = random.Random(8)
-    rand = lambda k: "".join(rng.choice("ACGT") for _ in range(k))
-    unit = rand(100)
-    seq = rand(200) + unit + unit + unit[:50] + rand(200)
-    found = repeats.find_repeats(seq, False, 20, 12, 20, 0)
-    assert any(r.kind == "direct" and r.length == 100 for r in found.repeats)
-    arm = rand(20)
-    palindrome = arm + repeats.reverse_complement(arm)   # reads the same on both strands: nothing between its two arms
-    found = repeats.find_repeats(rand(150) + palindrome + rand(150), False, 20, 12, 20, 0)
-    assert "self-complementary" in found.capped

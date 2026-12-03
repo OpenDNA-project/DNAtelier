@@ -614,7 +614,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_10_exact_hit_forward_and_reverse() {
+    fn t07_09_exact_hit_forward_and_reverse() {
         let t = random_dna(2000, 1);
         let q = t[500..800].to_vec();
         let hits = align(&t, &q, false, 10);
@@ -628,7 +628,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_11_mismatch_insertion_and_deletion() {
+    fn t07_10_mismatch_insertion_and_deletion() {
         let t = random_dna(3000, 2);
         let mut q = t[1000..1300].to_vec();
         // The template bases next to each gap differ from what is inserted/deleted, so no gap can slide:
@@ -660,7 +660,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_13_a_mismatch_near_either_end_of_a_long_query_is_reported_not_trimmed_away() {
+    fn t07_12_a_mismatch_near_either_end_of_a_long_query_is_reported_not_trimmed_away() {
         let t = random_dna(3000, 12);
         for at in [0, 3, 6, 11, 288, 293, 296, 299] {
             let mut q = t[1000..1300].to_vec();
@@ -673,7 +673,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_15_a_short_query_with_mismatches_near_both_ends_is_still_one_whole_hit() {
+    fn t07_14_a_short_query_with_mismatches_near_both_ends_is_still_one_whole_hit() {
         let t = random_dna(3000, 13);
         let mut q = t[1000..1045].to_vec();
         for at in [9, 13, 35] {
@@ -684,7 +684,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_09_every_limit_reached_is_a_note() {
+    fn t07_08_every_limit_reached_is_a_note() {
         let notes = |t: &[u8], q: &[u8], circular: bool| super::align(t, q, circular, 10, 0.0, 0).1.join(" ");
         let t = random_dna(1000, 30);
         assert_eq!(notes(&t, &t[200..500], true), "", "an ordinary query: no note");
@@ -715,7 +715,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_12_no_hit_for_random_query() {
+    fn t07_11_no_hit_for_random_query() {
         let t = random_dna(5000, 4);
         let q = random_dna(500, 99);
         assert!(align(&t, &q, false, 10).is_empty());
@@ -725,7 +725,7 @@ mod tests {
     // (`random_dna(n, seed)` is a Vec<u8>; `&t[a..b]` is a slice, `.to_vec()` copies it, `extend_from_slice` appends.)
 
     #[test]
-    fn t07_14_query_hanging_off_the_template_end_aligns_only_the_overlap() {
+    fn t07_13_query_hanging_off_the_template_end_aligns_only_the_overlap() {
         let t = random_dna(1000, 11);
         let overhang = random_dna(60, 12); // bases that are nowhere in the template
         // The query starts with the template's last 40 bases, then hangs off the end.
@@ -748,7 +748,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_16_overhanging_query_wraps_on_a_circle_and_a_tiny_overlap_is_no_hit() {
+    fn t07_15_overhanging_query_wraps_on_a_circle_and_a_tiny_overlap_is_no_hit() {
         let t = random_dna(1000, 11);
         // End of the template followed by its start: one hit across the origin on a circle, two halves on a line.
         let mut wrap = t[960..].to_vec();
@@ -805,7 +805,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_17_every_piece_of_a_patchwork_query_is_reported_including_the_inverted_one() {
+    fn t07_16_every_piece_of_a_patchwork_query_is_reported_including_the_inverted_one() {
         let t = random_dna(2000, 21);
         // Pieces far apart, in the same order as in the query.
         let (q, want) = sv_query(&t, 100, 600, 1100, 1600, 5);
@@ -820,7 +820,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_18_pieces_on_one_diagonal_with_a_long_unmatched_middle_are_not_merged() {
+    fn t07_17_pieces_on_one_diagonal_with_a_long_unmatched_middle_are_not_merged() {
         // A, B and D sit on the SAME diagonal (the template has the same spacing as the query), with 200 and
         // 100 unmatched bases between them. This used to be returned as one long, low-identity hit (or only
         // its best piece); each piece must now be reported on its own and none may span a gap.
@@ -832,7 +832,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_19_max_hits_still_limits_the_number_of_pieces_and_keeps_the_best() {
+    fn t07_18_max_hits_still_limits_the_number_of_pieces_and_keeps_the_best() {
         let t = random_dna(2000, 23);
         let (q, _) = sv_query(&t, 100, 600, 1100, 1600, 9);
         assert_eq!(align(&t, &q, false, 2).len(), 2);
@@ -854,7 +854,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_20_a_piece_repeated_in_the_query_is_found_twice_on_the_same_template_place() {
+    fn t07_19_a_piece_repeated_in_the_query_is_found_twice_on_the_same_template_place() {
         // A tandem duplication: the same 100 bases twice in the query, once in the template.
         let t = random_dna(2000, 24);
         let mut q = random_dna(60, 10);
@@ -866,7 +866,7 @@ mod tests {
     }
 
     #[test]
-    fn t07_21_an_unmatched_stretch_is_cut_out_but_a_short_one_is_still_bridged() {
+    fn t07_20_an_unmatched_stretch_is_cut_out_but_a_short_one_is_still_bridged() {
         let t = random_dna(2000, 25);
         // 8 unmatched bases between two 60 base pieces on one diagonal (a small cluster of changes): cheap
         // enough, so ONE bridged hit over the whole query, with the changes shown as mismatches.

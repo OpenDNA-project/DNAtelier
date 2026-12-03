@@ -91,10 +91,9 @@ def is_palindromic(enzyme):
 
 
 def is_type_iis(enzyme):
-    """Cuts outside its recognition site (BsaI, BbsI...)."""
+    """Cuts outside its recognition site (BsaI, BbsI...), on one side or on both (BcgI, BaeI)."""
     n = len(enzyme.site)
-    cuts = [c for pair in enzyme.cuts for c in pair]
-    return min(cuts) >= n or max(cuts) <= 0
+    return all(min(pair) >= n or max(pair) <= 0 for pair in enzyme.cuts)
 
 
 # The buttons under the criteria (Display filter): (label, filter, what it shows). Only a few: the criteria do the rest.

@@ -38,6 +38,10 @@ def test_15_13_ncbi_genome_search_and_download(monkeypatch, tmp_path):
     monkeypatch.setattr(ncbi, "fetch", lambda url, timeout=60: urls.append(url) or json.dumps(REPORT))
     found = ncbi.search_genomes("Madeup coli")
     assert "taxon/Madeup%20coli/dataset_report" in urls[0] and "reference_only=true" in urls[0]
+    assert found.total == 1, "as many as NCBI has"
+    monkeypatch.setattr(ncbi, "fetch", lambda url, timeout=60: json.dumps({**REPORT, "total_count": 4321}))
+    assert len(ncbi.search_genomes("Madeup coli")) == 1 and ncbi.search_genomes("Madeup coli").total == 4321, "the list stopped: NCBI has more, and it is said"
+    monkeypatch.setattr(ncbi, "fetch", lambda url, timeout=60: urls.append(url) or json.dumps(REPORT))
     a = found[0]
     assert (a.accession, a.length, a.sequences, a.level) == ("GCF_000000001.1", 84, 2, "Complete Genome")
     ncbi.search_genomes("gcf_000000001.1")

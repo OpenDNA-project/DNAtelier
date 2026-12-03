@@ -107,6 +107,19 @@ def dimer_level(anywhere, end):
     return "warn" if end < limit("dimer3_warn") or anywhere < limit("dimer_warn") else "ok"
 
 
+def pair_check(forward, reverse):
+    """The ("Heterodimer (F × R)", level, text) check of a pair: how well the two primers pair with each other (ΔG, kcal/mol, anywhere
+    and at the 3′ ends: a 3′ pairing is what makes primer dimers), judged by the self-dimer limits of Tools > Settings. Its `excess`
+    is the pair's share of a score, counted like a self-dimer's."""
+    name = "Heterodimer (F × R)"
+    if is_degenerate(forward) or is_degenerate(reverse):
+        return Check(name, "info", "not calculated for a degenerate primer")
+    c = conditions()
+    anywhere, end = dimer(forward.upper(), reverse.upper(), **{k: c[k] for k in ("na_mm", "mg_mm", "dntp_mm")})
+    excess = max(0.0, limit("dimer3_warn") - end) + max(0.0, limit("dimer_warn") - anywhere)
+    return Check(name, dimer_level(anywhere, end), f"ΔG {anywhere:.1f} (3′ end {end:.1f}) kcal/mol", excess)
+
+
 def homology_settings():
     """(3'-end bases that must match, mismatches allowed in them) for the mis-priming check.
     Default 12 nt exact: ~0.5 chance hits per primer in a 5 Mb genome (1 mismatch: ~15)."""
@@ -172,6 +185,8 @@ tool_settings.register(CHECKS, [
     Param("tm_low", "Tm ✓ from", 52.0, 30, 90, step=0.5, suffix=" °C"),
     Param("tm_high", "Tm ✓ up to", 65.0, 30, 90, step=0.5, suffix=" °C"),
     Param("tm_margin", "Tm ? within this much outside (else ✗)", 7.0, 0, 30, step=0.5, suffix=" °C"),
+    Param("tm_window", "Designed primers: Tm within this much of the target", 5.0, 0.5, 30, step=0.5, suffix=" °C",
+          tip="When the PCR designer searches a window around the target, a primer whose Tm is further from the target Tm is not considered."),
     Param("gc_low", "GC ✓ from", 40, 0, 100, suffix=" %"),
     Param("gc_high", "GC ✓ up to", 60, 0, 100, suffix=" %"),
     Param("gc_margin", "GC ? within this much outside (else ✗)", 10, 0, 50, suffix=" %"),

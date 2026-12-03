@@ -426,8 +426,8 @@ def cmd_export(args):
         out.write_text(exports.sequence_fasta(ed), encoding="utf-8")
     else:
         out.write_text({"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text, "proteins": exports.proteins_fasta}[args.format](ed), encoding="utf-8")
-    left = exports.tbl_omitted(ed) if args.format == "tbl" else []
-    warnings = {"warnings": [f"{len(left)} site(s) between two bases are not in the feature table, which has no form for them: " + ", ".join(left)]} if left else {}
+    left = exports.left_out(ed, {"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text}.get(args.format))
+    warnings = {"warnings": ["Not in the file: " + text for text in left]} if left else {}
     return answer({"export": {"format": {"value": args.format}}}, file=str(out), bytes=out.stat().st_size, features=len(ed.features), **warnings)
 
 
@@ -851,7 +851,7 @@ def cmd_track_features(args):
         raise UserError(f"--name-in is one of {', '.join(track_features.NAME_FIELDS)}.")
     spans = spans_of(ed, args.where) if args.where else [(0, ed.length)]
     out = new_path(args.out)
-    feats, skipped = track_features.to_features(track_features.items_in(entry, spans), label, kind, args.name_in,
+    feats, skipped = track_features.to_features(track_features.items_in(entry, spans, ed.length), label, kind, args.name_in,
                                                 track_features.feature_keys(ed.features), ed.length, ed.circular)
     if feats:
         ed.doc.add_features(feats)

@@ -49,7 +49,7 @@ class Net:
         if "search.rcsb.org" in url and json.loads(data)["query"]["type"] == "group":   # the entries mapped to a UniProt accession
             nodes = json.loads(data)["query"]["nodes"]
             assert nodes[0]["parameters"]["value"] == "P12345" and nodes[1]["parameters"]["value"] == "UniProt"
-            return json.dumps({"result_set": [{"identifier": "3DEF"}, {"identifier": "1ABC"}]}).encode()
+            return json.dumps({"result_set": [{"identifier": "3DEF"}, {"identifier": "1ABC"}], "total_count": 7}).encode()
         if "data.rcsb.org/graphql" in url and "entity_poly" in json.loads(data)["query"]:   # the linked entries, with their chains
             asked = json.loads(data)["query"]
             assert "1ABC" in asked and "3DEF" in asked and asked.count("1ABC") == 1, "each entry asked about once"
@@ -72,7 +72,7 @@ class Net:
                      {"identifier": "2XYZ_2", "score": 0.8},             # no match context: the score stands for the identity
                      {"identifier": "1ABC_2", "score": 0.7},             # the same entry again: listed once
                      {"identifier": "../etc_1", "score": 0.6}]           # not a PDB code: left out
-            return json.dumps({"result_set": found}).encode() if self.pdb_hits else b""
+            return json.dumps({"result_set": found, "total_count": 40}).encode() if self.pdb_hits else b""
         if "data.rcsb.org/graphql" in url:
             assert "1ABC" in json.loads(data)["query"]
             return json.dumps({"data": {
@@ -211,6 +211,7 @@ def test_05_04_pdb_entries_and_the_model_read_from_a_pdb_text(net):
     assert structure.USER_AGENT.startswith("DNAtelier/") and structure.USER_AGENT != "DNAtelier"
     hits = structure.search_pdb(PROTEIN)
     assert [h.entry for h in hits] == ["1ABC", "2XYZ"]
+    assert hits.total == 38, "the PDB has 40 matches and sent 4: the 36 not sent are counted, so the window can say the list stopped"
     first = hits[0]
     assert (first.identity, round(first.covered, 2), first.title, first.organism, first.chains, first.resolution) == \
         (0.95, 0.5, "Crambin", "Crambe hispanica", "A, B", 1.5)
@@ -231,6 +232,7 @@ def test_05_04_pdb_entries_and_the_model_read_from_a_pdb_text(net):
     assert structure.similarity("MKWHLLEGRS", "") == (0.0, 0.0)
     hits = structure.linked_pdb(PROTEIN, ["1ABC"], "P12345")
     assert [h.entry for h in hits] == ["3DEF", "1ABC"], "the entry that holds the protein first"
+    assert hits.total == 7, "the PDB maps 7 entries to the accession and sent 2: the 5 not sent are counted"
     best = hits[0]
     assert (best.identity, round(best.covered, 2), best.chains, best.organism, best.title) == \
         (1.0, round((len(PROTEIN) - 10) / len(PROTEIN), 2), "B, D", "Crambe hispanica", "The protein in a complex"), "its best chain counts"

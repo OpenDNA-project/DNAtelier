@@ -845,7 +845,6 @@ class MainWindow(QMainWindow):
                 record = record if record in names else names[0]
             else:
                 record = None
-            autosave.adopt_old(path, record)   # (a copy an earlier version wrote beside the file)
             recovery = autosave_path(path, record)
             recovered = False
             if cached is None and recovery.exists() and recovery.stat().st_mtime > Path(path).stat().st_mtime and \
@@ -1590,8 +1589,8 @@ class MainWindow(QMainWindow):
         """Export > a text format made by `make(editor)`."""
         path = self._export_path(title, suffix, filters)
         done = path and self._export(path, lambda: path.write_text(make(self.editor), encoding="utf-8"))
-        if done and make is exports.tbl_text and (left := exports.tbl_omitted(self.editor)):
-            self.statusBar().showMessage(f"Exported {path} without {len(left)} site(s) between two bases: the feature table has no form for them", 10000)
+        if done and (left := exports.left_out(self.editor, make)):
+            self.statusBar().showMessage(f"Exported {path} without " + "; ".join(left), 10000)
         return done
 
     def export_tab_image(self):

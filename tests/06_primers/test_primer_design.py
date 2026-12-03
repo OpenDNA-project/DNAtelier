@@ -23,7 +23,7 @@ from sequence_view import PRIMER_COLOR, TEMP_COLOR, primer_color
 
 DEFAULT_LIMITS = {"tm_low": 52.0, "tm_high": 65.0, "tm_margin": 7.0, "gc_low": 40, "gc_high": 60, "gc_margin": 10,
                   "clamp_min": 1, "clamp_max": 3, "run_max": 4, "hairpin_warn3": -2.0, "hairpin_warn": -3.0,
-                  "hairpin_bad": -6.0, "dimer3_warn": -5.0, "dimer_warn": -9.0, "dimer3_bad": -8.0, "dimer_bad": -12.0}
+                  "hairpin_bad": -6.0, "dimer3_warn": -5.0, "dimer_warn": -9.0, "dimer3_bad": -8.0, "dimer_bad": -12.0, "tm_window": 5.0}
 rng = random.Random(21)
 SEQ = "".join(rng.choice("ACGT") for _ in range(600))
 DBONLY, MINE, BOTH, TEMP = SEQ[50:74], SEQ[150:174], SEQ[250:274], SEQ[350:374]
@@ -407,19 +407,33 @@ def test_06_20_one_ruleset_scores_every_primer_and_the_designer_ranks_by_it(tmp_
     assert PD.design(twin, start, start + 200, window=60, tm_tolerance=None), "pairs are still found in the repeated stretch"
 
 
-def test_06_21_designed_pairs_are_listed_best_first_and_scored_by_the_pair_rule(tmp_path):
-    """The pairs `design` lists are best first, and each penalty is its two primers' penalties, the Tm difference and how far
-    their 3' cross-dimer falls below the dimer limit."""
+def test_06_21_designed_pairs_are_listed_best_first_and_scored_by_the_pair_rule(tmp_path, monkeypatch):
+    """The pairs `design` lists are best first, and each penalty is its two primers' penalties, the Tm difference and the score of
+    the pair's heterodimer check: how far the ΔG is below the dimer ? limits (anywhere and at the 3' ends), plus what a ✗ costs."""
     from dnatelier_core import dimer
+    import primer_design as PD
     from primer_design import design, salt
     ed = Editor(Document.new_sequence("r", random_dna(1500, 8), False), tmp_path / "r.gb")
     pairs = design(ed, 600, 800, window=40, count=10, tm_tolerance=5)
     assert len(pairs) == 10 and pairs.more, "ten listed, and more existed"
-    limit = PP.limit("dimer3_warn")
+
+    def pair_term(f, r):   # the heterodimer's share, computed here from the two ΔG and the four limits
+        anywhere, end = dimer(f["seq"], r["seq"], **salt(PP.conditions()))
+        bad = end < PP.limit("dimer3_bad") or anywhere < PP.limit("dimer_bad")
+        return max(0.0, PP.limit("dimer3_warn") - end) + max(0.0, PP.limit("dimer_warn") - anywhere) + (PP.BAD if bad else 0.0)
     for p in pairs:
         f, r = p["fwd"], p["rev"]
-        _, cross3 = dimer(f["seq"], r["seq"], **salt(PP.conditions()))
-        assert p["penalty"] == pytest.approx(f["penalty"] + r["penalty"] + abs(f["tm"] - r["tm"]) + max(0.0, limit - cross3))
+        assert p["penalty"] == pytest.approx(f["penalty"] + r["penalty"] + abs(f["tm"] - r["tm"]) + pair_term(f, r))
+        assert PP.pair_check(f["seq"], r["seq"]).excess + (PP.BAD if PP.pair_check(f["seq"], r["seq"])[1] == "bad" else 0) == pytest.approx(pair_term(f, r)), \
+            "the check the PCR panel shows for the pair is the one that ranks it"
+    # --- the Tm window of a search around the target is the setting (5 °C by default), not a fixed number ---
+    assert [(p["fwd"]["seq"], p["rev"]["seq"]) for p in PD.design_region(ed.doc, 600, 800, window=40)] == [(p["fwd"]["seq"], p["rev"]["seq"]) for p in pairs[:5]]
+    asked = []
+    monkeypatch.setattr(PD, "limit", lambda key: 2.5 if key == "tm_window" else PP.limit(key))
+    monkeypatch.setattr(PD, "design", lambda *a, **k: asked.append(k["tm_tolerance"]) or [])
+    PD.design_region(ed.doc, 600, 800, window=40), PD.design_region(ed.doc, 600, 800, window=0)
+    assert asked == [2.5, None], "the setting when a window is searched; any Tm on a fixed place"
+    monkeypatch.undo()
     penalties = [p["penalty"] for p in pairs]
     assert penalties == sorted(penalties) and penalties[0] < penalties[-1], "lowest first, and not all alike"
 
@@ -435,10 +449,10 @@ def test_06_21_designed_pairs_are_listed_best_first_and_scored_by_the_pair_rule(
     found = [p for p in stuck if any("cross-dimer" in n for n in p["notes"])]
     assert found, "some pairs now stick at the 3' ends"
     for p in found:
-        _, cross3 = dimer(p["fwd"]["seq"], p["rev"]["seq"], **salt(PP.conditions()))
         without_term = p["fwd"]["penalty"] + p["rev"]["penalty"] + abs(p["fwd"]["tm"] - p["rev"]["tm"])
-        assert cross3 < limit and p["penalty"] == pytest.approx(without_term + (limit - cross3)) and p["penalty"] > without_term + 0.1
+        assert p["penalty"] == pytest.approx(without_term + pair_term(p["fwd"], p["rev"])) and p["penalty"] > without_term + 0.1
+    assert any(PP.pair_check(p["fwd"]["seq"], p["rev"]["seq"])[1] == "bad" and p["penalty"] >= PP.BAD for p in found), "a ✗ pair pays the ✗"
     # the 18 nt + 18 nt pair, worked by hand: dimer3 = -7.5, so the term is -5.0 - (-7.5) = 2.5 on top of 14.25 (its other costs)
     both18 = next(p for p in found if len(p["fwd"]["seq"]) == len(p["rev"]["seq"]) == 18)
     assert both18["penalty"] - (both18["fwd"]["penalty"] + both18["rev"]["penalty"] + abs(both18["fwd"]["tm"] - both18["rev"]["tm"])) == pytest.approx(2.5, abs=0.05)
-    assert f"cross-dimer {limit - 2.5:.1f}" in both18["notes"]
+    assert any(n.startswith("cross-dimer ΔG") and "(3′ end -7.5)" in n for n in both18["notes"]), "the note is the check's own text"

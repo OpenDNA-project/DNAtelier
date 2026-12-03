@@ -65,6 +65,8 @@ def test_01_46_a_site_between_two_bases_is_one_boundary_in_every_format(tmp_path
     tbl = exports.tbl_text(ed)
     assert tbl.count("misc_feature") == 1 and "341\t341\tmisc_feature" in tbl, "only the one-base feature is listed"
     assert exports.tbl_omitted(ed) == ["site", "site_minus", "origin_site"]
+    assert exports.left_out(ed, exports.tbl_text) == ["3 site(s) between two bases, which the feature table has no form for: site, site_minus, origin_site"]
+    assert exports.left_out(ed, exports.gff3_text) == exports.left_out(ed, exports.bed_text) == [], "GFF3 and BED hold every feature of this file"
     # --- GenBank: the text and the strand come back
     out = tmp_path / "s.gb"
     doc.save_genbank(out)

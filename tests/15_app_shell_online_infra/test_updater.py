@@ -167,13 +167,12 @@ def test_15_22_release_check_offers_only_a_newer_complete_release(monkeypatch):
     assert result.error is None and u.version == "0.2.0" and u.tag == "v0.2.0" and u.notes == "Fixes things."
     assert u.asset_url == f"{BASE}/DNAtelier.exe" and u.sha256_url == f"{BASE}/DNAtelier.exe.sha256"
     assert u.page_url == f"{project.REPO_URL}/releases/tag/v0.2.0"
-    assert updater.check_for_update("0.1.0", Fake()) == u
 
     # --- the releases API is asked with the project version by default; the module-level fetch is used when none is given
     fake = Fake(release(tag=f"v{project.VERSION}"))
     assert updater.check(fetch=fake).update is None and fake.requests == [project.LATEST_RELEASE_API]
     monkeypatch.setattr(updater, "fetch", Fake())
-    assert updater.check_for_update("0.1.0").version == "0.2.0"
+    assert updater.check("0.1.0").update.version == "0.2.0"
 
     # --- up to date, older, draft and prerelease offer nothing; a tag that is not a version is reported
     for tag, extra in (("v0.1.0", {}), ("v0.0.9", {}), ("v0.3.0", {"draft": True}), ("v0.3.0", {"prerelease": True}),
@@ -216,7 +215,6 @@ def test_15_22_release_check_offers_only_a_newer_complete_release(monkeypatch):
     for junk in ("not json", "[1, 2]", "", b"\xff\xfe\x00"):
         result = updater.check("0.1.0", Fake(junk))
         assert result.update is None and "understood" in result.error
-    assert updater.check_for_update("0.1.0", Fake(error=UpdateError("x"))) is None
 
 
 def test_15_23_download_comes_only_from_github_and_is_kept_only_when_it_matches_its_checksum(tmp_path, monkeypatch):

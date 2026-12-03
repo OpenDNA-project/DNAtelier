@@ -121,7 +121,6 @@ def test_01_01_saving_never_damages_the_original(tmp_path):
     # a record's name is any text: a slash is not taken for a folder, and two names that differ only there keep a copy each
     slash, plain = autosave_path(tmp_path / "reads.fa", "read1/1"), autosave_path(tmp_path / "reads.fa", "read1_1")
     assert slash.parent == autosave.folder() and slash.name.startswith("reads.fa.read1_1-") and slash != plain
-    assert autosave.old_path(tmp_path / "reads.fa", "read1/1").parent == tmp_path
     assert not list(tmp_path.glob("*.autosave.gb")), "nothing is written beside the user's files"
     saved = out.read_bytes()
     doc.insert(0, "CCC")
@@ -129,17 +128,7 @@ def test_01_01_saving_never_damages_the_original(tmp_path):
     assert out.read_bytes() == saved and doc.modified, "the user's file is only written by Save"
     assert Document(autosave_path(out)).sequence() == doc.sequence()
 
-    # --- a copy an earlier version wrote beside the file moves into the data folder; the newer of two is kept
-    beside = autosave.old_path(plasmid)
-    beside.write_bytes(b"old copy")
-    autosave.adopt_old(plasmid)
-    assert not beside.exists() and one.read_bytes() == b"old copy" and one.with_suffix(".src").read_text() == str(plasmid)
-    beside.write_bytes(b"older than the one in the data folder")
-    os.utime(beside, (1, 1))
-    autosave.adopt_old(plasmid)
-    assert not beside.exists() and one.read_bytes() == b"old copy"
     # --- the start-up sweep: only a copy that is old AND whose file is gone
-    autosave.drop(one)
     plasmid.write_bytes(b"a file that exists")
     gone = tmp_path / "gone.gb"
     copies = {}

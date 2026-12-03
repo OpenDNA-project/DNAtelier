@@ -124,6 +124,17 @@ def tbl_omitted(editor):
     return [f.label for f in _listed(editor) if units.is_site(f)]
 
 
+def left_out(editor, make):
+    """What the file made by `make` (gff3_text, bed_text or tbl_text) does not hold, as phrases to show after "without": the features
+    on another record (no base of this one to give coordinates) and, in a feature table, the sites between two bases."""
+    if make not in (gff3_text, bed_text, tbl_text):
+        return []
+    remote = [f.label or f.kind for f in editor.features if f.kind not in HIDDEN_KINDS and not f.spans]
+    sites = tbl_omitted(editor) if make is tbl_text else []
+    return ([f"{len(remote)} feature(s) located on another record: " + ", ".join(remote)] if remote else []) + \
+           ([f"{len(sites)} site(s) between two bases, which the feature table has no form for: " + ", ".join(sites)] if sites else [])
+
+
 TBL_SKIP = set(COLOR_KEYS) | {"label", "translation", CAS9_KEY, TU_KEY}   # program-specific, or computed by table2asn
 
 

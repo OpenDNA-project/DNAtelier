@@ -215,7 +215,9 @@ class StructureDialog(QDialog):
                     self.table.put(row, column, text, tip=text)
         self.table.select_data_row(0)   # the closest entry, wherever the user's sort has put it
         self.resize(max(self.width(), 900), max(self.height(), 560))
-        self.status.setText(f"{len(hits)} entries, the closest first. <b>Identity</b> is over the aligned part, <b>Covers</b> how much of "
+        total = getattr(hits, "total", len(hits))
+        more = f" (the PDB has {total:,}: the list stops at {len(hits)})" if total > len(hits) else ""
+        self.status.setText(f"{len(hits)} entries{more}, the closest first. <b>Identity</b> is over the aligned part, <b>Covers</b> how much of "
                             "the protein the chain spans: pick the entry to show (double-click, or <i>Show This Entry</i>).")
 
     # ---- using it ---------------------------------------------------------------------------------------------------------------

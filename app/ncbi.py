@@ -200,8 +200,9 @@ def search_genomes(term, reference_only=True, key="", limit=MAX_RESULTS):
     else:
         url = f"{DATASETS}taxon/{quote(term)}/dataset_report?" + urlencode(
             {"filters.reference_only": "true" if reference_only else "false", "page_size": limit})
-    reports = _datasets_json(url, key).get("reports", [])
-    out = []
+    answer = _datasets_json(url, key)
+    reports = answer.get("reports", [])
+    out = Records()
     for r in reports:
         info, stats = r.get("assembly_info", {}), r.get("assembly_stats", {})
         out.append(Assembly(accession=r.get("accession", ""), organism=r.get("organism", {}).get("organism_name", ""),
@@ -209,6 +210,7 @@ def search_genomes(term, reference_only=True, key="", limit=MAX_RESULTS):
                             length=int(stats.get("total_sequence_length") or 0),
                             sequences=int(stats.get("number_of_component_sequences") or stats.get("number_of_scaffolds") or 0),
                             released=info.get("release_date", ""), category=info.get("refseq_category", "")))
+    out.total = max(int(answer.get("total_count") or 0), len(out))   # (more than are listed when the organism has more than `limit`)
     return out
 
 

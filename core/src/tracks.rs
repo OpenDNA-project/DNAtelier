@@ -195,7 +195,9 @@ impl Track {
     }
 
     /// Items overlapping [start, end) on `seq`, in start order, at most `limit` (the bool
-    /// is true when there were more).
+    /// is true when there were more). An item of no length (a site between two bases) is in a window that contains its
+    /// position, not in one that starts or ends at it; the site before the first base (position 0), which no window can
+    /// contain, is in the windows that start at 0.
     pub fn query(&self, seq: &str, start: u64, end: u64, limit: usize) -> (Vec<&Item>, bool) {
         let (Some(list), Some(max_end)) = (self.items.get(seq), self.max_end.get(seq)) else {
             return (Vec::new(), false);
@@ -204,11 +206,11 @@ impl Track {
         let stop = list.partition_point(|i| i.start < end);
         // `max_end[i]` is the largest end among items 0..=i, so it never decreases: the first index where it
         // passes `start` is the first item that can overlap (a binary search, not a walk).
-        let first = max_end.partition_point(|&m| m <= start);
+        let first = if start == 0 { 0 } else { max_end.partition_point(|&m| m <= start) };
         let mut out = Vec::new();
         // Walk forward, so that when there are more than `limit` items it is the LAST ones that are left out.
         for item in &list[first.min(stop)..stop] {
-            if item.end > start {
+            if item.end > start || (start == 0 && item.end == 0) {
                 if out.len() == limit {
                     return (out, true);
                 }

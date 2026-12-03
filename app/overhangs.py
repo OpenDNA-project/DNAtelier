@@ -17,8 +17,6 @@ from editor import reverse_complement as rc
 VALIDATED = ["GGAG", "GATA", "GGCA", "GGTC", "TCGC", "GAGG", "CAGT", "GTAA", "TCCA", "CACA", "GAAT", "ATAG",
              "AGTA", "ATCA", "TCTT", "AGGT", "CAAA", "AAGC", "GCAC", "CAAC", "AACG", "CGAA", "GTCT", "TCAG",
              "CCAT"]
-# The paper's deliberately poor 12-fragment set (Table S3): kept as a test of the check below.
-POOR_EXAMPLE = ["GGAG", "GGTC", "AGCA", "CAGT", "GGTA", "GAAT", "GGTT", "TCTT", "GGTG", "GCAC", "AGCG", "GTCT", "CCAT"]
 
 TRANSITIONS = {("A", "G"), ("G", "A"), ("C", "T"), ("T", "C")}   # mismatches that can pair as G:T wobble
 
@@ -49,38 +47,6 @@ def pair_risk(a, b):
         if m == 1 and not (a in VALIDATED and b in VALIDATED):
             risk = "warn"
     return risk
-
-
-def assess(overhangs):
-    """Checks for the overhangs of one assembly: [(name, level, text)] with level ok / warn / bad / info."""
-    out, k = [], len(overhangs[0]) if overhangs else 4
-    dup = sorted({o for o in overhangs if overhangs.count(o) > 1})
-    out.append(("Overhangs unique", "bad" if dup else "ok", "repeated: " + ", ".join(dup) if dup else "all different"))
-    pal = [o for o in overhangs if o == rc(o)]
-    out.append(("Overhangs not palindromic", "bad" if pal else "ok",
-                "a palindrome ligates to itself: " + ", ".join(pal) if pal else "none"))
-    bad, warn = [], []
-    for i, a in enumerate(overhangs):
-        for b in overhangs[:i]:
-            if a == b:
-                continue   # reported as repeated above
-            risk = pair_risk(a, b)
-            if risk:
-                (bad if risk == "bad" else warn).append(f"{b}/{a}")
-    out.append(("Overhangs orthogonal", "bad" if bad else "warn" if warn else "ok",
-                ("equal or reverse complements: " + ", ".join(bad) + "; " if bad else "")
-                + ("one base apart (allowed only when both are in the published set), so a mismatched pair (often G:T) can ligate: " + ", ".join(warn) if warn else "")
-                or "no two overhangs are equal or complementary, or one base apart unless both are published"))
-    weak = [o for o in overhangs if is_weak(o)]
-    out.append(("Overhang GC mix", "warn" if weak else "ok",
-                "all G/C or all A/T (weak or sticky): " + ", ".join(weak) if weak else "mixed"))
-    if k == 4:
-        known = [o for o in overhangs if o in VALIDATED or rc(o) in VALIDATED]
-        out.append(("Overhangs from the validated set", "ok" if len(known) == len(overhangs) else "info",
-                    f"{len(known)} of {len(overhangs)} are among the 25 overhangs Potapov et al. 2018 built a "
-                    "24-fragment assembly from" + ("" if len(known) == len(overhangs) else
-                                                 "; not in it: " + ", ".join(o for o in overhangs if o not in known))))
-    return out
 
 
 def junction_checks(overhang, others):
@@ -117,7 +83,5 @@ def preference(overhang, chosen):
 
 
 if __name__ == "__main__":
-    assert not [c for c in assess(VALIDATED) if c[1] in ("bad", "warn")], assess(VALIDATED)
-    assert [c for c in assess(POOR_EXAMPLE) if c[1] == "warn"], assess(POOR_EXAMPLE)
     assert pair_risk("ACCA", "ACCT") == "warn", "the one-base rule still flags a pair that is not published"
     print("ok")

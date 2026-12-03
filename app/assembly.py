@@ -410,7 +410,7 @@ def design_gibson(frags, circular, min_ov=20, max_ov=40, min_tm=52.0, target=60.
         a, b = j, (j + 1) % n
         sa, sb = seqs[a], seqs[b]
         # Longest existing overlap: end of A = start of B (no tail needed then).
-        ex = 0 if a == b else next((k for k in range(min(60, len(sa), len(sb)), MIN_EXISTING - 1, -1) if sa[-k:] == sb[:k]), 0)
+        ex = 0 if a == b else next((k for k in range(min(max(max_ov, GIBSON_LIMITS["max_overlap"][1]), len(sa), len(sb)), MIN_EXISTING - 1, -1) if sa[-k:] == sb[:k]), 0)
         ha = hb = 0
         if ex:
             ov = sa[-ex:]
@@ -541,12 +541,12 @@ def design_golden_gate(frags, circular, enzyme, target=60.0):
         d.joints.append(Joint(d.names[j], d.names[(j + 1) % n], "overhang", o, p, (p, p + k, None), (p, p + k, None)))
     for f, s, v in zip(frags, seqs, d.vectors):
         if not v:
-            cuts = find_sites(s, False).get(ename, [])
-            d.check(f"{ename} sites in {f.name}", "bad" if cuts else "ok",
-                    ("internal site at " if len(cuts) == 1 else "internal sites at ") + ", ".join(f"{c + 1:,}" for c in cuts) + " (domesticate: mutate them)" if cuts else "none")
-    left_over = find_sites(product, circular).get(ename, [])
+            inside = site_places(s, False, ename)
+            d.check(f"{ename} sites in {f.name}", "bad" if inside else "ok",
+                    ("internal site at " if len(inside) == 1 else "internal sites at ") + ", ".join(inside) + " (domesticate: mutate them)" if inside else "none")
+    left_over = site_places(product, circular, ename)
     d.check(f"{ename} sites left in product", "warn" if left_over else "ok",
-            "at " + ", ".join(f"{c + 1:,}" for c in left_over) + " (the product can be re-cut)" if left_over else "none")
+            "at " + ", ".join(left_over) + " (the product can be re-cut)" if left_over else "none")
     dup = sorted({o for o in overhangs if overhangs.count(o) > 1})
     d.check("Overhangs unique", "bad" if dup else "ok", "repeated: " + ", ".join(dup) if dup else "all different")
     pal = [o for o in overhangs if o == rc(o)]
@@ -682,6 +682,13 @@ def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=100):
     return d
 
 
+def site_places(seq, circular, ename):
+    """Where enzyme `ename` reads its site in `seq`, on either strand, as text: ["41–46", "300–305"] (1-based; a site through the
+    origin of a circle ends below its start). The site, not the cut: it is the site that is mutated away."""
+    n = len(seq)
+    return [f"{s + 1:,}–{(e - 1) % n + 1:,}" for s, e, _ in site_spans(seq, circular, RESTRICTION[ename])]
+
+
 def site_events(seq, enzyme, circular):
     """Where a Type IIS enzyme cuts `seq`: sorted [(top-strand cut, orientation)]. Orientation +1: the
     site is on the top strand and the enzyme cuts to its right; -1: on the bottom strand, cut to its
@@ -814,12 +821,13 @@ def analyse_golden_gate(frags, circular, enzyme):
     for i, (f, (lo, ro, extra)) in enumerate(zip(frags, info)):
         if not f.vector:
             d.check(f"{ename} sites in {f.name}", "bad" if extra else "ok",
-                    ("extra or misplaced site at " if len(extra) == 1 else "extra or misplaced sites at ") + ", ".join(f"{c + 1:,}" for c, _ in extra)
+                    ("extra or misplaced site at " if len(extra) == 1 else "extra or misplaced sites at ")
+                    + ", ".join(f"{i + 1:,}–{i + len(site):,}" for i in sorted(t - len(site) - spacer if o > 0 else t + spacer + k for t, o in extra))
                     + " (domesticate: mutate them)" if extra else "only the two end sites", fragment=i, short="extra site")
     product = d.product()
-    left_over = find_sites(product, circular).get(ename, [])
+    left_over = site_places(product, circular, ename)
     d.check(f"{ename} sites left in product", "warn" if left_over else "ok",
-            "at " + ", ".join(f"{c + 1:,}" for c in left_over) + " (the product can be re-cut)" if left_over else "none")
+            "at " + ", ".join(left_over) + " (the product can be re-cut)" if left_over else "none")
     check_product(d)
     check_lengths(d)
     d.rows = frag_rows(frags, f"Golden Gate {ename}")

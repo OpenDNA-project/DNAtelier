@@ -233,11 +233,6 @@ def check(current_version=None, fetch=None):
     return Check(update=update, latest=tag, page_url=page)
 
 
-def check_for_update(current_version=None, fetch=None):
-    """The Update when a newer release can be installed, else None (up to date, or no network: use check() to know which)."""
-    return check(current_version, fetch).update
-
-
 # ---- downloading ---------------------------------------------------------------------------------------------------------------------
 
 def parse_checksum(text, filename):

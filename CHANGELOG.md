@@ -5,6 +5,23 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Features**
+- Added: Settings > Primer checks has "Designed primers: Tm within this much of the target" (5 °C, as before): how far from the target Tm the PCR designer looks when it searches a window.
+- Changed: the PCR designer ranks a pair by the heterodimer check it shows for it (ΔG anywhere and at the 3′ ends, and a ✗ counts as a ✗). It counted only the 3′ ends.
+- Changed: the enzymes that cut on both sides of their site (BcgI, BaeI and nine others) are listed as Type IIS, as their tooltip said: 54 of the 252 enzymes.
+- Changed: Gibson uses an overlap two fragments already share up to 80 bases (it looked up to 60, and added a second overlap to a longer one).
+
+**Bugfixes**
+- Golden Gate messages about an internal, extra or left-over site now give where the site is (`101–106`), not where the enzyme cuts.
+- A site between two bases at the very start or the very end of the sequence is no longer left out when a track's items are copied to features or exported for the whole sequence; the one before the first base is now also drawn.
+- The NCBI genome search says when NCBI has more assemblies than the 25 it lists.
+- The PDB lists (search and linked entries) say when the PDB has more entries than are listed.
+- The protein motif search says that it stopped at 500 matches also when the next match is in another protein.
+- "Add to Features Database" says how many of the selected features were left out, and why.
+- Exporting GFF3, BED or a feature table says which features are not in the file because they are located on another record.
+
+**UI/UX**
+
 ## 0.9.9 (2026-12-02)
 
 **Features**

@@ -5,16 +5,16 @@ at most `window` bases after it, so the product always contains the whole target
 window 0 it is exactly the target). A candidate's penalty (lower is better) is its distance from the
 target Tm (1 per °C) plus the score of the checks the Primers panel shows for it (primer_panel.score,
 every limit a setting): its own checks first, then where else it binds in the sequence, in order of
-penalty until the best KEEP are settled. A pair adds the Tm difference and their 3' cross-dimer ΔG
-beyond the dimer ? limit.
+penalty until the best KEEP are settled. A pair adds the Tm difference and the score of its
+heterodimer check (primer_panel.pair_check: the ΔG beyond the dimer ? limits, anywhere and at the 3' ends, and what a ✗ costs).
 """
 import bisect
 from types import SimpleNamespace
 
-from dnatelier_core import dimer, tm
+from dnatelier_core import tm
 
 from editor import reverse_complement
-from primer_panel import conditions, intrinsic_checks, limit, score, specificity_checks
+from primer_panel import conditions, intrinsic_checks, limit, pair_check, score, specificity_checks
 
 KEEP = 25  # best candidates per side that are paired
 DEFAULT_TM, DEFAULT_MIN_LEN, DEFAULT_MAX_LEN, DEFAULT_WINDOW = 60.0, 18, 25, 0   # the Primers panel's starting values and the command line's defaults
@@ -25,7 +25,7 @@ def salt(cond):
     return {k: cond[k] for k in ("na_mm", "mg_mm", "dntp_mm")}
 
 
-def candidate(seq, tm_target, cond, tolerance=5):
+def candidate(seq, tm_target, cond, tolerance):
     """Penalty and properties of one primer sequence (uppercase), or None if hopeless (its Tm more than `tolerance` °C from
     the target). `cond`: PCR conditions, read once per design run. The penalty is the Tm distance plus the score of the primer's
     own checks (`intrinsic_checks`); `settle` adds where else it binds."""
@@ -101,16 +101,15 @@ def design(editor, start, end, tm_target=60.0, min_len=18, max_len=25, window=0,
                 revs.append(c)
     fwds, revs = settle(editor.doc, fwds), settle(editor.doc, revs)
     pairs = []
-    cross_limit = limit("dimer3_warn")
     for f in fwds:
         for r in revs:
             if r["raw"] - f["raw"] < max(len(f["seq"]), len(r["seq"])):
                 continue   # the product would be shorter than a primer
-            _, cross3 = dimer(f["seq"], r["seq"], **salt(cond))
-            penalty = f["penalty"] + r["penalty"] + abs(f["tm"] - r["tm"]) + max(0.0, cross_limit - cross3)
+            cross = pair_check(f["seq"], r["seq"])   # (the check the PCR panel shows for the pair: ranked by what is shown)
+            penalty = f["penalty"] + r["penalty"] + abs(f["tm"] - r["tm"]) + score([cross])
             notes = [f"F: {x}" for x in f["notes"]] + [f"R: {x}" for x in r["notes"]]
-            if cross3 < cross_limit:
-                notes.append(f"cross-dimer {cross3:.1f}")
+            if cross[1] in ("warn", "bad"):
+                notes.append(f"cross-dimer {cross[2]}")
             pairs.append({"fwd": f, "rev": r, "size": r["raw"] - f["raw"], "penalty": penalty, "notes": notes})
     pairs.sort(key=lambda p: p["penalty"])
     out = PairList(pairs[:count])
@@ -126,6 +125,6 @@ def editor_like(doc):
 
 def design_region(doc, start, end, tm_target=DEFAULT_TM, min_len=DEFAULT_MIN_LEN, max_len=DEFAULT_MAX_LEN, window=DEFAULT_WINDOW):
     """`design` as the PCR panel calls it, for the region [start, end) of `doc`: the longest allowed length is never below the shortest, and
-    on a fixed place (window 0) the best pair whatever its Tm, else only primers within 5 degrees of the target."""
+    on a fixed place (window 0) the best pair whatever its Tm, else only primers within the Tm window of Settings > Primer checks (5 °C) of the target."""
     return design(editor_like(doc), start, end, tm_target=tm_target, min_len=min_len, max_len=max(min_len, max_len),
-                  window=window, tm_tolerance=None if window == 0 else 5)
+                  window=window, tm_tolerance=None if window == 0 else limit("tm_window"))
