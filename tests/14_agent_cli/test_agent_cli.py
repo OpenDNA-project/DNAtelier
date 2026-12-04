@@ -643,6 +643,12 @@ def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys
     matched = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table)[1])
     assert matched["rows"][0]["sequence"] == want.seq and codon_tools.translate(want.seq, genetic_code.codon_map(1)) == codon_tools.translate(CDS, genetic_code.codon_map(1))
     assert "lowest GC is above the highest" in run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "70")[2]
+    # the genetic code follows the chosen table, as the window's code box does, and the written CDS says so (/transl_table)
+    import codon_usage
+    ecoli = next(n for n, u in codon_usage.all_tables().items() if u.code == 11)
+    out2 = tmp_path / "out2"
+    coded = json.loads(run(capsys, "codon", "run", gb, rows, "--usage", ecoli, "--out", out2)[1])["rows"][0]
+    assert coded["genetic_code"] == 11 and dict(Document(str(out2 / "fwd.gb")).features()[0].qualifiers)["transl_table"] == "11"
     one = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "0", "--gc-high", "20", "--tries", "3")[1])
     assert one["settings"]["codon_usage_table"]["source"] == "command line" and one["settings"]["codon_usage_table"]["value"] == one["settings"]["codon"]["usage_table"]["value"]
     assert one["rows"][0]["seed_used"] in (1, 2, 3) and "above 20 %" in one["rows"][0]["warnings"][0]     # a GC rule that cannot be met says which limit it breaks
