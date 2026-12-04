@@ -618,9 +618,10 @@ def cmd_gibson(args):
     A.auto_primers(frags, 0, circular, min_ov=g["min_overlap"], max_ov=g["max_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])
     d = A.analyse(frags, 0, circular, min_ov=g["min_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])   # (raises UserError)
     product = A.simulate(frags, d)
-    import primer_panel
-    primers = [{"fragment": f.name, "name": p[0], "sequence": p[1], "annealing_length": p[2], "tail_nt": len(p[1]) - p[2], "annealing_tm": primer_panel.melting_temp(p[1][-p[2]:]), "role": role}
-               for f in frags for role, p in (("forward", f.fwd), ("reverse", f.rev)) if p]
+    # d.rows is the oligo list the panel's report shows (assembly.frag_rows), Tm and all
+    primers = [{"fragment": name.rsplit("-", 1)[0], "name": name, "sequence": seq, "annealing_length": an, "tail_nt": len(seq) - an,
+                "annealing_tm": A.row_tm(row), "role": "forward" if name.endswith("-F") else "reverse"}
+               for row in d.rows for name, seq, an in [row[:3]]]
     levels = [lv for _, lv, _ in d.checks]
     verdict = "bad" if not d.ok else "warn" if "warn" in levels else "ok"   # (d.ok: every junction fits and no check is red, as the panel decides)
     result = {"settings": settings, "warnings": C.setting_warnings(settings), "verdict": verdict,
