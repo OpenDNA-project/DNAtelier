@@ -19,8 +19,6 @@ Last full triage: 2026-12-01
 - **Deferred to a change of its own** (decided 2026-12-03): `app/cli.py` turns every `ValueError` and `OSError` of a command into an `ERROR:` line, so a
   coding mistake that raises `ValueError` reads as the sender's error, with no traceback. Decided fix: `UserError` becomes a `ValueError`, the compute
   modules (`assembly`, `kld`, `recombineering`, `codon_tools`) raise it where the sentence is for the user, and the catch is narrowed to `UserError` and `OSError`.
-- `app/assembly.py`: a fragment that is wholly the start of the next one is an existing overlap for `design_gibson` and "no homology" for
-  `analyse_gibson` (which looks for an overlap shorter than the fragment). Older than 0.9.10.
 - `app/main.py` (`open_path`): a FASTA file of up to 50 MB opened while another file is open is read whole to see whether it is an alignment, then read again.
 - `app/editor.py` (`write_highlights`): given both `add` and `changes` it writes only `add`. No caller does.
 - Duplicates left: the site-to-cut arithmetic (`enzymes.cut_pairs`, `cut_sites.locate_site`, `assembly._site_around`, and `enzymes.site_spans` keeps the

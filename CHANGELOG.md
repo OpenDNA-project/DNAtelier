@@ -18,6 +18,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
+- A Gibson fragment whose bases lie wholly inside another fragment is now flagged as a bad design: it was silently left out of
+  the product (its PCR paid for and thrown away) when designing, and read as "no homology" when analysing the same fragments.
 - Closing Local Align while a folder search is running no longer freezes the window until the file being searched is finished:
   the search stops between the records of a file, not only between files.
 - A GenBank or EMBL file written by a Windows program, which holds `’`, `é` or `µ` as a single byte instead of as UTF-8, now opens:

@@ -47,6 +47,7 @@ The verdict, then every check that is `warn` or `bad` in plain words (an overlap
 | `The ids must be different` | give each fragment its own id |
 | `positions must satisfy` / `No feature called` | check the region against `inspect` |
 | `--min-overlap is above --max-overlap` | swap them |
+| `Fragment inside another` is `bad` (a check, not an error) | that fragment's bases are wholly inside another one: remove its row, or give it a stretch that is not already in another fragment |
 
 ## Example
 

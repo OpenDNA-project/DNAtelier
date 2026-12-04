@@ -396,6 +396,27 @@ def check_lengths(d, minimum=200):
         d.fchecks.setdefault(i, []).append(("short", "warn", f"shorter than {minimum} bp: hard to handle"))
 
 
+CONTAINED = "remove it, or use a stretch that is not already in another fragment"
+
+
+def check_contained(d, frags):
+    """A fragment whose bases lie wholly inside another one is a mistake in the list, and the two Gibson paths read it
+    differently: the design takes the shorter one as one long overlap and leaves it out of the product (its PCR is paid for
+    and thrown away), while the analysis of the same fragments finds no homology at all. Two fragments of the SAME bases are
+    not this: each is in the product, a repeat the overlap checks warn about.
+
+    The fragments' own bases, without the tails a primer adds: those come from a neighbour, so they would hide the case.
+    (The design is given views whose `seq` is already the core; the analysis gets the fragments themselves.)"""
+    cores = [getattr(f, "core_seq", s) for f, s in zip(frags, d.seqs)]
+    inside = [(i, name, host) for i, (name, s) in enumerate(zip(d.names, cores))
+              if s and (host := next((d.names[j] for j, t in enumerate(cores) if len(s) < len(t) and s in t), None))]
+    d.check("Fragment inside another", "bad" if inside else "ok",
+            ", ".join(f"{n} is wholly inside {m}" for _, n, m in inside) + f" ({CONTAINED})" if inside
+            else "no fragment is wholly inside another")
+    for i, _, host in inside:
+        d.fchecks.setdefault(i, []).append(("inside another", "bad", f"wholly inside {host}: {CONTAINED}"))
+
+
 # ---- Gibson / HiFi ------------------------------------------------------------------------------
 
 GIBSON_DEFAULTS = {"min_overlap": 20, "max_overlap": 40, "overlap_tm": 52.0}   # the panel's boxes
@@ -462,6 +483,7 @@ def design_gibson(frags, circular, min_ov=20, max_ov=40, min_tm=52.0, target=60.
     d.check("Overlaps distinct", "warn" if clash else "ok", "share a 10-mer: " + "; ".join(clash) if clash else "no two share a 10-mer")
     check_product(d)
     check_lengths(d)
+    check_contained(d, frags)
     return d
 
 
@@ -682,6 +704,7 @@ def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=MAX_EXISTING)
                 junction=j, short="distinct")
     check_product(d)
     check_lengths(d)
+    check_contained(d, frags)
     d.rows = frag_rows(frags, "Gibson")
     return d
 

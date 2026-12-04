@@ -652,6 +652,17 @@ def test_09_07_assembly_reports_bad_input_instead_of_failing():
         f = A.Frag("e", src, start, end)
         assert f.seq == "" and f.core_seq == "" and f.tails == (0, 0)
 
+    # --- a fragment whose bases lie wholly inside another one is a bad check, in the design and in the analysis alike ---
+    host = random_dna(500, 31)
+    parts = [piece("A", random_dna(400, 32)), piece("tiny", host[100:180]), piece("host", host)]
+    for d in (A.design_gibson(parts, True), A.analyse(parts, 0, True)):
+        inside = dict((n, (lv, t)) for n, lv, t in d.checks)["Fragment inside another"]
+        assert inside[0] == "bad" and "tiny is wholly inside host" in inside[1] and not d.ok
+        assert ("inside another", "bad") in [(n, lv) for n, lv, _ in d.fchecks[1]]
+    same = [piece("A", random_dna(400, 32)), piece("B", host), piece("C", host)]   # the SAME bases twice is not this case
+    for d in (A.design_gibson(same, True), A.analyse(same, 0, True)):
+        assert dict((n, lv) for n, lv, _ in d.checks)["Fragment inside another"] == "ok"
+
     # --- a repeated overhang is a bad check and blocks the assembly ---
     d = A.analyse(ring(["GGAG", "GGAG", "TCGC"]), 1, True, "BsaI")
     flagged = [c for c in d.checks if c[0].endswith("unique") and c[1] == "bad"]
