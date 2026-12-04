@@ -13,21 +13,21 @@ from pathlib import Path
 from dnatelier_core import Document, decode_text
 
 import fileio
-from reference import byte_lines, genbank_records, is_fasta_file, record_chunks
+from reference import BOM, RECORD_START, byte_lines, genbank_records, is_fasta_file, record_chunks, record_name_of
 
 
 GENBANK_EXT = {".gb", ".gbk", ".gbff", ".genbank", ".gen", ".ape", ".embl"}
 
 
 def is_multi_genbank(path):
-    """True for a text GenBank file with more than one LOCUS line (the file is streamed, and stops at the second)."""
+    """True for a text GenBank or EMBL file with more than one record line (the file is streamed, and stops at the second)."""
     path = Path(path)
     if path.suffix.lower() not in GENBANK_EXT:
         return False
     try:
         n = 0
         for line in byte_lines(path):
-            if line.startswith(b"LOCUS"):
+            if line.startswith(RECORD_START):
                 n += 1
                 if n > 1:
                     return True
@@ -40,13 +40,11 @@ records = genbank_records   # [(name, length, circular)] of the records, in file
 
 
 def _chunks(path):
-    """(LOCUS name, lines of the record as BYTES) for each record of the file, one at a time. The file is read as bytes, as
+    """(record name, lines of the record as BYTES) for each record of the file, one at a time. The file is read as bytes, as
     opening a GenBank file itself does (the core hands the raw bytes to its parser): a byte that is not UTF-8 must reach the
-    record unchanged, or it would come back changed when the record is saved. Only the LOCUS name is decoded."""
-    for chunk in record_chunks(path):
-        if chunk[0].startswith(b"LOCUS"):
-            parts = chunk[0].split()
-            yield (decode_text(parts[1])[0] if len(parts) > 1 else ""), chunk
+    record unchanged, or it would come back changed when the record is saved. Only the record's own first line is decoded."""
+    for n, chunk in enumerate(record_chunks(path), 1):
+        yield record_name_of(chunk[0], f"record{n}"), chunk
 
 
 def read_record(path, name):
@@ -173,33 +171,38 @@ def append_fasta(path, records):
 
 
 def record_spans(path):
-    """(bytes before the first record, [(name, start, end)]) of the records of a GenBank or FASTA file, in file order: each
-    record runs from its LOCUS / '>' line to the next one (blank lines between records go with the one before). The file is
-    scanned in blocks for the start of a line ("\\nLOCUS", "\\n>"), not read line by line, so a genome of gigabytes is quick."""
-    marker = b">" if is_fasta_file(path) else b"LOCUS"
-    needle = b"\n" + marker
+    """(bytes before the first record, [(name, start, end)]) of the records of a GenBank, EMBL or FASTA file, in file order: each
+    record runs from its LOCUS / ID / '>' line to the next one (blank lines between records go with the one before). The file is
+    scanned in blocks for the start of a line ("\\nLOCUS", "\\nID   ", "\\n>"), not read line by line, so a genome of gigabytes
+    is quick."""
+    fasta = is_fasta_file(path)
+    markers = (b">",) if fasta else RECORD_START
+    width = max(len(m) for m in markers)
     starts = []
     with open(path, "rb") as fh:
-        head = fh.read(len(marker) + 3)
-        bom = 3 if head.startswith(b"\xef\xbb\xbf") else 0
-        if head[bom:bom + len(marker)] == marker:
+        head = fh.read(width + len(BOM))
+        bom = len(BOM) if head.startswith(BOM) else 0
+        if head[bom:].startswith(markers):
             starts.append(bom)
         fh.seek(0)
         offset, tail = 0, b""
         while block := fh.read(1 << 22):
             data, base = tail + block, offset - len(tail)
-            i = data.find(needle)
-            while i != -1:
-                starts.append(base + i + 1)
-                i = data.find(needle, i + 1)
-            tail = data[-(len(needle) - 1):]   # a line start cut in two by the block boundary is found next time
+            for marker in markers:
+                needle = b"\n" + marker
+                i = data.find(needle)
+                while i != -1:
+                    starts.append(base + i + 1)
+                    i = data.find(needle, i + 1)
+            tail = data[-width:]   # a line start cut in two by the block boundary is found next time (no marker fits in it)
             offset += len(block)
+        starts.sort()              # the markers are scanned one after the other: back into file order
         spans = []
         for k, start in enumerate(starts):
             fh.seek(start)
             line = decode_text(fh.readline(65536))[0]
-            words = line[1:].split() if marker == b">" else line.split()[1:]   # "> chr1 x" names chr1, as the FASTA index does
-            name = words[0] if words else ""
+            words = line[1:].split() if fasta else None   # "> chr1 x" names chr1, as the FASTA index does
+            name = (words[0] if words else "") if fasta else record_name_of(line)
             spans.append((name, start, starts[k + 1] if k + 1 < len(starts) else offset))
     return (starts[0] if starts else offset), spans
 

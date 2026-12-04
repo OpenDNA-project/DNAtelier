@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 from assembly import anneal_len, snapshot
 from editor import reverse_complement as rc
+from user_error import UserError
 
 MAX_HOMOLOGY = 50_000   # longest homology the panel offers
 HOMOLOGY = 50      # nt of homology on each side of the cassette
@@ -20,7 +21,7 @@ def apply(genome, start, end, bases, features):
     circular genome `end` may pass the length: the region then runs through the origin, which stays where it was."""
     n = genome.length
     if not 0 <= start <= n or end < start or end - start > n or (end > n and not genome.circular):
-        raise ValueError("the region to replace does not fit the genome")
+        raise UserError("the region to replace does not fit the genome")
     doc = snapshot(genome, f"{genome.name} (recombinant)")
     if end > n:
         doc.paste(start, n, bases, features)
@@ -35,7 +36,7 @@ def _arm(seq, i, j, circular):
     n = len(seq)
     if i < 0 or j > n:
         if not circular or j - i > n:
-            raise ValueError("no room for the homology next to the region")
+            raise UserError("no room for the homology next to the region")
         return (seq + seq)[i % n:i % n + j - i]
     return seq[i:j]
 

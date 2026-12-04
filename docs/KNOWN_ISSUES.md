@@ -13,12 +13,10 @@ Last full triage: 2026-12-01
 
 ## 7. Found by the review of the 0.9.10 fixes, 2026-12-03 (read in the code, not reproduced unless said, not fixed)
 
-- **Deferred** (decided 2026-12-03): a multi-record EMBL file is read as a background genome only (`app/reference.py`, which knows the case by a phrase of
-  the core's error message). File > Open, `FILE#NAME`, `split` and Add Records still refuse it (`app/multigb.py` knows only `LOCUS`). The fix is one record
-  lister for GenBank and EMBL in the core, used by both.
-- **Deferred to a change of its own** (decided 2026-12-03): `app/cli.py` turns every `ValueError` and `OSError` of a command into an `ERROR:` line, so a
-  coding mistake that raises `ValueError` reads as the sender's error, with no traceback. Decided fix: `UserError` becomes a `ValueError`, the compute
-  modules (`assembly`, `kld`, `recombineering`, `codon_tools`) raise it where the sentence is for the user, and the catch is narrowed to `UserError` and `OSError`.
+- `app/codon_tools.py` raises `RuntimeError("Recoding changed the protein: nothing was written.")` as a safety check, and both the window
+  (`codon_tools._compute`) and the command line (`cli_tools`) catch it and show it as a reason, so that bug never reaches the reporter.
+  Same for `kld.py`'s "The primers do not rebuild the edited sequence (unexpected: please report it)". Left as they were when the
+  `ValueError` catches were narrowed, 2026-12-04: deciding what a user sees when a safety check fires is its own change.
 - `app/main.py` (`open_path`): a FASTA file of up to 50 MB opened while another file is open is read whole to see whether it is an alignment, then read again.
 - `app/editor.py` (`write_highlights`): given both `add` and `changes` it writes only `add`. No caller does.
 - Duplicates left: the site-to-cut arithmetic (`enzymes.cut_pairs`, `cut_sites.locate_site`, `assembly._site_around`, and `enzymes.site_spans` keeps the

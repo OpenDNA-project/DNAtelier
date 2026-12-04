@@ -16,6 +16,7 @@ from enzymes import COMMON, find_cuts, find_sites, site_spans
 from primer_panel import MARKS, band, hairpin_level, intrinsic_checks, melting_temp, specificity_checks, structure, worst
 import theme
 from uikit import plural
+from user_error import UserError
 
 # name -> (enzyme in enzymes.py, recognition site, spacer between site and overhang, overhang length)
 GG_ENZYMES = {"BsaI": ("BsaI", "GGTCTC", 1, 4), "BsmBI / Esp3I": ("BsmBI", "CGTCTC", 1, 4),
@@ -527,7 +528,7 @@ def design_golden_gate(frags, circular, enzyme, target=60.0):
         if f.vector:
             d.seqs[i], start, err = backbone(f.seq, enzyme, f.doc.length)
             if err:
-                raise ValueError(f"{f.name}: {err}")
+                raise UserError(f"{f.name}: {err}")
             d.ranges[i] = (start, start + len(d.seqs[i]))
     n, seqs = len(frags), d.seqs
     product = d.product()
@@ -768,14 +769,14 @@ def analyse_golden_gate(frags, circular, enzyme):
         if f.vector:
             ev = site_events(seq, enzyme, True)
             if len(ev) != 2:
-                raise ValueError(f"{f.name}: destination vector has {plural(len(ev), ename + ' site')}, needs exactly 2")
+                raise UserError(f"{f.name}: destination vector has {plural(len(ev), ename + ' site')}, needs exactly 2")
             (t1, o1), (t2, o2) = ev
             if (o1, o2) == (1, -1):      # the arc between the cuts holds neither site
                 start, length = t1, t2 - t1
             elif (o1, o2) == (-1, 1):    # the other arc, round the origin
                 start, length = t2, t1 + len(seq) - t2
             else:
-                raise ValueError(f"{f.name}: the two {ename} sites point the same way; in a destination vector they face "
+                raise UserError(f"{f.name}: the two {ename} sites point the same way; in a destination vector they face "
                                  "away from the backbone, so the enzyme removes them with the dropout")
             ring = seq * 3
             d.seqs[i], d.ranges[i] = ring[start:start + length], (start, start + length)
@@ -906,7 +907,7 @@ def cut_fragment(f, enzymes):
     if not f.vector:
         cuts = sorted((t, b, name) for name, pairs in found.items() for t, b in pairs)
         if len(cuts) == 1:
-            raise ValueError(f"{f.name}: cut once by {cuts[0][2]}, which leaves two pieces; it needs two sites, or none to use its ends as they are")
+            raise UserError(f"{f.name}: cut once by {cuts[0][2]}, which leaves two pieces; it needs two sites, or none to use its ends as they are")
         if not cuts:
             return (seq, 0, End(AS_IS, "blunt", "", 0, 0, f"{seq[:8]}…"), End(AS_IS, "blunt", "", n, n, f"…{seq[-8:]}"), [], "")
         (t1, b1, n1), (t2, b2, n2) = cuts[0], cuts[-1]
@@ -914,7 +915,7 @@ def cut_fragment(f, enzymes):
     # a circle: the bottom cut is kept as an offset from the top one, so it may fall either side of the origin
     cuts = sorted((t, ((b - t + n // 2) % n) - n // 2, name) for name, pairs in found.items() for t, b in pairs)
     if len(cuts) not in (1, 2):
-        raise ValueError(f"{f.name}: vector has {plural(len(cuts), ' / '.join(names) + ' site')}, needs 1 or 2")
+        raise UserError(f"{f.name}: vector has {plural(len(cuts), ' / '.join(names) + ' site')}, needs 1 or 2")
     first, last = cuts[0], cuts[-1]
     if len(cuts) == 1:
         (t1, d1, n1), (t2, d2, n2) = first, (first[0] + n, first[1], first[2])

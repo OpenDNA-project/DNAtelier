@@ -18,6 +18,11 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
+- A command of the command line that fails because of a bug now says so, with its traceback, instead of printing the bug as
+  though the command had been written wrongly. A mistake a sender can fix is still one `ERROR:` line.
+- An EMBL file holding several records now opens: its records are listed in the map, one opens at a time, `FILE#NAME` and
+  `split` name them, and Add Records reads from it. Only the background genome accepted such a file; everything else refused
+  it. Saving still goes through Save As GenBank, as for any EMBL file.
 - A Gibson fragment whose bases lie wholly inside another fragment is now flagged as a bad design: it was silently left out of
   the product (its PCR paid for and thrown away) when designing, and read as "no homology" when analysing the same fragments.
 - Closing Local Align while a folder search is running no longer freezes the window until the file being searched is finished:

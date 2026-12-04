@@ -86,7 +86,7 @@ def load(path):
         return Document.from_fasta(path, record) if is_fasta_file(path) else multigb.read_record(path, record)
     except UserError:
         raise
-    except Exception as e:   # the core raises ValueError / OSError with its own words
+    except (OSError, ValueError) as e:   # the core says in its own words what the file is; anything else is a bug of ours
         raise UserError(f"Cannot read {path}: {e}")
 
 
@@ -338,7 +338,7 @@ def kld_row(source, row, args, usage, out_dir):
             seq[r.shift:] + seq[:r.shift], [(r.start, r.end, r.text)], source.circular,   # (a change through the origin is designed on the plasmid turned by r.shift)
             kld.DEFAULT_TM if args.tm is None else args.tm, kld.DEFAULT_GROUP if args.group is None else args.group,
             kld.DEFAULT_WARN if args.warn is None else args.warn)
-    except (UserError, ValueError) as e:   # (design raises ValueError with a sentence: too short, too many new bases, ...)
+    except UserError as e:   # (kld raises it with a sentence: too short, too many new bases, ...; anything else is a bug of ours)
         rec["error"] = str(e)
         return rec
     notes = d.notes if d else []
@@ -486,7 +486,7 @@ def rec_row(genome, row, args, folder, cassettes, out_dir):
         left = R.HOMOLOGY if args.homology is None else args.homology
         d = (R.design if writing else R.design_primers)(genome, cassette, first - 1, last, left, left, orientation == "reverse",
                                                          R.DEFAULT_TM if args.tm is None else args.tm)
-    except (UserError, ValueError) as e:
+    except UserError as e:
         rec["error"] = str(e)
         return rec
     warnings = []
@@ -604,7 +604,10 @@ def main(argv=None):
         if args.command != "skills":
             qt_setup()   # (genetic_code reads the settings file: the same table choice as the windows)
         result = args.run(args)
-    except (UserError, OSError, ValueError) as e:   # (also a folder that cannot be written, a design that cannot be made: never a traceback)
+    # Only what the sender can fix (UserError, and a file or folder that cannot be read or written) is an ERROR line. Any other
+    # exception is a bug of ours and comes out as a traceback: dressed as the sender's mistake it would be chased in the input
+    # forever, and in the window the same rule hands it to the reporter that offers to send it as an issue (feedback.py).
+    except (UserError, OSError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
     code = 0

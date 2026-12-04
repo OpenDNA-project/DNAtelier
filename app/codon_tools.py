@@ -30,6 +30,7 @@ from genetic_code import translate
 from enzymes import COMMON, site_spans
 from tools import ToolDialog
 from uikit import Latest, no_auto_default, plural, run_cancellable
+from user_error import UserError
 
 RBS = "AGGAGG"          # the Shine-Dalgarno core: inside a CDS it makes the ribosome start (or stall) in the wrong place
 MAX_RUN = 5             # no more than this many identical bases in a row
@@ -224,7 +225,7 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
     to a synonym, keeping a change only when it leaves fewer problems. `stop`: a function called between two trials (a long gene
     takes minutes); when it gives True, `Stopped` is raised and nothing is returned."""
     if len(seq) % 3 or not set(seq) <= BASES:
-        raise ValueError("A coding sequence is a whole number of codons made of A, C, G and T.")
+        raise UserError("A coding sequence is a whole number of codons made of A, C, G and T.")
     target, keep = target or code, keep or {}
     old = [seq[i:i + 3] for i in range(0, len(seq), 3)]
     source = [code.get(o, "X") for o in old]
@@ -241,7 +242,7 @@ def recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_
         if i in fixed:
             return [old[i]]
         if aa not in synonyms:
-            raise ValueError(f"The new genetic code has no codon for {'a stop' if aa == '*' else aa} (codon {i + 1}): the protein cannot be kept.")
+            raise UserError(f"The new genetic code has no codon for {'a stop' if aa == '*' else aa} (codon {i + 1}): the protein cannot be kept.")
         used = sorted((c for c in synonyms[aa] if freq[c] > 0), key=lambda c: -freq[c])
         return used or ([old[i]] if target.get(old[i]) == aa else synonyms[aa][:1])
     options = [choices(i) for i in range(len(old))]

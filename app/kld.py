@@ -23,6 +23,7 @@ from assembly import TAIL_COLOR, anneal_len, oligo_checks
 from editor import reverse_complement as rc
 from primer_panel import melting_temp, score
 from uikit import run_busy
+from user_error import UserError
 
 DEFAULT_TM, DEFAULT_GROUP, DEFAULT_WARN = 60.0, 30, 120   # the panel's starting values and the command line's defaults (app/cli.py)
 MAX_INSERT = 500    # bp: new bases beyond this are not made with primers
@@ -85,18 +86,18 @@ def design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GRO
     between chosen changes stay as they are in `old`. Raises ValueError when it cannot be done."""
     old = old.upper()
     if not circular:
-        raise ValueError("KLD needs a circular sequence: the product is closed into a plasmid.")
+        raise UserError("KLD needs a circular sequence: the product is closed into a plasmid.")
     if len(old) < MIN_LENGTH:
-        raise ValueError(f"The sequence is too short for KLD (under {MIN_LENGTH} bp).")
+        raise UserError(f"The sequence is too short for KLD (under {MIN_LENGTH} bp).")
     if not chosen:
-        raise ValueError("No change selected: edit the sequence (mutate, insert or delete bases) and tick a change.")
+        raise UserError("No change selected: edit the sequence (mutate, insert or delete bases) and tick a change.")
     chosen = sorted(chosen)
     n = len(old)
     # The chosen changes are close if they are close round the circle: the origin sits in the biggest stretch between them.
     gaps = [(chosen[i + 1][0] - chosen[i][1], chosen[i][1]) for i in range(len(chosen) - 1)]
     wrap = chosen[0][0] + n - chosen[-1][1]
     if len(chosen) > 1 and n - max(max(g for g, _ in gaps), wrap) > group:
-        raise ValueError(f"The selected changes span {n - max(max(g for g, _ in gaps), wrap):,} bp (more than {group}): untick some, "
+        raise UserError(f"The selected changes span {n - max(max(g for g, _ in gaps), wrap):,} bp (more than {group}): untick some, "
                          "or raise \"Group changes within\".")
     linear = old   # the sequence after the changes, bases as they stand in the file: the origin stays where it is
     for s_, e_, t_ in reversed(chosen):
@@ -113,7 +114,7 @@ def design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GRO
         text += old[at:s_] + t_.upper()
         at = e_
     if len(text) > MAX_INSERT:
-        raise ValueError(f"{len(text):,} new bp are too many for primers (the limit is {MAX_INSERT} bp).")
+        raise UserError(f"{len(text):,} new bp are too many for primers (the limit is {MAX_INSERT} bp).")
     notes = []
     if len(text) > warn_insert:
         notes.append(("warn", f"{len(text):,} new bp (over {warn_insert}): the primers are long and may be hard or expensive to order."))
@@ -128,7 +129,7 @@ def design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GRO
     # The product, read from the primers alone, must be the edited plasmid (up to where the circle is opened).
     gap = n - (b - a) - nf - nr
     if gap < 0:
-        raise ValueError("The sequence is too short for these primers.")
+        raise UserError("The sequence is too short for these primers.")
     product = rows[0][1].upper() + wide[b + nf:b + nf + gap] + rc(rows[1][1].upper())
     expected = linear
     if len(product) != len(expected) or product not in expected + expected:

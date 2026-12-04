@@ -2,6 +2,8 @@
 others unchanged; records are added, reordered and removed with every other record copied byte for byte."""
 
 import re
+from tempfile import TemporaryDirectory
+
 import pytest
 
 
@@ -11,7 +13,16 @@ import fileio
 import multigb
 from editor import Editor, reverse_complement
 from main import match_contig, other_records_note
+from reference import split_genbank
 from sample_files import DNA_FILE, PLASMID, PLASMID2, VIBRIO
+
+
+EMBL_RECORD = """ID   {name}; SV 1; linear; DNA; STD; UNC; 10 BP.
+DE   a record whose first line starts with ID, not LOCUS
+SQ   Sequence 10 BP;
+     {bases}                                                                 10
+//
+"""
 
 
 def three_records(folder):
@@ -97,6 +108,21 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
         assert names(odd) == [a, b], label
         assert [multigb.read_record(odd, n).sequence() for n in (a, b)] == [seq_a, seq_b], label
         assert add_record.files_records([odd]) == [(a, seq_a), (b, seq_b)], label
+
+    # --- an EMBL file of several records is listed, read and split like a GenBank one: its records start with ID, not LOCUS,
+    # and the readers knew only LOCUS, so File > Open, FILE#NAME, split and Add Records refused the file
+    embl = tmp_path / "two.embl"
+    embl.write_text("".join(EMBL_RECORD.format(name=n, bases=s) for n, s in (("ONE", "acgtacgtac"), ("TWO", "ttttggggcc"))),
+                    encoding="utf-8")
+    assert multigb.is_multi_genbank(embl) and names(embl) == ["ONE", "TWO"]
+    assert [n for n, _, _ in multigb.record_spans(embl)[1]] == ["ONE", "TWO"]
+    assert [multigb.read_record(embl, n).sequence() for n in ("ONE", "TWO")] == ["acgtacgtac", "ttttggggcc"]
+    assert [(r.name, r.length) for r in add_record.source_records(embl)] == [("ONE", 10), ("TWO", 10)]
+    with TemporaryDirectory() as folder:
+        assert [Document(str(p)).sequence() for p in split_genbank(embl, folder)] == ["acgtacgtac", "ttttggggcc"]
+    one = tmp_path / "one.embl"
+    one.write_text(EMBL_RECORD.format(name="ONE", bases="acgtacgtac"), encoding="utf-8")
+    assert not multigb.is_multi_genbank(one), "one record is not a multi-record file"
 
     # --- contig names of tracks; the note when one record of a FASTA is saved alone
     assert match_contig(["chr1", "chr2"], "chr2") == "chr2"

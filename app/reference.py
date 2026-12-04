@@ -71,24 +71,34 @@ def record_chunks(path):
         yield closed(chunk)
 
 
+def record_name_of(raw, fallback=""):
+    """The name a record is known by, from its first line (bytes or text): the word after LOCUS in a GenBank record, the one
+    after ID in an EMBL one (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The one place that reads it, so the name
+    the record list shows, the name a record is cut out by and the name it is saved under cannot drift apart."""
+    line = decode_text(raw)[0] if isinstance(raw, bytes) else raw
+    words = line.split()[1:] if line.startswith("LOCUS") else line[5:].replace(";", " ").split()
+    return words[0] if words else fallback
+
+
 def genbank_records(path):
-    """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines
-    (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed."""
+    """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines.
+    The file is streamed."""
     out = []
     for raw in byte_lines(path):   # only a record's own line is text, and it is decoded as the core decodes it, so the
         if not raw.startswith(RECORD_START):   # same bytes give the same name on both sides
             continue
         line = decode_text(raw)[0]
+        name = record_name_of(line, f"record{len(out) + 1}")
         if line.startswith("LOCUS"):
             parts = line.split()
             try:
-                out.append((parts[1], int(parts[2]), "circular" in line.lower()))
+                out.append((name, int(parts[2]), "circular" in line.lower()))
             except (IndexError, ValueError):
-                out.append((parts[1] if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
+                out.append((name, 0, False))
         else:
             words = line[5:].replace(";", " ").split()
             size = next((int(a) for a, b in zip(words, words[1:]) if b.rstrip(".").upper() == "BP" and a.isdigit()), 0)
-            out.append((words[0] if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
+            out.append((name, size, "circular" in line.lower()))
     return out
 
 

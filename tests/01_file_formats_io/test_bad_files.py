@@ -340,6 +340,8 @@ def test_01_53_a_file_in_a_format_we_cannot_write_is_saved_through_save_as(tmp_p
     assert took("p.gb") == "write" and took("p.gbk") == "write"
     assert took("g.fa", fasta_record="chr1") == "fasta"
     assert took("two.gb", fasta_record="rec", multi_genbank=True) == "record"
+    assert took("two.embl", fasta_record="ONE", multi_genbank=True) == "save_as", \
+        "a record of a multi-record EMBL file is read, never written back into it"
 
     # why: the one writer we have writes GenBank, whatever the name of the file it is given
     embl = tmp_path / "p.embl"

@@ -156,7 +156,10 @@ def test_14_01_agent_reads_the_plasmid(capsys, tmp_path):
     assert json.loads(out)["sequence"] == doc.sequence(0, 12)
 
 
-def test_14_02_agent_mistakes_are_one_error_line(capsys, tmp_path):
+def test_14_02_agent_mistakes_are_one_error_line(capsys, tmp_path, monkeypatch):
+    """A mistake the sender can fix is one ERROR line and exit 1; a bug of ours is a traceback, whole and unprefixed, because
+    every command used to turn any ValueError into an ERROR line, so a coding mistake read as the sender's and was chased in the
+    input forever."""
     (tmp_path / "taken").write_text("")   # a file where the command would need a folder: it cannot write there
     for argv, words in [(("inspect", "nofile.gb"), "File not found"), (("feature", DEMO, "nope"), "No feature called"),
                         (("region", DEMO, 0, 12), "Positions must satisfy"), (("region", DEMO, 5, 99999), "Positions must satisfy"),
@@ -164,6 +167,28 @@ def test_14_02_agent_mistakes_are_one_error_line(capsys, tmp_path):
                         (("export", DEMO, "fasta", tmp_path / "taken" / "o.fasta"), "taken")]:
         code, out, err = run(capsys, *argv)
         assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1
+
+    # --- a bug of ours is never dressed as the sender's mistake ---
+    import enzymes
+    import kld
+    from user_error import UserError
+    assert issubclass(UserError, ValueError), "the panels catch ValueError around the same functions"
+
+    monkeypatch.setattr(enzymes, "find_cuts", lambda *a, **k: (_ for _ in ()).throw(ValueError("a bug of ours")))
+    with pytest.raises(ValueError, match="a bug of ours"):      # a whole command: the traceback reaches the window's reporter
+        run(capsys, "sites", DEMO)
+
+    doc, _ = plasmid()                                          # one row of a batch: not that row's error either
+    gb, table = tmp_path / "t.gb", tmp_path / "m.csv"
+    doc.write_genbank(str(gb), None)
+    table.write_text("id,mutation\none,gx:p.Ala2Ser\n", encoding="utf-8")
+    assert json.loads(run(capsys, "kld", "run", gb, table, "--out", tmp_path / "ok")[1])["rows"][0]["status"] == "ok"
+    monkeypatch.setattr(kld, "design_selected", lambda *a, **k: (_ for _ in ()).throw(ValueError("a bug of ours")))
+    row = json.loads(run(capsys, "kld", "run", gb, table, "--out", tmp_path / "boom")[1])["rows"][0]
+    assert "a bug in DNAtelier" in row["error"] and "a bug of ours" in row["error"], "said to be a bug, not the row's mistake"
+    assert "Traceback" in row["detail"], "with the traceback to report; it used to be the row's error, bare"
+    monkeypatch.setattr(kld, "design_selected", lambda *a, **k: (_ for _ in ()).throw(UserError("too short")))
+    assert json.loads(run(capsys, "kld", "run", gb, table, "--out", tmp_path / "said")[1])["rows"][0]["error"] == "too short"
 
 
 def test_14_03_every_recipe_example_still_runs(capsys, tmp_path, monkeypatch):

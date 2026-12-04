@@ -357,7 +357,7 @@ def codon_row(doc, row, args, usage, avoid, out_dir):
             raise UserError(s)
         r = CT.recode_tries(s, usage, args.tries, args.seed, method=args.method, avoid=avoid, max_run=CT.MAX_RUN if args.max_run is None else args.max_run,
                              rbs=not args.no_rbs, gc_range=gc_range(args), window=CT.GC_WINDOW if args.window is None else args.window)
-    except (UserError, ValueError, RuntimeError) as e:
+    except (UserError, RuntimeError) as e:   # (RuntimeError: recoding that changed the protein, which writes nothing)
         rec["error"] = str(e)
         return rec
     rec.update(status="ok", **C.span_fields(doc, s.start + 1, s.end), strand=s.strand, genetic_code=s.table, codons=r.codons, codons_changed=r.changed, seed_used=r.seed, gc_before=round(r.gc_before, 1),
@@ -636,10 +636,7 @@ def cmd_gibson(args):
     out_dir = C.make_out_dir(args, args.fragments, "_gibson")
     circular = g["circular"]
     A.auto_primers(frags, 0, circular, min_ov=g["min_overlap"], max_ov=g["max_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])
-    try:
-        d = A.analyse(frags, 0, circular, min_ov=g["min_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])
-    except ValueError as e:
-        raise UserError(str(e))
+    d = A.analyse(frags, 0, circular, min_ov=g["min_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])   # (raises UserError)
     product = A.simulate(frags, d)
     import primer_panel
     primers = [{"fragment": f.name, "name": p[0], "sequence": p[1], "annealing_length": p[2], "tail_nt": len(p[1]) - p[2], "annealing_tm": primer_panel.melting_temp(p[1][-p[2]:]), "role": role}
