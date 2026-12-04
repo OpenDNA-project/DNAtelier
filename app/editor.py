@@ -175,6 +175,52 @@ def stored_primers(doc, with_list=True):
     return (list(doc.primers()) if with_list else []) + [(f.label, stored_sequence(doc, f)) for f in doc.features() if f.kind == PRIMER_KIND]
 
 
+def file_primer_set(doc):
+    """{(name, SEQUENCE): (name, sequence)} of the primers the document stores (stored_primers). Two primers never share a name:
+    one whose name the database or an earlier one of the file has (with another sequence) is name_1, name_2… (Save writes that)."""
+    out, in_db = {}, {r["name"]: r["sequence"].upper() for r in db().rows}
+    for name, seq in stored_primers(doc):
+        if (name, seq.upper()) in out:
+            continue
+        taken = {n for n, _ in out} | {n for n, s in in_db.items() if s != seq.upper()}
+        name = unique_name(name, taken)
+        out[(name, seq.upper())] = (name, seq)
+    return out
+
+
+def primer_list(*more):
+    """[(name, sequence)] of the primers whose binding sites are looked for: the database's, then each list of `more`, once each."""
+    out, seen = [], set()
+    for name, seq in [(r["name"], r["sequence"]) for r in db().rows] + [p for m in more for p in m]:
+        if (name, seq.upper()) not in seen:
+            seen.add((name, seq.upper()))
+            out.append((name, seq))
+    return out
+
+
+def find_binding(seq, circular, primers, rule, warm):
+    """Per primer of [(name, sequence)], [(start, end, strand, mismatches)] where it binds under the binding `rule` (seed, exact 3′,
+    mismatches; primer_db.binding) and the Tm rule `warm` (primer_db.tm_rule)."""
+    seed, exact, mm = rule
+    return find_primers(seq, circular, [p for _, p in primers], mm, seed, exact, **warm)
+
+
+def binding_sites(primers, hits, n):
+    """The sites of `primers` [(name, sequence)] at `hits` (find_binding's) on a sequence of n bases: the first MAX_SITES of each, with
+    key, label, sequence, strand, start, end, spans, mismatches and tail (the 5′ bases that hang off)."""
+    return [SimpleNamespace(key=f"{name}#{i}", label=name, sequence=seq, strand=strand, start=s, end=e, spans=[(s, e)] if e <= n else [(s, n), (0, e - n)],
+                            mismatches=mm, tail=max(0, len(seq) - (e - s)))
+            for (name, seq), found in zip(primers, hits) for i, (s, e, strand, mm) in enumerate(found[:MAX_SITES])]
+
+
+def document_primer_sites(doc):
+    """(sites, {name: sites found}) of the primers of the database and of `doc` on `doc`, under the user's binding and Tm rules, as an
+    open window finds them (binding_sites: at most MAX_SITES drawn per primer)."""
+    primers = primer_list(file_primer_set(doc).values())
+    hits = find_binding(doc.sequence(), doc.circular, primers, binding(), tm_rule())
+    return binding_sites(primers, hits, doc.length), {name: len(found) for (name, _), found in zip(primers, hits)}
+
+
 def primer_bind_features(sequence, circular, primers):
     """[(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence`
     (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer)."""
@@ -426,7 +472,7 @@ class Editor(QObject):
         self.temporary_primers = set()   # {(name, upper-case sequence)} of primers matched here that are not in the database yet
         # Primers that belong to THIS file: {(name, upper-case sequence): (name, sequence)}. They are the ones Save writes as
         # primer_bind features; a primer that is only in the database is drawn as a temporary one until it is imported.
-        self.file_primer_set = self._primers_stored_in_file()
+        self.file_primer_set = file_primer_set(self.doc)
         self.search_strand = {}   # (start, end) -> 1 / -1 / 0: the strand a search hit was found on (0: both, or not a strand)
         self.search_spans, self._search_reach = [], 0   # [(start, end)] the search bar found, sorted (see set_search_hits)
         self.cut_marks = {}          # owner ->[SimpleNamespace(top, bottom, label, tip)]: cuts the views draw (digest, Cas9...)
@@ -511,19 +557,6 @@ class Editor(QObject):
     # ---- primers (from the database, matched on the current sequence) -----------------
     extra = ()   # [(name, sequence)] matched in addition to the database's (see set_extra)
 
-    def _primers_stored_in_file(self):
-        """{(name, SEQUENCE): (name, sequence)} of the primers the opened file stores: its primer_bind features (the full
-        sequence from the note, else the annealed bases) and, for a .dna file, its primer list. Two primers never share a name: one
-        whose name the database or an earlier one of the file has (with another sequence) is name_1, name_2… (Save writes that)."""
-        out, in_db = {}, {r["name"]: r["sequence"].upper() for r in db().rows}
-        for name, seq in stored_primers(self.doc):
-            if (name, seq.upper()) in out:
-                continue
-            taken = {n for n, _ in out} | {n for n, s in in_db.items() if s != seq.upper()}
-            name = unique_name(name, taken)
-            out[(name, seq.upper())] = (name, seq)
-        return out
-
     def _stored_key(self, f):
         return f.label, stored_sequence(self.doc, f).upper()
 
@@ -587,12 +620,7 @@ class Editor(QObject):
 
     def primer_list(self):
         """[(name, sequence)] of the primers whose binding sites are looked for: the database's, the file's own, then `extra`."""
-        out, seen = [], set()
-        for name, seq in [(r["name"], r["sequence"]) for r in db().rows] + list(self.file_primer_set.values()) + list(self.extra):
-            if (name, seq.upper()) not in seen:
-                seen.add((name, seq.upper()))
-                out.append((name, seq))
-        return out
+        return primer_list(self.file_primer_set.values(), self.extra)
 
     def set_extra(self, primers, temporary=()):
         """The primers to look for besides the database's: `primers` (the file's own) and `temporary` ones (designed, not saved:
@@ -607,14 +635,11 @@ class Editor(QObject):
         """Recompute where the database primers bind. Small sequences: now. Large ones:
         in a background thread (the old sites stay drawn meanwhile)."""
         primers = self.primer_list()
-        seq, circular, rule = self.doc.sequence(), self.doc.circular, binding()   # copies: the document may be edited meanwhile
-        seed, exact, mm = rule
-        warm = tm_rule()
+        seq, circular, rule, warm = self.doc.sequence(), self.doc.circular, binding(), tm_rule()   # copies: the document may be edited meanwhile
         # Only the minimum Tm (or the PCR conditions) changed: the sites it hides keep their choices, for when they come back.
         prune = self._matched_with is None or self._matched_with[1] == warm
         self._matched_with = (rule, warm)
-        seqs = [p for _, p in primers]
-        self._primer_job.run(lambda: find_primers(seq, circular, seqs, mm, seed, exact, **warm),
+        self._primer_job.run(lambda: find_binding(seq, circular, primers, rule, warm),
                              lambda hits: self._set_sites(primers, hits, rule, prune), self.length <= SYNC_LIMIT)
 
     def _set_sites(self, primers, hits, rule, prune=True):
@@ -622,20 +647,17 @@ class Editor(QObject):
         sites = []
         in_db = self._db_primer_keys()
         self.site_totals = {name: len(found) for (name, _), found in zip(primers, hits)}   # (the sites drawn are the first MAX_SITES of each)
-        for (name, seq), found in zip(primers, hits):
-            for i, (s, e, strand, mm) in enumerate(found[:MAX_SITES]):
-                site = SimpleNamespace(key=f"{name}#{i}", label=name, sequence=seq, strand=strand, start=s, end=e,
-                                       spans=[(s, e)] if e <= n else [(s, n), (0, e - n)],
-                                       mismatches=mm, tail=max(0, len(seq) - (e - s)))
-                key = (name, seq.upper())
-                site.from_db = key in in_db      # in the primer database
-                site.from_file = self.primer_from_file(name, seq, in_db)
-                site.temporary = key in self.temporary_primers and key not in self.file_primer_set   # designed, not imported
-                # Drawn in the temporary style: designed here, or only in the database (not in this file).
-                site.provisional = site.temporary or not site.from_file
-                site.extent = primer_extent(site, site.tail, n if self.circular else None)
-                site.mismatch_at = self._mismatch_positions(site) if mm else []
-                sites.append(site)
+        for site in binding_sites(primers, hits, n):
+            name, seq = site.label, site.sequence
+            key = (name, seq.upper())
+            site.from_db = key in in_db      # in the primer database
+            site.from_file = self.primer_from_file(name, seq, in_db)
+            site.temporary = key in self.temporary_primers and key not in self.file_primer_set   # designed, not imported
+            # Drawn in the temporary style: designed here, or only in the database (not in this file).
+            site.provisional = site.temporary or not site.from_file
+            site.extent = primer_extent(site, site.tail, n if self.circular else None)
+            site.mismatch_at = self._mismatch_positions(site) if site.mismatches else []
+            sites.append(site)
         best = {}
         for site in sites:
             site.rank = site_rank(site, n)

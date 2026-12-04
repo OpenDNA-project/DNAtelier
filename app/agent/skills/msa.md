@@ -9,7 +9,7 @@ msa A.gb B.gb [C.gb ...] [--out ALIGNED.fa]
 msa MULTI.fasta [--out ALIGNED.fa]
 ```
 
-Each argument is a file with one sequence, or a file of several records (a multi-FASTA, a GenBank file of several LOCUS records): all its records are aligned, so `msa reads.fasta` is enough. `FILE#NAME` picks one record of such a file. Sequences are named by the record's name; duplicate names get a number. The first is the reference of `identity_to_first` (a gap counts as a difference). `--out` writes the alignment as FASTA to a **new** file (an existing file is an error: nothing is overwritten).
+Each argument is a file with one sequence, or a file of several records (a multi-FASTA, a GenBank file of several LOCUS records): all its records are aligned, so `msa reads.fasta` is enough. `FILE#NAME` picks one record of such a file. Sequences are named by the record's name, as the window's Files… choice names them: a name an earlier sequence has gets its file's name in brackets (`name (file)`), and a name still repeated gets a number. The first is the reference of `identity_to_first` (a gap counts as a difference). `--out` writes the alignment as FASTA to a **new** file (an existing file is an error: nothing is overwritten).
 
 JSON: `width`, `consensus`, `warnings` (a sequence that matches nothing, a circular one read from another base...), and per sequence `name`, `file`, `length`, `circular`, `identity_to_first` (percent), `blocks` and `aligned` (with `-` for gaps).
 

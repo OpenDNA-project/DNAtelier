@@ -77,6 +77,14 @@ def clean_query(text):
     return bases
 
 
+def checked_query(text):
+    """The bases of a query to align (text typed or pasted, or a file's sequence): clean_query's, refused below 4 bp with QueryError."""
+    query = clean_query(text)
+    if len(query) < 4:
+        raise QueryError("Query too short")
+    return query
+
+
 def clipboard_query():
     """(bases, message) from the system clipboard: bases = "" and a message saying why when it
     holds nothing usable."""
@@ -162,6 +170,16 @@ def junction_text(prev, cur, n, circular):
     t = f"{tgap:,} bp of the template skipped" if tgap > 0 else (f"template back {-tgap:,} bp" if tgap < 0 else "")
     detail = "; ".join(x for x in (q, t) if x)
     return label + (f": {detail}" if detail else "")
+
+
+def befores(hits, n, circular):
+    """The "before this piece" text of each of `hits` (in query order): how it follows the piece before it."""
+    return [junction_text(hits[i - 1], h, n, circular) if i else "start of the query" for i, h in enumerate(hits)]
+
+
+def cap_note(hits):
+    """The words saying the list stopped at MAX_HITS pieces, or ""."""
+    return f"Only {MAX_HITS} pieces are listed (the limit): weaker ones are left out." if len(hits) >= MAX_HITS else ""
 
 
 def summarize(hits, n, circular):
@@ -341,10 +359,7 @@ class LocalAlignDialog(ToolDialog):
     @staticmethod
     def _query(box):
         """The bases of a query box; raises QueryError (a ValueError) saying why they are not usable."""
-        query = clean_query(box.toPlainText())
-        if len(query) < 4:
-            raise QueryError("Query too short")
-        return query
+        return checked_query(box.toPlainText())
 
     def done(self, result):
         self.folder.stop()   # closing the dialog stops a folder search too
@@ -401,8 +416,7 @@ class LocalAlignDialog(ToolDialog):
         self.hits, notes = run_busy(self, "Aligning…", lambda: find_hits(text, query, circular))   # (one row per piece, in the order the pieces have in the query)
         self.fill()
         ed.set_query_hits(self.hits)
-        limit = " (the limit; weaker ones are left out)" if len(self.hits) >= MAX_HITS else ""
-        button_style.set_status(self.status, " ".join([f"{plural(len(self.hits), 'hit')}{limit}." if self.hits else "No hit."] + notes),
+        button_style.set_status(self.status, " ".join(filter(None, [f"{plural(len(self.hits), 'hit')}." if self.hits else "No hit.", cap_note(self.hits), *notes])),
                                 "warn" if notes else None)
         if time_limit_note(notes):
             warn_time_limit(self, time_limit_note(notes))
@@ -424,8 +438,7 @@ class LocalAlignDialog(ToolDialog):
         bold = QFont(self.table.font())
         bold.setBold(True)
         with self.table.refilling(len(self.hits)):
-            for i, h in enumerate(self.hits):
-                before = junction_text(self.hits[i - 1], h, n, circular) if i else "start of the query"
+            for i, (h, before) in enumerate(zip(self.hits, befores(self.hits, n, circular))):
                 values = [str(i + 1), f"{h.qstart + 1:,}–{h.qend:,}", f"{h.start + 1:,}–{(h.end - 1) % n + 1:,}", f"{h.qend - h.qstart:,}",
                           strand_text(h.strand), f"{h.identity:.1%}", str(h.score),
                           f"{plural(len(h.mismatches), 'mismatch')}, {len(h.insertions)} ins, {len(h.deletions)} del", before]

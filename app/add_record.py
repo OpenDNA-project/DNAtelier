@@ -22,18 +22,25 @@ from reference import is_fasta_file, split_genbank
 from uikit import plural, right_aligned
 
 
+def distinct_name(name, stem, taken):
+    """`name`, or "name (stem)" when `taken` has it (a name two files share, told apart by the file `stem`; a name the file itself
+    repeats gets a number too: "name (stem) 2"...). `taken` gets the answer."""
+    out, n = name, 0
+    while out in taken:
+        n += 1
+        out = f"{name} ({stem})" + (f" {n}" if n > 1 else "")
+    taken.add(out)
+    return out
+
+
 def files_records(paths, topology=False):
     """[(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart
-    by the file ("name (stem)")."""
+    by the file (distinct_name)."""
     out, taken = [], set()
     for path in paths:
         recs = source_records(path)
         for rec, doc in zip(recs, _documents(path, recs), strict=True):
-            name, n = rec.name, 0
-            while name in taken:   # a name the file itself repeats gets a number too
-                n += 1
-                name = f"{rec.name} ({Path(path).stem})" + (f" {n}" if n > 1 else "")
-            taken.add(name)
+            name = distinct_name(rec.name, Path(path).stem, taken)
             out.append((name, doc.sequence(), doc.circular) if topology else (name, doc.sequence()))
     return out
 

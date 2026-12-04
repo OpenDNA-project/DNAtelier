@@ -121,6 +121,21 @@ def stretch(doc, selection=None):
     return 0, doc.sequence(0, None), doc.circular, ""
 
 
+def find_guides(doc, nuclease, selection=None, top=MAX_CANDIDATES):
+    """(every guide found, best score first; the `top` best, the ones listed and checked; the bases looked in; error text) in the
+    stretch `selection` picks (see stretch)."""
+    offset, seq, wrap, error = stretch(doc, selection)
+    found = candidates(seq, doc.circular, nuclease, offset, wrap) if seq else []
+    return found, found[:top], seq, error
+
+
+def ranked(guides, specs):
+    """(guides, specs) in the order of a checked list: no other site first, then a warning, then a bad one; within each, best score
+    then position."""
+    order = sorted(range(len(guides)), key=lambda i: (["ok", "warn", "bad"].index(verdict(specs[i], guides[i])[0]), -guides[i].score, guides[i].start))
+    return [guides[i] for i in order], [specs[i] for i in order]
+
+
 def guide_row(nuclease, g, spec, n):
     """The facts of a guide on a sequence of n bases, as the table of the window and `guides` on the command line show them (1-based, the end
     that of the last base, also over the origin): rank-independent; `spec` is its Specificity (None: not checked yet)."""
@@ -409,21 +424,16 @@ class Cas9Dialog(ToolDialog):
         self.reload()   # after edits, once typing pauses
 
     # -- finding guides
-    def _stretch(self):
-        ed = self.editor
-        return stretch(ed.doc, (ed.start, ed.end) if self.region.currentIndex() == 0 else None)
-
     def reload(self):
         self.version += 1
         self.stop_auto(quiet=True)
         self.busy.hide()
         self._checking(False)
         self.editor.set_cut_marks("cas9", [])
-        nuc = NUCLEASES[self.nuclease.currentText()]
-        offset, seq, wrap, error = self._stretch()
-        circular = self.editor.circular   # (up to 2 Mb: in a thread, behind a busy dialog if it takes a while)
-        found = run_busy(self, "Finding guides…", lambda: candidates(seq, circular, nuc, offset, wrap)) if seq else []
-        self.guides, self.specs = found[:MAX_CANDIDATES], [None] * min(len(found), MAX_CANDIDATES)
+        nuc, ed = NUCLEASES[self.nuclease.currentText()], self.editor
+        selection = (ed.start, ed.end) if self.region.currentIndex() == 0 else None   # (up to 2 Mb: in a thread, behind a busy dialog if it takes a while)
+        found, self.guides, seq, error = run_busy(self, "Finding guides…", lambda: find_guides(ed.doc, nuc, selection))
+        self.specs = [None] * len(self.guides)
         self._fill()
         base = error or f"{plural(len(found), 'guide')} in {len(seq):,} bp" + (f"; the best {MAX_CANDIDATES} are listed" if len(found) > MAX_CANDIDATES else "")
         if note := ambiguity_note(seq):
@@ -595,9 +605,7 @@ class Cas9Dialog(ToolDialog):
         if isinstance(result, Exception):
             button_style.set_status(self.status, f"The specificity check failed: {str(result) or type(result).__name__}", "bad")
             return
-        order = sorted(range(len(self.guides)), key=lambda i: (["ok", "warn", "bad"].index(verdict(result[i], self.guides[i])[0]),
-                                                                -self.guides[i].score, self.guides[i].start))
-        self.guides, self.specs = [self.guides[i] for i in order], [result[i] for i in order]
+        self.guides, self.specs = ranked(self.guides, result)
         self._fill()
         good = sum(verdict(s, g)[0] == "ok" for s, g in zip(self.specs, self.guides))
         button_style.set_status(self.status, f"{good} of {plural(len(self.guides), 'guide')} {'has' if good == 1 else 'have'} no other site up to 2 mismatches. "

@@ -131,6 +131,7 @@ class SearchBar(QWidget):
         panel = QWidget()
         lay = QVBoxLayout(panel)
         lay.setContentsMargins(10, 8, 10, 8)
+        D = Options()   # (the defaults: the command line's `search` starts from the same)
 
         def check(text, tip, key, default):
             box = QCheckBox(text, toolTip=tip)
@@ -138,10 +139,10 @@ class SearchBar(QWidget):
             box.toggled.connect(self._options_changed)
             lay.addWidget(box)
             return box
-        self.both = check("Both strands", "Also find the reverse complement of DNA.", "both", True)
-        self.iupac = check("IUPAC codes", "R, Y, S, W, K, M, B, D, H, V and N in the query stand for several bases.", "iupac", True)
+        self.both = check("Both strands", "Also find the reverse complement of DNA.", "both", D.both)
+        self.iupac = check("IUPAC codes", "R, Y, S, W, K, M, B, D, H, V and N in the query stand for several bases.", "iupac", D.iupac)
         row = QHBoxLayout()
-        self.fuzzy_on = check("Fuzzy: up to", "Allow mismatches (never more than a third of the query).", "fuzzy_on", False)
+        self.fuzzy_on = check("Fuzzy: up to", "Allow mismatches (never more than a third of the query).", "fuzzy_on", D.fuzzy > 0)
         lay.removeWidget(self.fuzzy_on)
         self.fuzzy_n = QSpinBox(minimum=1, maximum=10, value=self.settings.value("fuzzy_n", 1, type=int), suffix=" mismatches")
         self.fuzzy_n.valueChanged.connect(self._options_changed)
@@ -149,11 +150,11 @@ class SearchBar(QWidget):
         row.addWidget(self.fuzzy_n)
         lay.addLayout(row)
         self.translations = check("Translations", "A protein motif (one-letter amino acids, X = any) in the 6 reading frames.",
-                                  "translations", False)
+                                  "translations", D.translations)
         self.details = check("Feature details", "Look in every qualifier of the features (notes, references...), not only their names.",
-                             "details", False)
-        self.enzymes = check("Restriction sites", "An enzyme's name (EcoRI) finds its recognition sites.", "enzymes", False)
-        self.primers = check("Primers", "A primer's name finds where it binds.", "primers", True)
+                             "details", D.details)
+        self.enzymes = check("Restriction sites", "An enzyme's name (EcoRI) finds its recognition sites.", "enzymes", D.enzymes)
+        self.primers = check("Primers", "A primer's name finds where it binds.", "primers", D.primers)
         lay.addWidget(QLabel("<b>Where</b>"))
         self.scopes, group = {}, QButtonGroup(panel)
         saved = self.settings.value("scope", "sequence")

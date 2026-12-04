@@ -24,6 +24,7 @@ import msa
 from add_record import document_records, files_records, open_name
 from editor import mono_font
 from uikit import plural, run_busy
+from user_error import UserError
 
 SOURCES = ["Records of this file", "Files…", "Open sequence + selection"]
 AUTO_LIMIT = 30_000   # bp in all: a file of records this small is aligned when the view opens, a bigger one waits for Align
@@ -384,8 +385,10 @@ class MsaView(QWidget):
 
     def _align(self, seqs):
         names, bases, circular = msa.unique_names([n for n, _, _ in seqs]), [s for _, s, _ in seqs], [c for _, _, c in seqs]
-        if len(seqs) < 2:
-            self._say("Pick at least two sequences to align.")
+        try:
+            msa.enough(seqs)
+        except UserError as e:
+            self._say(str(e))
             return
         try:
             alignment = run_busy(self, "Aligning…", lambda: msa.align(names, bases, circular=circular))

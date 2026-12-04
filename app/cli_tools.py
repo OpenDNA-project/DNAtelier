@@ -67,22 +67,17 @@ def cmd_sites(args):
     seq = doc.sequence(0, None).upper()
     cuts = enzymes.find_cuts(seq, doc.circular, list({e.name: e for e in chosen + cutting}.values()) if chosen else None)   # (None: all)
     listed = []
-    for e in chosen or enzymes.COMMON:
+    for e in chosen or tools.listed_enzymes(cuts, flt):
         found = cuts.get(e.name, [])
-        if chosen or enzymes.wanted(flt, e, len(found)):
-            listed.append({"enzyme": e.name, "site": e.site, "notation": enzymes.notation(e), "ends": enzymes.describe(e).split(", ", 1)[1], "count": len(found),
-                           "cuts": [{"top_after_base": t, "bottom_after_base": b} for t, b in found],   # (0 = before the first base)
-                           "sites": [{"start": s + 1, "end": end1(en, doc.length), "strand": st} for s, en, st in enzymes.site_spans(seq, doc.circular, e)]})
+        listed.append({"enzyme": e.name, "site": e.site, "notation": enzymes.notation(e), "ends": enzymes.describe(e).split(", ", 1)[1], "count": len(found),
+                       "cuts": [{"top_after_base": t, "bottom_after_base": b} for t, b in found],   # (0 = before the first base)
+                       "sites": [{"start": s + 1, "end": end1(en, doc.length), "strand": st} for s, en, st in enzymes.site_spans(seq, doc.circular, e)]})
+    names, frags, idle = tools.digest(doc.length, doc.circular, cuts, digest) if digest else ([], [], [])
+    idle = f"{', '.join(idle)} {'does' if len(idle) == 1 else 'do'} not cut this sequence: left out of the digest." if idle else ""
     out = answer({"filter": {"min_sites": flt.min_sites, "max_sites": flt.max_sites, "min_site_length": flt.min_size,
-                             "applies": "no: the enzymes were named" if chosen else "yes"}}, length=doc.length, circular=doc.circular, enzymes=listed)
+                             "applies": "no: the enzymes were named" if chosen else "yes"}}, caps=[idle], length=doc.length, circular=doc.circular, enzymes=listed)
     if digest:
-        positions = {}
-        for name in digest:
-            for t, _ in cuts.get(name, []):
-                positions.setdefault(t, []).append(name)
-        out["digest"] = {"enzymes": digest, "fragments": [
-            {"size": size, "start": a + 1, "end": b, "left": left, "right": right}
-            for size, a, b, left, right in sorted(tools.fragments(doc.length, doc.circular, positions), reverse=True)]}
+        out["digest"] = {"enzymes": names, "fragments": [{"size": size, "start": a + 1, "end": b, "left": left, "right": right} for size, a, b, left, right in frags]}
     return out
 
 
@@ -97,19 +92,18 @@ def cmd_guides(args):
         raise UserError(f"No nuclease called {args.nuclease!r}. Choices: {', '.join(n.name for n in by_name.values())}.")
     nuc = by_name[args.nuclease.lower()]
     a, b = region_bounds(doc, args.region)
-    offset, seq, wrap, error = cas9.stretch(doc, (a, b) if args.region else None)
-    if error:
-        raise UserError(error)
-    found = cas9.candidates(seq, doc.circular, nuc, offset, wrap)
     if args.top is not None and args.top < 1:
         raise UserError("--top must be at least 1.")
-    shown = found[:args.top or cas9.MAX_CANDIDATES]
+    found, shown, seq, error = cas9.find_guides(doc, nuc, (a, b) if args.region else None, args.top or cas9.MAX_CANDIDATES)
+    if error:
+        raise UserError(error)
     max_mm = C.given(args.max_mm, cas9.DEFAULT_MAX_MM, cas9.MAX_MM_LIMITS, "--max-mm")
     ref, specs = None, []
     if shown:   # (the background genome is only opened when there is a guide to check)
         import primer_panel
         ref = None if args.no_genome else primer_panel.genome()
         specs = cas9.scan(doc.sequence(0, None), doc.circular, doc.name, shown, nuc, max_mm["value"], ref)
+        shown, specs = cas9.ranked(shown, specs)   # (the window's order once every guide is checked)
     n = doc.length
     guides = []
     for rank, (g, spec) in enumerate(zip(shown, specs), 1):
@@ -132,14 +126,15 @@ def cmd_repeats(args):
     settings = {"repeats": {"min_length": C.given(args.min_len, repeats.DEFAULT_MIN_LEN, lim["min_len"], "--min-len"),
                             "mismatches": C.given(args.mismatches, repeats.DEFAULT_MISMATCHES, lim["mismatches"], "--mismatches")}}
     sa = a.sequence(0, None)
-    same = b is a
-    sb = sa if same else b.sequence(0, None)
+    one_file = b is a
+    sb = sa if one_file else b.sequence(0, None)
+    same = repeats.is_self(sa, sb)   # (the Compare view's rule: equal bases are one sequence compared with itself, from one file or two)
     circular = a.circular and b.circular   # (a stretch may run through the origin when both are circles)
     res = repeats.pair_repeats(sa, sb, settings["repeats"]["min_length"]["value"], settings["repeats"]["mismatches"]["value"], same=same, circular=circular)
-    identical = not same and sa.upper() == sb.upper()
+    identical = not one_file and same
     mixed = "One sequence is circular and the other linear: stretches through an origin are not looked for." if a.circular != b.circular else ""
-    note = "the two sequences are identical: they share their whole length (listed first)" if identical else ""
-    return answer(settings, caps=[res.capped, mixed], compared={"a": Path(args.file).name, "b": Path(args.other or args.file).name, "same_file": same, "identical_sequences": identical},
+    note = "the two sequences are identical: compared as one sequence with itself, as the window does (each pair of copies once, the whole-length match left out)" if identical else ""
+    return answer(settings, caps=[res.capped, mixed], compared={"a": Path(args.file).name, "b": Path(args.other or args.file).name, "same_file": one_file, "identical_sequences": identical},
                   repeats=[{"kind": k, "start_in_a": i + 1, "end_in_a": i + n, "start_in_b": j + 1, "end_in_b": j + n, "length": n, "differences": d}
                            for k, i, j, n, d in res.repeats], note=note)
 
@@ -164,15 +159,23 @@ def cmd_synthesis(args):
 # ---- search: the search bar's engine -----------------------------------------------------------------------------------------------
 
 def cmd_search(args):
+    import editor
     import search
     doc = C.load(args.file)
-    opts = search.Options(both=not args.single_strand, fuzzy=args.fuzzy or 0, translations=args.protein, details=args.details, enzymes=args.enzymes, primers=False)
+    # the search bar's defaults (search.Options), each flag turning one of them round
+    opts = search.Options(both=not args.single_strand, iupac=not args.no_iupac, fuzzy=args.fuzzy or 0, translations=args.protein, details=args.details, enzymes=args.enzymes)
     ed = doc_editor(doc)
+    cut = []
+    if opts.primers:   # the primers of the database and of the file, where they bind under the user's rules: what an open window searches
+        ed.primer_sites, totals = editor.document_primer_sites(doc)
+        cut = [f"Primer {name} binds {k:,} places: only the first {editor.MAX_SITES} are searched, as in the window."
+               for name, k in totals.items() if k > editor.MAX_SITES and args.query.strip().lower() in name.lower()]
     hits, note = search.search_sequence(ed, args.query, opts)
     n = doc.length
-    return answer({"search": {"both_strands": {"value": opts.both}, "fuzzy_mismatches": {"value": opts.fuzzy}, "protein_motif_in_translations": {"value": opts.translations},
-                              "feature_details": {"value": opts.details}, "enzyme_names": {"value": opts.enzymes}}},
-                  caps=[note], query=args.query, hits=[{"kind": h.kind, "label": h.label, "start": h.start + 1, "end": end1(h.end, n), "strand": h.strand, "mismatches": h.mismatches,
+    return answer({"search": {"both_strands": {"value": opts.both}, "iupac_codes": {"value": opts.iupac}, "fuzzy_mismatches": {"value": opts.fuzzy},
+                              "protein_motif_in_translations": {"value": opts.translations}, "feature_details": {"value": opts.details},
+                              "enzyme_names": {"value": opts.enzymes}, "primer_names": {"value": opts.primers}}},
+                  caps=[note, *cut], query=args.query, hits=[{"kind": h.kind, "label": h.label, "start": h.start + 1, "end": end1(h.end, n), "strand": h.strand, "mismatches": h.mismatches,
                                                       **({"feature_index": h.feature} if h.feature is not None else {})} for h in hits])
 
 
@@ -181,10 +184,8 @@ def cmd_search(args):
 def query_bases(text):
     """The DNA of a QUERY argument: a file (GenBank or FASTA: its first record) when one is named, else the bases written there."""
     import local_align
-    if Path(text).is_file():
-        return C.load(text).sequence(0, None).upper()
-    try:
-        return local_align.clean_query(text)
+    try:   # (a file's sequence is checked as the window checks a pasted one: U to T, length limits)
+        return local_align.checked_query(C.load(text).sequence(0, None) if Path(text).is_file() else text)
     except local_align.QueryError as e:
         raise UserError(str(e))
 
@@ -204,8 +205,8 @@ def cmd_align(args):
              "mismatch_list": [{"position": p % n + 1, "plasmid_base": top[p % n], "query_base": q} for p, q in h.mismatches],
              "insertion_list": [{"after_plasmid_base": end1(p, n), "extra_bases_in_query": k} for p, k in h.insertions],
              "deletion_list": [{"start": a % n + 1, "end": end1(b, n)} for a, b in h.deletions],   # (plasmid bases the query lacks)
-             "before": local_align.junction_text(hits[i - 1], h, n, doc.circular) if i else "start of the query"} for i, h in enumerate(hits)]
-    cap = f"Only {local_align.MAX_HITS} pieces are listed (the limit): weaker ones are left out." if len(hits) >= local_align.MAX_HITS else ""
+             "before": before} for i, (h, before) in enumerate(zip(hits, local_align.befores(hits, n, doc.circular)))]
+    cap = local_align.cap_note(hits)
     if local_align.time_limit_note(notes):
         notes.append(f"To search every candidate place, run again with --time-limit 0 (or a larger value); the window's setting is {local_align.WHERE_TIME_LIMIT}.")
     return answer({"align": {"query_bp": {"value": len(query)}, "max_pieces": {"value": local_align.MAX_HITS}, **limit, **cores}}, caps=[cap, *notes],
@@ -235,8 +236,10 @@ def records_of(files):
 
 def cmd_msa(args):
     import msa
+    from add_record import distinct_name
     labels, docs = zip(*records_of(args.files)) if args.files else ((), ())
-    names = msa.unique_names([d.name for d in docs])
+    taken = set()   # (a name two files share is told apart by the file, as the window's Files… choice does)
+    names = msa.unique_names([distinct_name(d.name, Path(f if Path(f).is_file() else f.rsplit("#", 1)[0]).stem, taken) for f, d in zip(labels, docs)])
     out = new_path(args.out) if args.out else None
     aln = msa.align(names, [d.sequence(0, None) for d in docs], circular=[d.circular for d in docs])   # (raises UserError)
     if out:
@@ -940,6 +943,7 @@ def register(sub, cli):
     s.add_argument("query")
     s.add_argument("--fuzzy", type=int, help="mismatches allowed (default 0)")
     s.add_argument("--single-strand", action="store_true", help="do not look for the reverse complement")
+    s.add_argument("--no-iupac", action="store_true", help="R, Y, N... in the query are letters, not codes for several bases")
     s.add_argument("--protein", action="store_true", help="also look for a protein motif in the six-frame translations")
     s.add_argument("--details", action="store_true", help="names match any qualifier of a feature, not just its name")
     s.add_argument("--enzymes", action="store_true", help="an enzyme name finds its sites")
