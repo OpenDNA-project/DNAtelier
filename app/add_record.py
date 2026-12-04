@@ -15,6 +15,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHe
 
 from dnatelier_core import Document, Fasta
 
+from editor import Editor
+
 import button_style
 import exports
 import multigb
@@ -83,6 +85,21 @@ def source_records(path):
     return out
 
 
+def file_primers(doc, path):
+    """The primer_bind features to write with `doc`, read from the file `path`: a .dna file's primer list, as Save As GenBank writes it
+    (Editor.file_primer_features). In the window's thread: an Editor is a Qt object."""
+    return Editor(doc, Path(path)).file_primer_features()
+
+
+def append_records(path, records, fasta, primers=None):
+    """Add [(name, Document)] at the end of the file `path`: FASTA (only the bases) or GenBank (record k with the primer_bind features
+    `primers[k]`, see file_primers). Import as New Chromosome and the `merge` command write the same records."""
+    if fasta:
+        multigb.append_fasta(path, records)
+    else:
+        multigb.append_genbank(path, [multigb.renamed_genbank(doc, name, p) for (name, doc), p in zip(records, primers or [None] * len(records))])
+
+
 def current_names(editor):
     """The record names the open file already has (the LOCUS names of a GenBank file, the sequence names of a FASTA file)."""
     if editor.fasta_records:
@@ -114,10 +131,7 @@ class AddRecordsDialog(QDialog):
         self.table.setSelectionMode(QAbstractItemView.NoSelection)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        names = set(self.taken)
-        for row, r in enumerate(records):
-            name = multigb.record_name(r.name, names)   # a name already in the file gets "_2"
-            names.add(name)
+        for row, (r, name) in enumerate(zip(records, multigb.new_names([r.name for r in records], self.taken))):   # a name already in the file gets "_2"
             item = QTableWidgetItem(name)
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
             item.setCheckState(Qt.Checked)
@@ -160,14 +174,7 @@ class AddRecordsDialog(QDialog):
         chosen = self.chosen()
         if not chosen:
             return "Tick at least one sequence."
-        seen = set()
-        for _, name in chosen:
-            if name in self.taken:
-                return f"The file already has a sequence named {name}: rename it."
-            if name in seen:
-                return f"Two sequences are named {name}: rename one."
-            seen.add(name)
-        return ""
+        return multigb.names_problem([name for _, name in chosen], self.taken)
 
     def _accept(self):
         problem = self.check()

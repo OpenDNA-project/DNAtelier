@@ -104,6 +104,12 @@ def call(endpoint, params, key="", timeout=60):
             time.sleep(1.5 * (attempt + 1))   # "too many requests": NCBI counts by address, so wait longer and ask again
 
 
+def needs_consent(record):
+    """Must the user agree before `record` is fetched? A nucleotide record of more than WARN_BASES takes minutes to download, unless it
+    is in the cache already (Import from NCBI asks; the `ncbi get` command wants --allow-large)."""
+    return record.db == "nuccore" and record.length > WARN_BASES and not path_of(record).exists()
+
+
 def search(db, term, key="", limit=MAX_RESULTS):
     """The records of database `db` ("nuccore" / "protein") that match `term` (an accession, or words: E. coli K-12 complete genome)."""
     term = term.strip()

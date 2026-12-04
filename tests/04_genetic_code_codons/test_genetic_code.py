@@ -203,10 +203,10 @@ def test_04_09_cds_translation_and_translation_refresh(code_setting):
     ed = Editor(doc, Path("t.gb"))
     f = ed.features[0]
     choose(1)
-    assert exports.protein_of(ed, f) == "M*K", "an internal stop is kept: only the final one is stripped"
+    assert exports.protein_of(ed.doc, f) == "M*K", "an internal stop is kept: only the final one is stripped"
     assert exports.translate("ATGTGA") == "M*"
     choose(4)
-    assert exports.protein_of(ed, f) == "MWK"
+    assert exports.protein_of(ed.doc, f) == "MWK"
     assert exports.translate("ATGTGA") == "MW"
     # --- /translation refresh ---
     # --- updates stale translations and leaves the rest alone
@@ -254,7 +254,7 @@ def test_04_09_cds_translation_and_translation_refresh(code_setting):
     ed = Editor(doc, Path("t.gb"))
     ed.refresh_translations()
     for f in ed.features:
-        assert trans(ed, f.label) == exports.protein_of(ed, f), f.label
+        assert trans(ed, f.label) == exports.protein_of(ed.doc, f), f.label
     assert trans(ed, "rev") == "MU" and trans(ed, "ttg") == "MK"
     # --- the sort of report text
     report = [(0, "updated", ""), (1, "updated", ""), (2, "updated", ""), (3, "pseudo", ""), (4, "unchanged", "")]

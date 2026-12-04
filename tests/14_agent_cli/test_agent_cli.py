@@ -133,13 +133,24 @@ def test_14_01_agent_reads_the_plasmid(capsys, tmp_path):
     f = json.loads(out)
     assert (f["start"], f["end"], f["strand"]) == (3655, 4533, -1)
     assert f["sequence"] == mutation.reverse_complement(doc.sequence(3654, 4533)) and f["sequence"].startswith("ATG")
-    assert f["protein"]["sequence"].startswith("M") and f["protein"]["sequence"].endswith("*") and f["protein"]["length"] == (4533 - 3655 + 1) // 3 - 1
+    import exports
+    from mutation import find_feature
+    want = exports.protein_of(doc, find_feature(doc, "araC"))   # what the window's Copy Translation gives: no final stop
+    assert f["protein"]["sequence"] == want and want.startswith("M") and not want.endswith("*") and f["protein"]["length"] == (4533 - 3655 + 1) // 3 - 1
+    assert "warning" not in f["protein"]
     # a GTG start codon is read as Met, as the window's translation reads it (it once gave V here)
     gtg = Document.new_sequence("gtg", "GTGAAATTTTAA" + "C" * 30, False)
     gtg.set_feature(None, "CDS", "1..12", [("label", "gtgCDS"), ("transl_table", "11")])   # (GTG starts in the bacterial code)
     gtg.save_genbank(str(tmp_path / "gtg.gb"))
     code, out, _ = run(capsys, "feature", tmp_path / "gtg.gb", "gtgCDS")
-    assert json.loads(out)["protein"]["sequence"] == "MKF*"
+    assert json.loads(out)["protein"]["sequence"] == "MKF"
+    # a /transl_except DNAtelier cannot reproduce: translated plainly, as Copy Translation does, with a warning (it once gave only a note)
+    odd = Document.new_sequence("odd", "ATGTGATAA" + "C" * 30, False)
+    odd.set_feature(None, "CDS", "1..9", [("label", "oddCDS"), ("transl_except", "(pos:4..5,aa:TERM)")])
+    odd.save_genbank(str(tmp_path / "odd.gb"))
+    got = answer(capsys, "feature", tmp_path / "odd.gb", "oddCDS")["protein"]
+    assert got["sequence"] == "M" == exports.protein_of(odd, find_feature(odd, "oddCDS")) and "not reproducible" in got["warning"]
+    assert [x["protein"] for x in answer(capsys, "inspect", tmp_path / "odd.gb")["features"] if x["kind"] == "CDS"] == [got]
     # a highlighted region of the Alignment view is saved in the file but is not an annotation, here as in the window: `inspect`
     # does not list it, and one named like a gene does not make that name mean two features
     from editor import Editor
@@ -662,14 +673,21 @@ def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys
 
 def test_14_19_export_command_writes_the_formats_and_never_overwrites(tmp_path, capsys):
     import exports
+    from editor import Editor
+    from sample_files import DNA_FILE
+    assert cli_tools.EXPORTS == exports.FORMATS
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
-    ed = SimpleNamespace(doc=doc, features=doc.features(), length=doc.length, circular=True, fasta_record=None)
-    for fmt, want in (("fasta", exports.fasta_text("t", doc.sequence(0, None), "[topology=circular]")), ("gff3", exports.gff3_text(ed)),
-                      ("bed", exports.bed_text(ed)), ("tbl", exports.tbl_text(ed)), ("proteins", exports.proteins_fasta(ed))):
-        out = tmp_path / f"o.{fmt}"
-        assert answer(capsys, "export", gb, fmt, out)["file"] == str(out) and out.read_text(encoding="utf-8") == want, fmt
+    assert answer(capsys, "export", gb, "fasta", tmp_path / "o.fasta") and (tmp_path / "o.fasta").read_text(encoding="utf-8") == \
+        exports.fasta_text("t", doc.sequence(0, None), "[topology=circular]")   # (the window's Export > FASTA writes the tag too)
+    # every format, of a GenBank file and of a .dna file (its primer list kept as primer_bind features): the bytes the Export menu writes
+    for source in (gb, DNA_FILE):
+        for fmt in exports.FORMATS:
+            out, want = tmp_path / f"{Path(source).stem}.{fmt}", tmp_path / f"{Path(source).stem}_window.{fmt}"
+            exports.write(Editor(Document(str(source)), source), fmt, want)
+            assert answer(capsys, "export", source, fmt, out)["file"] == str(out) and out.read_bytes() == want.read_bytes(), (source, fmt)
+    assert (tmp_path / "pFG051_Chlor.genbank").read_text().count("primer_bind") == len(Document(str(DNA_FILE)).primers()) == 15
     # a source and a primer_bind feature in the file: the window's lists leave them out, so does every format of the command
     doc.add_features([("source", "1..521", [("label", "src")]), ("primer_bind", "11..30", [("label", "pX")])])
     gb2 = tmp_path / "t2.gb"
@@ -680,7 +698,7 @@ def test_14_19_export_command_writes_the_formats_and_never_overwrites(tmp_path, 
         out = tmp_path / f"w.{fmt}"
         answer(capsys, "export", gb2, fmt, out)
         assert out.read_text(encoding="utf-8") == text(window) and "pX" not in out.read_text() and "src" not in out.read_text(), fmt
-    assert ">gx" in (tmp_path / "o.proteins").read_text() and "MAEKFG" in (tmp_path / "o.proteins").read_text()
+    assert ">gx" in (tmp_path / "t.proteins").read_text() and "MAEKFG" in (tmp_path / "t.proteins").read_text()
     answer(capsys, "export", gb, "genbank", tmp_path / "o.gb")
     assert Document(str(tmp_path / "o.gb")).sequence(0, None).upper() == seq.upper()
     assert "already exists" in run(capsys, "export", gb, "fasta", tmp_path / "o.fasta")[2]
@@ -698,6 +716,24 @@ def test_14_20_order_command_writes_the_supplier_file_or_nothing(tmp_path, capsy
     table.write_text("id,sequence\nF1,ATGCGTACGTTAGCAGCT\nshort,ACGT\nbad,ATGCXTACGTTAG\n", encoding="utf-8")
     code, _, err = run(capsys, "order", table, tmp_path / "never.csv")
     assert code == 1 and "short" in err and "bad" in err and not (tmp_path / "never.csv").exists()
+    # the rules of primer_db.export_order (the window's Export for Ordering): a name twice with two sequences is refused, as the database refuses it
+    table.write_text("id,sequence\nF1,ATGCGTACGTTAGCAGCT\nF1,TTAGCGGCATCGATCGAA\n", encoding="utf-8")
+    code, _, err = run(capsys, "order", table, tmp_path / "never.csv")
+    assert code == 1 and "line 3 (F1): another primer called F1 has another sequence" in err and not (tmp_path / "never.csv").exists()
+    # 100 primers: two plate files, named by primer_db.order_paths, the window's defaults (its combos' first choices) on every row
+    import primer_db
+    rows = [{"name": f"P{i}", "sequence": "ACGTACGTAC"} for i in range(100)]
+    table.write_text("id,sequence\n" + "".join(f"{r['name']},{r['sequence']}\n" for r in rows), encoding="utf-8")
+    (tmp_path / "win").mkdir()
+    window = primer_db.export_order(rows, tmp_path / "win" / "big.csv")
+    res = answer(capsys, "order", table, tmp_path / "big.csv")
+    assert [Path(f).name for f in res["files"]] == [w.name for w in window] == ["big_plate1.csv", "big_plate2.csv"]
+    assert all((tmp_path / w.name).read_bytes() == w.read_bytes() for w in window)
+    assert (res["settings"]["order"]["scale"]["value"], res["settings"]["order"]["purification"]["value"]) == (primer_db.SCALES[0], primer_db.PURIFICATIONS[0]) == ("25nm", "STD")
+    # a plate file there already: refused before anything is written (it was overwritten)
+    (tmp_path / "again_plate2.csv").write_text("keep", encoding="utf-8")
+    code, _, err = run(capsys, "order", table, tmp_path / "again.csv")
+    assert code == 1 and "again_plate2.csv already exists" in err and not (tmp_path / "again_plate1.csv").exists() and (tmp_path / "again_plate2.csv").read_text() == "keep"
 
 
 def test_14_21_variants_command_finds_what_the_simulated_reads_were_given(tmp_path, capsys):
@@ -966,6 +1002,21 @@ def test_14_31_ncbi_command_searches_and_fetches_through_the_import_dialogs_func
     for argv, words in ((("search", "pUC19", "--limit", "0"), "--limit must be at least 1"), (("get", "L09137", "--out", out), "already exists")):
         assert words in run(capsys, "ncbi", *argv)[2]
     assert len(seen) == asked    # (a mistake that can be seen here never reaches the network)
+    # a large record: refused without --allow-large unless it is in the cache (ncbi.needs_consent, the rule Import from NCBI asks by)
+    monkeypatch.setattr(ncbi, "WARN_BASES", 50)
+    code, _, err = run(capsys, "ncbi", "get", "L09137", "--out", tmp_path / "big.gb")
+    assert code == 1 and "--allow-large" in err and not (tmp_path / "big.gb").exists()
+    cache = tmp_path / "cache.gb"
+    cache.write_text((tmp_path / "puc.gb").read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(ncbi, "path_of", lambda record: cache)
+    record = ncbi.search("nuccore", "L09137", "", 1)[0]
+    assert ncbi.needs_consent(record) is False
+    assert answer(capsys, "ncbi", "get", "L09137", "--out", tmp_path / "cached.gb")["from_cache"] is True
+    # a saved key the dialog would refuse (validate.api_key_problem) is not sent: a warning says so
+    monkeypatch.setattr(ncbi, "saved_key", lambda: "not a key!")
+    res = answer(capsys, "ncbi", "search", "pUC19")
+    assert any("API key saved in DNAtelier is not used" in w for w in res["warnings"]) and not any("api_key" in u for u in seen)
+    assert f"default {ncbi.MAX_RESULTS})" in cli.parser()._subparsers._group_actions[0].choices["ncbi"].format_help()
 
 
 def test_14_38_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, monkeypatch):
@@ -1170,6 +1221,8 @@ def test_14_32_split_command_writes_one_file_per_record_and_file_hash_name_reads
     assert "no record called" in run(capsys, "region", f"{multi}#nope", 1, 10)[2]
     res = answer(capsys, "split", multi, "--out", tmp_path / "parts")
     assert [(f["record"], f["file"], f["length"], f["circular"]) for f in res["files"]] == [("p_one", "p_one.gb", 120, True), ("p_two", "p_two.gb", 90, False)]
+    import fileio   # the one naming of a record's file, the map's Export as GenBank's too: Windows' reserved names and case clashes handled
+    assert [fileio.file_stem(n, set()) for n in ("p_one", "a b/c", "con", ".x.")] == ["p_one", "a_b_c", "_con", "x"]
     assert Document(str(tmp_path / "parts" / "p_two.gb")).sequence(0, 90) == b
     assert "not empty" in run(capsys, "split", multi, "--out", tmp_path / "parts")[2] and "one record" in run(capsys, "split", tmp_path / "one.gb")[2]
     # a multi-FASTA gives FASTA files; two records with one name are told apart, with a warning
@@ -1185,15 +1238,25 @@ def test_14_33_merge_command_joins_files_and_records_and_keeps_what_the_format_k
     Document.new_sequence("pb", b, False).write_genbank(str(tmp_path / "b.gb"), None)
     out = tmp_path / "all.gb"
     res = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "b.gb", tmp_path / "a.gb", "--out", out)
-    assert [(r["name"], r["length"], r["circular"]) for r in res["records"]] == [("pa", 120, True), ("pb", 90, False), ("a", 120, True)] and res["warnings"]
-    assert answer(capsys, "region", f"{out}#pb", 1, 90)["sequence"] == b and answer(capsys, "region", f"{out}#a", 1, 120)["sequence"] == a   # round trip
+    import add_record
+    import multigb
+    assert [(r["name"], r["length"], r["circular"]) for r in res["records"]] == [("pa", 120, True), ("pb", 90, False), ("pa_2", 120, True)] and res["warnings"]
+    assert [r["name"] for r in res["records"]] == multigb.new_names(["pa", "pb", "pa"])   # (Import as New Chromosome's names)
+    assert answer(capsys, "region", f"{out}#pb", 1, 90)["sequence"] == b and answer(capsys, "region", f"{out}#pa_2", 1, 120)["sequence"] == a   # round trip
     assert "already exists" in run(capsys, "merge", tmp_path / "a.gb", tmp_path / "b.gb", "--out", out)[2]
-    # two records with one name: the second takes its file's name; --names sets them all (one each)
+    # --names sets them all (one each), tidied as the dialog tidies a name typed in (a space would break the LOCUS line); two the same are refused
     Document.new_sequence("pa", b, False).write_genbank(str(tmp_path / "other.gb"), None)
-    clash = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--out", tmp_path / "clash.gb")
-    assert [r["name"] for r in clash["records"]] == ["pa", "other"] and clash["warnings"]
     named = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x,y", "--out", tmp_path / "named.gb")
     assert [r["name"] for r in named["records"]] == ["x", "y"] and named["warnings"] == []
+    spaced = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "my x,y", "--out", tmp_path / "spaced.gb")
+    assert [r["name"] for r in spaced["records"]] == ["my_x", "y"] and len(spaced["warnings"]) == 1 and answer(capsys, "region", f"{tmp_path / 'spaced.gb'}#my_x", 1, 5)["sequence"] == a[:5]
+    code, _, err = run(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x,x", "--out", tmp_path / "twice.gb")
+    assert code == 1 and "Two sequences are named x" in err and not (tmp_path / "twice.gb").exists()
+    # a .dna file's primers are kept as primer_bind features, as Import as New Chromosome writes them (add_record.file_primers)
+    from sample_files import DNA_FILE
+    answer(capsys, "merge", DNA_FILE, tmp_path / "a.gb", "--out", tmp_path / "dna.gb")
+    want = add_record.file_primers(Document(str(DNA_FILE)), DNA_FILE)
+    assert len(want) == 15 and sum(f.kind == "primer_bind" for f in multigb.read_record(tmp_path / "dna.gb", "pFG051_Chlor").features()) == len(want)
     assert "one name each" in run(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x", "--out", tmp_path / "bad.gb")[2]
     assert "two or more" in run(capsys, "merge", tmp_path / "a.gb", "--out", tmp_path / "x.gb")[2]
     # a record picked with FILE#NAME; a .fasta name writes only the bases and says so

@@ -59,7 +59,7 @@ def test_01_03_the_export_formats_write_the_coordinates_each_one_expects(tmp_pat
     gene = "ATGAAACCCGGGTAA"   # a real CDS on each strand (the demo files are random sequences)
     built = Editor(Document.new_sequence("t", "TT" + gene + "TT" + reverse_complement(gene) + "TT", False), "t.gb")
     built.add_features([("CDS", "3..17", [("label", "fwd")]), ("CDS", "complement(20..34)", [("label", "rev")])])
-    assert [exports.protein_of(built, f) for f in exports.cds_features(built)] == ["MKPG", "MKPG"]
+    assert [exports.protein_of(built.doc, f) for f in exports.cds_features(built)] == ["MKPG", "MKPG"]
     lines = exports.tbl_text(built).splitlines()
     assert "3\t17\tCDS" in lines and "34\t20\tCDS" in lines and "\t\t\tnote\trev" in lines
     # GFF3 (1-based, end inclusive) and BED (0-based start, end exclusive) coordinates by hand for CDS 3..17 and

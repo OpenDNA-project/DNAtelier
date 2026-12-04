@@ -252,30 +252,12 @@ def cmd_msa(args):
 
 # ---- split / merge: files of several records (a multi-FASTA, a GenBank file of several LOCUS records) ------------------------------------
 
-RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}   # names Windows will not make a file of
-
-
-def file_stem(name, taken, default="sequence"):
-    """A file name (no extension) for a record name or a row's id: letters, digits, . _ - (no dot at either end, never a name Windows
-    keeps for itself), and not one of `taken` (letter case ignored, as a Windows or macOS disk does); `taken` gets it."""
-    base = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip(".") or default
-    base = f"_{base}" if base.split(".")[0].lower() in RESERVED else base
-    out, n = base, 1
-    while out.lower() in taken:
-        n += 1
-        out = f"{base}_{n}"
-    taken.add(out.lower())
-    return out
-
-
-def write_records(path, records, fasta):
-    """A new file `path` with [(name, Document)] as records: GenBank (features and topology kept) or FASTA (only the bases)."""
-    import multigb
+def write_records(path, records, fasta, primers=None):
+    """A new file `path` with [(name, Document)] as records: GenBank (features and topology kept, each with its `primers`) or FASTA
+    (only the bases). Written as Import as New Chromosome adds them (add_record.append_records)."""
+    import add_record
     Path(path).write_bytes(b"")
-    if fasta:
-        multigb.append_fasta(path, records)
-    else:
-        multigb.append_genbank(path, [multigb.renamed_genbank(d, n) for n, d in records])
+    add_record.append_records(path, records, fasta, primers)
 
 
 def cmd_split(args):
@@ -291,7 +273,7 @@ def cmd_split(args):
     taken, files, warnings = set(), [], []
     for name in names:
         doc = C.load(f"{args.file}#{name}")
-        stem = file_stem(name, taken)
+        stem = fileio.file_stem(name, taken)
         if stem != name:
             warnings.append(f"record {name!r} was written as {stem}{'.fasta' if fasta else '.gb'} (a file name cannot hold some characters, or two records would share it)")
         write_records(out / (stem + (".fasta" if fasta else ".gb")), [(name, doc)], fasta)
@@ -302,29 +284,32 @@ def cmd_split(args):
 
 
 def cmd_merge(args):
+    """Import as New Chromosome into a new file: the dialog's names (multigb.new_names, names_problem) and its writing, a .dna file's
+    primers kept as primer_bind features (add_record.file_primers)."""
+    import add_record
+    import multigb
     from sourcefiles import FASTA_EXT
     out = new_path(args.out)
     fasta = out.suffix.lower() in FASTA_EXT
-    taken, records, warnings = set(), [], []
+    warnings = []
     sources, given = records_of(args.files), csv_list(args.names)
     if given and len(given) != len(sources):
         raise UserError(f"--names gives {len(given)} names for {len(sources)} sequences: one name each, in the order of the files.")
-    for k, (label, doc) in enumerate(sources):
-        name = given[k] if given else re.sub(r"\s+", "_", doc.name or Path(label).stem) or "sequence"
-        stem = re.sub(r"\s+", "_", Path(label.split("#")[0]).stem)
-        if not given and name.lower() in taken and stem and stem.lower() not in taken:
-            name = stem   # (two records with one name: the file's own name tells them apart)
-        base, n = name, 1
-        while name.lower() in taken:   # (a name two records share gets _2, _3...)
-            n += 1
-            name = f"{base}_{n}"
-        taken.add(name.lower())
-        if name != doc.name and not (given and name == given[k]):
-            warnings.append(f"{label}: the record is called {name} in the merged file (its name was empty, had spaces, or another record has it)")
-        records.append((name, doc, label))
+    wanted = given or [doc.name or Path(label).stem for label, doc in sources]   # (the dialog's first names: add_record.source_records)
+    if given:
+        names = [multigb.record_name(n) for n in given]   # (as the dialog tidies a name typed in)
+        if problem := multigb.names_problem(names):
+            raise UserError(f"--names: {problem}")
+    else:
+        names = multigb.new_names(wanted)
+    records = list(zip(names, (d for _, d in sources), (lb for lb, _ in sources)))
+    for (name, _, label), want in zip(records, wanted):
+        if name != want:
+            warnings.append(f"{label}: the record is called {name} in the merged file (a record name is one word, never another record's)")
     if len(records) < 2:
         raise UserError("merge needs two or more sequences: give several files (a file of several records counts for all of them).")
-    write_records(out, [(n, d) for n, d, _ in records], fasta)
+    primers = None if fasta else [add_record.file_primers(d, lb if Path(lb).is_file() else lb.rsplit("#", 1)[0]) for _, d, lb in records]
+    write_records(out, [(n, d) for n, d, _ in records], fasta, primers)
     if fasta:
         warnings.append("FASTA keeps only the bases: features and circular topology are not written (use a .gb file name to keep them).")
     result = answer({"merge": {"format": {"value": "fasta" if fasta else "genbank"}}}, file=str(out), bytes=out.stat().st_size,
@@ -411,22 +396,19 @@ def cmd_codon(args):
 
 # ---- export: the other file formats (Export menu) ---------------------------------------------------------------------------------
 
-EXPORTS = ("genbank", "fasta", "gff3", "bed", "tbl", "proteins")
+EXPORTS = ("genbank", "fasta", "gff3", "bed", "tbl", "proteins")   # exports.FORMATS (not imported here: exports loads Qt, 0.3 s on every command)
 
 
 def cmd_export(args):
+    """The Export menu's writer (exports.write) on an Editor of the file, as the window has: a .dna file's primers are kept in
+    GenBank; also how a Benchling, APE or EMBL file becomes a plain GenBank file."""
     import exports
+    from editor import Editor
     doc = C.load(args.file)
     out = new_path(args.out)
-    ed = doc_editor(doc)
-    make = {"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text, "proteins": exports.proteins_fasta}.get(args.format)
-    if args.format == "genbank":
-        doc.write_genbank(str(out), None)   # (also how a Benchling, APE or EMBL file becomes a plain GenBank file)
-    elif args.format == "fasta":
-        out.write_text(exports.sequence_fasta(ed), encoding="utf-8")
-    else:
-        out.write_text(make(ed), encoding="utf-8")
-    left = exports.left_out(ed, make)
+    ed = Editor(doc, args.file)
+    exports.write(ed, args.format, out)
+    left = exports.left_out(ed, exports.TEXT_FORMATS.get(args.format))
     warnings = {"warnings": ["Not in the file: " + text for text in left]} if left else {}
     return answer({"export": {"format": {"value": args.format}}}, file=str(out), bytes=out.stat().st_size, features=len(ed.features), **warnings)
 
@@ -437,13 +419,17 @@ def cmd_order(args):
     import primer_db
     rows = C.read_table(args.primers, "sequence")
     fmt = {"idt": primer_db.ORDER_FORMATS[0], "plain": primer_db.ORDER_FORMATS[1]}[args.format]
-    problems = [f"line {r['_line']} ({r['id']}): " + why for r in rows if (why := r.get("_error") or primer_db.primer_problem(r["id"], r["sequence"].upper()))]
+    args.scale, args.purification = args.scale or primer_db.SCALES[0], args.purification or primer_db.PURIFICATIONS[0]   # (the window's combos start there)
+    primers = [{"name": r["id"], "sequence": r["sequence"]} for r in rows]
+    why = dict(primer_db.order_problems(primer_db.order_rows(primers)))   # (the rules export_order applies)
+    problems = [f"line {r['_line']} ({r['id']}): " + w for i, r in enumerate(rows) if (w := r.get("_error") or why.get(i))]
     if problems:
         raise UserError("nothing was written, the table has problems: " + "; ".join(problems))
     if args.scale not in primer_db.SCALES or args.purification not in primer_db.PURIFICATIONS:
         raise UserError(f"--scale is one of {', '.join(primer_db.SCALES)}; --purification one of {', '.join(primer_db.PURIFICATIONS)}.")
-    out = new_path(args.out)
-    written = primer_db.export_order([{"name": r["id"], "sequence": r["sequence"]} for r in rows], out, fmt, args.scale, args.purification)
+    for path in primer_db.order_paths(args.out, len(primers), fmt):   # (over 96 primers: one file per plate, none may exist)
+        new_path(path)
+    written = primer_db.export_order(primers, args.out, fmt, args.scale, args.purification)
     return answer({"order": {"format": {"value": fmt}, "scale": {"value": args.scale}, "purification": {"value": args.purification}}}, primers=len(rows), files=[str(w) for w in written])
 
 
@@ -669,7 +655,10 @@ def cmd_ncbi(args):
     if args.limit is not None and args.limit < 1:
         raise UserError("--limit must be at least 1.")
     out = new_path(args.out) if args.action == "get" else None   # (before the network is used)
-    key = ncbi.saved_key().strip()
+    import validate
+    key, warnings = ncbi.saved_key().strip(), []
+    if key and (problem := validate.api_key_problem(key)):   # (the dialog's check: a bad key is never sent)
+        key, warnings = "", [f"The API key saved in DNAtelier is not used: {problem}"]
     settings = {"ncbi": {"database": {"value": args.db, "source": "command line" if args.db != "nuccore" else "default"},
                          "api_key": {"value": "set" if key else "none", "source": "saved in DNAtelier (Import from NCBI)" if key else "default: 3 requests a second"},
                          "sends": {"value": f"only {args.query!r} to eutils.ncbi.nlm.nih.gov"}}}
@@ -678,19 +667,19 @@ def cmd_ncbi(args):
         records = [{"accession": r.accession, "title": r.title, "length": r.length, "organism": r.organism, "updated": r.updated, "topology": r.topology, "source": r.source}
                    for r in found]
         if args.action == "search":
-            return answer(settings, caps=[ncbi.more_note(found, ncbi.MAX_RESULTS if args.limit is None else args.limit)], records=records)
+            return answer(settings, caps=[ncbi.more_note(found, ncbi.MAX_RESULTS if args.limit is None else args.limit), *warnings], records=records)
         q = args.query.strip().lower()
         wanted = [r for r in found if r.accession.lower() == q or ("." not in q and r.accession.lower().split(".")[0] == q)]
         if not wanted:
             raise UserError(f"{args.query!r} is not the accession of a {args.db} record (`ncbi search` lists what matches).")
         record = wanted[0]
-        if record.db == "nuccore" and record.length > ncbi.WARN_BASES and not args.allow_large:
+        if ncbi.needs_consent(record) and not args.allow_large:
             raise UserError(f"{record.accession} has {record.length:,} bases: a download of that size takes minutes; add --allow-large if the user wants it.")
         path, cached = ncbi.get(record, key)
         shutil.copyfile(path, out)
     except ncbi.NcbiError as e:
         raise UserError(str(e))
-    return answer(settings, record=records[found.index(record)], file=str(out), bytes=out.stat().st_size, from_cache=cached)
+    return answer(settings, caps=warnings, record=records[found.index(record)], file=str(out), bytes=out.stat().st_size, from_cache=cached)
 
 
 def cmd_hub(args):
@@ -956,7 +945,7 @@ def register(sub, cli):
     s.set_defaults(run=cmd_split)
     s = sub.add_parser("merge", help="join sequences (files, or FILE#NAME records) into one multi-FASTA (.fasta) or multi-record GenBank (.gb) file")
     s.add_argument("files", nargs="+")
-    s.add_argument("--names", help="the record names, comma separated, one per sequence in order (default: the record's own name; on a clash, the file's name)")
+    s.add_argument("--names", help="the record names, comma separated, one per sequence in order (default: the record's own name, or its file's when it has none; a name taken gets _2, _3...)")
     s.add_argument("--out", required=True, help="the new file; its extension picks the format (.fasta/.fa keeps only the bases, anything else is GenBank)")
     s.set_defaults(run=cmd_merge)
     s = sub.add_parser("msa", help="multiple alignment of two or more sequences (files, or one file of several records), with identity and consensus")
@@ -989,8 +978,8 @@ def register(sub, cli):
     s.add_argument("primers")
     s.add_argument("out", help="a new file (never overwritten)")
     s.add_argument("--format", choices=["idt", "plain"], default="idt")
-    s.add_argument("--scale", default="25nm")
-    s.add_argument("--purification", default="STD")
+    s.add_argument("--scale", help="IDT synthesis scale (default: the window's first choice, 25nm)")
+    s.add_argument("--purification", help="IDT purification (default: the window's first choice, STD)")
     s.set_defaults(run=cmd_order)
     s = sub.add_parser("variants", help="where the reads of a BAM file differ from the plasmid (SNPs, insertions, deletions, breaks); --apply writes a corrected copy")
     s.add_argument("file")
@@ -1039,9 +1028,9 @@ def register(sub, cli):
     s.add_argument("action", choices=["search", "get"])
     s.add_argument("query", help="search words, or (get) an accession such as NC_000913.3 or J01749")
     s.add_argument("--db", choices=["nuccore", "protein"], default="nuccore")
-    s.add_argument("--limit", type=int, help="search: how many records (default 25)")
+    s.add_argument("--limit", type=int, help="search: how many records (default 25)")   # ncbi.MAX_RESULTS (not imported here: 0.17 s on every command; test_14 checks)
     s.add_argument("--out", help="get: the new file to write")
-    s.add_argument("--allow-large", action="store_true", help="get: a record of more than 20 million bases")
+    s.add_argument("--allow-large", action="store_true", help="get: a record of more than 20 million bases (ncbi.WARN_BASES) not in the cache yet")
     s.set_defaults(run=cmd_ncbi)
     s = sub.add_parser("hub", help="a UCSC track hub: list its tracks (groups, labels, types, hidden at first), or copy their files into a new folder")
     s.add_argument("action", choices=["list", "get"])

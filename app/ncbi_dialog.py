@@ -171,7 +171,7 @@ class NcbiDialog(QDialog):
         r = self.current()
         if r is None:
             return
-        if r.db == "nuccore" and r.length > ncbi.WARN_BASES and not ncbi.path_of(r).exists():
+        if ncbi.needs_consent(r):
             ask = QMessageBox.question(self, "Large Record", f"{r.accession} has {r.length:,} bases: fetching it can take minutes. Continue?")
             if ask != QMessageBox.Yes:
                 return
