@@ -358,26 +358,28 @@ class MainWindow(QMainWindow):
         # Export: each kind greyed while there is nothing of it (see _update_export_menu).
         exp = self.menuBar().addMenu("E&xport")
         self.export_whole = exp.addMenu("&Whole File")
-        self.export_whole.addAction(QAction("&GenBank (.gb)…", self, triggered=self.export_genbank))
+        self.export_whole.addAction(QAction("&GenBank (.gb)…", self, triggered=lambda: self.export_text(
+            "Export GenBank", "gb", "GenBank (*.gb *.gbk)", "genbank")))
         self.export_whole.addAction(QAction("DNAtelier &Project (.dnatelier: Tracks, Alignments, Display)…", self,
                                             triggered=self.export_project))
         self.export_whole.addAction(QAction("NCBI &Submission (.fsa + .tbl for table2asn)…", self,
                                             triggered=self.export_submission))
         self.export_dna = exp.addMenu("&DNA")
-        self.export_dna.addAction(QAction("&FASTA…", self, triggered=lambda: self.export_fasta(False)))
-        self.export_selection = QAction("FASTA of the &Selection…", self, triggered=lambda: self.export_fasta(True))
+        self.export_dna.addAction(QAction("&FASTA…", self, triggered=lambda: self.export_text(
+            "Export FASTA", "fasta", "FASTA (*.fasta *.fa *.fna)", "fasta")))
+        self.export_selection = QAction("FASTA of the &Selection…", self, triggered=self.export_selected)
         self.export_dna.addAction(self.export_selection)
         self.export_dna.addAction(QAction("&Plain Text (Bases Only)…", self, triggered=self.export_plain))
         self.export_features = exp.addMenu("&Features")
         self.export_features.addAction(QAction("&GFF3…", self, triggered=lambda: self.export_text(
-            "Export features", "gff3", "GFF3 (*.gff3 *.gff)", exports.gff3_text)))
+            "Export features", "gff3", "GFF3 (*.gff3 *.gff)", "gff3")))
         self.export_features.addAction(QAction("&BED…", self, triggered=lambda: self.export_text(
-            "Export features", "bed", "BED (*.bed)", exports.bed_text)))
+            "Export features", "bed", "BED (*.bed)", "bed")))
         self.export_features.addAction(QAction("NCBI Feature &Table (.tbl)…", self, triggered=lambda: self.export_text(
-            "Export feature table", "tbl", "NCBI feature table (*.tbl)", exports.tbl_text)))
+            "Export feature table", "tbl", "NCBI feature table (*.tbl)", "tbl")))
         self.export_protein = exp.addMenu("&Protein")
         self.export_cds = QAction("&CDS Translations (FASTA)…", self, triggered=lambda: self.export_text(
-            "Export proteins", "faa", "Protein FASTA (*.faa *.fasta)", exports.proteins_fasta))
+            "Export proteins", "faa", "Protein FASTA (*.faa *.fasta)", "proteins"))
         self.export_protein.addAction(self.export_cds)
         self.export_translation = QAction("&Translation of the Selection (FASTA)…", self, triggered=self.export_translated)
         self.export_protein.addAction(self.export_translation)
@@ -724,14 +726,8 @@ class MainWindow(QMainWindow):
             docs = run_busy(self, f"Reading {Path(path).name}…", lambda: [(r.load(), name) for r, name in chosen])
             # primers of a .dna file (its primer list) are written as primer_bind features, as Save As GenBank does; read here,
             # in the window's thread (an Editor is a Qt object)
-            primers = None if fasta else [Editor(doc, Path(path)).file_primer_features() for doc, _ in docs]
-
-            def work():
-                if fasta:
-                    multigb.append_fasta(ed.path, [(name, doc) for doc, name in docs])
-                else:
-                    multigb.append_genbank(ed.path, [multigb.renamed_genbank(doc, name, p) for (doc, name), p in zip(docs, primers)])
-            run_busy(self, f"Adding to {ed.path.name}…", work)
+            primers = None if fasta else [add_record.file_primers(doc, path) for doc, _ in docs]
+            run_busy(self, f"Adding to {ed.path.name}…", lambda: add_record.append_records(ed.path, [(name, doc) for doc, name in docs], fasta, primers))
         except (OSError, ValueError) as e:
             QMessageBox.critical(self, title, f"{ed.path}\n\n{e}")
             return False
@@ -1097,7 +1093,7 @@ class MainWindow(QMainWindow):
         edits (the file itself is not changed)."""
         ed = self.editor
         if target is None:
-            suggested = ed.path.with_name(runner.safe_name(name) + ".gb")
+            suggested = ed.path.with_name(fileio.file_stem(name) + ".gb")   # (as the `split` command names it)
             target, _ = QFileDialog.getSaveFileName(self, f"Export {name} as GenBank", str(suggested), "GenBank (*.gb *.gbk)")
             if not target:
                 return False
@@ -1597,11 +1593,11 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Exported {path}", 5000)
         return path
 
-    def export_text(self, title, suffix, filters, make):
-        """Export > a text format made by `make(editor)`."""
+    def export_text(self, title, suffix, filters, fmt):
+        """Export > the whole sequence as `fmt` (exports.FORMATS: what the `export` command writes too)."""
         path = self._export_path(title, suffix, filters)
-        done = path and self._export(path, lambda: path.write_text(make(self.editor), encoding="utf-8"))
-        if done and (left := exports.left_out(self.editor, make)):
+        done = path and self._export(path, lambda: exports.write(self.editor, fmt, path))
+        if done and (left := exports.left_out(self.editor, exports.TEXT_FORMATS.get(fmt))):
             self.statusBar().showMessage(f"Exported {path} without " + "; ".join(left), 10000)
         return done
 
@@ -1629,12 +1625,6 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(f"Exported {path}", 5000)
         return path
 
-    def export_genbank(self):
-        """A GenBank copy (the open file keeps its name; File > Save As renames it)."""
-        ed = self.editor
-        path = self._export_path("Export GenBank", "gb", "GenBank (*.gb *.gbk)")
-        return path and self._export(path, lambda: ed.doc.write_genbank(str(path), ed.file_primer_features()))
-
     def export_project(self):
         path = self._export_path("Export DNAtelier Project", "dnatelier", "DNAtelier Project (*.dnatelier)")
         return path and self._export(path, lambda: exports.save_project(self.editor, path, self.workspace.dump()))
@@ -1643,16 +1633,13 @@ class MainWindow(QMainWindow):
         path = self._export_path("Export for NCBI submission (table2asn)", "tbl", "NCBI feature table + FASTA (*.tbl)")
         return path and self._export(path, lambda: exports.write_submission(self.editor, path))
 
-    def export_fasta(self, selection):
+    def export_selected(self):
+        """Export > DNA > FASTA of the Selection (the whole sequence: export_text)."""
         ed = self.editor
         path = self._export_path("Export FASTA", "fasta", "FASTA (*.fasta *.fa *.fna)")
         if not path:
             return None
-        name = exports.seq_id(ed)
-        if selection:
-            name, seq = selection_name(name, ed.start, ed.end, ed.length), ed.selected_sequence()
-        else:
-            seq = ed.doc.sequence()
+        name, seq = selection_name(exports.seq_id(ed), ed.start, ed.end, ed.length), ed.selected_sequence()
         return self._export(path, lambda: path.write_text(exports.fasta_text(name, seq), encoding="utf-8"))
 
     def export_plain(self):

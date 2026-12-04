@@ -92,11 +92,7 @@ def load(path):
 
 def feature_dna(doc, f):
     """The bases of a feature read in its own direction (a join: the parts in order), or None for a part that wraps the origin."""
-    from mutation import reverse_complement
-    if outside(doc, f):
-        return None
-    seq = units.read_dna(doc, f)   # (a feature through the origin is read across it)
-    return reverse_complement(seq) if f.strand < 0 else seq
+    return None if outside(doc, f) else units.strand_dna(doc, f)   # (a feature through the origin is read across it)
 
 
 def outside(doc, f):
@@ -105,15 +101,17 @@ def outside(doc, f):
 
 
 def protein(doc, f):
-    """{frame, table, length, sequence} of a CDS, read as the sequence view reads it (sequence_view.cds_codons: /transl_except and a
-    start codon read as Met included), or {"note": why none} when it cannot be translated as annotated."""
+    """{frame, table, length, sequence} of a CDS: the protein Copy Translation gives (exports.protein_of: /transl_except and a start
+    codon read as Met included, no final stop), with a `warning` when the annotation cannot be followed in full (then it is read plainly
+    from /codon_start and the table, as the sequence view draws it), or {"note": why none} for a part outside the sequence."""
+    import exports
     import genetic_code
-    from sequence_view import cds_codons
+    if outside(doc, f):
+        return {"note": "a part lies outside the sequence: not translated"}
     plan = genetic_code.cds_plan(doc, f)
-    if plan.why or outside(doc, f):
-        return {"note": plan.why or "a part lies outside the sequence: not translated"}
-    aa = "".join(a for _, a, _, _ in cds_codons(doc, f))
-    return {"frame": plan.frame + 1, "table": plan.table, "length": len(aa.rstrip("*")), "sequence": aa}
+    aa = exports.protein_of(doc, f)
+    return {"frame": plan.frame + 1, "table": plan.table, "length": len(aa), "sequence": aa,
+            **({"warning": f"translation not reproducible: {plan.why}"} if plan.why else {})}
 
 
 def feature_span(doc, f):
@@ -242,7 +240,7 @@ def assign_files(rows):
     letter case (a Windows or macOS disk would make them one file): `m1`, `M1` -> m1, M1_2. A changed name is said in the row's warnings."""
     taken = set()
     for row in rows:
-        name = cli_tools.file_stem(row["id"], taken, f"line{row['_line']}")
+        name = fileio.file_stem(row["id"], taken, f"line{row['_line']}")
         row["file_stem"] = name
         if name != row["id"]:
             row["file_note"] = f"The id {row['id']!r} is not usable as a file name here (unsafe characters, or the same name as another row): the file is {name}.gb."

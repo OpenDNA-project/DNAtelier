@@ -126,6 +126,14 @@ def read_dna(doc, f):
     return "".join(bases(doc, a, b) for a, b in spans(f, doc.length, doc.circular))
 
 
+def strand_dna(doc, f):
+    """The bases of `f` read in its own direction: read_dna, reverse-complemented on the minus strand (a feature's DNA everywhere:
+    the `feature` command, a library part, a stored primer)."""
+    from editor import reverse_complement   # (here: editor imports units)
+    seq = read_dna(doc, f)
+    return reverse_complement(seq) if f.strand < 0 else seq
+
+
 def geometry(f, n, circular):
     """How to draw unit `f`: SimpleNamespace(pieces [(a, b, thick)] on the sequence (none crossing the origin),
     tss (the gap where +1 starts), end (the gap at the 3' end), stopped, strand). None if `f` is not a unit."""

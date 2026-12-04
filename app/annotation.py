@@ -28,7 +28,7 @@ import plannotate_tool
 import runner
 import tool_settings
 import units
-from editor import annotations, reverse_complement, site_location
+from editor import annotations, site_location
 import parts_library
 from parts_library import describe, load_parts
 from tools import ToolDialog
@@ -53,8 +53,7 @@ PROTEIN_DATABASES = {"fpbase", "swissprot"}   # pLannotate's searches that compa
 
 def feature_part(doc, f, source):
     """(name, kind, sequence in the feature's orientation, source) of a feature that is one stretch (one through the origin of a circle too)."""
-    seq = units.read_dna(doc, f)
-    return (f.label, f.kind, reverse_complement(seq) if f.strand < 0 else seq, source)
+    return (f.label, f.kind, units.strand_dna(doc, f), source)
 
 
 IMPORT_LENGTHS = (6, 10_000)   # bp: a feature within these is imported without a question

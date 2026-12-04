@@ -302,7 +302,7 @@ def cds_dialog(parent, editor, index):
 def copy_translation(editor, f):
     """The protein of CDS `f` (without its stop) on the clipboard."""
     from exports import protein_of  # here: exports imports the views
-    protein = protein_of(editor, f)
+    protein = protein_of(editor.doc, f)
     QGuiApplication.clipboard().setText(protein)
     editor.error.emit(f"Translation of {f.label or 'CDS'} copied ({len(protein)} aa).")   # status bar
 

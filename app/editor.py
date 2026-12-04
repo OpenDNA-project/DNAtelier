@@ -163,10 +163,7 @@ def primer_sequence(f):
 def stored_sequence(doc, f):
     """A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's)."""
     seq = primer_sequence(f)
-    if seq is None:
-        bases = units.read_dna(doc, f)
-        seq = reverse_complement(bases) if f.strand < 0 else bases
-    return seq
+    return units.strand_dna(doc, f) if seq is None else seq
 
 
 def stored_primers(doc, with_list=True):

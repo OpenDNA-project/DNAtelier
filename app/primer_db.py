@@ -269,20 +269,38 @@ def order_rows(rows):
             for r in rows]
 
 
-def export_order(rows, path, fmt=ORDER_FORMATS[0], scale="25nm", purification="STD"):
-    """Writes `rows` (primer-database rows) as an order file. Returns the files written: one for the plain CSV; for the IDT format
-    one per 96 oligos (a single file keeps `path`, several become name_plate1.csv, name_plate2.csv …). ValueError when empty."""
+def order_problems(primers):
+    """[(index, why)] of the primers [(name, sequence)] (order_rows) an order cannot hold: not a primer (primer_problem), or a name an
+    earlier primer has with another sequence (the database refuses it too)."""
+    out, seen = [], {}
+    for i, (name, seq) in enumerate(primers):
+        why = primer_problem(name, seq)
+        if not why and seen.setdefault(name, seq) != seq:
+            why = f"another primer called {name} has another sequence"
+        if why:
+            out.append((i, why))
+    return out
+
+
+def order_paths(path, count, fmt=ORDER_FORMATS[0]):
+    """The files export_order writes for `count` primers: `path` for the plain CSV and for one plate; name_plate1.csv,
+    name_plate2.csv … for an IDT order of more than 96."""
+    path = Path(path)
+    plates = 1 if fmt == ORDER_FORMATS[1] else max(1, -(-count // PLATE_SIZE))
+    return [path] if plates == 1 else [path.with_name(f"{path.stem}_plate{n}{path.suffix}") for n in range(1, plates + 1)]
+
+
+def export_order(rows, path, fmt=ORDER_FORMATS[0], scale=SCALES[0], purification=PURIFICATIONS[0]):
+    """Writes `rows` (primer-database rows) as an order file. Returns the files written (order_paths): one for the plain CSV; for the
+    IDT format one per 96 oligos. ValueError when empty or when a row is not a primer (order_problems)."""
     primers = order_rows(rows)
     if not primers:
         raise ValueError("There are no primers to export.")
-    path = Path(path)
-    if fmt == ORDER_FORMATS[1]:
-        chunks = [primers]
-    else:
-        chunks = [primers[i:i + PLATE_SIZE] for i in range(0, len(primers), PLATE_SIZE)]
+    if bad := order_problems(primers):
+        raise ValueError("; ".join(f"{primers[i][0]}: {why}" for i, why in bad))
+    chunks = [primers] if fmt == ORDER_FORMATS[1] else [primers[i:i + PLATE_SIZE] for i in range(0, len(primers), PLATE_SIZE)]
     written = []
-    for n, chunk in enumerate(chunks, 1):
-        target = path if len(chunks) == 1 else path.with_name(f"{path.stem}_plate{n}{path.suffix}")
+    for target, chunk in zip(order_paths(path, len(primers), fmt), chunks, strict=True):
         with open(target, "w", encoding="utf-8", newline="") as fh:
             writer = csv.writer(fh)
             if fmt == ORDER_FORMATS[1]:

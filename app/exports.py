@@ -46,7 +46,8 @@ def seq_id(editor):
 
 
 def sequence_fasta(editor):
-    """The whole sequence as FASTA, its topology in the header (what Export > FASTA and table2asn write)."""
+    """The whole sequence as FASTA, `[topology=circular]` in the header of a circle (what Export > DNA > FASTA, the `export` command
+    and the table2asn pair write)."""
     return fasta_text(seq_id(editor), editor.doc.sequence(), "[topology=circular]" if editor.circular else "")
 
 
@@ -176,18 +177,31 @@ def cds_features(editor):
     return [f for f in editor.features if f.kind == "CDS"]
 
 
-def protein_of(editor, f):
-    """Amino acids of CDS `f` without the final stop: its /transl_table (else the table chosen in Tools > Settings),
-    /codon_start and /transl_except are followed, as in the sequence view."""
-    return "".join(aa for _, aa, _, _ in cds_codons(editor.doc, f)).rstrip("*")
+def protein_of(doc, f):
+    """Amino acids of CDS `f` of `doc` without the final stop: its /transl_table (else the table chosen in Tools > Settings),
+    /codon_start and /transl_except are followed, as in the sequence view (Copy Translation, the `inspect` and `feature` commands)."""
+    return "".join(aa for _, aa, _, _ in cds_codons(doc, f)).rstrip("*")
 
 
 def proteins_fasta(editor):
     out = []
     for f in cds_features(editor):
         name = re.sub(r"\s+", "_", f.label)
-        out.append(fasta_text(name, protein_of(editor, f), f"[{f.location}]"))
+        out.append(fasta_text(name, protein_of(editor.doc, f), f"[{f.location}]"))
     return "".join(out)
+
+
+TEXT_FORMATS = {"fasta": sequence_fasta, "gff3": gff3_text, "bed": bed_text, "tbl": tbl_text, "proteins": proteins_fasta}
+FORMATS = ("genbank", *TEXT_FORMATS)   # what the Export menu and the `export` command write of the whole sequence
+
+
+def write(editor, fmt, path):
+    """Export > `fmt` (one of FORMATS) of `editor`'s sequence to `path`. GenBank keeps the primers that belong to the file (a .dna
+    file's primer list becomes primer_bind features, as Save As writes them); what a text format leaves out: left_out."""
+    if fmt == "genbank":
+        editor.doc.write_genbank(str(path), editor.file_primer_features())
+    else:
+        Path(path).write_text(TEXT_FORMATS[fmt](editor), encoding="utf-8")
 
 
 def translate(seq, table=None):
