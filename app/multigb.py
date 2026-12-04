@@ -13,7 +13,7 @@ from pathlib import Path
 from dnatelier_core import Document, decode_text
 
 import fileio
-from reference import byte_lines, genbank_records, is_fasta_file
+from reference import byte_lines, genbank_records, is_fasta_file, record_chunks
 
 
 GENBANK_EXT = {".gb", ".gbk", ".gbff", ".genbank", ".gen", ".ape", ".embl"}
@@ -43,21 +43,10 @@ def _chunks(path):
     """(LOCUS name, lines of the record as BYTES) for each record of the file, one at a time. The file is read as bytes, as
     opening a GenBank file itself does (the core hands the raw bytes to its parser): a byte that is not UTF-8 must reach the
     record unchanged, or it would come back changed when the record is saved. Only the LOCUS name is decoded."""
-    name, chunk = None, []
-    for line in byte_lines(path):
-        if name is None:
-            if not line.startswith(b"LOCUS"):
-                continue   # blank lines between records
-            parts = line.split()
-            name = decode_text(parts[1])[0] if len(parts) > 1 else ""
-            chunk = [line]
-            continue
-        chunk.append(line)
-        if line.startswith(b"//"):
-            yield name, chunk
-            name, chunk = None, []
-    if name is not None:
-        yield name, chunk
+    for chunk in record_chunks(path):
+        if chunk[0].startswith(b"LOCUS"):
+            parts = chunk[0].split()
+            yield (decode_text(parts[1])[0] if len(parts) > 1 else ""), chunk
 
 
 def read_record(path, name):

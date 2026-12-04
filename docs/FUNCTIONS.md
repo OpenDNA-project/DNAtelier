@@ -898,8 +898,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `byte_lines(path)` — The lines of a file as bytes (it can be a genome: only a record's own line is ever decoded), the first one without a byte order mark, so that the first record starts with LOCUS, ID or > like the others.
 - `is_fasta_file(path)` — (no description)
+- `record_chunks(path)` — The lines (bytes) of each record of a GenBank or EMBL file, one record at a time. A record runs from its LOCUS (ID) line to the next one: the rule `genbank_records` counts by and `multigb.record_spans` cuts by, so that every reader agrees on what the records are whatever the file does with its `//` lines (one inside a comment, one missing between two records: cut at `//`, such a file listed records that could not be read). A record that does not end with `//` is given one, which the parser asks for.
 - `genbank_records(path)` — [(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines (`ID X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed.
-- `split_genbank(path, folder)` — Yield the Path of a temporary one-record file for each record of a multi-record GenBank file, one at a time.
+- `split_genbank(path, folder)` — Yield the Path of a temporary one-record file for each record of a multi-record GenBank or EMBL file, one at a time.
 - `as_reference(ref)` — `ref` as a Reference: a Document (an open or built sequence) becomes a one-sequence reference.
 
 ## app/reference_picker.py

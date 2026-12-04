@@ -40,6 +40,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
   and a `.bed.gz` was read as GFF.
 - An empty track or signal file is refused with a message instead of being loaded as a track with nothing in it.
 - A GenBank file of several records that starts with a byte order mark lists all its records; the first one was left out without a word.
+- A GenBank file of several records where a `//` line is missing between two records, or where a line inside a record starts with `//`,
+  opens: its records were listed but could not be opened, added or searched ("Unexpected EOF").
 - A track hub on disk (`hub.txt`, `trackDb.txt`) saved by a Windows editor keeps the accented characters of its labels, and one
   that starts with a byte order mark is recognised as a hub.
 - A protein FASTA file, or a Features Database file, that holds an accented character written by a Windows program or starts with

@@ -19,10 +19,6 @@ Last full triage: 2026-12-01
 - **Deferred to a change of its own** (decided 2026-12-03): `app/cli.py` turns every `ValueError` and `OSError` of a command into an `ERROR:` line, so a
   coding mistake that raises `ValueError` reads as the sender's error, with no traceback. Decided fix: `UserError` becomes a `ValueError`, the compute
   modules (`assembly`, `kld`, `recombineering`, `codon_tools`) raise it where the sentence is for the user, and the catch is narrowed to `UserError` and `OSError`.
-- `app/add_record.py`: the records are counted from the `LOCUS` lines and their sequences split at the `//` lines; a file where the two differ (a line
-  that starts with `//` inside a comment) stops Add Records with an error instead of listing the records. Not reproduced.
-- `app/cas9.py`: in a background genome whose copy of the open sequence was edited or is cut at another place, the guide's own site is known again (by
-  the bases around it) but the near sites of that copy are counted both "here" and in the genome (a `shortcut:` comment says so).
 - `app/assembly.py`: a fragment that is wholly the start of the next one is an existing overlap for `design_gibson` and "no homology" for
   `analyse_gibson` (which looks for an overlap shorter than the fragment). Older than 0.9.10.
 - `app/main.py` (`open_path`): a FASTA file of up to 50 MB opened while another file is open is read whole to see whether it is an alignment, then read again.

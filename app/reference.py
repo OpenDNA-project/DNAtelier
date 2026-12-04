@@ -12,7 +12,6 @@ one-record files, again one at a time. Circular or linear: a GenBank / .dna reco
 is read with the first bases after it, so a site across the origin is found.
 """
 
-import itertools
 import tempfile
 import time
 from pathlib import Path
@@ -47,12 +46,37 @@ def is_fasta_file(path):
         return False
 
 
+RECORD_START = (b"LOCUS", b"ID   ")   # the first line of a GenBank record, of an EMBL one
+
+
+def record_chunks(path):
+    """The lines (bytes) of each record of a GenBank or EMBL file, one record at a time. A record runs from its LOCUS (ID) line to
+    the next one: the rule `genbank_records` counts by and `multigb.record_spans` cuts by, so that every reader agrees on what
+    the records are whatever the file does with its `//` lines (one inside a comment, one missing between two records: cut at
+    `//`, such a file listed records that could not be read). A record that does not end with `//` is given one, which the
+    parser asks for."""
+    def closed(chunk):
+        while chunk and not chunk[-1].strip():   # blank lines after the record
+            chunk.pop()
+        return chunk if chunk[-1].startswith(b"//") else chunk + [b"\n//\n"]   # ("\n": the last line may have no line ending)
+    chunk = None
+    for line in byte_lines(path):
+        if line.startswith(RECORD_START):
+            if chunk:
+                yield closed(chunk)
+            chunk = [line]
+        elif chunk is not None:
+            chunk.append(line)
+    if chunk:
+        yield closed(chunk)
+
+
 def genbank_records(path):
     """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines
     (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed."""
     out = []
     for raw in byte_lines(path):   # only a record's own line is text, and it is decoded as the core decodes it, so the
-        if not raw.startswith((b"LOCUS", b"ID   ")):   # same bytes give the same name on both sides
+        if not raw.startswith(RECORD_START):   # same bytes give the same name on both sides
             continue
         line = decode_text(raw)[0]
         if line.startswith("LOCUS"):
@@ -69,21 +93,12 @@ def genbank_records(path):
 
 
 def split_genbank(path, folder):
-    """Yield the Path of a temporary one-record file for each record of a multi-record GenBank file, one at a time."""
-    chunk, n = [], 0
-    with open(path, "rb") as fh:   # byte for byte: the record is written out again below, so a decode here would write the loss into a file
-        for line in itertools.chain(fh, [b"//\n"]):   # the extra "//" closes a last record that has none
-            chunk.append(line)
-            if line.startswith(b"//"):
-                if not any(text.strip() for text in chunk[:-1]):   # blank lines after the last record
-                    chunk = []
-                    continue
-                n += 1
-                part = Path(folder) / f"record{n}.gb"
-                part.write_bytes(b"".join(chunk))
-                chunk = []
-                yield part
-                part.unlink(missing_ok=True)
+    """Yield the Path of a temporary one-record file for each record of a multi-record GenBank or EMBL file, one at a time."""
+    for n, chunk in enumerate(record_chunks(path), 1):
+        part = Path(folder) / f"record{n}.gb"
+        part.write_bytes(b"".join(chunk))   # byte for byte: a decode here would write the loss into a file
+        yield part
+        part.unlink(missing_ok=True)
 
 
 class GenomeHits:

@@ -76,6 +76,7 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     # --- a Windows file (CRLF): the records that were not saved keep every byte, the saved one the file's line endings.
     # (A file whose bytes are not UTF-8 is written again whole instead: test_01_49.)
     raw = chunks(path)
+    seq_a, seq_b = (multigb.read_record(path, n).sequence() for n in (a, b))
     win = tmp_path / "win.gb"
     win.write_bytes((raw[a] + raw[b] + raw[c]).replace(b"\n", b"\r\n"))
     doc = multigb.read_record(win, a)
@@ -84,6 +85,18 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     after = chunks(win)
     assert after[b] == raw[b].replace(b"\n", b"\r\n") and after[c] == raw[c].replace(b"\n", b"\r\n")
     assert b"\n" not in after[a].replace(b"\r\n", b"") and multigb.read_record(win, a).sequence().startswith("A" + seq[:10])
+
+    # --- a record runs from its LOCUS line to the next, for the list and for the readers alike: a file whose `//` lines say
+    # otherwise (one at the start of a line inside a comment, none between two records) listed records that could not be read
+    first, second = raw[a].decode(), raw[b].decode()
+    for label, text in (("// in a comment", first.replace("FEATURES ", "COMMENT     see\n// not the end\nFEATURES ", 1) + second),
+                        ("no // between", first.rstrip("\n").removesuffix("//") + second),
+                        ("no // at the end", first + second.rstrip("\n").removesuffix("//"))):
+        odd = tmp_path / "odd.gb"
+        odd.write_text(text, encoding="utf-8")
+        assert names(odd) == [a, b], label
+        assert [multigb.read_record(odd, n).sequence() for n in (a, b)] == [seq_a, seq_b], label
+        assert add_record.files_records([odd]) == [(a, seq_a), (b, seq_b)], label
 
     # --- contig names of tracks; the note when one record of a FASTA is saved alone
     assert match_contig(["chr1", "chr2"], "chr2") == "chr2"
