@@ -528,6 +528,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/fileio.py
 
 - `read_text(path)` — The whole text of a file whose encoding it does not state. Everything this program writes is UTF-8, and so is nearly everything it reads, but a file that has been through Excel or a Windows editor holds `é` as a single byte: `decode_text` (the core's one chain: UTF-8, then Windows-1252, then Latin-1) reads it rather than replacing the character or refusing the file. A byte order mark at the start is dropped, as `utf-8-sig` did.
+- `read_rows(path)` — `read_text` as a file-like of lines, for `csv` and for `readlines`. `newline=""` is what the csv module asks for: without it a value quoted across two lines is split, which is why this is one helper and not three copies of the expression.
 - `replace(tmp, path, tries=50, pause=0.1)` — os.replace(tmp, path), retried for up to ~5 s when the target is a file that is busy; any other error is raised at once.
 
 ## app/folder_search.py
@@ -691,7 +692,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/multigb.py
 
 - `is_multi_genbank(path)` — True for a text GenBank or EMBL file with more than one record line (the file is streamed, and stops at the second).
-- `read_record(path, name)` — The Document of record `name` of the file.
+- `read_record(path, name)` — The Document of record `name` of the file. The record is read as bytes, as opening a GenBank file itself does (the core hands the raw bytes to its parser): a byte that is not UTF-8 must reach the record unchanged, or it would come back changed when the record is saved. Only each record's own first line is decoded, to find the one asked for.
 - `sibling_editors(editor)` — [(name, Editor)] for the other records of the open editor's file: each is an ordinary Editor of its record, so every tool that works on "the open sequence" can be run on them one after the other (Detect Features, ...). Kept on `editor` (reading a chromosome takes a moment); `forget_siblings` drops them when the file changes.
 - `forget_siblings(editor)` — (no description)
 - `save_document(path, name, doc, primers=None)` — Write `doc` (the record `name` of the multi-record file `path`) into the file, the other records unchanged.
@@ -900,7 +901,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `byte_lines(path)` — The lines of a file as bytes (it can be a genome: only a record's own line is ever decoded), the first one without a byte order mark, so that the first record starts with LOCUS, ID or > like the others.
 - `is_fasta_file(path)` — (no description)
 - `record_chunks(path)` — The lines (bytes) of each record of a GenBank or EMBL file, one record at a time. A record runs from its LOCUS (ID) line to the next one: the rule `genbank_records` counts by and `multigb.record_spans` cuts by, so that every reader agrees on what the records are whatever the file does with its `//` lines (one inside a comment, one missing between two records: cut at `//`, such a file listed records that could not be read). A record that does not end with `//` is given one, which the parser asks for.
-- `record_name_of(raw, fallback='')` — The name a record is known by, from its first line (bytes or text): the word after LOCUS in a GenBank record, the one after ID in an EMBL one (`ID X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The one place that reads it, so the name the record list shows, the name a record is cut out by and the name it is saved under cannot drift apart.
+- `record_words(line)` — What a record's first line says, after LOCUS or ID: the words of a GenBank LOCUS line, the semicolon-separated fields of an EMBL ID line (`ID X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The name is the first of them.
+- `record_name_of(raw, fallback='')` — The name a record is known by, from its first line (bytes or text). The one place that reads it, so the name the record list shows, the name a record is cut out by and the name it is saved under cannot drift apart.
 - `genbank_records(path)` — [(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines. The file is streamed.
 - `split_genbank(path, folder)` — Yield the Path of a temporary one-record file for each record of a multi-record GenBank or EMBL file, one at a time.
 - `as_reference(ref)` — `ref` as a Reference: a Document (an open or built sequence) becomes a one-sequence reference.

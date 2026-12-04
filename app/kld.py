@@ -369,7 +369,7 @@ class KldPage(QWidget):
         try:
             self.result = r = design_selected(self.old, self._checked(), self.editor.circular, self.tm.value(), self.group.value(),
                                               self.warn.value())
-        except ValueError as e:
+        except UserError as e:
             self.result = None
             return self._say(str(e))
         a, b, text = r.change

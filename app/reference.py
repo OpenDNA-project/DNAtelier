@@ -31,8 +31,10 @@ def byte_lines(path):
     """The lines of a file as bytes (it can be a genome: only a record's own line is ever decoded), the first one without a
     byte order mark, so that the first record starts with LOCUS, ID or > like the others."""
     with open(path, "rb") as fh:
-        for n, line in enumerate(fh):
-            yield line.removeprefix(BOM) if n == 0 else line
+        first = fh.readline()   # (out of the loop: the mark is on this line only, and a genome has millions of the others)
+        if first:
+            yield first.removeprefix(BOM)
+            yield from fh
 
 
 def is_fasta_file(path):
@@ -58,7 +60,9 @@ def record_chunks(path):
     def closed(chunk):
         while chunk and not chunk[-1].strip():   # blank lines after the record
             chunk.pop()
-        return chunk if chunk[-1].startswith(b"//") else chunk + [b"\n//\n"]   # ("\n": the last line may have no line ending)
+        if not chunk[-1].startswith(b"//"):
+            chunk.append(b"\n//\n")   # ("\n": the last line may have no line ending); appended, not copied: a record can be a chromosome
+        return chunk
     chunk = None
     for line in byte_lines(path):
         if line.startswith(RECORD_START):
@@ -71,12 +75,16 @@ def record_chunks(path):
         yield closed(chunk)
 
 
+def record_words(line):
+    """What a record's first line says, after LOCUS or ID: the words of a GenBank LOCUS line, the semicolon-separated fields of
+    an EMBL ID line (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The name is the first of them."""
+    return line.split()[1:] if line.startswith("LOCUS") else line[5:].replace(";", " ").split()
+
+
 def record_name_of(raw, fallback=""):
-    """The name a record is known by, from its first line (bytes or text): the word after LOCUS in a GenBank record, the one
-    after ID in an EMBL one (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The one place that reads it, so the name
-    the record list shows, the name a record is cut out by and the name it is saved under cannot drift apart."""
-    line = decode_text(raw)[0] if isinstance(raw, bytes) else raw
-    words = line.split()[1:] if line.startswith("LOCUS") else line[5:].replace(";", " ").split()
+    """The name a record is known by, from its first line (bytes or text). The one place that reads it, so the name the record
+    list shows, the name a record is cut out by and the name it is saved under cannot drift apart."""
+    words = record_words(decode_text(raw)[0] if isinstance(raw, bytes) else raw)
     return words[0] if words else fallback
 
 
@@ -88,17 +96,13 @@ def genbank_records(path):
         if not raw.startswith(RECORD_START):   # same bytes give the same name on both sides
             continue
         line = decode_text(raw)[0]
-        name = record_name_of(line, f"record{len(out) + 1}")
-        if line.startswith("LOCUS"):
-            parts = line.split()
-            try:
-                out.append((name, int(parts[2]), "circular" in line.lower()))
-            except (IndexError, ValueError):
-                out.append((name, 0, False))
-        else:
-            words = line[5:].replace(";", " ").split()
+        words = record_words(line)
+        name = words[0] if words else f"record{len(out) + 1}"
+        if line.startswith("LOCUS"):   # LOCUS gives the length as the word after the name (`2686 bp`, and `105 aa` for a protein)
+            size = int(words[1]) if len(words) > 1 and words[1].isdigit() else 0
+        else:                          # EMBL ends with `84 BP.`, after fields that vary
             size = next((int(a) for a, b in zip(words, words[1:]) if b.rstrip(".").upper() == "BP" and a.isdigit()), 0)
-            out.append((name, size, "circular" in line.lower()))
+        out.append((name, size, "circular" in line.lower()))
     return out
 
 

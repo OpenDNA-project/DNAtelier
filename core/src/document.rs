@@ -406,7 +406,12 @@ impl Document {
         let embl = crate::embl::looks_like_embl(&head[bom..]);
         let mut notes = Vec::new();
         // The text of the file, and the encoding it had to be read as (`None`: it was UTF-8).
-        let decoded = || -> io::Result<(String, Option<&'static str>)> { Ok(crate::text::decode(std::fs::read(path)?.split_off(bom))) };
+        // `drain`, not `split_off`: the mark is dropped in place, where `split_off` copies a whole genome into a second buffer.
+        let decoded = || -> io::Result<(String, Option<&'static str>)> {
+            let mut bytes = std::fs::read(path)?;
+            bytes.drain(..bom);
+            Ok(crate::text::decode(bytes))
+        };
         let mut records = if embl {
             let (text, charset) = decoded()?;
             let (genbank, found) = crate::embl::to_genbank(&text);

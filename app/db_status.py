@@ -5,7 +5,6 @@ Every check returns a Status (rows of (label, value, level), level "ok", "warn" 
 facts the dialog shows; nothing here changes a database."""
 import csv
 import datetime
-import io
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -124,7 +123,7 @@ def primers():
     if not _file_rows(st, path, "ok", "Empty (no file yet): Primers → New Primer… adds the first one"):
         return st
     try:
-        reader = csv.DictReader(io.StringIO(fileio.read_text(path), newline=""), delimiter="\t")   # (as PrimerDB reads it)
+        reader = csv.DictReader(fileio.read_rows(path), delimiter="\t")   # (as PrimerDB reads it)
         on_disk = list(reader)
         columns = reader.fieldnames or []
     except (OSError, UnicodeDecodeError, csv.Error) as e:

@@ -7,6 +7,7 @@ The Rust document holds one record, so a record is cut out of the file into a te
 import codecs
 import os
 import re
+import sys
 import tempfile
 from pathlib import Path
 
@@ -39,18 +40,12 @@ def is_multi_genbank(path):
 records = genbank_records   # [(name, length, circular)] of the records, in file order
 
 
-def _chunks(path):
-    """(record name, lines of the record as BYTES) for each record of the file, one at a time. The file is read as bytes, as
-    opening a GenBank file itself does (the core hands the raw bytes to its parser): a byte that is not UTF-8 must reach the
-    record unchanged, or it would come back changed when the record is saved. Only the record's own first line is decoded."""
-    for n, chunk in enumerate(record_chunks(path), 1):
-        yield record_name_of(chunk[0], f"record{n}"), chunk
-
-
 def read_record(path, name):
-    """The Document of record `name` of the file."""
-    for found, lines in _chunks(path):
-        if found == name:
+    """The Document of record `name` of the file. The record is read as bytes, as opening a GenBank file itself does (the core
+    hands the raw bytes to its parser): a byte that is not UTF-8 must reach the record unchanged, or it would come back changed
+    when the record is saved. Only each record's own first line is decoded, to find the one asked for."""
+    for n, lines in enumerate(record_chunks(path), 1):
+        if record_name_of(lines[0], f"record{n}") == name:
             handle, tmp = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_record_")
             with os.fdopen(handle, "wb") as out:   # byte for byte, as the write side already does
                 out.writelines(lines)
@@ -178,6 +173,7 @@ def record_spans(path):
     fasta = is_fasta_file(path)
     markers = (b">",) if fasta else RECORD_START
     width = max(len(m) for m in markers)
+    start_of_line = re.compile(b"\n(?:" + b"|".join(re.escape(m) for m in markers) + b")")   # one pass, whichever marker it uses
     starts = []
     with open(path, "rb") as fh:
         head = fh.read(width + len(BOM))
@@ -188,21 +184,15 @@ def record_spans(path):
         offset, tail = 0, b""
         while block := fh.read(1 << 22):
             data, base = tail + block, offset - len(tail)
-            for marker in markers:
-                needle = b"\n" + marker
-                i = data.find(needle)
-                while i != -1:
-                    starts.append(base + i + 1)
-                    i = data.find(needle, i + 1)
+            starts += [base + m.start() + 1 for m in start_of_line.finditer(data)]
             tail = data[-width:]   # a line start cut in two by the block boundary is found next time (no marker fits in it)
             offset += len(block)
-        starts.sort()              # the markers are scanned one after the other: back into file order
         spans = []
         for k, start in enumerate(starts):
             fh.seek(start)
             line = decode_text(fh.readline(65536))[0]
-            words = line[1:].split() if fasta else None   # "> chr1 x" names chr1, as the FASTA index does
-            name = (words[0] if words else "") if fasta else record_name_of(line)
+            # "> chr1 x" names chr1, as the FASTA index does
+            name = (line[1:].split() or [""])[0] if fasta else record_name_of(line)
             spans.append((name, start, starts[k + 1] if k + 1 < len(starts) else offset))
     return (starts[0] if starts else offset), spans
 
@@ -261,8 +251,8 @@ def _rewrite(path, write):
     tmp = path.with_name(path.name + ".saving")
     check = codecs.getincrementaldecoder("utf-8")()
 
-    def checked(block, final=False):
-        check.decode(block, final)   # UnicodeDecodeError: not UTF-8
+    def checked(block):
+        check.decode(block)   # UnicodeDecodeError: not UTF-8
         return block
 
     def run(recode):
@@ -271,7 +261,7 @@ def _rewrite(path, write):
     try:
         try:
             run(checked)
-            checked(b"", True)
+            check.decode(b"", True)   # a multi-byte character cut off at the end of the file
         except UnicodeDecodeError:
             charset = charset_of(path)
             run(lambda block: block.decode(charset).encode("utf-8"))
@@ -284,9 +274,10 @@ def _copy(src, out, n, recode):
     """Copy the next `n` bytes of `src` (None: all that is left) to `out` through `recode` (see `_rewrite`), in blocks (the file
     can be hundreds of Mb); returns the last block read."""
     last = b""
-    while n != 0 and (block := src.read(1 << 22 if n is None else min(n, 1 << 22))):
+    n = sys.maxsize if n is None else n
+    while n > 0 and (block := src.read(min(n, 1 << 22))):
         out.write(recode(block))
-        n = None if n is None else n - len(block)
+        n -= len(block)
         last = block
     return last
 

@@ -11,6 +11,7 @@ from array import array
 from collections import Counter, namedtuple
 
 from dnatelier_core import msa as core_msa
+from user_error import UserError
 
 GAP = "-"
 MAX_BUILTIN = 200_000   # bp: as much as Quick Align takes as a query; a longer sequence is left to MAFFT / Clustal Omega
@@ -132,7 +133,7 @@ def read_aligned(text):
     do, and a note says how many (the file may not be aligned at all). ValueError when the text holds no sequence."""
     names, rows = parse_aligned_fasta(text)
     if not rows:
-        raise ValueError("There is no sequence in this file.")
+        raise UserError("There is no sequence in this file.")
     width = max(map(len, rows))
     short = sum(len(r) < width for r in rows)
     notes = [f"{short} of the {len(rows)} rows {'was' if short == 1 else 'were'} shorter than the others and {'was' if short == 1 else 'were'} "
@@ -183,9 +184,9 @@ def align(names, seqs, reference=0, circular=None):
     """The Alignment of `seqs` (DNA strings) anchored on `seqs[reference]` (Rust `msa`). `circular`: one flag per sequence (default
     all linear); a circular sequence is read from the base that lines up with the reference's start. Rows come back in the order given."""
     if len(seqs) < 2:
-        raise ValueError("Pick at least two sequences to align.")
+        raise UserError("Pick at least two sequences to align.")
     if any(len(s) > MAX_BUILTIN for s in seqs):
-        raise ValueError(f"The built-in aligner takes sequences up to {MAX_BUILTIN:,} bp: use MAFFT or Clustal Omega for longer ones.")
+        raise UserError(f"The built-in aligner takes sequences up to {MAX_BUILTIN:,} bp: use MAFFT or Clustal Omega for longer ones.")
     rows, positions, block_of, blocks, notes = core_msa(list(seqs), list(circular or [False] * len(seqs)), reference)
     unpack = lambda packed: [array("i", b) for b in packed]
     return Alignment(names, rows, reference, unpack(positions), unpack(block_of), [[Block(*b) for b in r] for r in blocks],

@@ -507,7 +507,7 @@ class RecodeDialog(ToolDialog):
                 return recode_source(src, usage, code, seed=seed, stop=stop, **rules), None
             except Stopped:
                 return None, None
-            except (ValueError, RuntimeError) as e:
+            except (UserError, RuntimeError) as e:   # (RuntimeError: recoding that changed the protein, which writes nothing)
                 return None, str(e)
         return work
 

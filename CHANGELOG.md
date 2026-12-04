@@ -18,8 +18,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
 
 **Bugfixes**
-- A command of the command line that fails because of a bug now says so, with its traceback, instead of printing the bug as
-  though the command had been written wrongly. A mistake a sender can fix is still one `ERROR:` line.
+- A tool that fails because of a bug now says so and offers to report it, instead of showing the bug as a sentence telling you
+  to fix your input. This is the Assembly, Recombineering, KLD and Codon panels, and the alignment and codon-table readers;
+  on the command line such a failure is a traceback, and a mistake a sender can fix is still one `ERROR:` line.
 - An EMBL file holding several records now opens: its records are listed in the map, one opens at a time, `FILE#NAME` and
   `split` name them, and Add Records reads from it. Only the background genome accepted such a file; everything else refused
   it. Saving still goes through Save As GenBank, as for any EMBL file.

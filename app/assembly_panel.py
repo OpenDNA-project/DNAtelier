@@ -43,6 +43,7 @@ from uikit import fit_columns, plural, right_aligned, run_busy
 import button_style
 import theme
 import units
+from user_error import UserError
 import wip
 
 MAX_FRAGMENTS = 12
@@ -1317,7 +1318,8 @@ class AssemblyPanel(QWidget):
         p = self.params()
         try:
             n = auto_primers(self.slots, p["method"], p["circular"], p["enzyme"], self.min_ov.value(), self.max_ov.value(), p["min_tm"], p["tm"])
-        except ValueError as e:   # (a vector with the wrong number of sites, a fragment too short...: the sentence says which)
+        except UserError as e:   # (a vector with the wrong number of sites, a fragment too short...: the sentence says which;
+                                 #  anything else is a bug of ours and goes to the reporter instead of reading as the user's)
             self.chosen.setText(str(e))
             return
         self.analyse()
@@ -1337,7 +1339,7 @@ class AssemblyPanel(QWidget):
         try:
             rows = R.primer_rows(R._arm(g, a - self.homology[0].value(), a, True), R._arm(g, b, b + self.homology[1].value(), True),
                                  cassette.core_seq, self.anneal_tm.value(), f"Rec {a + 1}-{b}")
-        except ValueError as e:
+        except UserError as e:
             self.chosen.setText(str(e))
             return
         if rows:

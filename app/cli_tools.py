@@ -238,10 +238,7 @@ def cmd_msa(args):
     labels, docs = zip(*records_of(args.files)) if args.files else ((), ())
     names = msa.unique_names([d.name for d in docs])
     out = new_path(args.out) if args.out else None
-    try:
-        aln = msa.align(names, [d.sequence(0, None) for d in docs], circular=[d.circular for d in docs])
-    except ValueError as e:
-        raise UserError(str(e))
+    aln = msa.align(names, [d.sequence(0, None) for d in docs], circular=[d.circular for d in docs])   # (raises UserError)
     if out:
         out.write_text(msa.to_fasta(aln.names, aln.rows), encoding="utf-8")
     block = lambda b: {"kind": b.kind, "start": b.start + 1, "end": b.end, "strand": b.strand, "identity": round(100 * b.identity, 1),
@@ -379,8 +376,8 @@ def cmd_codon(args):
     if args.usage and Path(args.usage).is_file():   # a table in a CSV file (the window's Import reads the same file)
         try:
             usage = codon_usage.read_csv(args.usage)
-        except ValueError as e:
-            raise UserError(f"{args.usage}: {e}")
+        except UserError as e:
+            raise UserError(f"{args.usage}: {e}")   # (the file's name, which the reader does not know)
     else:
         usage = tables.get(args.usage) if args.usage else codon_usage.active()
     if args.usage and usage is None:

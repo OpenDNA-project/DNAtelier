@@ -406,15 +406,17 @@ def check_contained(d, frags):
     and thrown away), while the analysis of the same fragments finds no homology at all. Two fragments of the SAME bases are
     not this: each is in the product, a repeat the overlap checks warn about.
 
-    The fragments' own bases, without the tails a primer adds: those come from a neighbour, so they would hide the case.
-    (The design is given views whose `seq` is already the core; the analysis gets the fragments themselves.)"""
-    cores = [getattr(f, "core_seq", s) for f, s in zip(frags, d.seqs)]
-    inside = [(i, name, host) for i, (name, s) in enumerate(zip(d.names, cores))
-              if s and (host := next((d.names[j] for j, t in enumerate(cores) if len(s) < len(t) and s in t), None))]
+    The fragments' own bases, without the tails a primer adds: those come from a neighbour, so they would hide the case."""
+    cores = [f.core_seq for f in frags]
+    inside = {}   # fragment -> the name of the one it lies inside
+    for i, s in enumerate(cores):
+        host = next((d.names[j] for j, t in enumerate(cores) if s and len(s) < len(t) and s in t), None)
+        if host:
+            inside[i] = host
     d.check("Fragment inside another", "bad" if inside else "ok",
-            ", ".join(f"{n} is wholly inside {m}" for _, n, m in inside) + f" ({CONTAINED})" if inside
+            ", ".join(f"{d.names[i]} is wholly inside {h}" for i, h in inside.items()) + f" ({CONTAINED})" if inside
             else "no fragment is wholly inside another")
-    for i, _, host in inside:
+    for i, host in inside.items():
         d.fchecks.setdefault(i, []).append(("inside another", "bad", f"wholly inside {host}: {CONTAINED}"))
 
 
@@ -1124,7 +1126,9 @@ def auto_primers(frags, method, circular, enzyme="BsaI", min_ov=20, max_ov=40, m
     """Give every fragment new primers carrying what the method needs at each junction (a homology
     tail for Gibson; site, spacer and overhang for Golden Gate), designed on the fragments' cores, so
     primers chosen earlier are replaced. Returns how many fragments got primers."""
-    views = [SimpleNamespace(name=f.name, seq=f.core_seq, vector=f.vector, flipped=f.flipped, doc=f.core) for f in frags]
+    # `core_seq` as well as `seq`: both are the core here (there are no tails yet), and the checks read the core by that name
+    views = [SimpleNamespace(name=f.name, seq=f.core_seq, core_seq=f.core_seq, vector=f.vector, flipped=f.flipped, doc=f.core)
+             for f in frags]
     d = design_gibson(views, circular, min_ov, max_ov, min_tm, tm) if method == 0 else design_golden_gate(views, circular, enzyme, tm)
     rows = {r[0]: r for r in d.rows}
     count = 0

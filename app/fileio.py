@@ -9,6 +9,7 @@ Every such rename in the app goes through `replace`. On Windows a rename over a 
 thread still has that file open, and the app has such readers: the background search for primer sites reads the other records of
 a file, a genome search reads the reference. The reader lets go in a moment, so the rename is retried for a few seconds
 (core/src/document.rs does the same for the saves it makes)."""
+import io
 import os
 import time
 from pathlib import Path
@@ -25,6 +26,12 @@ def read_text(path):
     Whole: for a file that must be streamed because it can be a genome, read the bytes and decode the piece that is text (a
     record's name), so that the same bytes give the same name here and in the core."""
     return decode_text(Path(path).read_bytes())[0].removeprefix("\ufeff")
+
+
+def read_rows(path):
+    """`read_text` as a file-like of lines, for `csv` and for `readlines`. `newline=""` is what the csv module asks for: without
+    it a value quoted across two lines is split, which is why this is one helper and not three copies of the expression."""
+    return io.StringIO(read_text(path), newline="")
 
 
 def replace(tmp, path, tries=50, pause=0.1):

@@ -25,6 +25,7 @@ import fileio
 import genetic_code
 import tool_settings
 from storage import data_dir
+from user_error import UserError
 
 BASES = "TCAG"
 CODONS = [a + b + c for a in BASES for b in BASES for c in BASES]
@@ -41,7 +42,7 @@ def frequency(text):
     to Python, and no table can be computed with them)."""
     value = float(text)
     if not math.isfinite(value):
-        raise ValueError(f"{text} is not a number")
+        raise UserError(f"{text} is not a number")
     return value
 
 
@@ -68,21 +69,21 @@ def read_csv(path, name=None):
         codon = cells[0].upper().replace("U", "T")
         if codon not in CODONS:
             if rows or any(re.fullmatch(r"\d+(\.\d+)?", c) for c in cells[:1]):
-                raise ValueError(f"'{cells[0]}' is not a codon (three letters A, C, G, T).")
+                raise UserError(f"'{cells[0]}' is not a codon (three letters A, C, G, T).")
             continue   # the header line
         try:
             rows[codon] = frequency(cells[2] if len(cells) > 2 else cells[1])
         except (IndexError, ValueError):
-            raise ValueError(f"No frequency for codon {codon}.") from None
+            raise UserError(f"No frequency for codon {codon}.") from None
         if len(cells) > 2 and cells[1]:          # the amino acid, when the file writes one
             letter = cells[1].upper()
             if letter not in genetic_code.LETTERS:
-                raise ValueError(f"'{cells[1]}' is not an amino acid for codon {codon} "
+                raise UserError(f"'{cells[1]}' is not an amino acid for codon {codon} "
                                  f"(a letter, * for a stop, or {genetic_code.REMOVED} for a codon that is not used).")
             aas[codon] = letter
             starts[codon] = "M" if len(cells) > 3 and cells[3].strip().upper() in ("M", "1", "YES", "TRUE") else "-"
     if len(rows) != 64:
-        raise ValueError(f"A codon table has 64 codons; this file has {len(rows)}.")
+        raise UserError(f"A codon table has 64 codons; this file has {len(rows)}.")
     source = " · ".join(x for x in (meta.get("source"), meta.get("citation")) if x)   # a file may say where it comes from
     table = _table(name or meta.get("name") or meta.get("organism") or Path(path).stem, rows, source, meta.get("note", ""))
     whole = len(aas) == 64
@@ -168,9 +169,9 @@ def all_tables():
 def save_user(table):
     """Save `table` under its name (a table of that name is replaced). Raises ValueError for an empty name or a file that cannot be written."""
     if not table.name.strip():
-        raise ValueError("A codon table needs a name.")
+        raise UserError("A codon table needs a name.")
     if is_builtin(table.name):
-        raise ValueError(f"'{table.name}' is a built-in table and cannot be changed: give your copy another name.")
+        raise UserError(f"'{table.name}' is a built-in table and cannot be changed: give your copy another name.")
     path = _file(table.name)
     tmp = path.with_suffix(".tmp")
     try:
@@ -178,13 +179,13 @@ def save_user(table):
                                    "code": table.code, "per_thousand": table.per_thousand}, indent=1), encoding="utf-8")
         fileio.replace(tmp, path)
     except OSError as e:
-        raise ValueError(f"The table '{table.name}' could not be saved ({e}). Nothing was changed on disk.") from None
+        raise UserError(f"The table '{table.name}' could not be saved ({e}). Nothing was changed on disk.") from None
     tool_settings.notifier.changed.emit(genetic_code.TOOL)
 
 
 def delete_user(name):
     if is_builtin(name):
-        raise ValueError(f"'{name}' is a built-in table and cannot be deleted.")
+        raise UserError(f"'{name}' is a built-in table and cannot be deleted.")
     _file(name).unlink(missing_ok=True)
     if active_name() == name:
         set_active("")

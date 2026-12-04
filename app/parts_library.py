@@ -24,7 +24,6 @@ Which sources are used is remembered in settings.ini (`Parts Library/off`): the 
 Detect Common Features both read `load_parts()`, which skips the sources that are switched off.
 """
 import csv
-import io
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -76,7 +75,7 @@ def user_library():
 def _lines(path):
     """The lines of a collection file, line endings kept (a quoted value can hold one). Read like every file the user can have
     edited (`fileio.read_text`): a library saved by Excel is not UTF-8."""
-    return io.StringIO(fileio.read_text(path), newline="").readlines()
+    return fileio.read_rows(path).readlines()
 
 
 def _meta_and_rows(path):
