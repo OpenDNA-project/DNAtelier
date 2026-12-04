@@ -168,6 +168,12 @@ def test_14_01_agent_reads_the_plasmid(capsys, tmp_path):
     # region is 1-based inclusive, like the file
     code, out, _ = run(capsys, "region", DEMO, 1, 12)
     assert json.loads(out)["sequence"] == doc.sequence(0, 12)
+    # through the origin: the bases Copy gives for that selection in the window (an end past the length)
+    ed, n = Editor(doc, DEMO), doc.length
+    ed.select(n - 5, n + 7)
+    through = answer(capsys, "region", DEMO, n - 4, 7)
+    assert through == {"start": n - 4, "end": 7, "length": 12, "crosses_origin": True, "sequence": ed.copy()}
+    assert ed.copy() == doc.sequence(n - 5, n) + doc.sequence(0, 7)
 
 
 def test_14_02_agent_mistakes_are_one_error_line(capsys, tmp_path, monkeypatch):

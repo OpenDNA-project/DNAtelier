@@ -258,6 +258,12 @@ def split_at_origin(start, end, length):
     return [(start, length), (0, end - length)] if end > length else [(start, end)]
 
 
+def selected_bases(doc, start, end):
+    """The bases of a selection start..end of `doc` (0-based, end excluded; `end` past the length: through the origin of a circle),
+    as Copy gives them and the `region` command prints them."""
+    return "".join(doc.sequence(a, b) for a, b in split_at_origin(start, end, doc.length))
+
+
 def primer_extent(f, tail, length=None):
     """Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence,
     whose tail goes on past the origin to the other end (a linear one is cut at its start)."""
@@ -1262,7 +1268,7 @@ class Editor(QObject):
         self.reveal.emit(self.start)
 
     def selected_sequence(self):
-        return "".join(self.doc.sequence(a, b) for a, b in self.selected_spans())
+        return selected_bases(self.doc, self.start, self.end)
 
     # ---- editing -------------------------------------------------------------------
     def dna_editable(self):

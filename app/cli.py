@@ -151,14 +151,15 @@ def cmd_feature(args):
 
 
 def cmd_region(args):
+    from editor import selected_bases
     doc = load(args.file)
     n = doc.length
-    if doc.circular and 1 <= args.end < args.start <= n:   # across the origin: START..N then 1..END
-        return {"start": args.start, "end": args.end, "length": n - args.start + 1 + args.end, "crosses_origin": True,
-                "sequence": doc.sequence(args.start - 1, n) + doc.sequence(0, args.end)}
-    if not 1 <= args.start <= args.end <= n:
+    across = doc.circular and 1 <= args.end < args.start <= n   # across the origin: START..N then 1..END
+    if not across and not 1 <= args.start <= args.end <= n:
         raise UserError(f"Positions must satisfy 1 <= START <= END <= {n}" + (" (or START > END across the origin of a circular sequence)." if doc.circular else " (this sequence is linear)."))
-    return {"start": args.start, "end": args.end, "length": args.end - args.start + 1, "sequence": doc.sequence(args.start - 1, args.end)}
+    end = args.end + n if across else args.end   # (the window's selection: an end past the length runs through the origin)
+    seq = selected_bases(doc, args.start - 1, end)   # (what Copy gives for that selection)
+    return {"start": args.start, "end": args.end, "length": len(seq), **({"crosses_origin": True} if across else {}), "sequence": seq}
 
 
 def given(value, default, limits=None, name="this value"):
