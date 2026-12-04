@@ -33,7 +33,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The PCR designer marks a pair that has notes as a warning, not as fine, and says in full when it cut the list or narrowed the search window.
 - The Recombineering design says which features the region removes or cuts.
 - Recap with "Value at every base" says which regions are too long for base-by-base values.
-- A track that cannot be read shows a warning instead of an error, and one left out when switching records is now said.
+- A track that cannot be read shows a warning instead of an error.
 
 ## 0.9.10 (2026-12-04)
 
