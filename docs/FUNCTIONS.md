@@ -1204,7 +1204,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/track_layout.py
 
 - `default_style(key)` — A row's style before anything is chosen: the sequence and the annotations frozen, the GC % hidden.
-- `region_pieces(r, length)` — [(start, end)] of the stretches of a region, each inside the sequence: its parts, and two for a part that runs through the origin (for drawing, BED and the recap, which know no wrap). `length`: of the sequence, None to cut nothing.
+- `region_pieces(r, length)` — [(start, end)] of a region: two when it runs through the origin (for drawing, BED and the recap, which know no wrap).
 - `regions_bed(regions, seqid, length=None)` — Highlights as BED lines (sequence, start, end, name, score 0, strand ., thickStart, thickEnd, itemRgb), so a genome browser shows them in their colours. `length`: of the sequence, to write a region through the origin as its two pieces.
 - `read_regions_bed(text, length)` — ([Region], [what was not read]) from BED text: name and itemRgb kept when there; a line that is not a region of a sequence of `length` bases is named, not dropped silently. The sequence column is not checked (a BED of another name for the same sequence is common).
 - `name_groups(labels, parts=1)` — {label: group name} for "Group by name": the first `parts` parts of each name (split on _ - . and spaces). A label with no more parts than that, or whose group would hold it alone, gets no group (it stays where it is).
