@@ -78,33 +78,70 @@ def make_entry(editor, kind, reader, path, seqid, name=None, types=None, fields=
                            wraps=editor.circular and bool(reader.query(seqid, editor.length, 1 << 62, 1)[0])), unread
 
 
-def load(editor, path, name=None, seqid=None, types=None, fields=None, group=None):
-    """Load a track file onto `editor` with no questions (the command line's --track, a project's tracks): (entry or None,
-    [warnings]). Its sequence: `seqid` when the file has it, else the one named like this sequence, else its only one; types and
-    fields as `choose` says; items across the origin of a linear sequence are left out, and said."""
+def load(editor, path, name=None, seqid=None, types=None, fields=None, group=None, reader=None, warn=None, pick_seq=None,
+         pick_types=None, circularize=None):
+    """Load a track file onto `editor`: (entry or None, [warnings]). The window's Import (main.load_track), a project's tracks
+    and the command line's --track all come here. Its sequence: `seqid` when the file has it, else the one named like this
+    sequence, else `pick_seq(seqs)` (the window asks; None: not loaded, nothing said), else with no `pick_seq` its only one;
+    types and fields as `choose` says, or `pick_types(reader)` for a GFF/GTF file when `types` is None ((types, fields), or
+    None: not loaded); items across the origin of a linear sequence are left out, and said, unless `circularize(text)` made the
+    sequence circular (then the file is read again). `reader`: the file already read (or the OSError reading it gave);
+    `warn(title, text)`: each warning as it comes too (the window's messages)."""
     file_name = Path(path).name
+    said = []
+
+    def note(title, text):
+        said.append(f"{file_name}: {text}")
+        if warn is not None:
+            warn(title, text)
+
     kind = track_kind(path)
     try:
-        reader = read(path, kind)
+        if isinstance(reader, Exception):
+            raise reader
+        reader = reader or read(path, kind)
     except OSError as e:
-        return None, [f"{file_name}: not read ({e})"]
-    warnings = [f"{file_name}: {note}" for note in getattr(reader, "notes", [])]
+        note("Cannot Read Track", f"not read ({e})")
+        return None, said
     seqs = [s for s, _ in reader.sequences()]
-    seqid = track_check.pick_contig(seqs, editor, seqid)
+    if not seqs:
+        note("Empty track", "no annotations in it: not loaded.")
+        return None, said
+    if notes := getattr(reader, "notes", None):   # (a BAM has none)
+        note("Part of the track was not read", " ".join(notes))
+    seqid = track_check.pick_contig(seqs, editor, seqid, only=pick_seq is None)   # (given, same name, else the window asks, else the only one)
     if seqid is None:
-        return None, warnings + [f"{file_name}: none of its sequences ({', '.join(seqs[:5]) or 'none'}) is this one ({editor.doc.name}): not loaded"]
+        seqid = pick_seq(seqs) if pick_seq is not None else None
+        if seqid is None:
+            if pick_seq is None:
+                note("Track sequence", f"none of its sequences ({', '.join(seqs[:5])}) is this one ({editor.doc.name}): not loaded.")
+            return None, said
     if kind == "track":
+        if types is None and pick_types is not None and is_gff(reader.types()):
+            chosen = pick_types(reader)
+            if chosen is None:
+                return None, said
+            types, fields = chosen
         types, fields = choose(reader, types, fields)
         if dropped := reader.keep(types, seqid, editor.length if editor.circular else None):
-            warnings.append(f"{file_name}: {plural(dropped, 'item')} crossing the origin, left out because this sequence is linear")
+            text = (f"{plural(dropped, 'feature')} of {file_name} cross the origin (the end comes before the start), and this "
+                    "sequence is linear: it is probably a circular sequence annotated as linear.")
+            if circularize is not None and circularize(text):
+                entry, more = load(editor, path, name, seqid, types, fields, group, warn=warn)
+                return entry, said + more
+            note("Features across the origin", text + " Those features were left out.")
+        if not any(s == seqid for s, _ in reader.sequences()):
+            note("Empty track", f"no feature of the chosen types on {seqid}: not loaded.")
+            return None, said
+    # Does it belong to this sequence? A warning only: the track is loaded anyway (a renamed or edited sequence is common).
     lengths = dict(reader.sequences())
     problems = track_check.mismatches(editor, reader if kind == "track" else None, seqid, None if kind == "track" else lengths[seqid],
                                       path, signal=reader if kind == "signal" else None)
     if problems:
-        warnings.append(f"{file_name}: may not match this sequence: " + " ".join(problems))
+        note("Track may not match this sequence", "may not match this sequence: " + " ".join(problems) +
+             " It is loaded anyway; check that it is the right file.")
     entry, unread = make_entry(editor, kind, reader, path, seqid, name, types, fields or ())
     if unread:
-        warnings.append(f"{file_name}: {unread}")
+        note("Track colours", unread)
     editor.add_track(entry, group)
-    return entry, warnings
-
+    return entry, said

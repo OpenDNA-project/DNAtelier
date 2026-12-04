@@ -219,7 +219,7 @@ class RecapDialog(QDialog):
         self.setWindowTitle("Recap of the Tracks")
         self.setAttribute(Qt.WA_DeleteOnClose)
         self.resize(1100, 600)
-        self.summary = QLabel()
+        self.summary = QLabel(wordWrap=True)
         self.per_base = QCheckBox(f"Value at every base (signals, regions up to {track_recap.PER_BASE:,} bp)")
         self.per_base.toggled.connect(self.fill)
         self.table = QTableWidget(0, len(track_recap.COLUMNS))
@@ -253,7 +253,8 @@ class RecapDialog(QDialog):
         self.rows = track_recap.rows(recaps)
         bp = sum(r["length"] for r in recaps)
         self.summary.setText(f"{plural(len(recaps), 'region')} ({bp:,} bp), {plural(len(recaps[0]['tracks']) if recaps else 0, 'track')}. "
-                             "Click a column's title to sort; a group's row holds the mean of its tracks.")
+                             "Click a column's title to sort; a group's row holds the mean of its tracks."
+                             + "".join(f" Note: {w}." for w in track_recap.per_base_skipped(self.regions, per_base)))
         self.table.setSortingEnabled(False)
         self.table.setRowCount(len(self.rows))
         for i, row in enumerate(self.rows):
@@ -343,13 +344,7 @@ def copy_to_features(view, entries):
     if dialog.exec() != QDialog.Accepted:
         return
     spans = scope_spans(view, dialog.scope.currentIndex())
-    kind, name_key = dialog.kind.currentText().strip() or "misc_feature", dialog.name_key.currentText()
-    added, skipped = [], 0
-    have = track_features.feature_keys(ed.features)
-    for entry, label in zip(entries, labels):
-        feats, n = track_features.to_features(track_features.items_in(entry, spans, ed.length), label, kind, name_key, have, ed.length, ed.circular)
-        added += feats
-        skipped += n
+    added, skipped, kind = track_features.copy_to_features(ed, entries, spans, dialog.kind.currentText(), dialog.name_key.currentText())
     if added and QMessageBox.question(view, "Copy to Features", f"Add {plural(len(added), 'feature')} ({kind}) to this sequence?"
                                       + (f" {plural(skipped, 'item')} already there skipped." if skipped else ""),
                                       QMessageBox.Yes | QMessageBox.Cancel, QMessageBox.Yes) == QMessageBox.Yes:
@@ -396,8 +391,8 @@ class ThresholdDialog(QDialog):
         self.threshold = QDoubleSpinBox(decimals=4)
         self.threshold.setRange(-1e12, 1e12)   # (before the value: a value outside the default range would be clamped)
         self.threshold.setValue(low + (high - low) / 2)
-        self.min_length = QSpinBox(minimum=1, maximum=10_000_000, value=1, suffix=" bp")
-        self.gap = QSpinBox(minimum=0, maximum=10_000_000, value=0, suffix=" bp")
+        self.min_length = QSpinBox(minimum=1, maximum=10_000_000, value=track_features.MIN_LENGTH, suffix=" bp")
+        self.gap = QSpinBox(minimum=0, maximum=10_000_000, value=track_features.GAP, suffix=" bp")
         self.scope = QComboBox()
         self.scope.addItems(SCOPES[:3])
         self.scope.model().item(2).setEnabled(has_selection)

@@ -68,6 +68,18 @@ def test_01_15_a_project_file_carries_everything_back(tmp_path):
     (moved / "extra.gff3").write_text(track.read_text())
     entry = dict(meta["tracks"][0], path=str(tmp_path / "gone.gff3"))
     assert exports.project_file(entry, moved / "work.dnatelier") == str(moved / "extra.gff3"), "found beside the moved project"
+    # opened again as the window and the command line both open it (exports.apply_project): the GFF track back in its group with
+    # its look and the project's types, the signal whose file is gone listed as missing; a track with no feature of the types
+    # the project chose is left out, and said
+    again = Editor(doc, project)
+    missing, said, adopted = exports.apply_project(again, back, project, adopt=False)
+    assert missing == [str(tmp_path / "s.bw")] and adopted == [] and said == []
+    (loaded,) = again.loaded()
+    assert (loaded.name, loaded.types, again.track_layout.style("extra.gff3").mode) == ("extra.gff3", ["gene"], "dense")
+    assert again.track_layout.to_json()["nodes"][1] == {"group": "Hub", "keys": ["extra.gff3"], "collapsed": False}
+    other = Editor(exports.open_project(project)[0], project)
+    missing, said, _ = exports.apply_project(other, dict(back, tracks=[dict(back["tracks"][0], types=["CDS"])], signals=[]), project, adopt=False)
+    assert (missing, other.loaded(), said) == ([], [], [f"extra.gff3: no feature of the chosen types on {ed.doc.name}: not loaded."])
     bad = tmp_path / "bad.dnatelier"
     bad.write_bytes(b"not a zip")
     with pytest.raises(OSError, match="not a DNAtelier Project"):

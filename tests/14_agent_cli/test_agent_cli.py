@@ -1017,6 +1017,7 @@ def test_14_38_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, mo
         ("s1", "s1", "Super", "bigBed", True, None, True), ("reads", "Reads", "Two genomes", "bam", False, None, False),
         ("quiet", "quiet", "Two genomes", "bigWig", True, None, True)]
     assert any("Reads" in w for w in res["warnings"]) and "DNAtelier reads bigWig and bigBed" in res["tracks"][3]["why"]
+    assert res["warnings"] == track_hub.unread(track_hub.hub_tracks(track_hub.open_hub(h), "g1"))   # (what Import > Track Hub says too)
     # the same hub on a server: every file comes through track_hub.open_url
     asked = []
 
@@ -1085,6 +1086,11 @@ def test_14_39_recap_command_gives_the_numbers_of_the_window_recap(capsys, tmp_p
     assert {f["label"] for f in region["features"]} == {f.label for f in ed.features if any(s < 2600 and e > 1000 for s, e in f.spans)}
     per = answer(capsys, "recap", PLASMID, "1995..2004", "--track", HUB / "plus.bw", "--per-base")
     assert per["regions"][0]["tracks"][0]["values"] == [10.0] * 6 + [30.0] * 4
+    # a region longer than track_recap.PER_BASE: no values base by base, and the warning the window's recap shows too
+    long = answer(capsys, "recap", PLASMID, "1..2000", "--track", HUB / "plus.bw", "--per-base")
+    said = track_recap.per_base_skipped([("1..2000", 0, 2000)], True)
+    assert "values" not in long["regions"][0]["tracks"][0] and said == ["values base by base only for regions up to 1,000 bp: not for 1..2000"]
+    assert set(said) <= set(long["warnings"]) and track_recap.per_base_skipped([("1..2000", 0, 2000)], False) == []
     # on the circle (5,936 bp), an item from 5,801 across the origin to 300 covers 300 of the first 500 bases
     (tmp_path / "w.bed").write_text("pBAD30_eilR\t5800\t6236\twrap\t0\t+\n")
     wrap = answer(capsys, "recap", PLASMID, "1..500", "--track", tmp_path / "w.bed")["regions"][0]["tracks"][0]["items"]
@@ -1108,6 +1114,7 @@ def test_14_40_print_command_draws_the_project_as_the_window_export(capsys, tmp_
     """`print` writes what Export This Region as Image writes (genome_view.write_region, a view of its own over the region): the
     project's tracks with their names as shown, its highlights, at the width asked; never over a file."""
     import exports
+    import genome_view
     import track_layout
     from PySide6.QtGui import QImage
     cli.parser()   # (registers the commands: cli_tools reads cli's helpers)
@@ -1119,8 +1126,11 @@ def test_14_40_print_command_draws_the_project_as_the_window_export(capsys, tmp_
     svg = (tmp_path / "r.svg").read_text(encoding="utf-8")
     assert (res["tracks_shown"], res["regions"], res["start"], res["end"]) == (2, 1, 1001, 4000)
     assert "Cov" in svg and "Highl" in svg and "sit" in svg   # (names wrap in the narrow names column, anywhere: where depends on the font)
+    assert res["settings"]["print"]["width"] == {"value": genome_view.REGION_WIDTH, "source": "default"} and genome_view.REGION_WIDTH == 1600
     answer(capsys, "print", PLASMID, "1001..4000", tmp_path / "r.png", "--track", HUB / "plus.bw", "--width", "900")
     assert QImage(str(tmp_path / "r.png")).width() == 900
+    assert genome_view.REGION_WIDTHS == (200, 20_000)   # (the window's export and the command both refuse past them, in write_region)
+    assert "from 200 to 20,000" in run(capsys, "print", PLASMID, "1..100", tmp_path / "w.png", "--track", HUB / "plus.bw", "--width", "199")[2]
     assert "already exists" in run(capsys, "print", tmp_path / "p.dnatelier", "1..100", tmp_path / "r.svg")[2]
     assert "must end in" in run(capsys, "print", tmp_path / "p.dnatelier", "1..100", tmp_path / "r.jpg")[2]
 
@@ -1145,12 +1155,33 @@ def test_14_41_track_features_command_adds_what_copy_to_features_adds(capsys, tm
     assert (again["added"], again["skipped"]) == (0, 2)
     part = answer(capsys, "track-features", PLASMID, HUB / "sites.bb", "1..1000", "--out", tmp_path / "c.gb")
     assert part["added"] == 1 and "not an annotation track" in run(capsys, "track-features", PLASMID, HUB / "plus.bw", "--out", tmp_path / "d.gb")[2]
+    # the features are those track_features.copy_to_features gives (what Copy to Features adds); a blank type is misc_feature
+    ed, _ = cli_tools.track_editor(str(PLASMID))
+    entry, _ = cli_tools.load_track(ed, bed)
+    feats, skipped, kind = track_features.copy_to_features(ed, [entry], [(0, ed.length)], None, "gene")
+    assert (kind, skipped, feats) == ("CDS", 0, [(f.kind, f.location, f.qualifiers) for f in added])
+    assert track_features.copy_to_features(ed, [entry], [(0, ed.length)], " ")[2] == "misc_feature"
+    # a project with a track of its own (sites.bb, 3 items): the file asked for is copied, never the project's first track,
+    # also when the file asked for is not loaded (no sequence of it is this one)
+    import exports
+    ed, _ = cli_tools.track_editor(str(PLASMID), [HUB / "sites.bb"])
+    exports.save_project(ed, tmp_path / "p.dnatelier")
+    got = answer(capsys, "track-features", tmp_path / "p.dnatelier", bed, "--out", tmp_path / "e.gb")
+    assert (got["added"], got["skipped"]) == (2, 0)
+    (tmp_path / "other.bed").write_text("chrX\t1\t5\tx\t0\t+\nchrY\t1\t5\ty\t0\t+\n")
+    err = run(capsys, "track-features", tmp_path / "p.dnatelier", tmp_path / "other.bed", "--out", tmp_path / "f.gb")[2]
+    assert "not an annotation track" in err and "none of its sequences (chrX, chrY)" in err and not (tmp_path / "f.gb").exists()
 
 
 def test_14_42_signal_regions_command_finds_the_stretches_of_regions_above_threshold(capsys, tmp_path):
     """`signal-regions` gives the stretches Regions Above Threshold finds (track_features.signal_regions): at least the threshold,
     those closer than --gap joined, those shorter than --min-length left out, each with its mean and highest (by hand); --out as BED."""
+    import track_features
     res = answer(capsys, "signal-regions", HUB / "plus.bw", "--threshold", "20", "--out", tmp_path / "r.bed")
+    # the defaults are the window's (track_features), and the place searched is said: the whole of the file's sequence
+    assert (track_features.MIN_LENGTH, track_features.GAP) == (1, 0)
+    assert {k: v["value"] for k, v in res["settings"]["signal-regions"].items()} == {"threshold": 20.0, "min_length": 1, "gap": 0, "region": "1..5936"}
+    assert res["settings"]["signal-regions"]["region"]["source"] == "the whole of pBAD30_eilR"
     # 2000 bases at 30 then 1936 at 20: mean (60,000 + 38,720) / 3936
     assert res["regions"] == [{"start": 2001, "end": 5936, "length": 3936, "mean": float(f"{98720 / 3936:.6g}"), "max": 30.0}]
     assert (tmp_path / "r.bed").read_text() == f"pBAD30_eilR\t2000\t5936\tplus_1\t{98720 / 3936:.6g}\t.\n"
