@@ -1878,7 +1878,8 @@ class MainWindow(QMainWindow):
             if said is not None:
                 said.append(f"{file_name}: {text}")
             elif quiet:
-                ed.error.emit(f"{file_name}: {text}")
+                if title != "Empty track":   # (a reload on another record: the status bar lists the tracks with no data)
+                    ed.error.emit(f"{file_name}: {text}")
             else:
                 QMessageBox.warning(self, title, f"{path}\n\n{text}")
 

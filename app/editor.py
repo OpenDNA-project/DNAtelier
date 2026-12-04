@@ -1143,7 +1143,8 @@ class Editor(QObject):
 
     def visible_features(self, start, end):
         """Features drawn in [start, end) (not those of hidden types), the tools' temporary ones too."""
-        return [f for f in annotations(self.doc.features_in(start, end)) if self.visible(f)] +                [o for o in self.overlay_features if self.visible(o) and any(s < end and e > start for s, e in o.spans)]
+        return [f for f in annotations(self.doc.features_in(start, end)) if self.visible(f)] + \
+               [o for o in self.overlay_features if self.visible(o) and any(s < end and e > start for s, e in o.spans)]
 
     # ---- temporary features (a tool's results, shown without being added) ---------------------------------------
     overlays = {}           # owner -> [feature-like SimpleNamespace]; set per instance by set_overlay
