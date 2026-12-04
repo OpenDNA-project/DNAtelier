@@ -5,6 +5,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.10 (2026-12-04)
+
 **Features**
 - Added: Settings > Primer checks has "Designed primers: Tm within this much of the target" (5 °C, as before): how far from the target Tm the PCR designer looks when it searches a window.
 - Changed: the PCR designer ranks a pair by the heterodimer check it shows for it (ΔG anywhere and at the 3′ ends, and a ✗ counts as a ✗). It counted only the 3′ ends.
@@ -22,50 +24,28 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - A GenBank genome saved by a Windows editor (with a byte order mark) no longer loads the whole file into memory to open.
 - A compressed track whose name lost its `.gz` now opens, and a plain track named `.gz` is no longer refused.
 - A project save that fails no longer leaves a half-written `.part` file beside the project.
-- A tool that fails because of a bug now says so and offers to report it, instead of showing the bug as a sentence telling you
-  to fix your input. This is the Assembly, Recombineering, KLD and Codon panels, and the alignment and codon-table readers;
-  on the command line such a failure is a traceback, and a mistake a sender can fix is still one `ERROR:` line.
-- An EMBL file holding several records now opens: its records are listed in the map, one opens at a time, `FILE#NAME` and
-  `split` name them, and Add Records reads from it. Only the background genome accepted such a file; everything else refused
-  it. Saving still goes through Save As GenBank, as for any EMBL file.
-- A Gibson fragment whose bases lie wholly inside another fragment is now flagged as a bad design: it was silently left out of
-  the product (its PCR paid for and thrown away) when designing, and read as "no homology" when analysing the same fragments.
-- Closing Local Align while a folder search is running no longer freezes the window until the file being searched is finished:
-  the search stops between the records of a file, not only between files.
-- A GenBank or EMBL file written by a Windows program, which holds `’`, `é` or `µ` as a single byte instead of as UTF-8, now opens:
-  it was refused outright, and an EMBL file opened with those characters lost. A message says what the file was read as, because
-  saving it writes it as UTF-8.
-- Saving one record of a multi-record file that was not UTF-8 now writes the whole file as UTF-8, once, instead of leaving the
-  saved record in one encoding and the others in the other.
-- Saving a file opened from an EMBL file no longer writes GenBank text into it, leaving a `.embl` file holding something no
-  EMBL reader can read. Save now offers Save As GenBank, as it already did for `.dna` files; the same for adding a chromosome.
-- A primer list, codon table, BED of regions or aligned FASTA saved by Excel or a Windows editor now keeps its accented
-  characters instead of showing them as `?`, and a primer list or codon table that is not UTF-8 is read instead of refused.
-- A FASTA sequence whose name holds an accented character written by a Windows program keeps that character, in the list of
-  records and in the LOCUS line when it is saved as GenBank; it was shown and saved as `?`. Such a file's `.fai` index,
-  written by another program, is read instead of refusing the file.
-- A BED, GFF, GTF or VCF track file that holds an accented character written by a Windows program is read, with the character;
-  one such byte anywhere refused the whole file. The same for a bedGraph or wig file.
+- A tool that fails because of a bug now says so and offers to report it, instead of showing the bug as a sentence telling you to fix your input. This is the Assembly, Recombineering, KLD and Codon panels, and the alignment and codon-table readers; on the command line such a failure is a traceback, and a mistake a sender can fix is still one `ERROR:` line.
+- An EMBL file holding several records now opens: its records are listed in the map, one opens at a time, `FILE#NAME` and `split` name them, and Add Records reads from it. Only the background genome accepted such a file; everything else refused it. Saving still goes through Save As GenBank, as for any EMBL file.
+- A Gibson fragment whose bases lie wholly inside another fragment is now flagged as a bad design: it was silently left out of the product (its PCR paid for and thrown away) when designing, and read as "no homology" when analysing the same fragments.
+- Closing Local Align while a folder search is running no longer freezes the window until the file being searched is finished: the search stops between the records of a file, not only between files.
+- A GenBank or EMBL file written by a Windows program, which holds `’`, `é` or `µ` as a single byte instead of as UTF-8, now opens: it was refused outright, and an EMBL file opened with those characters lost. A message says what the file was read as, because saving it writes it as UTF-8.
+- Saving one record of a multi-record file that was not UTF-8 now writes the whole file as UTF-8, once, instead of leaving the saved record in one encoding and the others in the other.
+- Saving a file opened from an EMBL file no longer writes GenBank text into it, leaving a `.embl` file holding something no EMBL reader can read. Save now offers Save As GenBank, as it already did for `.dna` files; the same for adding a chromosome.
+- A primer list, codon table, BED of regions or aligned FASTA saved by Excel or a Windows editor now keeps its accented characters instead of showing them as `?`, and a primer list or codon table that is not UTF-8 is read instead of refused.
+- A FASTA sequence whose name holds an accented character written by a Windows program keeps that character, in the list of records and in the LOCUS line when it is saved as GenBank; it was shown and saved as `?`. Such a file's `.fai` index, written by another program, is read instead of refusing the file.
+- A BED, GFF, GTF or VCF track file that holds an accented character written by a Windows program is read, with the character; one such byte anywhere refused the whole file. The same for a bedGraph or wig file.
 - A GenBank or EMBL file that starts with a byte order mark (saved as "UTF-8 with BOM" by a Windows editor) opens; it was refused.
 - A track or signal file that starts with a byte order mark no longer puts its first line on a sequence of its own that matches nothing.
-- A `.vcf.gz`, `.gff.gz` or `.bed.gz` compressed with plain gzip is read like one made with bgzip; it stopped with "failed to fill whole buffer",
-  and a `.bed.gz` was read as GFF.
+- A `.vcf.gz`, `.gff.gz` or `.bed.gz` compressed with plain gzip is read like one made with bgzip; it stopped with "failed to fill whole buffer", and a `.bed.gz` was read as GFF.
 - An empty track or signal file is refused with a message instead of being loaded as a track with nothing in it.
 - A GenBank file of several records that starts with a byte order mark lists all its records; the first one was left out without a word.
-- A GenBank file of several records where a `//` line is missing between two records, or where a line inside a record starts with `//`,
-  opens: its records were listed but could not be opened, added or searched ("Unexpected EOF").
-- A track hub on disk (`hub.txt`, `trackDb.txt`) saved by a Windows editor keeps the accented characters of its labels, and one
-  that starts with a byte order mark is recognised as a hub.
-- A protein FASTA file, or a Features Database file, that holds an accented character written by a Windows program or starts with
-  a byte order mark is read; the protein file was refused and the database file was left out of the list.
+- A GenBank file of several records where a `//` line is missing between two records, or where a line inside a record starts with `//`, opens: its records were listed but could not be opened, added or searched ("Unexpected EOF").
+- A track hub on disk (`hub.txt`, `trackDb.txt`) saved by a Windows editor keeps the accented characters of its labels, and one that starts with a byte order mark is recognised as a hub.
+- A protein FASTA file, or a Features Database file, that holds an accented character written by a Windows program or starts with a byte order mark is read; the protein file was refused and the database file was left out of the list.
 - Settings no longer says "Cannot be read" of a Primer Database file that is not UTF-8, which the program reads.
-- Editing the bases of a large sequence (over 50 kb) no longer leaves the primer binding sites drawn where they were before the edit
-  while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive. The same for setting the
-  origin, Linearize, Plasmid/Linear and Reverse Complement, which move every base.
-- TscAI: the cut on the bottom strand was placed one base out, which also made the enzyme cut differently depending on which way round
-  its site was read. Its site reads the same both ways, so it now cuts the same both ways (a 9-base overhang, as the supplier lists).
-- A protein mutation (`p.Lys4Glu`) in a gene that runs through the origin of a plasmid is now made, including one whose residue the origin
-  splits. It was refused with "those residues cross the origin": only `c.` and plasmid positions worked there.
+- Editing the bases of a large sequence (over 50 kb) no longer leaves the primer binding sites drawn where they were before the edit while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive. The same for setting the origin, Linearize, Plasmid/Linear and Reverse Complement, which move every base.
+- TscAI: the cut on the bottom strand was placed one base out, which also made the enzyme cut differently depending on which way round its site was read. Its site reads the same both ways, so it now cuts the same both ways (a 9-base overhang, as the supplier lists).
+- A protein mutation (`p.Lys4Glu`) in a gene that runs through the origin of a plasmid is now made, including one whose residue the origin splits. It was refused with "those residues cross the origin": only `c.` and plasmid positions worked there.
 - Command line: a highlighted region saved in a file is no longer read as a feature (`inspect` listed it, `checkup` analysed it, and one named like a gene made that name ambiguous).
 - Opening a project saved by an older version no longer leaves an Undo step that removes its highlighted regions.
 - The GC % track of the Alignment view no longer shows small notches along its bottom edge at some zoom levels with Windows display scaling at 125 % or 175 %.
