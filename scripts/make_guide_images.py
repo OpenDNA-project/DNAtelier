@@ -442,7 +442,7 @@ def digest_view():
     S.settle(1.0)
     top = win.window()
     page = win.findChild(DigestDialog)
-    singles = [n for n, c in page.sites.items() if len(c) == 1][:2]
+    singles = [n for n, c in page.cuts.items() if len({t for t, _ in c}) == 1][:2]
     for n in singles:
         page._ticked(n, True)
     page.show_list()

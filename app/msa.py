@@ -195,11 +195,16 @@ def describe(block):
     return f"{block.kind} {where} = reference {block.rstart + 1:,}-{block.rend:,}, {100 * block.identity:.0f} %"
 
 
+def enough(seqs):
+    """Refuse (UserError) fewer than two sequences: nothing to align."""
+    if len(seqs) < 2:
+        raise UserError("Pick at least two sequences to align.")
+
+
 def align(names, seqs, reference=0, circular=None):
     """The Alignment of `seqs` (DNA strings) anchored on `seqs[reference]` (Rust `msa`). `circular`: one flag per sequence (default
     all linear); a circular sequence is read from the base that lines up with the reference's start. Rows come back in the order given."""
-    if len(seqs) < 2:
-        raise UserError("Pick at least two sequences to align.")
+    enough(seqs)
     if any(len(s) > MAX_BUILTIN for s in seqs):
         raise UserError(f"The built-in aligner takes sequences up to {MAX_BUILTIN:,} bp: use MAFFT or Clustal Omega for longer ones.")
     rows, positions, block_of, blocks, notes = core_msa(list(seqs), list(circular or [False] * len(seqs)), reference)

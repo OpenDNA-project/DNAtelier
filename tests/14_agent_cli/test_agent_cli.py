@@ -16,9 +16,11 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
+import add_record
 import cas9
 import cli
 import cli_tools
+import editor
 import enzymes
 import kld
 import local_align
@@ -475,8 +477,12 @@ def test_14_09_batches_keep_going_past_bad_rows_and_never_collide_on_file_names(
 def test_14_11_sites_command_gives_the_cuts_and_fragments_of_the_windows(tmp_path, capsys):
     gb, seq = planted(tmp_path, (200, "GAATTC"), (300, "GGATCC"))
     assert seq.count("GAATTC") == seq.count("GGATCC") == 1
-    res = answer(capsys, "sites", gb, "--enzymes", "EcoRI,BamHI,NotI", "--digest", "EcoRI,BamHI")
+    res = answer(capsys, "sites", gb, "--enzymes", "EcoRI,BamHI,NotI", "--digest", "EcoRI,BamHI,NotI")
     eco, bam, notl = res["enzymes"]
+    # the Digest window's function: the enzymes that cut, by name; NotI cuts nowhere, so it is left out and said so
+    names, frags, idle = tools.digest(len(seq), True, enzymes.find_cuts(seq, True), ["EcoRI", "BamHI", "NotI"])
+    assert res["digest"]["enzymes"] == names == ["BamHI", "EcoRI"] and idle == ["NotI"] and any(w.startswith("NotI does not cut") for w in res["warnings"])
+    assert [(f["size"], f["start"] - 1, f["end"], f["left"], f["right"]) for f in res["digest"]["fragments"]] == frags
     # G^AATTC at bases 201..206 cuts the top strand after base 201 and the bottom after 205; GGATCC at 301..306 likewise; NotI is absent
     assert (eco["notation"], eco["sites"], eco["cuts"]) == ("G^AATTC", [{"start": 201, "end": 206, "strand": 1}], [{"top_after_base": 201, "bottom_after_base": 205}])
     assert bam["cuts"][0]["top_after_base"] == 301 and notl["count"] == 0
@@ -484,6 +490,7 @@ def test_14_11_sites_command_gives_the_cuts_and_fragments_of_the_windows(tmp_pat
     # the default list is the window's: the enzymes that cut once and recognise 6 bases or more, and it is what the module says
     want = {n for n, c in enzymes.find_cuts(seq, True).items() if len(c) == 1 and len(next(e for e in enzymes.COMMON if e.name == n).site) >= 6}
     assert {e["enzyme"] for e in answer(capsys, "sites", gb)["enzymes"]} == want >= {"EcoRI", "BamHI"}
+    assert {e.name for e in tools.listed_enzymes(enzymes.find_cuts(seq, True), enzymes.EnzymeFilter())} == want   # (the Digest's list, with the default filter)
     assert sorted(f[0] for f in tools.fragments(400, True, {201: ["EcoRI"], 301: ["BamHI"]})) == [100, 300]
     assert "No enzyme called" in run(capsys, "sites", gb, "--enzymes", "Nope")[2]
     both = answer(capsys, "sites", gb, "--digest", "EcoRI,BamHI")    # a digest alone keeps the list of single cutters and adds the fragments
@@ -497,12 +504,15 @@ def test_14_12_guides_command_gives_the_guides_and_marks_of_the_spacer_finder(tm
     # the planted site is there: bases 101..123 (guide and PAM) on the top strand, cut 3 bp from the PAM, before base 118
     mine = next(g for g in res["guides"] if g["guide"] == guide)
     assert (mine["start"], mine["end"], mine["strand"], mine["pam"]) == (101, 123, 1, "AGG") and mine["cut"].endswith("before base 118")
-    # the window's own three functions give the same list and marks
+    # the window's own functions give the same list, order (by mark, then score, once checked) and marks
     nuc = NUCLEASES["SpCas9 (NGG, 20 nt)"]
-    found = cas9.candidates(seq, True, nuc, 0, True)
-    assert [g["guide"] for g in res["guides"]] == [g.guide for g in found] and res["guides_found"] == len(found)
-    specs = cas9.scan(seq, True, "p", found, nuc, 3, None)
-    assert [g["mark"] for g in res["guides"]] == [cas9.verdict(s, g)[0] for s, g in zip(specs, found)]
+    found, listed, _, _ = cas9.find_guides(Document(str(gb)), nuc)
+    assert len(listed) == min(len(found), cas9.MAX_CANDIDATES) and [g.guide for g in found] == [g.guide for g in cas9.candidates(seq, True, nuc, 0, True)]
+    shown, specs = cas9.ranked(found, cas9.scan(seq, True, "p", found, nuc, 3, None))
+    assert [g["guide"] for g in res["guides"]] == [g.guide for g in shown] and res["guides_found"] == len(found)
+    assert [g["mark"] for g in res["guides"]] == [cas9.verdict(s, g)[0] for s, g in zip(specs, shown)]
+    marks = [["ok", "warn", "bad"].index(g["mark"]) for g in res["guides"]]
+    assert marks == sorted(marks) and [g["rank"] for g in res["guides"]] == list(range(1, len(shown) + 1))
     assert res["settings"]["cas9"]["max_mismatches"] == {"value": 3, "source": "default", "min": 1, "max": 4}
     # a region keeps to its bases, and the limits warn without stopping
     sub = answer(capsys, "guides", gb, "--no-genome", "--region", "90..130", "--max-mm", "9")
@@ -521,12 +531,12 @@ def test_14_13_repeats_command_gives_the_stretches_the_compare_view_gives(tmp_pa
     Document.new_sequence("q", dna(100, 7) + dna(30, 9) + dna(100, 8), False).write_genbank(str(other), None)
     two = answer(capsys, "repeats", gb, other, "--min-len", "25")
     assert {(r["start_in_a"], r["start_in_b"]) for r in two["repeats"] if r["kind"] == "direct"} == {(21, 101), (221, 101)}
-    twin = tmp_path / "twin.gb"      # another file, the same bases: they share their whole length (it is only one file with itself that leaves that out)
-    Document.new_sequence("twin", seq, True).write_genbank(str(twin), None)
+    twin = tmp_path / "twin.gb"      # another file, the same bases: one sequence compared with itself, as the Compare view does (repeats.is_self)
+    Document.new_sequence("twin", seq.lower(), True).write_genbank(str(twin), None)
     same = answer(capsys, "repeats", gb, twin, "--min-len", "20")
-    first = same["repeats"][0]
-    assert same["compared"] == {"a": gb.name, "b": "twin.gb", "same_file": False, "identical_sequences": True} and (first["kind"], first["length"], first["start_in_a"], first["start_in_b"]) == ("direct", len(seq), 1, 1)
-    assert "identical" in same["note"] and not answer(capsys, "repeats", gb, "--min-len", "20")["compared"]["identical_sequences"]
+    assert same["compared"] == {"a": gb.name, "b": "twin.gb", "same_file": False, "identical_sequences": True} and repeats.is_self(seq, seq.lower())
+    assert same["repeats"] == res["repeats"] and "identical" in same["note"] and not answer(capsys, "repeats", gb, "--min-len", "20")["compared"]["identical_sequences"]
+    assert not repeats.is_self(seq, seq[1:] + seq[0])
 
 
 @pytest.mark.skipif(not synthesis_salis.have_vienna(), reason="needs ViennaRNA (pip install ViennaRNA)")
@@ -554,9 +564,19 @@ def test_14_14_search_command_finds_dna_on_both_strands_and_names(tmp_path, caps
     assert answer(capsys, "search", gb, rc, "--single-strand")["hits"] == []
     assert [(h["start"], h["strand"]) for h in answer(capsys, "search", gb, site[:-1] + "A", "--fuzzy", "1")["hits"]] == [(51, 1)]
     assert [h["label"] for h in answer(capsys, "search", DEMO, "araC")["hits"]][0] == "araC"
-    ed = SimpleNamespace(doc=Document(DEMO), features=Document(DEMO).features(), tracks=[], primer_sites=[], start=0, end=0)
-    direct, _ = search.search_sequence(ed, "araC", search.Options(primers=False))
+    sites = editor.document_primer_sites(Document(DEMO))[0]   # (the window's defaults: search.Options(), primers too)
+    ed = SimpleNamespace(doc=Document(DEMO), features=Document(DEMO).features(), tracks=[], primer_sites=sites, start=0, end=0)
+    direct, _ = search.search_sequence(ed, "araC", search.Options())
     assert [(h.start + 1, h.end) for h in direct] == [(h["start"], h["end"]) for h in answer(capsys, "search", DEMO, "araC")["hits"]]
+    # IUPAC codes: N stands for any base, unless --no-iupac (then the query is no DNA, and no name matches it)
+    coded = "N" + site[1:]
+    assert [h["start"] for h in answer(capsys, "search", gb, coded, "--single-strand")["hits"]] == [51] and answer(capsys, "search", gb, coded, "--no-iupac")["hits"] == []
+    # a primer the file holds (a primer_bind feature) is found by its name where it binds, as an open window finds it
+    primed = tmp_path / "primed.gb"
+    Document(str(gb)).save_genbank(str(primed), [("primer_bind", "51..69", [("label", "fwdSite"), ("note", f"sequence: {site}")])])
+    hits = answer(capsys, "search", primed, "fwdSite")["hits"]
+    assert [(h["kind"], h["start"], h["end"], h["strand"]) for h in hits if h["kind"] == "primer"] == [("primer", 51, 69, 1)]
+    assert [s.label for s in editor.document_primer_sites(Document(str(primed)))[0]] == ["fwdSite"]
 
 
 def test_14_15_every_command_has_a_recipe_example_and_a_test_that_compares_it_with_the_window(capsys):
@@ -601,6 +621,15 @@ def test_14_16_align_command_finds_pieces_and_structural_changes_like_local_alig
     assert cut["pieces"] == [] and any(w.startswith("The time limit") for w in cut["warnings"]) and any("--time-limit 0" in w for w in cut["warnings"])
     assert (cut["settings"]["align"]["time_limit"]["value"], cut["settings"]["align"]["cores"]["value"]) == (1e-09, 2)
     assert [(h.start + 1, h.end) for h in direct] == [(p["start"], p["end"]) for p in two["pieces"]]
+    assert [p["before"] for p in two["pieces"]] == local_align.befores(direct, len(seq), True)   # (the window's "before" column)
+    # a query file is checked as a typed query is (the window's checked_query): the same pieces, and under 4 bp is refused
+    qfile, short = tmp_path / "q.fasta", tmp_path / "short.fasta"
+    qfile.write_text(f">q\n{seq[100:160]}\n", encoding="utf-8")
+    short.write_text(">s\nACG\n", encoding="utf-8")
+    assert answer(capsys, "align", gb, qfile)["pieces"] == one["pieces"]
+    assert "Query too short" in run(capsys, "align", gb, short)[2] and "Query too short" in run(capsys, "align", gb, "ACG")[2]
+    with pytest.raises(local_align.QueryError, match="too short"):
+        local_align.checked_query("ACG")
     err = run(capsys, "align", gb, "MKLVPQ")[2]
     assert err.startswith("ERROR: ") and "protein" in err
 
@@ -627,6 +656,13 @@ def test_14_17_msa_command_aligns_the_files_and_never_overwrites(tmp_path, capsy
     whole = answer(capsys, "msa", fa)
     assert [(s["name"], s["file"], s["aligned"]) for s in whole["sequences"]] == [("a", f"{fa}#a", ra), ("b", f"{fa}#b", rb)]
     assert answer(capsys, "msa", f"{fa}#a", f"{fa}#b")["sequences"][1]["aligned"] == rb
+    # two files whose records share a name: told apart by the file, as the window's Files… choice names them (add_record.files_records)
+    (tmp_path / "x").mkdir()
+    for name, s in (("a", a), ("x/a", b)):
+        Document.new_sequence("same", s, False).write_genbank(str(tmp_path / f"{name}.gb"), None)
+    twins = answer(capsys, "msa", tmp_path / "a.gb", tmp_path / "x" / "a.gb")
+    window = [n for n, _ in add_record.files_records([tmp_path / "a.gb", tmp_path / "x" / "a.gb"])]
+    assert [s["name"] for s in twins["sequences"]] == window == ["same", "same (a)"]
 
 
 def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys, monkeypatch):

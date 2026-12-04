@@ -102,6 +102,12 @@ def _segments(a, b, d, starts, k, mismatches):
     return out
 
 
+def is_self(a, b):
+    """Are `a` and `b` one sequence (the same bases, letter case aside)? Then they are compared as one sequence with itself (pair_repeats'
+    `same`): the rule of the Compare view and of `repeats` on the command line, whether the two come from one file or two."""
+    return _clean(a) == _clean(b)
+
+
 def pair_dots(a, b, k=12):
     """(direct, inverted, note): the dots of `a` (x) against `b` (y): a direct dot is where the window at x equals the window at y, an inverted dot where it equals the reverse complement of the one at y (the window middles, in bases). With the same sequence twice only the
     pairs off the main diagonal are listed (both ways round)."""
@@ -130,15 +136,15 @@ def pair_dots(a, b, k=12):
 def pair_repeats(a, b, min_len=12, mismatches=0, same=None, circular=False):
     """A Result whose repeats are the stretches `a` and `b` share, (kind, start in a, start in b, length, differences), longest
     first: "direct" (same orientation) and "inverted" (one is the reverse complement of the other; start in b is the left end of
-    the stretch on b's top strand). With `same` (one sequence compared with itself; default: when the two are equal) each pair is listed
-    once and the main diagonal is left out; two different files that hold equal bases are not `same`: they share their whole length.
+    the stretch on b's top strand). With `same` (one sequence compared with itself; default: is_self) each pair is listed once and the
+    main diagonal is left out.
     `circular`: both sequences are circles, so a stretch may run through an origin (starts stay inside the sequence, ends may pass
     its length); one that reaches WRAP bases past the origin is cut there and the result says so."""
     a, b = _clean(a), _clean(b)
     notes = [f"only the first {MAX_LENGTH:,} bp of each sequence were searched"] if max(len(a), len(b)) > MAX_LENGTH else []
     a, b = a[:MAX_LENGTH], b[:MAX_LENGTH]
     seed = min(max(MIN_SEED, min_len // (mismatches + 1)), min_len)
-    same, found = (a == b) if same is None else same, []
+    same, found = is_self(a, b) if same is None else same, []
     ta, tb = (s + s[:min(len(s) - 1, WRAP)] if circular else s for s in (a, b))   # (a circle read on past its origin)
     cut = False
     for kind, target in (("direct", tb), ("inverted", reverse_complement(tb))):
@@ -308,7 +314,7 @@ class PairRepeats(QWidget):
         args = (self.shortest.value(), self.mismatch.value())
         # a long pair takes seconds: in a thread behind the busy dialog, so the window stays alive
         self.result, (direct, inverted, note) = run_busy(
-            self, "Comparing…", lambda: (pair_repeats(a, b, *args), pair_dots(a, b, window)))
+            self, "Comparing…", lambda: (pair_repeats(a, b, *args, same=is_self(a, b)), pair_dots(a, b, window)))
         self.tree.clear()
         for kind, i, j, length, mm in self.result.repeats:
             self.tree.addTopLevelItem(QTreeWidgetItem([KIND_TEXT[kind], f"{length:,} bp", f"{i + 1:,}–{i + length:,}",
