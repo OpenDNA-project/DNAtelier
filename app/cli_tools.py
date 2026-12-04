@@ -950,7 +950,7 @@ def register(sub, cli):
     s.add_argument("targets", help="CSV with the columns id,feature")
     s.add_argument("--out", help="run: a new output folder (default: PLASMID_codon next to the plasmid)")
     s.add_argument("--usage", help="a codon usage table: its name in DNAtelier, or a CSV file (default: the one chosen in DNAtelier)")
-    s.add_argument("--method", help='"Frequency matched" (default) or "Highest frequency"')   # (help texts: codon_tools loads Qt; test_14_18 checks them)
+    s.add_argument("--method", help='"Frequency matched" (default) or "Highest frequency"')   # (help texts: codon_tools loads Qt; test_14_16 checks them)
     s.add_argument("--avoid", help="comma-separated enzymes whose sites must not appear")
     s.add_argument("--gc-low", type=int, help="lowest GC percent in every window (default 35)")
     s.add_argument("--gc-high", type=int, help="highest GC percent (default 65)")

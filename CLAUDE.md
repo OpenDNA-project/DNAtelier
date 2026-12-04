@@ -43,7 +43,7 @@ that category, Python and Rust together, with no gap and no repeat. The categori
 12 reads and variants, 13 plasmid checkup, 14 agent command line, 15 app shell, online services and release, 16 windows and widgets.
 A new test takes the next number of its category; deleting one renumbers the ones after it (rename the functions, the report entries and
 anything that cites them). Test file names are unique across the folders. Helpers shared by several files are in `tests/`
-(`sample_files.py`, `genbank_check.py`, `bam_files.py`, `conftest.py`, which also puts `app/` on the import path): never import one test
+(`sample_files.py`, `made_sequences.py`, `genbank_check.py`, `bam_files.py`, `conftest.py`, which also puts `app/` on the import path): never import one test
 file from another. Extend the test whose role fits rather than adding a new one.
 
 `scripts/test_changed.py` runs test files in parallel and needs `pytest-xdist`, which is installed

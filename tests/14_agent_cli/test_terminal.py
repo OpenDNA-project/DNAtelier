@@ -22,7 +22,7 @@ def pipeline_files(tmp_path):
                    "seqs": str(tmp_path / "s.fa"), "out": str(tmp_path / "out.bam")}
 
 
-def test_14_45_pipelines_build_valid_bash(tmp_path):
+def test_14_37_pipelines_build_valid_bash(tmp_path):
     reads, files = pipeline_files(tmp_path)
     align = runner.pipelines()["align"]
     command, used = runner.build(align, runner.options_for(align, "Illumina paired-end"), files, 6, tmp_path / "run")
@@ -41,7 +41,7 @@ def test_14_45_pipelines_build_valid_bash(tmp_path):
     asm = runner.pipelines()["assemble"]
     assert [t for k, t in runner.diagram(asm, runner.options_for(asm, "Hybrid (Illumina + Nanopore)"), ["long"]) if k == "step"] == [
         "Read cleanup: auto", "unicycler (Unicycler mode: normal)", "quast"]   # quast once: '-o quast' is not a second step
-    # every preset of every pipeline: no placeholder left (that bash accepts it is test_14_47)
+    # every preset of every pipeline: no placeholder left (that bash accepts it is test_14_39)
     for key, pipeline in runner.pipelines().items():
         for preset in pipeline["presets"]:
             command, _ = runner.build(pipeline, runner.options_for(pipeline, preset), files, 2, tmp_path)
@@ -51,7 +51,7 @@ def test_14_45_pipelines_build_valid_bash(tmp_path):
     assert runner.run_folder(tmp_path / "x.bam").name == "x_run"
 
 
-def test_14_46_open_paths_and_summary(tmp_path, monkeypatch):
+def test_14_38_open_paths_and_summary(tmp_path, monkeypatch):
     monkeypatch.setattr(runner, "use_wsl", lambda: True)
     assert runner.shell_path("D:\\data\\x.fq").endswith("/mnt/d/data/x.fq")
     assert runner.windows_path("/mnt/d/data/x.fq") == "D:\\data\\x.fq"
@@ -94,7 +94,7 @@ def test_14_46_open_paths_and_summary(tmp_path, monkeypatch):
 
 
 @pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash to check the syntax with")
-def test_14_47_bash_accepts_every_pipeline_preset_and_the_helper_scripts(tmp_path):
+def test_14_39_bash_accepts_every_pipeline_preset_and_the_helper_scripts(tmp_path):
     """The command of every preset of every pipeline, and the setup, wrap, stop and install scripts joined, pass `bash -n` (the
     syntax check; nothing is run). Needs bash: where there is none (Windows without Git Bash or WSL) it is reported as skipped."""
     _, files = pipeline_files(tmp_path)
