@@ -1,6 +1,6 @@
 # variants: where sequencing reads differ from the plasmid
 
-**Use when:** the user has sequencing reads of a plasmid, already mapped to it (a sorted, indexed BAM), and asks what differs from the reference: point mutations, small insertions and deletions, breaks that point to a larger rearrangement, mixed colonies. Same scan as the Variants pane. Mapping reads is a separate step (the Terminal tab's "Align reads" pipelines, or any aligner): this command does not map.
+**Use when:** the user has sequencing reads of a plasmid, already mapped to it (a sorted, indexed BAM), and asks what differs from the reference: point mutations, small insertions and deletions, breaks that point to a larger rearrangement, mixed colonies. Same scan as the variants track of the Alignment view (right-click the track: Apply All Consensus Changes). Mapping reads is a separate step (the Terminal tab's "Align reads" pipelines, or any aligner): this command does not map.
 
 ## Command
 

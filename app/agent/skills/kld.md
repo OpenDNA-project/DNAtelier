@@ -31,7 +31,7 @@ kld check PLASMID.gb MUTATIONS.csv
 
 Nothing is written. The answer is JSON: `settings`, `summary` (rows, ok, errors, with_warnings) and one record per row (`status` ok or error, `error` text, `hgvs_dna`, `hgvs_protein`, `effect`, `warnings`, `primers`). Every row is checked, so fix all the errors you see at once, then check again until `errors` is 0. Exit code 1 means at least one row failed.
 
-In a primer, **lowercase letters are the new bases** (the edit: the substituted or inserted bases, carried at the 5' end) and uppercase letters anneal to the plasmid; a deletion has no lowercase. Say so when you show the primers.
+In a primer, **lowercase letters are the new bases** (the edit: the substituted or inserted bases, carried at the 5' end) and uppercase letters anneal to the plasmid; a deletion has no lowercase. Say so when you show the primers. Each primer carries its name, sequence, annealing length, Tm and the `score` the Primers panel gives it.
 
 ## 4. Show the settings, then wait for the user's OK
 

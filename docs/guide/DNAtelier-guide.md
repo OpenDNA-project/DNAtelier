@@ -653,7 +653,7 @@ These are in later chapters; each is one undo step.
 
 # Chapter 4: Search
 
-> **Reading this as an agent?** [Section 2](#c4-s2) says what a query can be, [section 3](#c4-s3) the options. The same engine runs without a window: `DNAtelier-cli search FILE.gb QUERY [--fuzzy N] [--single-strand] [--protein] [--details] [--enzymes]` (recipe: `skills show search`), one JSON answer.
+> **Reading this as an agent?** [Section 2](#c4-s2) says what a query can be, [section 3](#c4-s3) the options. The same engine runs without a window: `DNAtelier-cli search FILE.gb QUERY [--fuzzy N] [--single-strand] [--no-iupac] [--protein] [--details] [--enzymes]` (recipe: `skills show search`), one JSON answer.
 
 <a id="c4-s1"></a>
 
@@ -737,7 +737,7 @@ Click ⚙. The choices are remembered between sessions, and changing one searche
 - **A position**: `Ctrl+G`, or the From / To boxes ([chapter 3](#chapter-3)).
 - **A feature in the table**: the *Filter features…* box above the Features table narrows the list ([chapter 5](#chapter-5)).
 - **Where a sequence is, with gaps and mismatches**: Local Align, `Ctrl+Shift+B` ([chapter 9](#chapter-9)). Its *Folder* scope asks "which of my plasmids carries this sequence?" over every file of a folder.
-- **From the command line**: `DNAtelier-cli search FILE.gb QUERY` gives the same hits as JSON (`kind`, `label`, `start`, `end`, `strand`, `mismatches`, and `feature_index` for a feature, usable as `#INDEX` in other commands).
+- **From the command line**: `DNAtelier-cli search FILE.gb QUERY` gives the same hits as JSON (primers of the database and of the file are searched too, where they bind, as in the window) (`kind`, `label`, `start`, `end`, `strand`, `mismatches`, and `feature_index` for a feature, usable as `#INDEX` in other commands).
 
 <a id="c4-s7"></a>
 
@@ -1393,7 +1393,7 @@ Assembly and Recombineering have no shortcut; Restriction Digest has none either
 - `DNAtelier-cli kld check|run PLASMID.gb MUTATIONS.csv [--out] [--tm 60] [--group 30] [--warn 120]`: columns `id,mutation` in HGVS (`lacZ:p.Asp120Ala`, `lacZ:c.360G>C`, `o.1234_1240del`). Writes `<id>.gb` (with both primers), `primers.csv`, `report.jsonl`, `settings.json`.
 - `DNAtelier-cli recombineering check|run GENOME.gb TABLE.csv [--out] [--homology 50] [--tm 60] [--primers-only]`: columns `id,region,cassette` (+ `orientation`); a cassette of `none` is a deletion with no primers. Only replacements and deletions, not an insertion between two bases. Each recombinant is a full copy of the genome: for a bacterial genome that is several megabytes per row, so use `--primers-only` when only the primers are wanted.
 - `DNAtelier-cli synthesis A.gb [--region START..END]`: the Synthesis Success Calculator of [section 6](#c7-s6), one JSON answer. It needs ViennaRNA, accepts only `A C G T`, reads a straight piece (a warning says so for a circle) and takes about 10 s per 1,000 bases: test a region. The answer has `probability` and `predicted_quick_synthesis`, and the nine measures with the `places` where each was counted.
-- `DNAtelier-cli sites FILE.gb [--enzymes A,B] [--min-sites N] [--max-sites N] [--digest A,B]`: read-only, one JSON answer. By default the unique cutters with a site of 6 bases or more. `--enzymes` lists exactly those (aliases accepted), whatever their count. `--digest` gives the fragments of those enzymes together (`size`, `start`, `end`, `left`, `right`, largest first; a circular single cut has `start` > `end`). The enzyme list is the same 252 as the window.
+- `DNAtelier-cli sites FILE.gb [--enzymes A,B] [--min-sites N] [--max-sites N] [--digest A,B]`: read-only, one JSON answer. By default the unique cutters with a site of 6 bases or more. `--enzymes` lists exactly those (aliases accepted), whatever their count. `--digest` gives the fragments of those enzymes together (`size`, `start`, `end`, `left`, `right`, largest first; a circular single cut has `start` > `end`); an enzyme that does not cut is left out of the digest, with a warning. The enzyme list is the same 252 as the window.
 - Values on the command line are for that run only. A value beyond the window's limits is used with a warning.
 
 
@@ -1990,7 +1990,7 @@ One tool, **Tools > Recode CDS…**, works on the **selected CDS**.
 - Per row: `codons`, `codons_changed`, `gc_before`, `gc_after`, `warnings`, `seed_used`, `sequence`, `genetic_code`, `strand`. The CDS's own table is used, as in the window.
 - `DNAtelier-cli search PLASMID QUERY --protein`: the protein motif search.
 - `DNAtelier-cli export FILE proteins OUT`: the translations as FASTA ([chapter 12](#chapter-12)).
-- `DNAtelier-cli inspect` and `feature`: every CDS carries `protein` (`frame`, `table`, `length` without the stop, `sequence` with `*` for a stop), or a `note` saying why not. **The command line reads a CDS more simply than the window** (no `/transl_except`, no start-codon M rule), so they may differ for such a CDS.
+- `DNAtelier-cli inspect` and `feature`: every CDS carries `protein` (`frame`, `table`, `length` without the stop, `sequence` with `*` for a stop), or a `note` saying why not. It is what the window's Copy Translation gives (`/transl_except` and a start codon read as Met included); a `warning` beside it means DNAtelier cannot follow that CDS's annotation in full and read it plainly from `/codon_start` and the table.
 
 <a id="c10-s11"></a>
 
@@ -2285,7 +2285,7 @@ Two points that apply to all: a mutation always carries what it expects to find 
 ## 6. Files, records and the network
 
 - **`inspect`, `feature`, `region`**: [chapter 5, section 9](#c5-s9).
-- **`export FILE FORMAT NEW_FILE`**: `genbank`, `fasta` (`[topology=circular]` in the header for a circle), `gff3`, `bed` (0-based starts), `tbl`, `proteins` (final stop removed, each CDS's own table). The new file must not exist.
+- **`export FILE FORMAT NEW_FILE`**: `genbank` (a .dna file's primers kept as `primer_bind` features), `fasta` (`[topology=circular]` in the header for a circle), `gff3`, `bed` (0-based starts), `tbl`, `proteins` (final stop removed, each CDS's own table). The new file must not exist.
 - **`order`**: [chapter 6, section 9](#c6-s9). Ask the user for the scale and purification; do not assume.
 - **Files of several records**: write **`FILE#NAME`** wherever a command takes a file (`inspect "genome.gb#NC_002506"`). A bare name is refused with the list of names. `msa` takes such a file whole. **`split FILE [--out NEW_FOLDER]`** writes one file per record; **`merge A B … --out NEW_FILE [--names X,Y,Z]`** joins. Never cut a file by hand with `sed`.
 - **`ncbi search WORDS [--db nuccore|protein] [--limit N]`** and **`ncbi get ACCESSION --out NEW_FILE [--db …] [--allow-large]`**. Tell the user which words `ncbi` sends before the first call (what leaves the computer, and the size limits: [chapter 2, section 6](#c2-s6)). A gene name often lists whole genomes first, so show the list and ask which record. `--allow-large` is needed over 20 million bases: ask first.

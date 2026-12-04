@@ -105,6 +105,28 @@ def record_name(name, taken=()):
     return out
 
 
+def new_names(names, taken=()):
+    """The record names `names` take in a file that has the records `taken`: each made one word (record_name), and one already in the
+    file or given to an earlier one gets "_2", "_3"... (Import as New Chromosome's first names, the `merge` command's)."""
+    out, taken = [], set(taken)
+    for name in names:
+        out.append(record_name(name, taken))
+        taken.add(out[-1])
+    return out
+
+
+def names_problem(names, taken=()):
+    """'' if records called `names` (each one word: record_name) can be added to a file that has the records `taken`, else what is wrong."""
+    seen = set()
+    for name in names:
+        if name in taken:
+            return f"The file already has a sequence named {name}: rename it."
+        if name in seen:
+            return f"Two sequences are named {name}: rename one."
+        seen.add(name)
+    return ""
+
+
 def renamed_genbank(doc, name, primers=None):
     """The GenBank text of `doc` (one record) with `name` as its LOCUS name; the document itself is not changed."""
     handle, tmp_name = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_add_")
@@ -285,3 +307,23 @@ def write_record(path, name, text):
         src.seek(span[1])
         _copy(src, out, None, recode)
     _rewrite(path, write)
+
+
+def distinct_name(name, stem, taken):
+    """`name`, or "name (stem)" when `taken` has it (a name two files share, told apart by the file `stem`; a name the file itself
+    repeats gets a number too: "name (stem) 2"...). `taken` gets the answer."""
+    out, n = name, 0
+    while out in taken:
+        n += 1
+        out = f"{name} ({stem})" + (f" {n}" if n > 1 else "")
+    taken.add(out)
+    return out
+
+
+def append_records(path, records, fasta, primers=None):
+    """Add [(name, Document)] at the end of the file `path`: FASTA (only the bases) or GenBank (record k with the primer_bind features
+    `primers[k]`, see editor.file_primer_features). Import as New Chromosome and the `merge` command write the same records."""
+    if fasta:
+        append_fasta(path, records)
+    else:
+        append_genbank(path, [renamed_genbank(doc, name, p) for (name, doc), p in zip(records, primers or [None] * len(records))])

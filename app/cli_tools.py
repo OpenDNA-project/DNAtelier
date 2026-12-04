@@ -67,22 +67,17 @@ def cmd_sites(args):
     seq = doc.sequence(0, None).upper()
     cuts = enzymes.find_cuts(seq, doc.circular, list({e.name: e for e in chosen + cutting}.values()) if chosen else None)   # (None: all)
     listed = []
-    for e in chosen or enzymes.COMMON:
+    for e in chosen or tools.listed_enzymes(cuts, flt):
         found = cuts.get(e.name, [])
-        if chosen or enzymes.wanted(flt, e, len(found)):
-            listed.append({"enzyme": e.name, "site": e.site, "notation": enzymes.notation(e), "ends": enzymes.describe(e).split(", ", 1)[1], "count": len(found),
-                           "cuts": [{"top_after_base": t, "bottom_after_base": b} for t, b in found],   # (0 = before the first base)
-                           "sites": [{"start": s + 1, "end": end1(en, doc.length), "strand": st} for s, en, st in enzymes.site_spans(seq, doc.circular, e)]})
+        listed.append({"enzyme": e.name, "site": e.site, "notation": enzymes.notation(e), "ends": enzymes.describe(e).split(", ", 1)[1], "count": len(found),
+                       "cuts": [{"top_after_base": t, "bottom_after_base": b} for t, b in found],   # (0 = before the first base)
+                       "sites": [{"start": s + 1, "end": end1(en, doc.length), "strand": st} for s, en, st in enzymes.site_spans(seq, doc.circular, e)]})
+    names, frags, idle = tools.digest(doc.length, doc.circular, cuts, digest) if digest else ([], [], [])
+    idle = f"{', '.join(idle)} {'does' if len(idle) == 1 else 'do'} not cut this sequence: left out of the digest." if idle else ""
     out = answer({"filter": {"min_sites": flt.min_sites, "max_sites": flt.max_sites, "min_site_length": flt.min_size,
-                             "applies": "no: the enzymes were named" if chosen else "yes"}}, length=doc.length, circular=doc.circular, enzymes=listed)
+                             "applies": "no: the enzymes were named" if chosen else "yes"}}, caps=[idle], length=doc.length, circular=doc.circular, enzymes=listed)
     if digest:
-        positions = {}
-        for name in digest:
-            for t, _ in cuts.get(name, []):
-                positions.setdefault(t, []).append(name)
-        out["digest"] = {"enzymes": digest, "fragments": [
-            {"size": size, "start": a + 1, "end": b, "left": left, "right": right}
-            for size, a, b, left, right in sorted(tools.fragments(doc.length, doc.circular, positions), reverse=True)]}
+        out["digest"] = {"enzymes": names, "fragments": [{"size": size, "start": a + 1, "end": b, "left": left, "right": right} for size, a, b, left, right in frags]}
     return out
 
 
@@ -97,19 +92,18 @@ def cmd_guides(args):
         raise UserError(f"No nuclease called {args.nuclease!r}. Choices: {', '.join(n.name for n in by_name.values())}.")
     nuc = by_name[args.nuclease.lower()]
     a, b = region_bounds(doc, args.region)
-    offset, seq, wrap, error = cas9.stretch(doc, (a, b) if args.region else None)
-    if error:
-        raise UserError(error)
-    found = cas9.candidates(seq, doc.circular, nuc, offset, wrap)
     if args.top is not None and args.top < 1:
         raise UserError("--top must be at least 1.")
-    shown = found[:args.top or cas9.MAX_CANDIDATES]
+    found, shown, seq, error = cas9.find_guides(doc, nuc, (a, b) if args.region else None, args.top or cas9.MAX_CANDIDATES)
+    if error:
+        raise UserError(error)
     max_mm = C.given(args.max_mm, cas9.DEFAULT_MAX_MM, cas9.MAX_MM_LIMITS, "--max-mm")
     ref, specs = None, []
     if shown:   # (the background genome is only opened when there is a guide to check)
         import primer_panel
         ref = None if args.no_genome else primer_panel.genome()
         specs = cas9.scan(doc.sequence(0, None), doc.circular, doc.name, shown, nuc, max_mm["value"], ref)
+        shown, specs = cas9.ranked(shown, specs)   # (the window's order once every guide is checked)
     n = doc.length
     guides = []
     for rank, (g, spec) in enumerate(zip(shown, specs), 1):
@@ -132,14 +126,14 @@ def cmd_repeats(args):
     settings = {"repeats": {"min_length": C.given(args.min_len, repeats.DEFAULT_MIN_LEN, lim["min_len"], "--min-len"),
                             "mismatches": C.given(args.mismatches, repeats.DEFAULT_MISMATCHES, lim["mismatches"], "--mismatches")}}
     sa = a.sequence(0, None)
-    same = b is a
-    sb = sa if same else b.sequence(0, None)
+    one_file = b is a
+    sb = sa if one_file else b.sequence(0, None)
     circular = a.circular and b.circular   # (a stretch may run through the origin when both are circles)
-    res = repeats.pair_repeats(sa, sb, settings["repeats"]["min_length"]["value"], settings["repeats"]["mismatches"]["value"], same=same, circular=circular)
-    identical = not same and sa.upper() == sb.upper()
+    res = repeats.pair_repeats(sa, sb, settings["repeats"]["min_length"]["value"], settings["repeats"]["mismatches"]["value"], circular=circular)
+    identical = not one_file and repeats.is_self(sa, sb)   # (then pair_repeats compares them as one with itself, as the Compare view does)
     mixed = "One sequence is circular and the other linear: stretches through an origin are not looked for." if a.circular != b.circular else ""
-    note = "the two sequences are identical: they share their whole length (listed first)" if identical else ""
-    return answer(settings, caps=[res.capped, mixed], compared={"a": Path(args.file).name, "b": Path(args.other or args.file).name, "same_file": same, "identical_sequences": identical},
+    note = "the two sequences are identical: compared as one sequence with itself, as the window does (each pair of copies once, the whole-length match left out)" if identical else ""
+    return answer(settings, caps=[res.capped, mixed], compared={"a": Path(args.file).name, "b": Path(args.other or args.file).name, "same_file": one_file, "identical_sequences": identical},
                   repeats=[{"kind": k, "start_in_a": i + 1, "end_in_a": i + n, "start_in_b": j + 1, "end_in_b": j + n, "length": n, "differences": d}
                            for k, i, j, n, d in res.repeats], note=note)
 
@@ -164,15 +158,23 @@ def cmd_synthesis(args):
 # ---- search: the search bar's engine -----------------------------------------------------------------------------------------------
 
 def cmd_search(args):
+    import editor
     import search
     doc = C.load(args.file)
-    opts = search.Options(both=not args.single_strand, fuzzy=args.fuzzy or 0, translations=args.protein, details=args.details, enzymes=args.enzymes, primers=False)
+    # the search bar's defaults (search.Options), each flag turning one of them round
+    opts = search.Options(both=not args.single_strand, iupac=not args.no_iupac, fuzzy=args.fuzzy or 0, translations=args.protein, details=args.details, enzymes=args.enzymes)
     ed = doc_editor(doc)
+    cut = []
+    if opts.primers:   # the primers of the database and of the file, where they bind under the user's rules: what an open window searches
+        ed.primer_sites, totals = editor.document_primer_sites(doc, args.query.strip().lower())
+        cut = [f"Primer {name} binds {k:,} places: only the first {editor.MAX_SITES} are searched, as in the window."
+               for name, k in totals.items() if k > editor.MAX_SITES]
     hits, note = search.search_sequence(ed, args.query, opts)
     n = doc.length
-    return answer({"search": {"both_strands": {"value": opts.both}, "fuzzy_mismatches": {"value": opts.fuzzy}, "protein_motif_in_translations": {"value": opts.translations},
-                              "feature_details": {"value": opts.details}, "enzyme_names": {"value": opts.enzymes}}},
-                  caps=[note], query=args.query, hits=[{"kind": h.kind, "label": h.label, "start": h.start + 1, "end": end1(h.end, n), "strand": h.strand, "mismatches": h.mismatches,
+    return answer({"search": {"both_strands": {"value": opts.both}, "iupac_codes": {"value": opts.iupac}, "fuzzy_mismatches": {"value": opts.fuzzy},
+                              "protein_motif_in_translations": {"value": opts.translations}, "feature_details": {"value": opts.details},
+                              "enzyme_names": {"value": opts.enzymes}, "primer_names": {"value": opts.primers}}},
+                  caps=[note, *cut], query=args.query, hits=[{"kind": h.kind, "label": h.label, "start": h.start + 1, "end": end1(h.end, n), "strand": h.strand, "mismatches": h.mismatches,
                                                       **({"feature_index": h.feature} if h.feature is not None else {})} for h in hits])
 
 
@@ -181,10 +183,8 @@ def cmd_search(args):
 def query_bases(text):
     """The DNA of a QUERY argument: a file (GenBank or FASTA: its first record) when one is named, else the bases written there."""
     import local_align
-    if Path(text).is_file():
-        return C.load(text).sequence(0, None).upper()
-    try:
-        return local_align.clean_query(text)
+    try:   # (a file's sequence is checked as the window checks a pasted one: U to T, length limits)
+        return local_align.checked_query(C.load(text).sequence(0, None) if Path(text).is_file() else text)
     except local_align.QueryError as e:
         raise UserError(str(e))
 
@@ -204,8 +204,8 @@ def cmd_align(args):
              "mismatch_list": [{"position": p % n + 1, "plasmid_base": top[p % n], "query_base": q} for p, q in h.mismatches],
              "insertion_list": [{"after_plasmid_base": end1(p, n), "extra_bases_in_query": k} for p, k in h.insertions],
              "deletion_list": [{"start": a % n + 1, "end": end1(b, n)} for a, b in h.deletions],   # (plasmid bases the query lacks)
-             "before": local_align.junction_text(hits[i - 1], h, n, doc.circular) if i else "start of the query"} for i, h in enumerate(hits)]
-    cap = f"Only {local_align.MAX_HITS} pieces are listed (the limit): weaker ones are left out." if len(hits) >= local_align.MAX_HITS else ""
+             "before": before} for i, (h, before) in enumerate(zip(hits, local_align.befores(hits, n, doc.circular)))]
+    cap = local_align.cap_note(hits)
     if local_align.time_limit_note(notes):
         notes.append(f"To search every candidate place, run again with --time-limit 0 (or a larger value); the window's setting is {local_align.WHERE_TIME_LIMIT}.")
     return answer({"align": {"query_bp": {"value": len(query)}, "max_pieces": {"value": local_align.MAX_HITS}, **limit, **cores}}, caps=[cap, *notes],
@@ -222,21 +222,24 @@ def new_path(path):
 
 
 def records_of(files):
-    """[(label, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one."""
+    """[(label, file, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one."""
     out = []
     for f in files:
+        path = f if Path(f).is_file() else f.rsplit("#", 1)[0]
         names = C.file_records(f) if Path(f).is_file() else None
         if names is None or len(names) == 1:
-            out.append((f, C.load(f)))
+            out.append((f, path, C.load(f)))
         else:
-            out += [(f"{f}#{n}", C.load(f"{f}#{n}")) for n in names]
+            out += [(f"{f}#{n}", path, C.load(f"{f}#{n}")) for n in names]
     return out
 
 
 def cmd_msa(args):
     import msa
-    labels, docs = zip(*records_of(args.files)) if args.files else ((), ())
-    names = msa.unique_names([d.name for d in docs])
+    from multigb import distinct_name
+    labels, paths, docs = zip(*records_of(args.files)) if args.files else ((), (), ())
+    taken = set()   # (a name two files share is told apart by the file, as the window's Files… choice does)
+    names = [distinct_name(d.name, Path(p).stem, taken) for p, d in zip(paths, docs)]
     out = new_path(args.out) if args.out else None
     aln = msa.align(names, [d.sequence(0, None) for d in docs], circular=[d.circular for d in docs])   # (raises UserError)
     if out:
@@ -252,30 +255,12 @@ def cmd_msa(args):
 
 # ---- split / merge: files of several records (a multi-FASTA, a GenBank file of several LOCUS records) ------------------------------------
 
-RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}   # names Windows will not make a file of
-
-
-def file_stem(name, taken, default="sequence"):
-    """A file name (no extension) for a record name or a row's id: letters, digits, . _ - (no dot at either end, never a name Windows
-    keeps for itself), and not one of `taken` (letter case ignored, as a Windows or macOS disk does); `taken` gets it."""
-    base = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip(".") or default
-    base = f"_{base}" if base.split(".")[0].lower() in RESERVED else base
-    out, n = base, 1
-    while out.lower() in taken:
-        n += 1
-        out = f"{base}_{n}"
-    taken.add(out.lower())
-    return out
-
-
-def write_records(path, records, fasta):
-    """A new file `path` with [(name, Document)] as records: GenBank (features and topology kept) or FASTA (only the bases)."""
+def write_records(path, records, fasta, primers=None):
+    """A new file `path` with [(name, Document)] as records: GenBank (features and topology kept, each with its `primers`) or FASTA
+    (only the bases). Written as Import as New Chromosome adds them (multigb.append_records)."""
     import multigb
     Path(path).write_bytes(b"")
-    if fasta:
-        multigb.append_fasta(path, records)
-    else:
-        multigb.append_genbank(path, [multigb.renamed_genbank(d, n) for n, d in records])
+    multigb.append_records(path, records, fasta, primers)
 
 
 def cmd_split(args):
@@ -291,7 +276,7 @@ def cmd_split(args):
     taken, files, warnings = set(), [], []
     for name in names:
         doc = C.load(f"{args.file}#{name}")
-        stem = file_stem(name, taken)
+        stem = fileio.file_stem(name, taken)
         if stem != name:
             warnings.append(f"record {name!r} was written as {stem}{'.fasta' if fasta else '.gb'} (a file name cannot hold some characters, or two records would share it)")
         write_records(out / (stem + (".fasta" if fasta else ".gb")), [(name, doc)], fasta)
@@ -302,29 +287,32 @@ def cmd_split(args):
 
 
 def cmd_merge(args):
+    """Import as New Chromosome into a new file: the dialog's names (multigb.new_names, names_problem) and its writing, a .dna file's
+    primers kept as primer_bind features (editor.file_primer_features)."""
+    import multigb
+    from editor import file_primer_features
     from sourcefiles import FASTA_EXT
     out = new_path(args.out)
     fasta = out.suffix.lower() in FASTA_EXT
-    taken, records, warnings = set(), [], []
+    warnings = []
     sources, given = records_of(args.files), csv_list(args.names)
     if given and len(given) != len(sources):
         raise UserError(f"--names gives {len(given)} names for {len(sources)} sequences: one name each, in the order of the files.")
-    for k, (label, doc) in enumerate(sources):
-        name = given[k] if given else re.sub(r"\s+", "_", doc.name or Path(label).stem) or "sequence"
-        stem = re.sub(r"\s+", "_", Path(label.split("#")[0]).stem)
-        if not given and name.lower() in taken and stem and stem.lower() not in taken:
-            name = stem   # (two records with one name: the file's own name tells them apart)
-        base, n = name, 1
-        while name.lower() in taken:   # (a name two records share gets _2, _3...)
-            n += 1
-            name = f"{base}_{n}"
-        taken.add(name.lower())
-        if name != doc.name and not (given and name == given[k]):
-            warnings.append(f"{label}: the record is called {name} in the merged file (its name was empty, had spaces, or another record has it)")
-        records.append((name, doc, label))
+    wanted = given or [doc.name or Path(path).stem for _, path, doc in sources]   # (the dialog's first names: add_record.source_records)
+    if given:
+        names = [multigb.record_name(n) for n in given]   # (as the dialog tidies a name typed in)
+        if problem := multigb.names_problem(names):
+            raise UserError(f"--names: {problem}")
+    else:
+        names = multigb.new_names(wanted)
+    records = list(zip(names, (d for _, _, d in sources), (lb for lb, _, _ in sources)))
+    for (name, _, label), want in zip(records, wanted):
+        if name != want:
+            warnings.append(f"{label}: the record is called {name} in the merged file (a record name is one word, never another record's)")
     if len(records) < 2:
         raise UserError("merge needs two or more sequences: give several files (a file of several records counts for all of them).")
-    write_records(out, [(n, d) for n, d, _ in records], fasta)
+    primers = None if fasta else [file_primer_features(d) for _, d, _ in records]
+    write_records(out, [(n, d) for n, d, _ in records], fasta, primers)
     if fasta:
         warnings.append("FASTA keeps only the bases: features and circular topology are not written (use a .gb file name to keep them).")
     result = answer({"merge": {"format": {"value": "fasta" if fasta else "genbank"}}}, file=str(out), bytes=out.stat().st_size,
@@ -340,29 +328,31 @@ def gc_range(args):
     return None if args.no_gc else (CT.DEFAULT_GC[0] if args.gc_low is None else args.gc_low, CT.DEFAULT_GC[1] if args.gc_high is None else args.gc_high)
 
 
-def codon_row(doc, row, args, usage, avoid, out_dir):
+def codon_row(doc, row, args, usage, rules, out_dir):
     import codon_tools as CT
     from assembly import snapshot
+    from editor import Editor
     from mutation import find_feature
     rec = {"id": row["id"], "feature": row["feature"], "status": "error"}
+    made = snapshot(doc, doc.name) if out_dir is not None else doc   # (the copy this row writes; read from it, so the feature's index is its own)
     try:
-        f = find_feature(doc, row["feature"])
+        f = find_feature(made, row["feature"])
         if f.kind != "CDS":
             raise UserError(f"{row['feature']!r} is a {f.kind}, not a CDS.")
-        s = CT.feature_source(doc, f)
+        s = CT.feature_source(made, f, allow_exceptions=True)   # (a /transl_except codon is kept, as the window keeps it)
         if isinstance(s, str):
             raise UserError(s)
-        r = CT.recode_tries(s, usage, args.tries, args.seed, method=args.method, avoid=avoid, max_run=CT.MAX_RUN if args.max_run is None else args.max_run,
-                             rbs=not args.no_rbs, gc_range=gc_range(args), window=CT.GC_WINDOW if args.window is None else args.window)
+        code = CT.code_for_table(usage, s.table) if args.usage else s.table   # (the window's code box: the CDS's own, or a chosen table's)
+        r = CT.recode_tries(s, usage, args.tries, args.seed, code, **rules)
     except UserError as e:   # (anything else is a bug of ours, recoding that changed the protein included: `cli` says so)
         rec["error"] = str(e)
         return rec
-    rec.update(status="ok", **C.span_fields(doc, s.start + 1, s.end), strand=s.strand, genetic_code=s.table, codons=r.codons, codons_changed=r.changed, seed_used=r.seed, gc_before=round(r.gc_before, 1),
+    rec.update(status="ok", **C.span_fields(doc, s.start + 1, s.end), strand=s.strand, genetic_code=code, codons=r.codons, codons_changed=r.changed, seed_used=r.seed, gc_before=round(r.gc_before, 1),
                gc_after=round(r.gc_after, 1), warnings=[f"Could not be met: {u}" for u in r.unmet], sequence=r.seq)
     if out_dir is not None:
-        made = snapshot(doc, doc.name)
-        CT.write_recoded(made, s, r)
-        made.write_genbank(str(out_dir / f"{row['file_stem']}.gb"), None)
+        path = out_dir / f"{row['file_stem']}.gb"
+        CT.apply_recode(Editor(made, path), s, r, code)   # (as the window's Apply: the bases and the CDS's /transl_table)
+        made.write_genbank(str(path), None)
         rec["file"] = f"{row['file_stem']}.gb"
     return rec
 
@@ -384,18 +374,15 @@ def cmd_codon(args):
         raise UserError(f"No codon usage table called {args.usage!r}. Choices: {', '.join(tables) or 'none (import one in DNAtelier: Tools > Settings > Codon usage)'}.")
     if usage is None:
         raise UserError("No codon usage table is set: name one with --usage, or choose one in DNAtelier (Tools > Settings > Codon usage).")
-    if args.method not in (CT.MATCHED, CT.HIGHEST):
-        raise UserError(f"--method must be {CT.MATCHED!r} or {CT.HIGHEST!r}.")
     avoid = pick_enzymes(csv_list(args.avoid))
-    gc = gc_range(args)
-    if gc and gc[0] > gc[1]:
-        raise UserError("--gc-low is above --gc-high.")
-    if not 1 <= args.tries <= 50:
-        raise UserError("--tries is between 1 and 50.")
+    rules = CT.recode_rules(args.method or CT.MATCHED, avoid, gc_range(args), args.window, args.max_run, not args.no_rbs)
+    low, high = CT.LIMITS["tries"]
+    if not low <= args.tries <= high:
+        raise UserError(f"--tries is between {low} and {high}.")
     out_dir = C.make_out_dir(args, args.plasmid, "_codon")
     lim, g = CT.LIMITS, CT.DEFAULT_GC
     settings = C.effective_settings({"codon": {
-        "usage_table": {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}, "method": C.given(args.method if args.method != CT.MATCHED else None, CT.MATCHED),
+        "usage_table": {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}, "method": C.given(args.method, CT.MATCHED),
         "avoid_sites": {"value": [e.name for e in avoid]},
         **({"gc_limits": {"value": "none", "source": "command line: --no-gc"}} if args.no_gc else
            {"gc_low": C.given(args.gc_low, g[0], lim["gc"], "--gc-low"), "gc_high": C.given(args.gc_high, g[1], lim["gc"], "--gc-high"),
@@ -403,7 +390,7 @@ def cmd_codon(args):
         "no_internal_rbs": {"value": not args.no_rbs}, "seed": {"value": args.seed, "source": "command line" if args.seed != 1 else "default (the window's first preview)"},
         "tries": {"value": args.tries, "source": "command line" if args.tries != 1 else "default (one seed, as the window's first preview)"}}})
     settings["codon_usage_table"] = {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}   # (the table used, not the saved one)
-    records = C.run_rows(rows, lambda row: codon_row(doc, row, args, usage, avoid, out_dir), "feature")
+    records = C.run_rows(rows, lambda row: codon_row(doc, row, args, usage, rules, out_dir), "feature")
     return C.finish(out_dir, settings, records, ["id", "feature", "file", "codons", "codons_changed", "gc_before", "gc_after", "warnings"],
                     lambda r: [[r["id"], r["feature"], r.get("file", ""), r["codons"], r["codons_changed"], r["gc_before"], r["gc_after"], " | ".join(r["warnings"])]],
                     lambda r: bool(r.get("warnings")))
@@ -411,22 +398,19 @@ def cmd_codon(args):
 
 # ---- export: the other file formats (Export menu) ---------------------------------------------------------------------------------
 
-EXPORTS = ("genbank", "fasta", "gff3", "bed", "tbl", "proteins")
+EXPORTS = ("genbank", "fasta", "gff3", "bed", "tbl", "proteins")   # exports.FORMATS (not imported here: exports loads Qt, 0.3 s on every command)
 
 
 def cmd_export(args):
+    """The Export menu's writer (exports.write) on an Editor of the file, as the window has: a .dna file's primers are kept in
+    GenBank; also how a Benchling, APE or EMBL file becomes a plain GenBank file."""
     import exports
+    from editor import Editor
     doc = C.load(args.file)
     out = new_path(args.out)
-    ed = doc_editor(doc)
-    make = {"gff3": exports.gff3_text, "bed": exports.bed_text, "tbl": exports.tbl_text, "proteins": exports.proteins_fasta}.get(args.format)
-    if args.format == "genbank":
-        doc.write_genbank(str(out), None)   # (also how a Benchling, APE or EMBL file becomes a plain GenBank file)
-    elif args.format == "fasta":
-        out.write_text(exports.sequence_fasta(ed), encoding="utf-8")
-    else:
-        out.write_text(make(ed), encoding="utf-8")
-    left = exports.left_out(ed, make)
+    ed = Editor(doc, args.file)
+    exports.write(ed, args.format, out)
+    left = exports.left_out(ed, exports.TEXT_FORMATS.get(args.format))
     warnings = {"warnings": ["Not in the file: " + text for text in left]} if left else {}
     return answer({"export": {"format": {"value": args.format}}}, file=str(out), bytes=out.stat().st_size, features=len(ed.features), **warnings)
 
@@ -437,17 +421,21 @@ def cmd_order(args):
     import primer_db
     rows = C.read_table(args.primers, "sequence")
     fmt = {"idt": primer_db.ORDER_FORMATS[0], "plain": primer_db.ORDER_FORMATS[1]}[args.format]
-    problems = [f"line {r['_line']} ({r['id']}): " + why for r in rows if (why := r.get("_error") or primer_db.primer_problem(r["id"], r["sequence"].upper()))]
+    args.scale, args.purification = args.scale or primer_db.SCALES[0], args.purification or primer_db.PURIFICATIONS[0]   # (the window's combos start there)
+    primers = [{"name": r["id"], "sequence": r["sequence"]} for r in rows]
+    why = dict(primer_db.order_problems(primer_db.order_rows(primers)))   # (the rules export_order applies)
+    problems = [f"line {r['_line']} ({r['id']}): " + w for i, r in enumerate(rows) if (w := r.get("_error") or why.get(i))]
     if problems:
         raise UserError("nothing was written, the table has problems: " + "; ".join(problems))
     if args.scale not in primer_db.SCALES or args.purification not in primer_db.PURIFICATIONS:
         raise UserError(f"--scale is one of {', '.join(primer_db.SCALES)}; --purification one of {', '.join(primer_db.PURIFICATIONS)}.")
-    out = new_path(args.out)
-    written = primer_db.export_order([{"name": r["id"], "sequence": r["sequence"]} for r in rows], out, fmt, args.scale, args.purification)
+    for path in primer_db.order_paths(args.out, len(primers), fmt):   # (over 96 primers: one file per plate, none may exist)
+        new_path(path)
+    written = primer_db.export_order(primers, args.out, fmt, args.scale, args.purification)
     return answer({"order": {"format": {"value": fmt}, "scale": {"value": args.scale}, "purification": {"value": args.purification}}}, primers=len(rows), files=[str(w) for w in written])
 
 
-# ---- variants: where sequencing reads (a BAM) differ from the plasmid (the Variants pane) -----------------------------------------
+# ---- variants: where sequencing reads (a BAM) differ from the plasmid (the Alignment view's variants track) -----------------------------------------
 
 VARIANT_FLAGS = {"min_depth": "--min-depth", "variant_pct": "--variant-pct", "consensus_pct": "--consensus-pct", "min_baseq": "--min-baseq", "min_mapq": "--min-mapq"}
 
@@ -468,17 +456,17 @@ def cmd_variants(args):
     if not lengths:
         raise UserError(f"{args.reads} has no sequence in its header.")
     seqid = args.seqid
+    ed = doc_editor(doc)
     if seqid is None:
-        seqid = track_check.match_contig(list(lengths), doc.name) or (next(iter(lengths)) if len(lengths) == 1 else None)   # (as the window picks it)
+        seqid = track_check.pick_contig(list(lengths), ed)   # (as the window picks it)
         if seqid is None:
             raise UserError(f"{args.reads} holds reads for several sequences ({', '.join(lengths)}): name the one that is this plasmid with --seqid.")
     elif seqid not in lengths:
         raise UserError(f"{args.reads} has no sequence called {seqid!r} (it has: {', '.join(lengths)}).")
-    warnings = track_check.mismatches(SimpleNamespace(fasta_record=None, doc=doc, length=doc.length), None, seqid, lengths[seqid], args.reads)
+    warnings = track_check.mismatches(ed, None, seqid, lengths[seqid], args.reads)
     with tool_settings_block(alignments.TOOL, VARIANT_FLAGS, args) as settings:
-        values = tuple(settings[k]["value"] for k in ("min_depth", "variant_pct", "consensus_pct", "min_baseq", "min_mapq"))
         try:
-            found = alignments.scan_variants(bam, seqid, doc.sequence(0, None), values, doc.circular)
+            found = alignments.scan_variants(bam, seqid, doc.sequence(0, None), alignments.scan_settings(), doc.circular)
         except OSError as e:
             raise UserError(f"Cannot read the reads of {args.reads}: {e}")
     out = answer({"variants": settings}, reads=str(args.reads), sequence=seqid, reference_length=lengths[seqid], variants=[
@@ -486,7 +474,7 @@ def cmd_variants(args):
          "level": v.level, "change": V.change_text(v), "can_apply": V.can_apply(v)} for v in found])
     out["warnings"] += warnings
     if args.apply:
-        chosen = [v for v in found if v.level == "consensus" and V.can_apply(v)]
+        chosen = V.consensus_changes(found)
         target = new_path(args.apply)
         V.apply_to_document(doc, chosen)   # (the document was read for this command alone)
         doc.write_genbank(str(target), None)
@@ -501,8 +489,7 @@ def doc_editor(doc):
     """What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection,
     tracks or primer sites. A module that reads one more attribute needs it here (tests/14_agent_cli/test_agent_cli.py runs every command)."""
     from editor import annotations
-    return SimpleNamespace(doc=doc, length=doc.length, circular=doc.circular, features=annotations(doc.features()), groups={}, fasta_record=None, tracks=[], primer_sites=[], start=0, end=0,
-                           visible_features=lambda start, end, overlays=True: annotations(doc.features_in(start, end)))
+    return SimpleNamespace(doc=doc, length=doc.length, circular=doc.circular, features=annotations(doc.features()), groups={}, fasta_record=None, tracks=[], primer_sites=[], start=0, end=0)
 
 
 @contextmanager
@@ -555,13 +542,9 @@ def cmd_annotate(args):
         out["warnings"].append(f"pLannotate was not used: {plannotate.text}" + (" Install it with: DNAtelier-cli wsltools install --only plannotate" if plannotate.name == "missing" else ""))
     if args.add:
         target = new_path(args.add)
-        fresh = [h for h in hits if not h.known and h.reversed is None]
-        turn = [h for h in hits if h.reversed is not None and h.kind in annotation.TURN_KINDS]   # (as the window ticks them)
-        annotation.turn_features(doc, turn)   # (before the new ones are added: the feature indexes are the ones read)
-        if fresh:
-            doc.add_features(annotation.features_for(ed, fresh))
+        added, turned = annotation.add_hits(doc, annotation.default_choice(hits))   # (what the window ticks, written as its Add writes it)
         doc.write_genbank(str(target), None)
-        out["added"] = {"file": str(target), "features": len(fresh), "turned_round": len(turn), "skipped_already_annotated": len(hits) - len(fresh) - len(turn)}
+        out["added"] = {"file": str(target), "features": added, "turned_round": turned, "skipped_already_annotated": len(hits) - added - turned}
     return out
 
 
@@ -635,9 +618,10 @@ def cmd_gibson(args):
     A.auto_primers(frags, 0, circular, min_ov=g["min_overlap"], max_ov=g["max_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])
     d = A.analyse(frags, 0, circular, min_ov=g["min_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])   # (raises UserError)
     product = A.simulate(frags, d)
-    import primer_panel
-    primers = [{"fragment": f.name, "name": p[0], "sequence": p[1], "annealing_length": p[2], "tail_nt": len(p[1]) - p[2], "annealing_tm": primer_panel.melting_temp(p[1][-p[2]:]), "role": role}
-               for f in frags for role, p in (("forward", f.fwd), ("reverse", f.rev)) if p]
+    # d.rows is the oligo list the panel's report shows (assembly.frag_rows: each fragment's forward, then reverse primer), Tm and all
+    owners = [(f.name, role) for f in frags for role, p in (("forward", f.fwd), ("reverse", f.rev)) if p]
+    primers = [{"fragment": name, **rec, "tail_nt": len(rec["sequence"]) - rec["annealing_length"], "role": role}
+               for (name, role), rec in zip(owners, C.primer_records(d.rows), strict=True)]
     levels = [lv for _, lv, _ in d.checks]
     verdict = "bad" if not d.ok else "warn" if "warn" in levels else "ok"   # (d.ok: every junction fits and no check is red, as the panel decides)
     result = {"settings": settings, "warnings": C.setting_warnings(settings), "verdict": verdict,
@@ -669,7 +653,8 @@ def cmd_ncbi(args):
     if args.limit is not None and args.limit < 1:
         raise UserError("--limit must be at least 1.")
     out = new_path(args.out) if args.action == "get" else None   # (before the network is used)
-    key = ncbi.saved_key().strip()
+    key, problem = ncbi.usable_key()   # (the window's rule: a bad key is never sent)
+    warnings = [f"The API key saved in DNAtelier is not used: {problem}"] if problem else []
     settings = {"ncbi": {"database": {"value": args.db, "source": "command line" if args.db != "nuccore" else "default"},
                          "api_key": {"value": "set" if key else "none", "source": "saved in DNAtelier (Import from NCBI)" if key else "default: 3 requests a second"},
                          "sends": {"value": f"only {args.query!r} to eutils.ncbi.nlm.nih.gov"}}}
@@ -678,19 +663,19 @@ def cmd_ncbi(args):
         records = [{"accession": r.accession, "title": r.title, "length": r.length, "organism": r.organism, "updated": r.updated, "topology": r.topology, "source": r.source}
                    for r in found]
         if args.action == "search":
-            return answer(settings, caps=[ncbi.more_note(found, ncbi.MAX_RESULTS if args.limit is None else args.limit)], records=records)
+            return answer(settings, caps=[ncbi.more_note(found, ncbi.MAX_RESULTS if args.limit is None else args.limit), *warnings], records=records)
         q = args.query.strip().lower()
         wanted = [r for r in found if r.accession.lower() == q or ("." not in q and r.accession.lower().split(".")[0] == q)]
         if not wanted:
             raise UserError(f"{args.query!r} is not the accession of a {args.db} record (`ncbi search` lists what matches).")
         record = wanted[0]
-        if record.db == "nuccore" and record.length > ncbi.WARN_BASES and not args.allow_large:
+        if ncbi.needs_consent(record) and not args.allow_large:
             raise UserError(f"{record.accession} has {record.length:,} bases: a download of that size takes minutes; add --allow-large if the user wants it.")
         path, cached = ncbi.get(record, key)
         shutil.copyfile(path, out)
     except ncbi.NcbiError as e:
         raise UserError(str(e))
-    return answer(settings, record=records[found.index(record)], file=str(out), bytes=out.stat().st_size, from_cache=cached)
+    return answer(settings, caps=warnings, record=records[found.index(record)], file=str(out), bytes=out.stat().st_size, from_cache=cached)
 
 
 def cmd_hub(args):
@@ -713,9 +698,7 @@ def cmd_hub(args):
     remote = track_hub.is_url(hub.source)
     settings = {"hub": {"source": {"value": hub.source}, "genome": {"value": genome, "source": "command line" if args.genome else "the hub's only genome"},
                          "sends": {"value": "requests for the hub's own files, to its server" if remote else "nothing: a hub on this computer"}}}
-    unread = [t for t in tracks if t.why]
-    caps = [f"{plural(len(unread), 'track')} of a type DNAtelier does not read, listed but not copied: {', '.join(t.label for t in unread[:10])}"
-            + (" …" if len(unread) > 10 else "")] if unread else []
+    caps = track_hub.unread(tracks)
     listed = [{"name": t.name, "label": t.label, "group": t.group, "type": t.kind, "hidden": t.hidden, "color": t.color, "url": t.url,
                "read": not t.why, **({"why": t.why} if t.why else {})} for t in tracks]
     if args.action == "list":
@@ -740,11 +723,9 @@ def cmd_hub(args):
 
 def track_editor(source, tracks=()):
     """An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order,
-    groups, look and highlighted regions, read as the window reads them), with the track files `tracks` added at the end:
-    (editor, [warnings]). What `print` and `recap` draw and count is what the window shows."""
+    groups, look and highlighted regions, applied as the window applies it: exports.apply_project), with the track files
+    `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows."""
     import exports
-    import track_files
-    import track_import
     from editor import Editor
     warnings, meta = [], None
     if exports.is_project(source):
@@ -752,23 +733,24 @@ def track_editor(source, tracks=()):
             doc, meta = exports.open_project(source)
         except OSError as e:
             raise UserError(f"{source}: {e}") from None
+        warnings += [f"{source}: {note}" for note in doc.notes]   # (what the window shows in About This File)
     else:
         doc = C.load(source)
     ed = Editor(doc, source)
     if meta is not None:
-        ed.apply_project_display(meta)
-        for saved, found in exports.project_tracks(meta, source):
-            if found is None:
-                warnings.append(f"{saved['path']}: a track of the project, not found (moved or deleted)")
-            else:
-                warnings += track_files.load(ed, found, saved.get("name"), saved.get("seqid"), saved.get("types", track_import.ALL),
-                                             saved.get("fields", track_import.ALL))[1]
-        ed.track_layout.load_json(meta.get("track_layout"), ed.row_keys(), ed.length)
+        missing, said, _ = exports.apply_project(ed, meta, source, adopt=False)
+        warnings += [f"{m}: a track of the project, not found (moved or deleted)" for m in missing] + said
     for path in tracks or ():
-        if not Path(path).is_file():
-            raise UserError(f"Track file not found: {path}")
-        warnings += track_files.load(ed, path)[1]
+        warnings += load_track(ed, path)[1]
     return ed, warnings
+
+
+def load_track(editor, path):
+    """A track file given on the command line, loaded on `editor` (track_files.load): (entry or None, [warnings])."""
+    import track_files
+    if not Path(path).is_file():
+        raise UserError(f"Track file not found: {path}")
+    return track_files.load(editor, path)
 
 
 def spans_of(editor, text):
@@ -799,9 +781,7 @@ def cmd_recap(args):
         raise UserError("no region: give START..END (or a feature's name), --regions FILE.bed, or a project with highlighted regions.")
     if not ed.loaded():
         warnings.append("no track loaded: add --track FILE, or give a project that has tracks")
-    long = [n for n, s, e in regions if e - s > track_recap.PER_BASE]
-    if args.per_base and long:
-        warnings.append(f"--per-base: values base by base only for regions up to {track_recap.PER_BASE:,} bp; not for {', '.join(long[:5])}")
+    warnings += track_recap.per_base_skipped(regions, args.per_base)
     recaps = track_recap.recap(ed, regions, args.per_base)
     if args.tsv:
         for w in warnings:
@@ -813,38 +793,35 @@ def cmd_recap(args):
 
 def cmd_print(args):
     """The Alignment view over START..END as an image file (genome_view.write_region: what Export This Region as Image writes)."""
-    from genome_view import write_region
+    from genome_view import REGION_WIDTH, write_region
+    width = REGION_WIDTH if args.width is None else args.width
     ed, warnings = track_editor(args.source, args.track)
     spans = spans_of(ed, args.where)
     if len(spans) > 1:
         raise UserError(f"{args.where} runs through the origin: print the two parts one at a time.")
-    if not 200 <= args.width <= 20_000:
-        raise UserError("--width is in pixels, from 200 to 20,000.")
     out = new_path(args.out)
     try:
-        write_region(ed, *spans[0], out, args.width)
-    except OSError as e:
+        write_region(ed, *spans[0], out, width)
+    except (OSError, ValueError) as e:
         raise UserError(str(e)) from None
     shown = [k for k in ed.track_layout.keys() if ed.track_of(k) is not None and ed.track_layout.style(k).shown]
-    return answer({"print": {"width": {"value": args.width}}}, caps=warnings, file=str(out), bytes=out.stat().st_size,
+    return answer({"print": {"width": {"value": width, "source": "default" if args.width is None else "command line"}}}, caps=warnings, file=str(out), bytes=out.stat().st_size,
                   start=spans[0][0] + 1, end=spans[0][1], tracks_shown=len(shown), regions=len(ed.track_layout.regions))
 
 
 def cmd_track_features(args):
     """A track's items as features of the sequence, written to a new GenBank file (track_features: what Copy to Features adds)."""
     import track_features
-    ed, warnings = track_editor(args.genome, [args.track_file])
-    entry = next(iter(ed.loaded()), None)
+    ed, warnings = track_editor(args.genome)
+    entry, said = load_track(ed, args.track_file)   # (this file's entry, never one of a project's tracks)
+    warnings += said
     if entry is None or entry.kind != "track":
         raise UserError(f"{args.track_file} is not an annotation track of this sequence (GFF, GTF, BED, bigBed, VCF): " + "; ".join(warnings))
-    label = Path(args.track_file).name
-    kind = args.type or track_features.default_type(label)
     if args.name_in not in track_features.NAME_FIELDS:
         raise UserError(f"--name-in is one of {', '.join(track_features.NAME_FIELDS)}.")
     spans = spans_of(ed, args.where) if args.where else [(0, ed.length)]
     out = new_path(args.out)
-    feats, skipped = track_features.to_features(track_features.items_in(entry, spans, ed.length), label, kind, args.name_in,
-                                                track_features.feature_keys(ed.features), ed.length, ed.circular)
+    feats, skipped, kind = track_features.copy_to_features(ed, [entry], spans, args.type, args.name_in)
     if feats:
         ed.doc.add_features(feats)
     ed.doc.write_genbank(str(out), None)
@@ -871,19 +848,22 @@ def cmd_signal_regions(args):
     seq = args.seq or (next(iter(lengths)) if len(lengths) == 1 else None)
     if seq not in lengths:
         raise UserError(f"name the sequence with --seq: one of {', '.join(list(lengths)[:10])}.")
-    start, end = 0, lengths[seq]
+    start, end, whole = 0, lengths[seq], not args.where
     if args.where:
         m = re.fullmatch(r"(\d+)\.\.(\d+)", args.where)
         if not m or not 1 <= int(m.group(1)) <= int(m.group(2)) <= lengths[seq]:
             raise UserError(f"{args.where!r}: give START..END with 1 <= START <= END <= {lengths[seq]:,}.")
         start, end = int(m.group(1)) - 1, int(m.group(2))
-    if args.min_length < 1 or args.gap < 0:
+    least = track_features.MIN_LENGTH if args.min_length is None else args.min_length
+    gap = track_features.GAP if args.gap is None else args.gap
+    if least < 1 or gap < 0:
         raise UserError("--min-length is at least 1 and --gap at least 0 (bp).")
     out = new_path(args.out) if args.out else None
-    found = track_features.signal_regions(signal, seq, start, end, args.threshold, args.min_length, args.gap)
+    found = track_features.signal_regions(signal, seq, start, end, args.threshold, least, gap)
     if out:
         out.write_text(track_features.regions_bed(found, seq, Path(args.signal).stem), encoding="utf-8")
-    return answer({"signal-regions": {"threshold": {"value": args.threshold}, "min_length": {"value": args.min_length}, "gap": {"value": args.gap}}},
+    return answer({"signal-regions": {"threshold": {"value": args.threshold}, "min_length": {"value": least}, "gap": {"value": gap},
+                                      "region": {"value": f"{start + 1}..{end}", "source": f"the whole of {seq}" if whole else "command line"}}},
                   caps=signal.notes, sequence=seq, regions=[{"start": s + 1, "end": e, "length": e - s, "mean": float(f"{mean:.6g}"),
                                                              "max": float(f"{top:.6g}")} for s, e, mean, top in found],
                   **({"file": str(out)} if out else {}))
@@ -940,6 +920,7 @@ def register(sub, cli):
     s.add_argument("query")
     s.add_argument("--fuzzy", type=int, help="mismatches allowed (default 0)")
     s.add_argument("--single-strand", action="store_true", help="do not look for the reverse complement")
+    s.add_argument("--no-iupac", action="store_true", help="R, Y, N... in the query are letters, not codes for several bases")
     s.add_argument("--protein", action="store_true", help="also look for a protein motif in the six-frame translations")
     s.add_argument("--details", action="store_true", help="names match any qualifier of a feature, not just its name")
     s.add_argument("--enzymes", action="store_true", help="an enzyme name finds its sites")
@@ -956,7 +937,7 @@ def register(sub, cli):
     s.set_defaults(run=cmd_split)
     s = sub.add_parser("merge", help="join sequences (files, or FILE#NAME records) into one multi-FASTA (.fasta) or multi-record GenBank (.gb) file")
     s.add_argument("files", nargs="+")
-    s.add_argument("--names", help="the record names, comma separated, one per sequence in order (default: the record's own name; on a clash, the file's name)")
+    s.add_argument("--names", help="the record names, comma separated, one per sequence in order (default: the record's own name, or its file's when it has none; a name taken gets _2, _3...)")
     s.add_argument("--out", required=True, help="the new file; its extension picks the format (.fasta/.fa keeps only the bases, anything else is GenBank)")
     s.set_defaults(run=cmd_merge)
     s = sub.add_parser("msa", help="multiple alignment of two or more sequences (files, or one file of several records), with identity and consensus")
@@ -969,7 +950,7 @@ def register(sub, cli):
     s.add_argument("targets", help="CSV with the columns id,feature")
     s.add_argument("--out", help="run: a new output folder (default: PLASMID_codon next to the plasmid)")
     s.add_argument("--usage", help="a codon usage table: its name in DNAtelier, or a CSV file (default: the one chosen in DNAtelier)")
-    s.add_argument("--method", default="Frequency matched", help='"Frequency matched" (default) or "Highest frequency"')
+    s.add_argument("--method", help='"Frequency matched" (default) or "Highest frequency"')   # (help texts: codon_tools loads Qt; test_14_16 checks them)
     s.add_argument("--avoid", help="comma-separated enzymes whose sites must not appear")
     s.add_argument("--gc-low", type=int, help="lowest GC percent in every window (default 35)")
     s.add_argument("--gc-high", type=int, help="highest GC percent (default 65)")
@@ -989,8 +970,8 @@ def register(sub, cli):
     s.add_argument("primers")
     s.add_argument("out", help="a new file (never overwritten)")
     s.add_argument("--format", choices=["idt", "plain"], default="idt")
-    s.add_argument("--scale", default="25nm")
-    s.add_argument("--purification", default="STD")
+    s.add_argument("--scale", help="IDT synthesis scale (default: the window's first choice, 25nm)")
+    s.add_argument("--purification", help="IDT purification (default: the window's first choice, STD)")
     s.set_defaults(run=cmd_order)
     s = sub.add_parser("variants", help="where the reads of a BAM file differ from the plasmid (SNPs, insertions, deletions, breaks); --apply writes a corrected copy")
     s.add_argument("file")
@@ -1039,9 +1020,9 @@ def register(sub, cli):
     s.add_argument("action", choices=["search", "get"])
     s.add_argument("query", help="search words, or (get) an accession such as NC_000913.3 or J01749")
     s.add_argument("--db", choices=["nuccore", "protein"], default="nuccore")
-    s.add_argument("--limit", type=int, help="search: how many records (default 25)")
+    s.add_argument("--limit", type=int, help="search: how many records (default 25)")   # ncbi.MAX_RESULTS (not imported here: 0.17 s on every command; test_14 checks)
     s.add_argument("--out", help="get: the new file to write")
-    s.add_argument("--allow-large", action="store_true", help="get: a record of more than 20 million bases")
+    s.add_argument("--allow-large", action="store_true", help="get: a record of more than 20 million bases (ncbi.WARN_BASES) not in the cache yet")
     s.set_defaults(run=cmd_ncbi)
     s = sub.add_parser("hub", help="a UCSC track hub: list its tracks (groups, labels, types, hidden at first), or copy their files into a new folder")
     s.add_argument("action", choices=["list", "get"])
@@ -1065,7 +1046,7 @@ def register(sub, cli):
     s.add_argument("where", help="START..END (1-based) or a feature's name")
     s.add_argument("out", help="the new image file: .svg (vector), .png or .tif")
     s.add_argument("--track", action="append", help=tracks_help)
-    s.add_argument("--width", type=int, default=1600, help="the image's width in pixels (default 1600)")
+    s.add_argument("--width", type=int, help="the image's width in pixels, 200 to 20,000 (default: that of Export This Region as Image)")
     s.set_defaults(run=cmd_print)
     s = sub.add_parser("track-features", help="a track's items as features of the sequence, in a new GenBank file (as Copy to Features)")
     s.add_argument("genome", help="the sequence (GenBank)")
@@ -1078,8 +1059,8 @@ def register(sub, cli):
     s = sub.add_parser("signal-regions", help="the stretches where a signal track (bigWig, bedGraph, wig) is at least a threshold, optionally as BED")
     s.add_argument("signal")
     s.add_argument("--threshold", type=float, required=True, help="the lowest value of a stretch")
-    s.add_argument("--min-length", dest="min_length", type=int, default=1, help="leave out stretches shorter than this (bp, default 1)")
-    s.add_argument("--gap", type=int, default=0, help="join stretches this close or closer (bp, default 0)")
+    s.add_argument("--min-length", dest="min_length", type=int, help="leave out stretches shorter than this (bp; default: keep every stretch)")
+    s.add_argument("--gap", type=int, help="join stretches this close or closer (bp; default: only those that touch)")
     s.add_argument("--seq", help="the sequence of the file (needed when it has several)")
     s.add_argument("--region", dest="where", help="only START..END (1-based)")
     s.add_argument("--out", help="a new BED file of the stretches")

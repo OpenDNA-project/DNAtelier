@@ -48,6 +48,14 @@ def saved_key():
     return str(secret_store.load(KEY_NAME).get("api_key", ""))
 
 
+def usable_key():
+    """(key, problem) of the saved API key: a key that is not well formed is never sent (key "", and the reason why)."""
+    from validate import api_key_problem
+    key = saved_key().strip()
+    problem = api_key_problem(key) if key else ""
+    return ("", problem) if problem else (key, "")
+
+
 def save_key(key):
     """Keep the API key typed in Import from NCBI (an empty one is forgotten)."""
     if key != saved_key():
@@ -102,6 +110,12 @@ def call(endpoint, params, key="", timeout=60):
             if "429" not in str(e) or attempt == 2:
                 raise
             time.sleep(1.5 * (attempt + 1))   # "too many requests": NCBI counts by address, so wait longer and ask again
+
+
+def needs_consent(record):
+    """Must the user agree before `record` is fetched? A nucleotide record of more than WARN_BASES takes minutes to download, unless it
+    is in the cache already (Import from NCBI asks; the `ncbi get` command wants --allow-large)."""
+    return record.db == "nuccore" and record.length > WARN_BASES and not path_of(record).exists()
 
 
 def search(db, term, key="", limit=MAX_RESULTS):

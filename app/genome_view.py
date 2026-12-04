@@ -51,7 +51,7 @@ from uikit import run_busy
 from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, TOOL as ALIGNMENTS, classify, flag_level, insert_limits,
                         relay as scan_relay, setting, start_scan)
 from editor import arrow, text_color_on
-from variants import annotate_variants, apply_variants, can_apply, change_text, short_text
+from variants import annotate_variants, apply_variants, can_apply, change_text, consensus_changes, short_text
 from sequence_view import TEMP_COLOR, primer_color
 
 LEFT = 74         # px for track names, at least (longer names widen the column: see GenomeCanvas.left)
@@ -426,11 +426,11 @@ class GenomeCanvas(QWidget):
         track_actions.region_actions(menu, self.panel, pos)
         if kind == "variants":
             a = self.editor.track_of(name)
-            # changes the reads spell out (not the breaks and no-read stretches, which are flagged but not changes)
-            consensus = [v for v in (a.variants or []) if v.level == "consensus" and v.kind in ("snp", "del", "ins")] if a else []
+            found = (a.variants or []) if a else []
+            consensus, written = consensus_changes(found, applicable=False), consensus_changes(found)   # (an insertion read as N is annotated, not written)
             menu.addSeparator()
-            menu.addAction(f"Apply All Consensus Changes to Sequence ({len(consensus)})",
-                           lambda: apply_variants(self.editor, a, consensus)).setEnabled(bool(consensus))
+            menu.addAction(f"Apply All Consensus Changes to Sequence ({len(written)})",
+                           lambda: apply_variants(self.editor, a, written)).setEnabled(bool(written))
             menu.addAction(f"Annotate All Consensus Changes ({len(consensus)})",
                            lambda: annotate_variants(self.editor, a, consensus)).setEnabled(bool(consensus))
         track_panel.show_menu(menu, global_pos)
@@ -1652,10 +1652,16 @@ def legend_html():
     )
 
 
-def write_region(editor, start, end, path, width=1600):
+REGION_WIDTH, REGION_WIDTHS = 1600, (200, 20_000)   # px: an image of a region (Export This Region as Image, `print`)
+
+
+def write_region(editor, start, end, path, width=REGION_WIDTH):
     """The Alignment view of `editor` over bases start..end (0-based, end excluded) as an image file (SVG, or PNG / TIFF by the
     extension), `width` px wide and as tall as its tracks: drawn by a view of its own, never shown, so it holds what the file's
-    track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be written."""
+    track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be
+    written, ValueError for a width outside REGION_WIDTHS."""
+    if not REGION_WIDTHS[0] <= width <= REGION_WIDTHS[1]:
+        raise ValueError(f"the width is in pixels, from {REGION_WIDTHS[0]:,} to {REGION_WIDTHS[1]:,}.")
     fmt = {"svg": "svg", "png": "png", "tif": "tiff", "tiff": "tiff"}.get(Path(path).suffix.lower().lstrip("."))
     if fmt is None:
         raise OSError(f"{Path(path).name}: the file name must end in .svg, .png or .tif")

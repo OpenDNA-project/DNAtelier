@@ -9,7 +9,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/add_record.py
 
-- `files_records(paths, topology=False)` — [(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart by the file ("name (stem)").
+- `files_records(paths, topology=False)` — [(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart by the file (multigb.distinct_name).
 - `open_name(editor)` — (no description)
 - `document_records(editor, topology=False)` — [(name, bases)] of every record of the open document's file ([(name, bases, circular)] with `topology`), the open one as it is on screen (edits not saved yet); just the open sequence while it has no file.
 - `source_records(path)` — The sequences of the file `path` that can be added: [SimpleNamespace(name, length, load)] in file order, `load()` giving the Document of that one sequence (a big file is not read whole: only the records chosen are loaded, one at a time).
@@ -22,8 +22,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `classify(read, limits, mode=None)` — Colour category of a read tuple (see Bam.reads) under the current colour mode.
 - `flag_level(count, depth, limits=None)` — "consensus", "variant" or None for `count` of `depth` reads differing. `limits`: (min depth, variant %, consensus %), read from the settings if not given.
 - `describe(pos, kind, ref, alt, count, depth, length=None)` — The line of a variant; `length`: the sequence's length, to write where a change through the origin ends.
-- `scan_variants(bam, seqid, reference, settings, circular=False)` — The positions where the reads of `bam` (sequence `seqid`) differ from `reference` (the bases): [SimpleNamespace(pos, kind, ref, alt, count, depth, level, text)], `settings` as `_scan_settings` gives them. `circular`: the sequence is a circle (see `Bam.variants`: reads over the origin are not breaks, nothing near an end is left out, a deletion through the origin is one deletion). Raises OSError when the reads cannot be read.
+- `scan_variants(bam, seqid, reference, settings, circular=False)` — The positions where the reads of `bam` (sequence `seqid`) differ from `reference` (the bases): [SimpleNamespace(pos, kind, ref, alt, count, depth, level, text)], `settings` as `scan_settings` gives them. `circular`: the sequence is a circle (see `Bam.variants`: reads over the origin are not breaks, nothing near an end is left out, a deletion through the origin is one deletion). Raises OSError when the reads cannot be read.
 - `start_scan(entry, editor)` — Scan `entry`'s reads for positions differing from the current sequence, in a background thread; sets entry.variants = [SimpleNamespace(pos, kind, ref, alt, count, depth, level, text)] and emits relay.variants_ready. Settings changes start a new scan (the token makes a late result of an older scan be dropped).
+- `scan_settings()` — The thresholds of the variant scan, from the Alignments settings: (min_depth, variant_pct, consensus_pct, min_baseq, min_mapq).
 
 ## app/annotation.py
 
@@ -43,6 +44,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `turned(location)` — A GenBank location in the other direction: complement(X) <-> X, and join(complement(a),complement(b)) -> join(b,a).
 - `turn_features(target, hits)` — Turn round the file's feature of each hit that found it the other way (`target`: an Editor, one undo step per feature, or a Document). Its name, notes and colour stay.
 - `features_for(editor, chosen)` — Feature tuples for the ticked hits.
+- `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones, and those found the other way of a type whose direction is its function (TURN_KINDS). The window ticks these; the command line's --add writes them.
+- `add_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document): turn round the file's feature of each hit found the other way, add the others. Returns (added, turned).
 
 ## app/assembly.py
 
@@ -66,6 +69,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `pick_overhangs(cands, fixed, k)` — One (position, overhang) per junction, greedily: no palindromes, none equal to or one base off another overhang (or its reverse complement), not all G/C or all A/T, and the overhangs of the published high-fidelity set (see overhangs.py) first.
 - `design_golden_gate(frags, circular, enzyme, target=60.0)` — (no description)
 - `frag_rows(frags, kind)` — The primers the fragments carry, as oligo rows.
+- `row_tm(row)` — The annealing Tm of an oligo row (name, sequence, annealing length, ...), as the panel's oligo table shows it: none when the row has no annealing part (an oligo that is all tail anneals nowhere).
 - `tail_intervals(d, frags)` — d.tails: for each fragment, where in the product the bases its primers' tails added sit; d.tail_primers: whose they are. A tail counts where a neighbour carries the same bases (d.shared): they are still the fragment's own bases there, as when each of two primers adds half of a Gibson overlap. Round the origin of a circle an interval is cut in two.
 - `analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=MAX_EXISTING)` — Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp).
 - `site_places(seq, circular, ename)` — Where enzyme `ename` reads its site in `seq`, on either strand, as text: ["41–46", "300–305"] (1-based; a site through the origin of a circle ends below its start). The site, not the cut: it is the site that is mutated away.
@@ -82,8 +86,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `site_survives(product, circular, enzyme, pos, length)` — Is there a recognition site of `enzyme` across the junction at `pos` of the product (`length` bases of overhang; 0 = a blunt join)?
 - `analyse_restriction(frags, circular, enzymes)` — Restriction / ligation: each fragment is cut with the chosen enzymes (a vector as a circle); neighbours fit when the end of one can be ligated to the start of the next. Checks the junctions, which sites the joins destroy, whether a fragment fits in both orientations and whether the vector can close on itself; the product is exactly what the ligase makes.
 - `junction_cards(d)` — What the map shows in place of each junction: SimpleNamespace(level, title, brief, lines, chips, closing, text). `brief`: (what joins, "Tm · GC"), the two short lines of the compact form; the full card is `title`, `lines` and `chips`. `lines`: a few lines of sequence (the joining bases on both strands, or the two ends with their sites); `chips`: [(short name, level, text)], the checks of that junction.
-- `analyse(frags, method, circular, enzyme='BsaI', min_ov=20, min_tm=52.0, tm=60.0, enzymes=('EcoRI', 'BamHI'), max_ov=MAX_EXISTING)` — Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites).
-- `auto_primers(frags, method, circular, enzyme='BsaI', min_ov=20, max_ov=40, min_tm=52.0, tm=60.0)` — Give every fragment new primers carrying what the method needs at each junction (a homology tail for Gibson; site, spacer and overhang for Golden Gate), designed on the fragments' cores, so primers chosen earlier are replaced. Returns how many fragments got primers.
+- `analyse(frags, method, circular, enzyme='BsaI', min_ov=GIBSON_DEFAULTS['min_overlap'], min_tm=GIBSON_DEFAULTS['overlap_tm'], tm=ANNEAL_TM, enzymes=('EcoRI', 'BamHI'), max_ov=MAX_EXISTING)` — Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites).
+- `auto_primers(frags, method, circular, enzyme='BsaI', min_ov=GIBSON_DEFAULTS['min_overlap'], max_ov=GIBSON_DEFAULTS['max_overlap'], min_tm=GIBSON_DEFAULTS['overlap_tm'], tm=ANNEAL_TM)` — Give every fragment new primers carrying what the method needs at each junction (a homology tail for Gibson; site, spacer and overhang for Golden Gate), designed on the fragments' cores, so primers chosen earlier are replaced. Returns how many fragments got primers.
 - `wrapped(feature, length)` — The location of `feature` when the part of it past base `length` carries on at the start of a circle that long. Written again from its base ranges (a fuzzy `<` or `>` mark is lost, which only matters for a feature that wraps).
 - `placed_features(doc, window, at, length, circular)` — The features of `doc` over its bases [window[0], window[1]) as (kind, location, qualifiers), clipped to the window, for a product of `length` bases where window[0] sits at product position `at`. On a circular product what runs past its end carries on at its start (the bases that close the circle are the first bases of the first fragment). The core can only move features to the right (a paste does it), so they go through a scratch PCR product with `at` filler bases in front of the window.
 - `transfer_primers(doc, frags)` — The primers that made the fragments (typed, picked in a file or designed) as primer_bind features of the product, at the sites where they bind it: the product shows them like any primer of the program, and a file saved from it stores them. A primer is found by its bases, the way the sequence view finds every primer: a Gibson tail is the neighbour's own end, so the whole primer binds; a Golden Gate site and spacer are cut off, so they hang off the product as a tail.
@@ -126,6 +130,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `candidates(seq, circular, nuclease, offset=0, wrap=False)` — Every guide of `nuclease` in `seq` (a stretch starting at `offset` on the full sequence), on both strands, best first (score, then position). `wrap`: `seq` is a whole circular sequence, so sites across its origin count too.
 - `ambiguity_note(seq)` — "" or the words saying the sequence holds bases that are not A, C, G or T: no guide is listed over them (a site needs real bases).
 - `stretch(doc, selection=None)` — (offset, sequence, whole circular sequence?, error text) the guides are looked for in: the `selection` (start, end; 0-based, end exclusive) when it holds bases, else the whole sequence (refused above MAX_REGION bp).
+- `find_guides(doc, nuclease, selection=None, top=MAX_CANDIDATES)` — (every guide found, best score first; the `top` best, the ones listed and checked; the bases looked in; error text) in the stretch `selection` picks (see stretch).
+- `ranked(guides, specs)` — (guides, specs) in the order of a checked list: no other site first, then a warning, then a bad one; within each, best score then position.
 - `guide_row(nuclease, g, spec, n)` — The facts of a guide on a sequence of n bases, as the table of the window and `guides` on the command line show them (1-based, the end that of the last base, also over the origin): rank-independent; `spec` is its Specificity (None: not checked yet).
 - `seed_mismatches(mask, length, pam_first=False)` — How many of the mismatches in `mask` (bit i = guide base i, 0 = the guide's 5' end) are in the SEED, the bases next to the PAM: the last ones of the guide, or the first when the PAM comes first (Cas12a).
 - `scan(text, circular, name, guides, nuclease, max_mm=3, ref=None, cancel=None)` — Specificity of each of `guides` (Guide tuples found in the sequence `text`, circular or not, called `name`): the other sites it matches there and in the background genome `ref` (a Document, or None), as counts by number of mismatches. A site that is the guide itself is left out. If `ref` is that same sequence it is not scanned twice. `cancel()` -> True stops the scan (between two sequences of the reference) by raising Cancelled.
@@ -193,7 +199,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `load(path)` — The Document of a file. A file of several records (multi-FASTA, multi-record GenBank) is read one record at a time: `FILE#NAME` (the file need not be split); a bare file name is accepted when it holds exactly one record.
 - `feature_dna(doc, f)` — The bases of a feature read in its own direction (a join: the parts in order), or None for a part that wraps the origin.
 - `outside(doc, f)` — A part of `f` lies outside the sequence (on a circle only the tail of a feature may pass its length, by less than a turn).
-- `protein(doc, f)` — {frame, table, length, sequence} of a CDS, read as the sequence view reads it (sequence_view.cds_codons: /transl_except and a start codon read as Met included), or {"note": why none} when it cannot be translated as annotated.
+- `protein(doc, f)` — {frame, table, length, sequence} of a CDS: the protein Copy Translation gives (exports.protein_of: /transl_except and a start codon read as Met included, no final stop), with a `warning` when the annotation cannot be followed in full (then it is read plainly from /codon_start and the table, as the sequence view draws it), or {"note": why none} for a part outside the sequence.
 - `feature_span(doc, f)` — The `start`, `end` of a feature in an answer. A site between two bases (`340^341`) covers no base: start = end = its boundary (the base before the gap; `n` at the origin of a circle), and `between_bases` is true.
 - `cmd_inspect(args)` — (no description)
 - `cmd_feature(args)` — (no description)
@@ -206,7 +212,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `run_rows(rows, row_fn, key)` — A record for every row, whatever happens: a malformed row, or one that fails in an unforeseen way (a bug: it is reported with its traceback), is an error record and the batch goes on.
 - `make_out_dir(args, source, suffix)` — None for `check`; for `run` a new, empty folder (--out, or next to `source`): nothing is ever overwritten.
 - `finish(out_dir, settings, records, header, csv_rows, warned)` — The answer of a batch: settings, summary and every record; with `out_dir` also primers.csv (`header`, and the lines `csv_rows` gives for each record), report.jsonl and settings.json, after checking that every file a record names is there. (result, exit code): 1 when a row failed, the others are still reported. Every error and settings warning is also printed on stderr.
-- `primer_records(rows)` — The primers of a design as records: rows are (name, sequence, annealing length, ...).
+- `primer_records(rows, scores=None)` — The primers of a design as records: rows are (name, sequence, annealing length, ...), `scores` the design's primer scores by name (the number the window shows beside each primer).
 - `tm_of(primer)` — (no description)
 - `primer_pair_line(r, *lead)` — primers.csv line of a record with one forward and one reverse primer (a deletion, or a mutation that changes nothing, has none).
 - `kld_row(source, row, args, usage, out_dir)` — One mutation: the result record, and the edited plasmid with its primers written to `out_dir` (when there is one).
@@ -237,16 +243,15 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `query_bases(text)` — The DNA of a QUERY argument: a file (GenBank or FASTA: its first record) when one is named, else the bases written there.
 - `cmd_align(args)` — (no description)
 - `new_path(path)` — `path` as a Path, refused when it exists: nothing is overwritten.
-- `records_of(files)` — [(label, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one.
+- `records_of(files)` — [(label, file, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one.
 - `cmd_msa(args)` — (no description)
-- `file_stem(name, taken, default='sequence')` — A file name (no extension) for a record name or a row's id: letters, digits, . _ - (no dot at either end, never a name Windows keeps for itself), and not one of `taken` (letter case ignored, as a Windows or macOS disk does); `taken` gets it.
-- `write_records(path, records, fasta)` — A new file `path` with [(name, Document)] as records: GenBank (features and topology kept) or FASTA (only the bases).
+- `write_records(path, records, fasta, primers=None)` — A new file `path` with [(name, Document)] as records: GenBank (features and topology kept, each with its `primers`) or FASTA (only the bases). Written as Import as New Chromosome adds them (multigb.append_records).
 - `cmd_split(args)` — (no description)
-- `cmd_merge(args)` — (no description)
+- `cmd_merge(args)` — Import as New Chromosome into a new file: the dialog's names (multigb.new_names, names_problem) and its writing, a .dna file's primers kept as primer_bind features (editor.file_primer_features).
 - `gc_range(args)` — (no description)
-- `codon_row(doc, row, args, usage, avoid, out_dir)` — (no description)
+- `codon_row(doc, row, args, usage, rules, out_dir)` — (no description)
 - `cmd_codon(args)` — (no description)
-- `cmd_export(args)` — (no description)
+- `cmd_export(args)` — The Export menu's writer (exports.write) on an Editor of the file, as the window has: a .dna file's primers are kept in GenBank; also how a Benchling, APE or EMBL file becomes a plain GenBank file.
 - `cmd_order(args)` — (no description)
 - `cmd_variants(args)` — (no description)
 - `doc_editor(doc)` — What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection, tracks or primer sites. A module that reads one more attribute needs it here (tests/14_agent_cli/test_agent_cli.py runs every command).
@@ -257,7 +262,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_gibson(args)` — (no description)
 - `cmd_ncbi(args)` — (no description)
 - `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
-- `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, read as the window reads them), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
+- `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, applied as the window applies it: exports.apply_project), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
+- `load_track(editor, path)` — A track file given on the command line, loaded on `editor` (track_files.load): (entry or None, [warnings]).
 - `spans_of(editor, text)` — [(start, end)] (0-based, end excluded) of START..END or a feature's name (cli.target_range): two parts through the origin.
 - `cmd_recap(args)` — Every loaded track over regions (track_recap: what Recap Tracks Here shows): the place given, the regions of a BED file, else the project's highlighted regions.
 - `cmd_print(args)` — The Alignment view over START..END as an image file (genome_view.write_region: what Export This Region as Image writes).
@@ -280,12 +286,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `feature_source(doc, f, allow_exceptions=False)` — `cds_source` for the CDS feature `f` of `doc`, read as annotated (its table, /codon_start). One that runs through the origin of a circular sequence is read as the stretch from its start round to its end (`end` above the length); any other join is refused.
 - `stretch_source(doc, start, end, strand, label, table, frame, exceptions=None, index=None)` — The CDS source for the bases start..end (0-based; on a circular sequence `end` may pass the length: the stretch runs through the origin). `index`: the feature it is (None for bare DNA); `exceptions`: {codon number from 0: letter} of its /transl_except.
 - `problems(text, lo, hi, avoid, max_run, rbs, gc_range, window)` — What is wrong in the part [lo, hi) of `text` (the rest of `text` is only the neighbours, read so that a site across the edge is seen): [(what, start, end)] with positions in `text`. `avoid` are Enzyme tuples, `gc_range` (low, high) per cent or None.
+- `recode_rules(method=MATCHED, avoid=(), gc_range=DEFAULT_GC, window=None, max_run=None, rbs=True)` — The rules `recode` takes, as the Recode window's boxes and the command line set them (`gc_range` None: no GC limits; `window`, `max_run` None: GC_WINDOW, MAX_RUN). Raises UserError for an unknown method or a lowest GC above the highest.
 - `recode_source(s, usage, target_table=None, **rules)` — `recode` of the CDS `s` (from `cds_source` / `feature_source`) for the codon usage `usage` and the genetic code id `target_table` (None: the CDS's own); `rules` as `recode` takes them (and `seed`).
-- `recode_tries(s, usage, tries=1, seed=1, **rules)` — `recode_source` with the seeds `seed` .. `seed + tries - 1`: the result with the fewest rules not met (the first one on a tie; it stops at the first with none), with `.seed` = the seed that gave it. One try is what the window's first preview gives.
-- `write_recoded(doc, s, r)` — Write the recoded bases of `r` over the CDS `s` in `doc` (same length: nothing moves); one undo step even when it runs through the origin.
+- `recode_tries(s, usage, tries=1, seed=1, target_table=None, **rules)` — `recode_source` with the seeds `seed` .. `seed + tries - 1`: the result with the fewest rules not met (the first one on a tie; it stops at the first with none), with `.seed` = the seed that gave it. One try is what the window's first preview gives (its Draw Again: the next seed).
 - `recoded_bases(s, r)` — The bases to write over `s.start`..`s.end` of the sequence for the result `r` of `recode_source` (the same length: the features stay put).
 - `apply_recode(editor, s, r, table)` — Write the result `r` over the CDS `s` and give the CDS feature the /transl_table `table`, as ONE undo step. Bare DNA (`s.index` None) only gets its bases. False when the bases were refused.
-- `code_for_table(table, current)` — The genetic code (id) a codon usage table implies: its own, else `current` (a table you made has none: the code box keeps what it shows).
+- `code_for_table(table, current)` — The genetic code (id) a codon usage table implies: its own, else `current` (a table you made has none: the code box keeps what it shows). The Recode window's code box follows a table chosen there; the command line's --usage the same way (with no --usage: the CDS's own code).
 - `would_change(s, r, table)` — Whether applying `r` to `s` with the genetic code `table` changes anything: a base, or the /transl_table of the CDS feature.
 - `recode(seq, code, table, method=MATCHED, avoid=(), gc_range=None, window=GC_WINDOW, max_run=MAX_RUN, rbs=True, left='', right='', seed=0, target=None, keep=None, stop=None)` — Rewrite the codons of `seq` (a whole number of codons, A/C/G/T) for the codon usage `table`, keeping the protein that `code` (a codon → letter dict) reads in it, with codons the genetic code `target` reads (default: `code`). Returns SimpleNamespace(seq, codons, changed, gc_before, gc_after, unmet, kept, a, b, differ, gained, lost, dna_a, dna_b): `unmet` is a list of sentences for the rules that could not be met (empty when all were); `kept` the codon numbers (from 1) left as they were because they cannot be recoded: `keep` ({codon index from 0: letter}, a /transl_except), an internal stop (read through) and a codon `code` removed; `a`/`b` the protein before (under `code`) and after (under `target`) with `differ`, `gained`, `lost` as `compare` gives them. `left` and `right` are the neighbouring bases, used only to see problems across the CDS's edges.
 - `compare(seq, code_a, code_b)` — The protein of `seq` under two codes: SimpleNamespace(a, b, differ [codon numbers from 1], gained [..], lost [..]). `gained`: codons that are an internal stop only under `code_b` (the gene would be cut short there), `lost`: internal stops of `code_a` that `code_b` reads as an amino acid (read-through). The last codon is not internal: a final stop is expected.
@@ -398,9 +404,16 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `primer_sequence(f)` — Full 5'->3' sequence of a primer_bind feature from its /note="sequence: ...", or None (then only the annealed bases are known).
 - `stored_sequence(doc, f)` — A stored primer_bind's primer: the full sequence from its note, else the bases it covers (its strand's).
 - `stored_primers(doc, with_list=True)` — [(name, sequence)] of the primers a document stores: its primer_bind features (see stored_sequence) and, with `with_list`, first a .dna file's own primer list (the unbound primers too).
+- `file_primer_set(doc)` — {(name, SEQUENCE): (name, sequence)} of the primers the document stores (stored_primers). Two primers never share a name: one whose name the database or an earlier one of the file has (with another sequence) is name_1, name_2… (Save writes that).
+- `primer_list(*more)` — [(name, sequence)] of the primers whose binding sites are looked for: the database's, then each list of `more`, once each.
+- `find_binding(seq, circular, primers, rule, warm)` — Per primer of [(name, sequence)], [(start, end, strand, mismatches)] where it binds under the binding `rule` (seed, exact 3′, mismatches; primer_db.binding) and the Tm rule `warm` (primer_db.tm_rule).
+- `binding_sites(primers, hits, n)` — The sites of `primers` [(name, sequence)] at `hits` (find_binding's) on a sequence of n bases: the first MAX_SITES of each, with key, label, sequence, strand, start, end, spans, mismatches and tail (the 5′ bases that hang off).
+- `document_primer_sites(doc, named='')` — (sites, {name: sites found}) of the primers of the database and of `doc` on `doc`, under the user's binding and Tm rules, as an open window finds them (binding_sites: at most MAX_SITES drawn per primer). `named`: only the primers whose name holds it (lower case), as a search for a name keeps (each primer is a scan of the whole sequence).
+- `file_primer_features(doc, primer_set=None, stored=None)` — primer_bind features to write with `doc` (Editor.file_primer_features, which passes what the user ticked; with no editor: every primer the file stores, `file_primer_set`, and its primer_bind features): every exact site of each, then a stored primer with no exact site as it was.
 - `primer_bind_features(sequence, circular, primers)` — [(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence` (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer).
 - `site_location(start, end, strand, length, circular=True)` — GenBank location text for a binding site (end may pass the origin). Start = end is a site between two bases: `k^k+1`, `n^1` at the origin of a circle (`circular`), `0^1` before the first base and `n^n+1` after the last one of a line.
 - `split_at_origin(start, end, length)` — [(start, end)] of bases start..end on a sequence of `length` bases: two parts when `end` passes the origin (a circle).
+- `selected_bases(doc, start, end)` — The bases of a selection start..end of `doc` (0-based, end excluded; `end` past the length: through the origin of a circle), as Copy gives them and the `region` command prints them.
 - `primer_extent(f, tail, length=None)` — Spans of a primer including its 5' tail (which hangs off the template). `length`: of a circular sequence, whose tail goes on past the origin to the other end (a linear one is cut at its start).
 - `pack_lanes(features, n=0)` — Greedy packing: each feature gets the first lane where none of its spans overlap another feature. `n`: the length of a circular sequence (a feature across its origin takes room at both ends), else 0. Returns ({feature index: lane}, number of lanes).
 - `dna_field(field)` — Let a text field take only DNA letters (IUPAC codes, either case, spaces): other keys do nothing, and a paste with anything else is refused (a pasted FASTA record is cleaned first).
@@ -430,7 +443,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `is_project(path)` — Is `path` a DNAtelier Project (by its extension, whatever the case)?
 - `seq_id(editor)` — The sequence's name with no spaces (FASTA / GFF / table2asn ids).
-- `sequence_fasta(editor)` — The whole sequence as FASTA, its topology in the header (what Export > FASTA and table2asn write).
+- `sequence_fasta(editor)` — The whole sequence as FASTA, `[topology=circular]` in the header of a circle (what Export > DNA > FASTA, the `export` command and the table2asn pair write).
 - `fasta_text(name, seq, header_extra='', width=70)` — (no description)
 - `gff3_text(editor)` — Every feature (sources and primer sites excepted) as GFF3; a feature in several parts is one line per part, sharing its ID; a site between two bases is one line with start = end and `interbase=1`.
 - `gff_pieces(f, n, circular)` — The lines a feature takes in a GFF3 file, [(start, end)] in sequence order: its parts, a part through the origin of a circle cut at the end (GFF3 has no coordinate past the length).
@@ -441,8 +454,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `tbl_text(editor)` — NCBI 5-column feature table (without the sites between two bases: `tbl_omitted`). Parts are listed 5'→3' (a minus-strand part reads start > stop); a partial end is marked < (5') or > (3'). The label becomes a note when nothing else names the feature.
 - `write_submission(editor, path)` — table2asn input: `path` with .fsa (sequence) and .tbl (features) suffixes; returns both paths.
 - `cds_features(editor)` — (no description)
-- `protein_of(editor, f)` — Amino acids of CDS `f` without the final stop: its /transl_table (else the table chosen in Tools > Settings), /codon_start and /transl_except are followed, as in the sequence view.
+- `protein_of(doc, f)` — Amino acids of CDS `f` of `doc` without the final stop: its /transl_table (else the table chosen in Tools > Settings), /codon_start and /transl_except are followed, as in the sequence view (Copy Translation, the `inspect` and `feature` commands).
 - `proteins_fasta(editor)` — (no description)
+- `write(editor, fmt, path)` — Export > `fmt` (one of FORMATS) of `editor`'s sequence to `path`. GenBank keeps the primers that belong to the file (a .dna file's primer list becomes primer_bind features, as Save As writes them); what a text format leaves out: left_out.
 - `translate(seq, table=None)` — Amino acids of `seq` (frame +1), with the genetic code chosen in Tools > Settings (`table` overrides it).
 - `project_meta(editor, project_path, layout=None)` — (no description)
 - `save_project(editor, path, layout=None)` — Write the document and its in-memory extras as a DNAtelier Project (.dnatelier). `layout`: the window's tabs.
@@ -450,6 +464,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `open_project(path)` — (Document, metadata) of project `path` (the GenBank part is read from a temporary folder).
 - `project_tracks(meta, project_path)` — [(saved entry, where its file is now or None)] of every track, alignment and signal a project lists.
 - `project_file(entry, project_path)` — Where a track listed in a project is now: its absolute path, else beside the project (moved together).
+- `apply_project(editor, meta, path, load=None, adopt=True)` — What DNAtelier Project `path` holds besides the GenBank part (`meta`), applied to `editor`: the window's File > Open and the command line's track commands both come here. Its display; its tracks, alignments and signals, each through `load(file, seqid=, types=, fields=, name=)` -> (entry or None, [warnings]) (the window's asks its questions; default track_files.load, no questions); their order, groups, look and highlights; with `adopt`, its genetic code and codon usage table, which become the user's settings (the command line does not adopt: none of its track commands translates). Returns ([files of the project not found], [warnings], [what adopting changed]).
 
 ## app/feature_dialog.py
 
@@ -532,6 +547,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `replace(tmp, path, tries=50, pause=0.1)` — os.replace(tmp, path), retried for up to ~5 s when the target is a file that is busy; any other error is raised at once.
 - `replacing(path)` — The Path of a temporary file beside `path` to write: when the block ends without an error it is `replace`d over `path`. A crash never leaves half a file, and a write that fails leaves no temporary file behind (the error is raised).
 - `write_text(path, text)` — Write `text` (UTF-8, its line endings as given) over `path` through a temporary file (`replacing`).
+- `file_stem(name, taken=None, default='sequence')` — A file name (no extension) for a record name or a row's id: letters, digits, . _ - (no dot at either end, never a name Windows keeps for itself), and not one of `taken` (letter case ignored, as a Windows or macOS disk does); `taken` gets it. What a record is written as by Export as GenBank (the map's list) and the `split` command, and a row's file by the batches.
 
 ## app/folder_search.py
 
@@ -579,7 +595,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `format_bp(v, step=1)` — (no description)
 - `pack(boxes, max_lanes)` — Greedy lanes in pixel space: [(x0, x1, payload)] -> [(lane, x0, x1, payload)].
 - `legend_html()` — What each colour and mark means (the "?" of the header), with the current thresholds.
-- `write_region(editor, start, end, path, width=1600)` — The Alignment view of `editor` over bases start..end (0-based, end excluded) as an image file (SVG, or PNG / TIFF by the extension), `width` px wide and as tall as its tracks: drawn by a view of its own, never shown, so it holds what the file's track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be written.
+- `write_region(editor, start, end, path, width=REGION_WIDTH)` — The Alignment view of `editor` over bases start..end (0-based, end excluded) as an image file (SVG, or PNG / TIFF by the extension), `width` px wide and as tall as its tracks: drawn by a view of its own, never shown, so it holds what the file's track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be written, ValueError for a width outside REGION_WIDTHS.
 
 ## app/history_panel.py
 
@@ -640,17 +656,21 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `design(old, new, circular=True, tm=DEFAULT_TM, group=DEFAULT_GROUP, warn_insert=DEFAULT_WARN)` — `design_selected` for the changes `auto` picks; `.skipped` lists the others.
 - `design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GROUP, warn_insert=DEFAULT_WARN)` — The KLD primers that make the `chosen` changes ((start, end, text) on `old`, as `changes` gives them) in `old`, the sequence as saved. Returns SimpleNamespace(rows, notes, product, change, skipped): rows [(name, sequence, annealing length)], notes [(level, text)] ("warn" is the orange one), the sequence the primers make, the stretch replaced (start, end, text) and []. Bases between chosen changes stay as they are in `old`. Raises ValueError when it cannot be done.
 - `with_primers(doc, r)` — `doc` (the plasmid after the changes) with the two primers of `design_selected`'s result `r` placed where they bind: the file the panel's "Save as New File" and the command line write. A plasmid whose bases are not `r.product` is replaced by it (never expected).
+- `edited_plasmid(doc, r, change, spin=0)` — The `kld` command's file: a copy of the plasmid `doc` with the `change` (start, end, text) made, then the primers placed as the panel's "Save as New File" places them (with_primers; the panel's copy is edited already). A change through the origin is designed on the plasmid turned by `spin` bases: the result is turned back so the file's first base is first again, unless the change replaced it (then the first base after the change).
 - `describe(old, c, warn)` — One change in words, for the list.
 
 ## app/local_align.py
 
 - `clean_query(text)` — The bases of a query typed or pasted as text. Takes plain bases or FASTA (a header line `>name` is dropped; of several records only the first is used), ignores spaces, line breaks and digits (GenBank ORIGIN blocks) and alignment gap dashes, turns lowercase into uppercase and RNA's U into T. Raises QueryError when nothing usable is left.
+- `checked_query(text)` — The bases of a query to align (text typed or pasted, or a file's sequence): clean_query's, refused below 4 bp with QueryError.
 - `clipboard_query()` — (bases, message) from the system clipboard: bases = "" and a message saying why when it holds nothing usable.
 - `time_limit_note(notes)` — The note of `align` that says its time limit was reached (also inside a Folder Search note), or None.
 - `warn_time_limit(parent, note, files=0)` — The warning box when a search stopped at its time limit: what was left out and where the limit is changed.
 - `find_hits(template, query, circular)` — (hits, notes): the pieces of `query` found in `template` (both strands; Rust `align`), as the Align button lists them: one SimpleNamespace per piece (start, end, strand, score, identity, qstart, qend, mismatches, insertions, deletions), in the order the pieces have in the query; and the notes of `align`, one per search limit reached, saying what it left out.
 - `strand_text(strand)` — (no description)
 - `junction_text(prev, cur, n, circular)` — The "before this piece" cell: how `cur` follows `prev` in the query.
+- `befores(hits, n, circular)` — The "before this piece" text of each of `hits` (in query order): how it follows the piece before it.
+- `cap_note(hits)` — The words saying the list stopped at MAX_HITS pieces, or "".
 - `summarize(hits, n, circular)` — One line about all the pieces, in query order: how many, which strands, the unmatched query between them and the structural events. `hits` must be in query order.
 
 ## app/main.py
@@ -685,6 +705,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `unique_names(names)` — `names` with a number added to the ones that repeat (two files with one name stay two rows).
 - `pieces(block, length, ref_length, cuts)` — [(q0, q1, r0, r1, segment)] of a matched `block` of a sequence of `length` on an anchor of `ref_length`, cut at the anchor positions `cuts` (Alignment.cuts) and at both origins: each piece lies in one segment, 0 <= q0 < q1 <= length and 0 <= r0 < r1 <= ref_length. An inverted piece's q0 lines up with r1. Inside a block, positions are spread evenly (indels ignored).
 - `describe(block)` — One line about a block, 1-based: "inverted 401-500 = reference 401-500, 100 %".
+- `enough(seqs)` — Refuse (UserError) fewer than two sequences: nothing to align.
 - `align(names, seqs, reference=0, circular=None)` — The Alignment of `seqs` (DNA strings) anchored on `seqs[reference]` (Rust `msa`). `circular`: one flag per sequence (default all linear); a circular sequence is read from the base that lines up with the reference's start. Rows come back in the order given.
 
 ## app/msa_view.py
@@ -701,12 +722,16 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `save_document(path, name, doc, primers=None)` — Write `doc` (the record `name` of the multi-record file `path`) into the file, the other records unchanged.
 - `save_record_of(editor)` — Write the Document of `editor` (one record of a multi-record file) back into its file, the others unchanged.
 - `record_name(name, taken=())` — A record name for a file: no spaces (a LOCUS / FASTA name is one word), not one of `taken` (then "_2", "_3"... is added).
+- `new_names(names, taken=())` — The record names `names` take in a file that has the records `taken`: each made one word (record_name), and one already in the file or given to an earlier one gets "_2", "_3"... (Import as New Chromosome's first names, the `merge` command's).
+- `names_problem(names, taken=())` — '' if records called `names` (each one word: record_name) can be added to a file that has the records `taken`, else what is wrong.
 - `renamed_genbank(doc, name, primers=None)` — The GenBank text of `doc` (one record) with `name` as its LOCUS name; the document itself is not changed.
 - `append_genbank(path, texts)` — Add GenBank records (their texts, see `renamed_genbank`) at the end of the GenBank file `path`, which then holds several records. The records already in it are copied byte for byte.
 - `append_fasta(path, records)` — Add sequences [(name, Document)] at the end of the FASTA file `path` (only the bases: FASTA has no features). Its `.fai` index is deleted, so it is built again, with the new sequences, the next time the file is read.
 - `record_spans(path)` — (bytes before the first record, [(name, start, end)]) of the records of a GenBank, EMBL or FASTA file, in file order: each record runs from its LOCUS / ID / '>' line to the next one (blank lines between records go with the one before). The file is scanned in blocks for the start of a line ("\nLOCUS", "\nID ", "\n>"), not read line by line, so a genome of gigabytes is quick.
 - `rewrite_records(path, names)` — Write the file with its records in the order of `names` (record names it has; a record left out is removed). Each record is copied byte for byte, through a temporary file renamed over the original; a FASTA file's `.fai` is deleted (rebuilt the next time the file is read).
 - `write_record(path, name, text)` — Replace record `name` of the file by `text` (one GenBank record, written with the file's own line endings); the others are copied byte for byte, or written as UTF-8 when the file was not (`_rewrite`). Written to a temporary file first and renamed over the original, so a crash never leaves half a file.
+- `distinct_name(name, stem, taken)` — `name`, or "name (stem)" when `taken` has it (a name two files share, told apart by the file `stem`; a name the file itself repeats gets a number too: "name (stem) 2"...). `taken` gets the answer.
+- `append_records(path, records, fasta, primers=None)` — Add [(name, Document)] at the end of the file `path`: FASTA (only the bases) or GenBank (record k with the primer_bind features `primers[k]`, see editor.file_primer_features). Import as New Chromosome and the `merge` command write the same records.
 
 ## app/mutation.py
 
@@ -727,9 +752,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/ncbi.py
 
 - `saved_key()` — The API key the user saved in Import from NCBI ("" when none): in the system's secure store (secret_store).
+- `usable_key()` — (key, problem) of the saved API key: a key that is not well formed is never sent (key "", and the reason why).
 - `save_key(key)` — Keep the API key typed in Import from NCBI (an empty one is forgotten).
 - `fetch(url, timeout=60)` — The text at `url`; NcbiError when NCBI cannot be reached or refuses.
 - `call(endpoint, params, key='', timeout=60)` — One E-utilities request (waiting first so the rate limit is kept); the answer text.
+- `needs_consent(record)` — Must the user agree before `record` is fetched? A nucleotide record of more than WARN_BASES takes minutes to download, unless it is in the cache already (Import from NCBI asks; the `ncbi get` command wants --allow-large).
 - `search(db, term, key='', limit=MAX_RESULTS)` — The records of database `db` ("nuccore" / "protein") that match `term` (an accession, or words: E. coli K-12 complete genome).
 - `more_note(records, limit)` — "" or the words saying a search stopped at its limit (`records` from `search`): never silently a part of the matches.
 - `path_of(record)` — (no description)
@@ -806,7 +833,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `name_taker(editor)` — `name_taken(editor, name, sequence)` for many rows: the primers of `editor` are listed once.
 - `well(i)` — Well of the i-th oligo (from 0) on a 96-well plate, filled down the columns: A1, B1 … H1, A2 … (the order IDT expects).
 - `order_rows(rows)` — [(name, sequence)] ready for a supplier's importer. A tab, line break or other control character in a name becomes a space (it would split the field); commas and quotes are left alone, the CSV writer quotes them. Degenerate bases are kept.
-- `export_order(rows, path, fmt=ORDER_FORMATS[0], scale='25nm', purification='STD')` — Writes `rows` (primer-database rows) as an order file. Returns the files written: one for the plain CSV; for the IDT format one per 96 oligos (a single file keeps `path`, several become name_plate1.csv, name_plate2.csv …). ValueError when empty.
+- `order_problems(primers)` — [(index, why)] of the primers [(name, sequence)] (order_rows) an order cannot hold: not a primer (primer_problem), or a name an earlier primer has with another sequence (the database refuses it too).
+- `order_paths(path, count, fmt=ORDER_FORMATS[0])` — The files export_order writes for `count` primers: `path` for the plain CSV and for one plate; name_plate1.csv, name_plate2.csv … for an IDT order of more than 96.
+- `export_order(rows, path, fmt=ORDER_FORMATS[0], scale=SCALES[0], purification=PURIFICATIONS[0])` — Writes `rows` (primer-database rows) as an order file. Returns the files written (order_paths): one for the plain CSV; for the IDT format one per 96 oligos. ValueError when empty or when a row is not a primer (order_problems).
 - `db()` — The shared database (opened on first use).
 - `add_primers(editor, primers, what='Added', in_file=False, atomic=False)` — Store [(name, sequence)] or [(name, sequence, note)] in the database as one history step; returns the report of PrimerDB._add_many (a name another primer of `editor`'s file has is a "conflict" too). `editor` None: no history step and no check against a file. `in_file`: the primers belong to this document too (designed for its sequence: drawn as regular primers, written on Save), not only to the database. `atomic`: if any row conflicts or is invalid, none is stored.
 - `pair(row)` — A database row's (name, sequence).
@@ -820,6 +849,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `notes_of(checks)` — (no description)
 - `settle(doc, side)` — The KEEP best of `side` once each one's specificity in `doc` is scored. That score only adds, so candidates are checked in order of penalty until no unchecked one can still enter the best KEEP: the same answer as checking them all.
 - `design(editor, start, end, tm_target=60.0, min_len=18, max_len=25, window=0, count=5, tm_tolerance=5)` — Best primer pairs whose product contains [start, end). Returns a list of dicts: fwd/rev candidates, their positions, product size, pair penalty. The forward primer starts (5') at most `window` bases before `start`, the reverse primer starts (5') at most `window` bases after `end`: with the default 0 the product is exactly the target, the primers sitting on its two ends. A primer whose Tm is more than `tm_tolerance` °C from `tm_target` is not considered (None: any Tm, ranked by its penalty).
+- `cap_notes(pairs)` — What a finished design does not show by itself, as sentences for the panel and the command line: that the list was cut (other pairs were found) and that the search window had to be narrowed. Never silent, either way.
 - `editor_like(doc)` — What `design` and the primer checks read of an editor: its length and its document.
 - `design_region(doc, start, end, tm_target=DEFAULT_TM, min_len=DEFAULT_MIN_LEN, max_len=DEFAULT_MAX_LEN, window=DEFAULT_WINDOW)` — `design` as the PCR panel calls it, for the region [start, end) of `doc`: the longest allowed length is never below the shortest, and on a fixed place (window 0) the best pair whatever its Tm, else only primers within the Tm window of Settings > Primer checks (5 °C) of the target.
 
@@ -861,6 +891,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `specificity_checks(doc, sequence)` — Where the oligo binds in `doc` (Binds here) and where else its 3′ end could prime (Non-specific (sequence): ✗ when the whole annealing part binds more than once). The sites are those of Settings > Primer binding, each melting at its minimum Tm or above; an off-target site's excess is how far above that minimum it melts.
 - `checks_html(checks)` — The checks as a small table: mark, check, details.
 - `worst(checks)` — The most serious level among checks (for one mark per primer).
+- `pair_checks(editor, pair, genome_mode='wait')` — The checks of a designed pair's two primers and the pair's mark, for the PCR designer and the `pcr` command: ({"fwd", "rev"} checks, level). The mark is the worst check of either primer, raised to "warn" when the pair itself carries a note (a note of the design is never a silent one).
 - `parse_primer_list(text, rejected=None)` — [(name, sequence)], or (name, sequence, note) when a table gives one, from a primer list, every primer checked (primer_problem). Two formats:
 - `import_primer_file(path, editor=None, rejected=None)` — Add primers from a FASTA/CSV/TSV file to the database (one step in `editor`'s history). Returns a report in words, which names each refused line and why; `rejected` (a list) also receives them as (line number, line, why).
 - `open_options(parent)` — Tools > Settings on the Primers page; True when OK was pressed (the primer lists then redo their matching).
@@ -895,6 +926,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `apply(genome, start, end, bases, features)` — A new Document: `genome` with [start, end) replaced by `bases` (and their `features`, located inside `bases`). On a circular genome `end` may pass the length: the region then runs through the origin, which stays where it was.
 - `primer_rows(left, right, c, tm=DEFAULT_TM, stem='Rec')` — The two primers that amplify cassette `c` (bases, in the orientation it goes in) with the homologies as 5' tails.
+- `stem_of(start, end)` — What the cassette's primers are called: "Rec 101-121" names the region they replace (first base, last base), so two designs on one genome never share a name. The panel and the `recombineering` command name them the same way.
+- `region_warnings(genome, start, end)` — What replacing genome[start:end) costs its annotations: one sentence per feature the region removes outright and per feature it cuts in two. `end` above the length (or `start` below 0) when the region runs through the origin.
+- `attach_primers(doc, rows)` — The cassette's two primers placed on the recombinant `doc` where they bind, the way the panel puts a fragment's primers on the product it opens.
 - `design(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — The cassette (a Document) replaces genome[start:end]. `flip`: it goes in reverse-complemented. An empty cassette is a deletion (no primers: nothing to amplify), start == end an insertion. Returns SimpleNamespace(left, right: the homologies; rows: [(name, 5'->3' sequence, annealing length, "recombineering")]; product: the recombinant Document).
 - `design_primers(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — `design` without the recombinant genome (a bacterial genome is megabytes to copy): SimpleNamespace(left, right, rows) only.
 
@@ -920,8 +954,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/repeats.py
 
+- `is_self(a, b)` — Are `a` and `b` one sequence (the same bases, letter case aside)? Then they are compared as one sequence with itself (pair_repeats' `same`): the rule of the Compare view and of `repeats` on the command line, whether the two come from one file or two.
 - `pair_dots(a, b, k=12)` — (direct, inverted, note): the dots of `a` (x) against `b` (y): a direct dot is where the window at x equals the window at y, an inverted dot where it equals the reverse complement of the one at y (the window middles, in bases). With the same sequence twice only the pairs off the main diagonal are listed (both ways round).
-- `pair_repeats(a, b, min_len=12, mismatches=0, same=None, circular=False)` — A Result whose repeats are the stretches `a` and `b` share, (kind, start in a, start in b, length, differences), longest first: "direct" (same orientation) and "inverted" (one is the reverse complement of the other; start in b is the left end of the stretch on b's top strand). With `same` (one sequence compared with itself; default: when the two are equal) each pair is listed once and the main diagonal is left out; two different files that hold equal bases are not `same`: they share their whole length. `circular`: both sequences are circles, so a stretch may run through an origin (starts stay inside the sequence, ends may pass its length); one that reaches WRAP bases past the origin is cut there and the result says so.
+- `pair_repeats(a, b, min_len=12, mismatches=0, same=None, circular=False)` — A Result whose repeats are the stretches `a` and `b` share, (kind, start in a, start in b, length, differences), longest first: "direct" (same orientation) and "inverted" (one is the reverse complement of the other; start in b is the left end of the stretch on b's top strand). With `same` (one sequence compared with itself; default: is_self) each pair is listed once and the main diagonal is left out. `circular`: both sequences are circles, so a stretch may run through an origin (starts stay inside the sequence, ends may pass its length); one that reaches WRAP bases past the origin is cut there and the result says so.
 
 ## app/runner.py
 
@@ -1127,6 +1162,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `product_range(editor, f, r)` — (start, end) of the product on the template, end past the origin if it wraps; None if the reverse site is not downstream of the forward one.
 - `pcr_product(editor, f, r)` — New unsaved Document: forward primer + template between the primers + reverse complement of the reverse primer. Primer bases replace template bases where they differ (mismatched sites mutate the product, as in real PCR).
 - `fragments(length, circular, cuts)` — [(size, start, end, left enzymes, right enzymes)] for cut positions {pos: [names]}. Circular: as many fragments as cuts; linear: one more.
+- `listed_enzymes(cuts, f, text='', mine=frozenset())` — The common enzymes a list shows: those whose name, alias or site holds `text` and that the filter `f` (an EnzymeFilter) wants, given `cuts` ({name: cuts}, find_cuts) and the user's inventory `mine`. With 0 sites allowed, non-cutters are listed too.
+- `digest(length, circular, cuts, names)` — (the enzymes of `names` that cut, by name; fragments largest first; the names that do not cut) of a digest by `names`, given `cuts` ({name: [(top, bottom)]}, find_cuts). A cut position counts once per enzyme; with no enzyme cutting, the one fragment is the whole sequence uncut.
 - `ends_of(enzyme)` — The ends an enzyme leaves, in a word: "5′ 4 nt", "3′ 4 nt" or "blunt" (its first cut, as enzymes.wanted reads it).
 
 ## app/track_actions.py
@@ -1156,6 +1193,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `names_match(a, b)` — (no description)
 - `match_contig(seqs, *names)` — The sequence of a track file (`seqs`) that is the open one, or None: the same name as one of `names` (the document's name, the FASTA record), else the same name once "chr" and the case are ignored ("chr1" is "1") if only one fits.
+- `pick_contig(seqs, editor, given=None, only=True)` — The sequence of a track or BAM file (`seqs`) that is `editor`'s, or None: `given` when the file has it, else the one named like the document or its FASTA record (match_contig), else (with `only`) the file's only one. The window, a project's tracks and the command line pick it here.
 - `mismatches(editor, track, seqid, length=None, path='', signal=None)` — Plain sentences, empty when the track fits. `track`: a dnatelier_core Track (None for a BAM, then `length` is the length of its reference `seqid`). `signal`: a dnatelier_core Signal (then `track` is None): a bigWig states its sequence's length, a bedGraph or wig only reaches as far as its last value.
 
 ## app/track_features.py
@@ -1166,7 +1204,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `item_feature(item, track_label, kind, name_key, length, circular=True)` — (type, location, qualifiers) of one item: its name in `name_key`, a note "from track <label>", its own note, and each BED column past itemRgb as a note of its own. An item with start = end is a site between two bases.
 - `feature_keys(features)` — What tells two features apart for `to_features`: {(type, spans, strand)} of `features`.
 - `to_features(items, track_label, kind, name_key, have, length, circular=True)` — (features to add [(type, location, qualifiers)], how many were skipped): an item matching a feature already there, or one added before it (same type, span and strand), is skipped. `have`: feature_keys of the sequence's features, to which the new ones are added (one set for several tracks: the same item in two of them is added once).
-- `signal_regions(signal, seqid, start, end, threshold, min_length=1, gap=0)` — [(start, end, mean, highest)]: the stretches of [start, end) where the signal is at least `threshold`, those closer than `gap` bases joined into one, those shorter than `min_length` left out (after joining). The mean and highest are over the whole stretch, the joined bases included (bases with no value are not counted). Read from the values themselves.
+- `copy_to_features(editor, entries, spans, kind=None, name_key='label')` — Copy to Features, the window's and the `track-features` command's: (features to add, how many were skipped, their type) for the items of annotation tracks `entries` that overlap `spans`, each noted "from track <its label in the Alignment view>". `kind`: None for what the dialog offers (default_type of the first track's label), blank for misc_feature.
+- `signal_regions(signal, seqid, start, end, threshold, min_length=MIN_LENGTH, gap=GAP)` — [(start, end, mean, highest)]: the stretches of [start, end) where the signal is at least `threshold`, those closer than `gap` bases joined into one, those shorter than `min_length` left out (after joining). The mean and highest are over the whole stretch, the joined bases included (bases with no value are not counted). Read from the values themselves.
 - `regions_bed(found, seqid, name)` — The regions of `signal_regions` as BED lines (sequence, start, end, "<name>_<n>", the mean as the score column).
 - `items_bed(items, seqid)` — Items as BED lines: sequence, start, end, name, score 0, strand, and their colour and own columns when they have them.
 - `next_item(entry, pos, forward=True)` — The first item of annotation track `entry` that starts after base `pos` (`forward`), or the last one that starts before it; None when there is none. Searches a window that doubles until it finds one (a genome's items stay quick).
@@ -1179,7 +1218,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `is_gff(found)` — Do these types (Track.types) come from a GFF or GTF file, which has types to choose from (BED and VCF items have one each)?
 - `choose(track, types, fields)` — (types, fields) of an annotation track to keep: `types` given (a project's list, or track_import.ALL), or None: every type but those whose items only name their sequence (a GFF `region` line); BED and VCF keep everything. `fields`: given, or every extra field the file has (None or ALL).
 - `make_entry(editor, kind, reader, path, seqid, name=None, types=None, fields=())` — The loaded track of a file read by `read`, on its sequence `seqid`: (entry, warning about its colours or "").
-- `load(editor, path, name=None, seqid=None, types=None, fields=None, group=None)` — Load a track file onto `editor` with no questions (the command line's --track, a project's tracks): (entry or None, [warnings]). Its sequence: `seqid` when the file has it, else the one named like this sequence, else its only one; types and fields as `choose` says; items across the origin of a linear sequence are left out, and said.
+- `load(editor, path, name=None, seqid=None, types=None, fields=None, group=None, reader=None, warn=None, pick_seq=None, pick_types=None, circularize=None)` — Load a track file onto `editor`: (entry or None, [warnings]). The window's Import (main.load_track), a project's tracks and the command line's --track all come here. Its sequence: `seqid` when the file has it, else the one named like this sequence, else `pick_seq(seqs)` (the window asks; None: not loaded, nothing said), else with no `pick_seq` its only one; types and fields as `choose` says, or `pick_types(reader)` for a GFF/GTF file when `types` is None ((types, fields), or None: not loaded); items across the origin of a linear sequence are left out, and said, unless `circularize(text)` made the sequence circular (then the file is read again). `reader`: the file already read (or the OSError reading it gave); `warn(title, text)`: each warning as it comes too (the window's messages).
 
 ## app/track_hub.py
 
@@ -1190,6 +1229,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `resolve(base, rel)` — `rel` (a URL, an absolute path or a path relative to the file `base`) as a URL or a path.
 - `stanzas(text)` — [{key: value}] of a hub file: blank lines between stanzas, `#` comments, indentation ignored.
 - `open_hub(source)` — The hub at `source`: a hub.txt as a URL or a path, or a folder holding hub.txt.
+- `unread(tracks)` — "<label>: why" of each of `tracks` (hub_tracks) that DNAtelier does not read: listed, never copied or loaded.
 - `hub_tracks(hub, genome)` — Every track of `genome` that has data, in the order of the trackDb, with its group, label, colour and whether it starts hidden; the types DNAtelier does not read are listed with `why`.
 - `local_names(tracks)` — {track name: file name} for copying `tracks` into one folder: the file's own name, the track's name before it when two files share a name.
 - `copy_file(location, path, progress=None)` — Copy (or download) the file at `location` (a URL or a path) to `path`, through a temporary file (a stopped or failed copy leaves no half file). `progress(done, total)` (total None when a server does not say) is told after each chunk and may return False to stop: copy_file then returns False. A server silent for STALL seconds raises OSError.
@@ -1230,6 +1270,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/track_recap.py
 
+- `per_base_skipped(regions, per_base)` — [warning] when values base by base were asked for (`per_base`) and some of `regions` [(name, start, end)] are longer than PER_BASE: they get the summary values only (recap leaves the values out).
 - `recap(editor, regions, per_base=False)` — [{name, start, end, length, gc, features, tracks}] for `regions` [(name, start, end)] (0-based, end excluded, within the sequence). `tracks`: [{track, label, group, kind, ...}] in the view's order (see the module's docstring for what each kind gives). Reads files: call it off the window's thread.
 - `rows(recaps)` — The recap as a table: one row per region and track, the sequence's features first, and after each group's tracks a row "<group> (mean of N)" with the mean of their numbers (a group of signals: the mean of their means, lowest, highest, sums). A group of tracks of several kinds averages its signals only (an item count and a number of bases do not add up). Each row is a dict of COLUMNS.
 - `tsv(table, sep='\t')` — The rows as text with a header line (tab-separated, or `sep`: "," for a CSV file).
@@ -1270,6 +1311,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `overlaps(a, b, start, end, n, circular)` — [a, b) and [start, end) share a base; on a circle either may pass `n` (positions read modulo n).
 - `bases(doc, a, b)` — The bases a..b (0-based, end excluded) of `doc`; on a circular sequence a or b may lie outside it (they are read modulo the length).
 - `read_dna(doc, f)` — The bases under the parts of `f`, part after part in the order the feature lists them, top strand (a part through the origin read across it).
+- `strand_dna(doc, f)` — The bases of `f` read in its own direction: read_dna, reverse-complemented on the minus strand (a feature's DNA everywhere: the `feature` command, a library part, a stored primer).
 - `geometry(f, n, circular)` — How to draw unit `f`: SimpleNamespace(pieces [(a, b, thick)] on the sequence (none crossing the origin), tss (the gap where +1 starts), end (the gap at the 3' end), stopped, strand). None if `f` is not a unit.
 
 ## app/updater.py
@@ -1316,6 +1358,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `change_text(v)` — "A > G", "deletion of 5 bp (ACGTA)", "insertion of TT", and the two signs of a larger change: reads that break at one spot (stop matching the sequence there) and a stretch no read covers.
 - `short_text(v)` — The label drawn on the variants track: "C>A", "+A", "+768 bp", "−3 bp", "12 reads break here", "no reads, 100 bp".
 - `can_apply(v)` — Only substitutions, deletions and settled insertions can be written in (an insertion the reads left as N, a break in the reads or an uncovered stretch cannot).
+- `consensus_changes(found, applicable=True)` — The changes most reads agree on among `found`: substitutions, deletions and insertions (not the breaks and no-read stretches, flagged but not changes); with `applicable`, only those that can be written in (`can_apply`). What "Apply All Consensus Changes" and --apply write.
 - `apply_to_document(doc, chosen)` — Write the variants `chosen` (each one `can_apply`) into `doc`, last position first so the earlier positions stay valid.
 - `apply_variants(editor, entry, chosen)` — Write `chosen` variants of BAM `entry` into the sequence, last position first. Returns how many were applied (0 while the DNA is locked).
 - `variant_feature(v, length, source='')` — (kind, location, qualifiers) of a `variation` feature for variant `v` (GenBank's /replace holds the sample's bases; an insertion covers the two bases around it).

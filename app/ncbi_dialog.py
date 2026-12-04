@@ -171,7 +171,7 @@ class NcbiDialog(QDialog):
         r = self.current()
         if r is None:
             return
-        if r.db == "nuccore" and r.length > ncbi.WARN_BASES and not ncbi.path_of(r).exists():
+        if ncbi.needs_consent(r):
             ask = QMessageBox.question(self, "Large Record", f"{r.accession} has {r.length:,} bases: fetching it can take minutes. Continue?")
             if ask != QMessageBox.Yes:
                 return
@@ -279,7 +279,7 @@ class GenomeDialog(QDialog):
         self._selected()
 
     def _key(self):
-        return ncbi.saved_key()   # set in Import from NCBI (the command line reads it the same way)
+        return ncbi.usable_key()[0]   # set in Import from NCBI (the command line reads it the same way)
 
     def _run(self, work, what, cancellable=False):
         self.token = token = object()

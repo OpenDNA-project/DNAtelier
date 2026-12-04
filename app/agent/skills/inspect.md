@@ -13,8 +13,8 @@ region  FILE.gb START END   # bases START..END, 1-based inclusive; on a circular
 ## Reading the output
 
 - `start`/`end`: 1-based, inclusive, on the plasmid, whatever the strand. A feature that runs through the origin of a circular plasmid has `crosses_origin: true` and `end` below `start` (880..39 = 880 to the end, then 1 to 39); `location` is the GenBank join. `strand` is 1 or -1.
-- `protein.sequence` starts at the codon given by `/codon_start`; `*` is a stop. Amino-acid number N of a mutation such as `lacZ:D120A` is the Nth letter of this sequence: check that the letter is the one the user expects (here `D`).
-- `protein.note` instead of a sequence means DNAtelier cannot translate that CDS as annotated (a `/transl_except`): do not guess, tell the user.
+- `protein.sequence` is what the window's Copy Translation gives: it starts at the codon given by `/codon_start`, the final stop is removed, an internal `*` is a stop. Amino-acid number N of a mutation such as `lacZ:D120A` is the Nth letter of this sequence: check that the letter is the one the user expects (here `D`).
+- `protein.warning` means DNAtelier cannot follow that CDS's annotation in full (a `/transl_except` it cannot reproduce): the sequence is read plainly from `/codon_start` and the table. Tell the user. `protein.note` instead of a sequence: a part lies outside the sequence, nothing translated.
 - A gene and its CDS often share a label. `feature` picks the CDS; if there are several candidates it fails and lists them, and you pass `#INDEX`.
 
 ## Errors you may see

@@ -136,6 +136,11 @@ def _trackdb(location, seen=None):
     return out
 
 
+def unread(tracks):
+    """"<label>: why" of each of `tracks` (hub_tracks) that DNAtelier does not read: listed, never copied or loaded."""
+    return [f"{t.label}: {t.why}" for t in tracks if t.why]
+
+
 def hub_tracks(hub, genome):
     """Every track of `genome` that has data, in the order of the trackDb, with its group, label, colour and whether it starts
     hidden; the types DNAtelier does not read are listed with `why`."""

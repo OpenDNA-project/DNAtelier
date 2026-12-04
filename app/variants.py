@@ -48,6 +48,12 @@ def can_apply(v):
     return v.kind in ("snp", "del") or v.kind == "ins" and bool(v.alt) and "N" not in v.alt
 
 
+def consensus_changes(found, applicable=True):
+    """The changes most reads agree on among `found`: substitutions, deletions and insertions (not the breaks and no-read stretches, flagged but
+    not changes); with `applicable`, only those that can be written in (`can_apply`). What "Apply All Consensus Changes" and --apply write."""
+    return [v for v in found if v.level == "consensus" and v.kind in ("snp", "del", "ins") and (not applicable or can_apply(v))]
+
+
 def apply_to_document(doc, chosen):
     """Write the variants `chosen` (each one `can_apply`) into `doc`, last position first so the earlier positions stay valid."""
     heads = []   # a deletion through the origin loses its end of the sequence first and its start last, after the changes between

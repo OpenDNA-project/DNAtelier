@@ -114,6 +114,18 @@ def design(editor, start, end, tm_target=60.0, min_len=18, max_len=25, window=0,
     return out
 
 
+def cap_notes(pairs):
+    """What a finished design does not show by itself, as sentences for the panel and the command line: that the list was cut
+    (other pairs were found) and that the search window had to be narrowed. Never silent, either way."""
+    notes = []
+    if getattr(pairs, "more", False):
+        notes.append(f"Only the best {len(pairs)} pairs are listed: other pairs were found.")
+    if getattr(pairs, "window", None) is not None:
+        notes.append(f"The search window was narrowed to {pairs.window} bases on each side: on this circular plasmid a wider one "
+                     "would make the two sides meet.")
+    return notes
+
+
 def editor_like(doc):
     """What `design` and the primer checks read of an editor: its length and its document."""
     return SimpleNamespace(length=doc.length, doc=doc)

@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHe
 
 from dnatelier_core import Document, Fasta
 
+
 import button_style
 import exports
 import multigb
@@ -24,16 +25,12 @@ from uikit import plural, right_aligned
 
 def files_records(paths, topology=False):
     """[(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart
-    by the file ("name (stem)")."""
+    by the file (multigb.distinct_name)."""
     out, taken = [], set()
     for path in paths:
         recs = source_records(path)
         for rec, doc in zip(recs, _documents(path, recs), strict=True):
-            name, n = rec.name, 0
-            while name in taken:   # a name the file itself repeats gets a number too
-                n += 1
-                name = f"{rec.name} ({Path(path).stem})" + (f" {n}" if n > 1 else "")
-            taken.add(name)
+            name = multigb.distinct_name(rec.name, Path(path).stem, taken)
             out.append((name, doc.sequence(), doc.circular) if topology else (name, doc.sequence()))
     return out
 
@@ -114,10 +111,7 @@ class AddRecordsDialog(QDialog):
         self.table.setSelectionMode(QAbstractItemView.NoSelection)
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
-        names = set(self.taken)
-        for row, r in enumerate(records):
-            name = multigb.record_name(r.name, names)   # a name already in the file gets "_2"
-            names.add(name)
+        for row, (r, name) in enumerate(zip(records, multigb.new_names([r.name for r in records], self.taken))):   # a name already in the file gets "_2"
             item = QTableWidgetItem(name)
             item.setFlags(item.flags() | Qt.ItemIsUserCheckable | Qt.ItemIsEditable)
             item.setCheckState(Qt.Checked)
@@ -160,14 +154,7 @@ class AddRecordsDialog(QDialog):
         chosen = self.chosen()
         if not chosen:
             return "Tick at least one sequence."
-        seen = set()
-        for _, name in chosen:
-            if name in self.taken:
-                return f"The file already has a sequence named {name}: rename it."
-            if name in seen:
-                return f"Two sequences are named {name}: rename one."
-            seen.add(name)
-        return ""
+        return multigb.names_problem([name for _, name in chosen], self.taken)
 
     def _accept(self):
         problem = self.check()

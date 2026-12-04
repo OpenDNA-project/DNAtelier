@@ -11,6 +11,7 @@ a file, a genome search reads the reference. The reader lets go in a moment, so 
 (core/src/document.rs does the same for the saves it makes)."""
 import io
 import os
+import re
 import time
 from contextlib import contextmanager
 from pathlib import Path
@@ -65,3 +66,21 @@ def write_text(path, text):
     """Write `text` (UTF-8, its line endings as given) over `path` through a temporary file (`replacing`)."""
     with replacing(path) as tmp:
         tmp.write_text(text, encoding="utf-8", newline="")
+
+
+RESERVED = {"con", "prn", "aux", "nul", *(f"com{i}" for i in range(1, 10)), *(f"lpt{i}" for i in range(1, 10))}   # names Windows will not make a file of
+
+
+def file_stem(name, taken=None, default="sequence"):
+    """A file name (no extension) for a record name or a row's id: letters, digits, . _ - (no dot at either end, never a name Windows
+    keeps for itself), and not one of `taken` (letter case ignored, as a Windows or macOS disk does); `taken` gets it. What a record
+    is written as by Export as GenBank (the map's list) and the `split` command, and a row's file by the batches."""
+    taken = set() if taken is None else taken
+    base = re.sub(r"[^A-Za-z0-9._-]", "_", name).strip(".") or default
+    base = f"_{base}" if base.split(".")[0].lower() in RESERVED else base
+    out, n = base, 1
+    while out.lower() in taken:
+        n += 1
+        out = f"{base}_{n}"
+    taken.add(out.lower())
+    return out

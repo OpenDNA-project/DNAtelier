@@ -5,6 +5,38 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.11 (2026-12-04)
+
+**Features**
+- Changed: the command line for agents now runs the same code as the windows for every command, so the two give the same answers; where they differed, the command line now follows the window.
+- Changed: recombineering primers are named after the region they replace (Rec 101-121-F), in the window and on the command line.
+- Changed: Export > DNA > FASTA marks a circular sequence `[topology=circular]` in the header, so it opens circular again.
+- Changed: the `codon` command follows the codon usage table's genetic code, keeps `/transl_except` codons and writes `/transl_table`, as the Recode window does.
+- Added: the `search` command finds primers by name and takes `--no-iupac`, as the search bar does; `kld` reports each primer's score.
+- Changed: `guides` lists the guides in the Spacer Finder's order once checked; `msa` names two records with one name "name (file)"; `merge` names the second `_2`; `repeats` compares two files with the same bases as one sequence with itself.
+
+**Bugfixes**
+- Detect Features no longer counts a feature you hid as missing, so Add cannot annotate the same part twice.
+- "Apply All Consensus Changes (N)" now counts only the changes it can write.
+- A recombineering design on a linear genome no longer takes the homology from round the other end.
+- Export for Ordering asks before replacing existing plate files (`_plate2.csv`...).
+- `track-features` on a project copies the track file given, not the project's first track.
+- `order` no longer overwrites existing plate files and refuses a primer name given twice.
+- `export` and `merge` keep the primers of a .dna file.
+- `merge --names` turns a space into `_` (it broke the record) and refuses a name given twice.
+- `inspect` and `feature` give the protein Copy Translation gives: no final stop, and a warning instead of no protein.
+- `sites --digest` says when an enzyme named does not cut, instead of using it quietly.
+- `align` reads a query file as a typed query (U as T, the length limit) and refuses one under 4 bases.
+- `ncbi get` fetches a large record already downloaded without `--allow-large`, and does not send a malformed saved API key.
+- `gibson` no longer gives a Tm for an oligo with no annealing part.
+- A track of a project that has no feature of the chosen types is left out on the command line too, and said.
+
+**UI/UX**
+- The PCR designer marks a pair that has notes as a warning, not as fine, and says in full when it cut the list or narrowed the search window.
+- The Recombineering design says which features the region removes or cuts.
+- Recap with "Value at every base" says which regions are too long for base-by-base values.
+- A track that cannot be read shows a warning instead of an error.
+
 ## 0.9.10 (2026-12-04)
 
 **Features**

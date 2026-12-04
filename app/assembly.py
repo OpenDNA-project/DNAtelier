@@ -423,6 +423,7 @@ def check_contained(d, frags):
 # ---- Gibson / HiFi ------------------------------------------------------------------------------
 
 GIBSON_DEFAULTS = {"min_overlap": 20, "max_overlap": 40, "overlap_tm": 52.0}   # the panel's boxes
+ANNEAL_TM = 60.0   # °C: what the annealing part of a designed oligo aims for (the panel's "Annealing Tm" box; recombineering.DEFAULT_TM is this one)
 GIBSON_LIMITS = {"min_overlap": (15, 60), "max_overlap": (15, 80), "overlap_tm": (40.0, 75.0)}
 
 
@@ -599,6 +600,13 @@ def design_golden_gate(frags, circular, enzyme, target=60.0):
 def frag_rows(frags, kind):
     """The primers the fragments carry, as oligo rows."""
     return [(p[0], p[1], p[2], kind) for f in frags for p in (f.fwd, f.rev) if p]
+
+
+def row_tm(row):
+    """The annealing Tm of an oligo row (name, sequence, annealing length, ...), as the panel's oligo table shows it: none when the
+    row has no annealing part (an oligo that is all tail anneals nowhere)."""
+    seq, n = row[1], row[2]
+    return melting_temp(seq[len(seq) - n:]) if n else None
 
 
 def tail_intervals(d, frags):
@@ -1098,7 +1106,8 @@ def junction_cards(d):
     return cards
 
 
-def analyse(frags, method, circular, enzyme="BsaI", min_ov=20, min_tm=52.0, tm=60.0, enzymes=("EcoRI", "BamHI"), max_ov=MAX_EXISTING):
+def analyse(frags, method, circular, enzyme="BsaI", min_ov=GIBSON_DEFAULTS["min_overlap"], min_tm=GIBSON_DEFAULTS["overlap_tm"],
+            tm=ANNEAL_TM, enzymes=("EcoRI", "BamHI"), max_ov=MAX_EXISTING):
     """Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises
     ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites)."""
     if method == 2:
@@ -1111,7 +1120,8 @@ def analyse(frags, method, circular, enzyme="BsaI", min_ov=20, min_tm=52.0, tm=6
     return d
 
 
-def auto_primers(frags, method, circular, enzyme="BsaI", min_ov=20, max_ov=40, min_tm=52.0, tm=60.0):
+def auto_primers(frags, method, circular, enzyme="BsaI", min_ov=GIBSON_DEFAULTS["min_overlap"], max_ov=GIBSON_DEFAULTS["max_overlap"],
+                 min_tm=GIBSON_DEFAULTS["overlap_tm"], tm=ANNEAL_TM):
     """Give every fragment new primers carrying what the method needs at each junction (a homology
     tail for Gibson; site, spacer and overhang for Golden Gate), designed on the fragments' cores, so
     primers chosen earlier are replaced. Returns how many fragments got primers."""

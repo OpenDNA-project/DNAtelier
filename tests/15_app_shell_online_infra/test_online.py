@@ -2,6 +2,7 @@
 the 3D structure sources (AlphaFold DB, PDB, ESMFold, a local command; the cache and Auto's order), the viewer page's script
 safety, PDB entry lists and the model read from a PDB text."""
 
+import io
 import json
 import os
 import time
@@ -110,3 +111,52 @@ def test_15_14_ncbi_client_search_cache_rate_limit_and_errors(ncbi_net, monkeypa
     monkeypatch.setattr(ncbi, "fetch", flaky)
     monkeypatch.setattr(ncbi.time, "sleep", lambda seconds: None)
     assert ncbi.call("esearch.fcgi", {"db": "nuccore", "term": "x"}) == "fine"
+
+
+def test_15_31_hub_files_are_copied_four_at_a_time_and_a_silent_server_can_be_cancelled(tmp_path, monkeypatch):
+    """Import > Track Hub copies several files at once, and its Cancel works when a server does not answer: without it, one dead
+    server would freeze the import for minutes, or a stopped file would be loaded half copied."""
+    import threading
+    import time
+    import track_hub
+    tracks = [track_hub.HubTrack(f"t{i}", f"T{i}", f"https://example.org/t{i}.bw", "bigWig", "g", False) for i in range(8)]
+    lock, now, most, silent, release = threading.Lock(), [0], [0], {"https://example.org/t5.bw"}, threading.Event()
+
+    def open_url(url, timeout=60):
+        if url in silent:
+            release.wait(5)   # (a server that never answers, until the test lets it go)
+            raise TimeoutError()
+        with lock:
+            now[0] += 1
+            most[0] = max(most[0], now[0])
+        time.sleep(0.05)
+        with lock:
+            now[0] -= 1
+        return io.BytesIO(url.encode())
+    monkeypatch.setattr(track_hub, "open_url", open_url)
+    transfers = track_hub.track_transfers(tracks, tmp_path / "out")
+    threads = track_hub.start(transfers)
+    deadline = time.time() + 5
+    while sum(t.state == "done" for t in transfers) < 7 and time.time() < deadline:
+        time.sleep(0.01)
+    assert most[0] == 4 and [t.state for t in transfers].count("done") == 7   # (the silent one holds a worker; the others pass it)
+    assert transfers[5].state == "copying"
+    transfers[5].cancel()   # at once: the window does not wait for the server
+    assert transfers[5].state == "cancelled" and transfers[5].finished()
+    release.set()
+    for t in threads:
+        t.join(5)
+    assert transfers[5].state == "cancelled" and not any(tmp_path.joinpath("out").glob("*.part"))
+    got = track_hub.copied(transfers)
+    assert [path is None for _, path, _ in got] == [i == 5 for i in range(8)] and got[5][2] == "stopped"
+    assert (tmp_path / "out" / "t3.bw").read_bytes() == b"https://example.org/t3.bw" and not (tmp_path / "out" / "t5.bw").exists()
+    # a server that gives up (the timeout) is a failed file with its reason, and Retry copies it once the server answers
+    silent.clear()
+    monkeypatch.setattr(track_hub, "open_url", lambda url, timeout=60: (_ for _ in ()).throw(TimeoutError()))
+    again = track_hub.track_transfers(tracks[5:6], tmp_path / "out")
+    track_hub.start(again)[0].join(5)
+    assert again[0].state == "failed" and "did not answer" in again[0].error
+    monkeypatch.setattr(track_hub, "open_url", open_url)
+    again = [again[0].again()]
+    track_hub.start(again)[0].join(5)
+    assert again[0].state == "done" and (tmp_path / "out" / "t5.bw").read_bytes() == b"https://example.org/t5.bw"

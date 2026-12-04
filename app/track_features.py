@@ -5,6 +5,7 @@ track's items as BED, and the next or previous item from a position. No window h
 from editor import site_location, split_at_origin
 
 NAME_FIELDS = ("label", "gene", "locus_tag", "product", "note")   # the qualifier an item's name goes in
+MIN_LENGTH, GAP = 1, 0   # bp: Regions Above Threshold keeps every stretch and joins only those that touch, unless told otherwise
 
 
 def default_type(label):
@@ -62,7 +63,21 @@ def to_features(items, track_label, kind, name_key, have, length, circular=True)
     return out, skipped
 
 
-def signal_regions(signal, seqid, start, end, threshold, min_length=1, gap=0):
+def copy_to_features(editor, entries, spans, kind=None, name_key="label"):
+    """Copy to Features, the window's and the `track-features` command's: (features to add, how many were skipped, their type)
+    for the items of annotation tracks `entries` that overlap `spans`, each noted "from track <its label in the Alignment
+    view>". `kind`: None for what the dialog offers (default_type of the first track's label), blank for misc_feature."""
+    labels = [editor.track_layout.label(e.name) for e in entries]
+    kind = default_type(labels[0]) if kind is None else kind.strip() or "misc_feature"
+    have, out, skipped = feature_keys(editor.features), [], 0
+    for entry, label in zip(entries, labels):
+        feats, n = to_features(items_in(entry, spans, editor.length), label, kind, name_key, have, editor.length, editor.circular)
+        out += feats
+        skipped += n
+    return out, skipped, kind
+
+
+def signal_regions(signal, seqid, start, end, threshold, min_length=MIN_LENGTH, gap=GAP):
     """[(start, end, mean, highest)]: the stretches of [start, end) where the signal is at least `threshold`, those closer than
     `gap` bases joined into one, those shorter than `min_length` left out (after joining). The mean and highest are over
     the whole stretch, the joined bases included (bases with no value are not counted). Read from the values themselves."""

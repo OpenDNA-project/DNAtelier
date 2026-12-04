@@ -313,6 +313,25 @@ def fragments(length, circular, cuts):
     return [(b - a, a, b, cuts.get(a, []), cuts.get(b, [])) for a, b in zip(edges, edges[1:]) if b > a]
 
 
+def listed_enzymes(cuts, f, text="", mine=frozenset()):
+    """The common enzymes a list shows: those whose name, alias or site holds `text` and that the filter `f` (an EnzymeFilter)
+    wants, given `cuts` ({name: cuts}, find_cuts) and the user's inventory `mine`. With 0 sites allowed, non-cutters are listed too."""
+    text = text.strip().upper()
+    return [e for e in COMMON if (not text or any(text in n.upper() for n in (e.name, *e.aliases)) or text in e.site)
+            and wanted(f, e, len(cuts.get(e.name, [])), is_owned(e, mine))]
+
+
+def digest(length, circular, cuts, names):
+    """(the enzymes of `names` that cut, by name; fragments largest first; the names that do not cut) of a digest by `names`,
+    given `cuts` ({name: [(top, bottom)]}, find_cuts). A cut position counts once per enzyme; with no enzyme cutting, the one
+    fragment is the whole sequence uncut."""
+    cutting, positions = [n for n in sorted(names, key=str.lower) if n in cuts], {}
+    for name in cutting:
+        for pos in sorted({t for t, _ in cuts[name]}):
+            positions.setdefault(pos, []).append(name)
+    return cutting, sorted(fragments(length, circular, positions), reverse=True), [n for n in names if n not in cuts]
+
+
 class GelView(QWidget):
     """Agarose gel sketch: band distance ~ log(size). The ladder is the first lane, its name in brackets: click it to choose
     another; the scale follows the ladder and the digests."""
@@ -674,15 +693,12 @@ class DigestDialog(ToolDialog):
 
     def _take_cuts(self, cuts):
         self.cuts = cuts
-        self.sites = {name: sorted({t for t, _ in cuts}) for name, cuts in self.cuts.items()}
         self.show_list()
 
     def show_list(self):
         """The enzymes that cut, narrowed by the name / site box and the criteria of the filter bar."""
-        text, f, mine = self.filter.text().strip().upper(), self.criteria.filter(), inventory.owned()
-        # Every common enzyme is looked at: with 0 sites allowed, those that do not cut are listed too.
-        keep = lambda e: (not text or any(text in n.upper() for n in (e.name, *e.aliases)) or text in e.site) and wanted(f, e, len(self.cuts.get(e.name, [])), is_owned(e, mine))
-        shown = [e for e in COMMON if keep(e)]
+        mine = inventory.owned()
+        shown = listed_enzymes(self.cuts, self.criteria.filter(), self.filter.text(), mine)
         self.enzymes.fill(shown, self.cuts, self.ticked, mine)
         self.note.setText(f"{len(shown)} of the {len(COMMON)} common enzymes shown; {len(self.cuts)} cut this sequence.")
         self.reload()
@@ -691,17 +707,9 @@ class DigestDialog(ToolDialog):
         (self.ticked.add if on else self.ticked.discard)(name)
         self.reload()
 
-    def chosen(self, ticked=None):
-        """The ticked enzymes (of the selected digest) that cut this sequence (a tick stays when the filter hides the enzyme)."""
-        return [name for name in sorted(self.ticked if ticked is None else ticked, key=str.lower) if name in self.cuts]
-
     def digest(self, ticked):
-        """(enzymes, fragments largest first) of one digest."""
-        names, cuts = self.chosen(ticked), {}
-        for name in names:
-            for pos in self.sites[name]:
-                cuts.setdefault(pos, []).append(name)
-        return names, sorted(fragments(self.editor.length, self.editor.doc.circular, cuts), reverse=True)
+        """(enzymes, fragments largest first) of one digest: its ticked enzymes that cut (a tick stays when the filter hides the enzyme)."""
+        return digest(self.editor.length, self.editor.doc.circular, self.cuts, ticked)[:2]
 
     def reload(self):
         digests = [self.digest(t) for t in self.lanes]

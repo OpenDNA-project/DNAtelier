@@ -3,6 +3,8 @@ after the end). The core's window query and the views' own rule (`units.site_cel
 
 
 
+from types import SimpleNamespace
+
 from dnatelier_core import Document
 import units
 
@@ -40,3 +42,25 @@ def test_03_20_a_site_between_two_bases_is_not_an_annotation_of_a_hit(tmp_path):
     doc.add_features([("misc_feature", "191..210", [("label", "covers")])])
     ed = Editor(doc, tmp_path / "s.gb")
     assert annotation.already_there(ed, "promoter", 190, 210, 1, exact=False)
+
+
+def test_03_22_a_feature_the_user_hid_still_annotates_a_hit(tmp_path):
+    """Hiding a feature (right-click > Hide) or its whole type only changes the drawing: Detect Features and the Plasmid Checkup still count
+    it, so Add does not annotate the same part twice, and a hidden feature the other way round is still the one Add turns round."""
+    import annotation
+    from editor import Editor, feature_key
+    doc = Document.new_sequence("s", SEQ, False)
+    doc.add_features([("terminator", "191..210", [("label", "mine")]), ("promoter", "complement(301..340)", [("label", "back")])])
+    ed = Editor(doc, tmp_path / "s.gb")
+    ed.set_features_hidden([feature_key(f) for f in ed.features], True)
+    ed.set_display(hidden_kinds={"terminator", "promoter"})
+    assert ed.visible_features(0, 400) == []   # (what the views draw: nothing)
+    assert annotation.already_there(ed, "terminator", 190, 210, 1) and annotation.already_there(ed, "terminator", 190, 210, 1, exact=False)
+    assert annotation.reversed_twin(ed, "promoter", 300, 340, 1).label == "back"
+    # the hit on the hidden terminator is annotated: not ticked, not added; the promoter found the other way is ticked and turned round
+    hit = lambda kind, s, e, strand: SimpleNamespace(kind=kind, start=s, end=e, strand=strand, reversed=annotation.reversed_twin(ed, kind, s, e, strand),
+                                                     known=annotation.already_there(ed, kind, s, e, strand))
+    hits = [hit("terminator", 190, 210, 1), hit("promoter", 300, 340, 1)]
+    chosen = annotation.default_choice(hits)
+    assert chosen == [hits[1]] and annotation.add_hits(doc, chosen) == (0, 1)
+    assert sorted((f.label, f.strand, f.spans[0]) for f in doc.features()) == [("back", 1, (300, 340)), ("mine", 1, (190, 210))]

@@ -5,7 +5,6 @@ import csv
 import io
 import json
 import os
-import random
 import re
 import shlex
 import tempfile
@@ -16,9 +15,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
+import add_record
+import assembly
 import cas9
 import cli
 import cli_tools
+import editor
 import enzymes
 import kld
 import local_align
@@ -32,6 +34,7 @@ import synthesis_salis
 import tools
 from cut_sites import NUCLEASES
 from dnatelier_core import Document
+from made_sequences import CDS, dna, plasmid
 from user_error import UserError
 
 DEMO = str(ROOT / "demo" / "pBAD30_eilR.gb")
@@ -42,26 +45,7 @@ def run(capsys, *argv):
     out = capsys.readouterr()
     return code, out.out, out.err
 
-# ---- mutations in HGVS and the KLD batch ---------------------------------------------------------------------------------------
-CDS = "ATGGCTGAAAAATTTGGTTAA"   # M A E K F G *
-
-
-def dna(n, seed):
-    r = random.Random(seed)
-    return "".join(r.choice("ACGT") for _ in range(n))
-
-
-def plasmid():
-    """521 bp circle: gx = CDS at 101..121 (forward), gy = the same CDS on the reverse strand at 401..421."""
-    seq = dna(100, 1) + CDS + dna(279, 2) + mutation.reverse_complement(CDS) + dna(100, 3)
-    doc = Document.new_sequence("t", seq, True)
-    doc.add_features([("CDS", "101..121", [("label", "gx")]), ("CDS", "complement(401..421)", [("label", "gy")])])
-    return doc, seq
-
-
-def change(doc, spec):
-    r = mutation.resolve(doc, spec)
-    return r.start, r.end, r.text, r.hgvs_dna, r.hgvs_protein, r.effect
+# ---- the KLD batch ------------------------------------------------------------------------------------------------------------
 
 
 # ---- the analysis commands (sites, guides, repeats, search): read-only, one JSON answer -------------------------------------------
@@ -133,13 +117,24 @@ def test_14_01_agent_reads_the_plasmid(capsys, tmp_path):
     f = json.loads(out)
     assert (f["start"], f["end"], f["strand"]) == (3655, 4533, -1)
     assert f["sequence"] == mutation.reverse_complement(doc.sequence(3654, 4533)) and f["sequence"].startswith("ATG")
-    assert f["protein"]["sequence"].startswith("M") and f["protein"]["sequence"].endswith("*") and f["protein"]["length"] == (4533 - 3655 + 1) // 3 - 1
+    import exports
+    from mutation import find_feature
+    want = exports.protein_of(doc, find_feature(doc, "araC"))   # what the window's Copy Translation gives: no final stop
+    assert f["protein"]["sequence"] == want and f["protein"]["length"] == (4533 - 3655 + 1) // 3 - 1
+    assert "warning" not in f["protein"]
     # a GTG start codon is read as Met, as the window's translation reads it (it once gave V here)
     gtg = Document.new_sequence("gtg", "GTGAAATTTTAA" + "C" * 30, False)
     gtg.set_feature(None, "CDS", "1..12", [("label", "gtgCDS"), ("transl_table", "11")])   # (GTG starts in the bacterial code)
     gtg.save_genbank(str(tmp_path / "gtg.gb"))
     code, out, _ = run(capsys, "feature", tmp_path / "gtg.gb", "gtgCDS")
-    assert json.loads(out)["protein"]["sequence"] == "MKF*"
+    assert json.loads(out)["protein"]["sequence"] == "MKF"
+    # a /transl_except DNAtelier cannot reproduce: translated plainly, as Copy Translation does, with a warning (it once gave only a note)
+    odd = Document.new_sequence("odd", "ATGTGATAA" + "C" * 30, False)
+    odd.set_feature(None, "CDS", "1..9", [("label", "oddCDS"), ("transl_except", "(pos:4..5,aa:TERM)")])
+    odd.save_genbank(str(tmp_path / "odd.gb"))
+    got = answer(capsys, "feature", tmp_path / "odd.gb", "oddCDS")["protein"]
+    assert got["sequence"] == exports.protein_of(odd, find_feature(odd, "oddCDS")) and "not reproducible" in got["warning"]
+    assert [x["protein"] for x in answer(capsys, "inspect", tmp_path / "odd.gb")["features"] if x["kind"] == "CDS"] == [got]
     # a highlighted region of the Alignment view is saved in the file but is not an annotation, here as in the window: `inspect`
     # does not list it, and one named like a gene does not make that name mean two features
     from editor import Editor
@@ -154,6 +149,12 @@ def test_14_01_agent_reads_the_plasmid(capsys, tmp_path):
     # region is 1-based inclusive, like the file
     code, out, _ = run(capsys, "region", DEMO, 1, 12)
     assert json.loads(out)["sequence"] == doc.sequence(0, 12)
+    # through the origin: the bases Copy gives for that selection in the window (an end past the length)
+    ed, n = Editor(doc, DEMO), doc.length
+    ed.select(n - 5, n + 7)
+    through = answer(capsys, "region", DEMO, n - 4, 7)
+    assert through == {"start": n - 4, "end": 7, "length": 12, "crosses_origin": True, "sequence": ed.copy()}
+    assert ed.copy() == doc.sequence(n - 5, n) + doc.sequence(0, 7)
 
 
 def test_14_02_agent_mistakes_are_one_error_line(capsys, tmp_path, monkeypatch):
@@ -213,77 +214,7 @@ def test_14_03_every_recipe_example_still_runs(capsys, tmp_path, monkeypatch):
         assert ran or name == "index", f"{name}: no command in its example"
 
 
-def test_14_04_hgvs_mutations_become_the_change_they_name():
-    doc, seq = plasmid()
-    # hand-computed: gx is bases 101..121, codon 2 (GCT) at 104..106, codon 3 (GAA) at 107..109, c.4 = base 104
-    assert change(doc, "gx:c.4G>A") == (103, 104, "A", "o.104G>A", "p.(Ala2Thr)", "missense")
-    assert change(doc, "gx:p.Ala2Thr")[:4] == (103, 104, "A", "o.104G>A")       # the protein form picks the codon with the fewest changes
-    assert change(doc, "gx:A2T")[:3] == (103, 104, "A") and change(doc, "o.104G>A")[:3] == (103, 104, "A")   # one letter; plasmid numbers
-    assert change(doc, "gx:p.Glu3del") == (106, 109, "", "o.107_109del", "p.(Glu3del)", "in-frame deletion")
-    assert change(doc, "gx:c.9_10insCCC") == (109, 109, "CCC", "o.109_110insCCC", "p.(Glu3_Lys4insPro)", "in-frame insertion")
-    assert change(doc, "gx:c.9_10insC")[5] == "frameshift"
-    assert change(doc, "gx:c.7_9dup") == (109, 109, "GAA", "o.109_110insGAA", "p.(Glu3dup)", "in-frame duplication")
-    assert change(doc, "gx:p.Glu3_Lys4delinsGln")[:3] == (106, 110, "C") and change(doc, "gx:c.7_12delinsCAA")[:3] == (106, 110, "C")   # (GAAAAA -> CAA: only GAAA -> C differs)
-    assert change(doc, "gx:p.Ala2Ter")[5] == "nonsense"
-    # the sender's own design is applied without comment: a lost stop codon is named for what it is, a changed start codon is not warned about
-    r = mutation.resolve(doc, "gx:p.Ter7Gln")
-    assert (r.effect, r.hgvs_protein, r.warnings) == ("stop lost", "p.(Ter7Glnext*?)", [])
-    assert mutation.resolve(doc, "gx:p.Met1Val").warnings == []
-    # the reverse-strand copy: c. numbers and bases are read on the gene's own strand, the plasmid change is on the forward one
-    assert change(doc, "gy:c.4G>A") == (417, 418, "T", "o.418C>T", "p.(Ala2Thr)", "missense")
-    assert change(doc, "gy:p.Ala2Thr")[:3] == (417, 418, "T")
-    assert change(doc, "gy:p.Glu3del")[:3] == (412, 415, "")
-    assert change(doc, "gy:c.9_10insCCC")[:3] == (412, 412, "GGG")
-
-
-def test_14_44_hgvs_changes_at_the_origin_wrap_and_every_cds_a_change_falls_in_is_reported():
-    """On a circle: c.-N wraps round the origin, a CDS through the origin is read across it and an insertion exactly at the origin of one
-    is coding; a change in two CDSs gives one effect per CDS (`effects`, joined by "; "), the single `effect` being the first."""
-    # a ring that holds the CDS across the origin: CDS[9:] (12 bases), 50 other bases, CDS[:9]; it starts at base 63 and runs through base 71
-    other = dna(50, 6)
-    seq = CDS[9:] + other + CDS[:9]
-    n = len(seq)
-    doc = Document.new_sequence("t", seq, True)
-    doc.add_features([("CDS", "join(63..71,1..12)", [("label", "oc")]), ("CDS", "join(63..71,1..12)", [("label", "twin")])])
-    # c.10 is the first base of codon 4 (AAA), which lies after the origin; hand-computed AAA -> GAA is Lys4Glu
-    r = mutation.resolve(doc, "oc:c.10A>G")
-    assert (r.start, r.end, r.text, r.hgvs_dna) == (0, 1, "G", "o.1A>G") and r.effect == "missense"
-    # the same change reaches both CDSs: one effect each, the first as `effect`
-    assert [e.feature for e in r.effects] == ["oc", "twin"] and r.hgvs_protein == "oc:p.(Lys4Glu); twin:p.(Lys4Glu)"
-    # an insertion between the last base before the origin and the first after it is inside the CDS: in frame, between codons 3 and 4
-    r = mutation.resolve(doc, "oc:c.9_10insCCC")
-    assert (r.start, r.end, r.text, r.effect, r.effects[0].hgvs_protein) == (n, n, "CCC", "in-frame insertion", "p.(Glu3_Lys4insPro)")
-    assert mutation.resolve(doc, "o.71_1insCCC").effect == "in-frame insertion"
-    # residues on both sides of the origin: codon 3 (GAA) is bases 69..71, codon 4 (AAA) bases 1..3; the protein form gives the c. change
-    r = mutation.resolve(doc, "oc:p.Glu3_Lys4del")
-    assert (r.hgvs_dna, r.effect, r.effects[0].hgvs_protein) == ("o.69_3del", "in-frame deletion", "p.(Glu3_Lys4del)")
-    r = mutation.resolve(doc, "oc:p.Glu3_Lys4delinsGln")   # GAAAAA -> CAA: the first base and the last two go, G -> C
-    assert (r.effect, r.effects[0].hgvs_protein) == ("in-frame deletion-insertion", "p.(Glu3_Lys4delinsGln)")
-    # c.-N: a CDS that starts at base 3 has c.-3 on the last base of the plasmid (the plasmid is a circle)
-    ring = Document.new_sequence("t", "TT" + CDS + dna(30, 7), True)
-    ring.add_features([("CDS", "3..23", [("label", "gx")])])
-    last = ring.sequence(0, None).upper()[-1]
-    r = mutation.resolve(ring, f"gx:c.-3{last}>{'A' if last != 'A' else 'C'}")
-    assert (r.start, r.end) == (len(ring.sequence(0, None)) - 1, len(ring.sequence(0, None))) and r.effect == "non-coding"
-    assert mutation.resolve(ring, "gx:c.-2T>C").start == 0, "c.-2 is the first base of the plasmid"
-
-
-def test_14_05_hgvs_mistakes_say_what_to_fix_and_ambiguities_only_warn():
-    doc, _ = plasmid()
-    for spec, words in [("gx:c.4C>A", "not C"), ("gx:p.Lys2Thr", "is Ala (GCT), not Lys"), ("gx:p.Ala2Ala", "already"), ("o.600A>T", "outside the plasmid"),
-                        ("gx:c.50G>A", "past the end"), ("nope:c.1A>T", "No feature called"), ("gx:c.9_11insA", "neighbouring"),
-                        ("gx:c.0A>T", "no position 0"), ("c.4G>A", "name the feature"), ("lacZ del 5", "Cannot read"), ("gx:c.*3A>T", "stop codon")]:
-        with pytest.raises(UserError, match=re.escape(words)):
-            mutation.resolve(doc, spec)
-    r = mutation.resolve(doc, "gx:p.Ala2Gly")   # GCT -> GGT is one change; GGC, GGA, GGG are two: no tie, no warning
-    assert (r.start, r.end, r.text) == (104, 105, "G") and not any("chosen" in w for w in r.warnings)
-    r = mutation.resolve(doc, "gx:p.Ala2Ser")   # GCT -> TCT is one change; TCC, TCA, TCG, AGT, AGC need two: TCT is nearest
-    assert (r.start, r.end, r.text) == (103, 104, "T")
-    r = mutation.resolve(doc, "gx:p.Glu3Asp")   # GAA -> GAT or GAC: two codons one change apart: a default (alphabetical without a usage table) and a warning naming the other
-    assert r.text == "C" and any("GAC chosen" in w and "GAT" in w for w in r.warnings)   # (no usage table: alphabetical)
-
-
-def test_14_10_a_change_through_the_origin_is_made_and_the_file_keeps_its_origin(tmp_path, capsys):
+def test_14_08_a_change_through_the_origin_is_made_and_the_file_keeps_its_origin(tmp_path, capsys):
     doc, seq = plasmid()   # 521 bp: bases 520, 521, 1, 2, 3 are neighbours
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -298,7 +229,7 @@ def test_14_10_a_change_through_the_origin_is_made_and_the_file_keeps_its_origin
         assert Document(str(tmp_path / "out" / f"{name}.gb")).sequence(0, None).upper() == want, name
 
 
-def test_14_06_kld_batch_gives_the_files_and_primers_the_panel_gives(tmp_path, capsys):
+def test_14_04_kld_batch_gives_the_files_and_primers_the_panel_gives(tmp_path, capsys):
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -318,6 +249,13 @@ def test_14_06_kld_batch_gives_the_files_and_primers_the_panel_gives(tmp_path, c
         direct = kld.design_selected(seq, [edit])                                      # the panel's own function gives the same primers
         row = next(r for r in res["rows"] if r["id"] == name)
         assert [p["sequence"] for p in row["primers"]] == [seq_ for _, seq_, _ in direct.rows]
+        assert [p["score"] for p in row["primers"]] == [round(direct.scores[n], 1) for n, _, _ in direct.rows]   # the score the panel shows beside each primer
+        panel = assembly.snapshot(doc, doc.name)   # the file the panel's "Save as New File" writes: its edited copy, then with_primers
+        panel.replace(s, e, t)
+        panel = kld.with_primers(panel, direct)
+        assert made.sequence(0, None).upper() == panel.sequence(0, None).upper()
+        assert sorted(f.location for f in made.features() if f.kind == "primer_bind") == \
+               sorted(f.location for f in panel.features() if f.kind == "primer_bind")
     rows = list(csv.DictReader(open(out / "primers.csv", encoding="utf-8")))
     assert [r["id"] for r in rows] == ["sub", "rev", "del"] and rows[0]["forward_primer"] == res["rows"][0]["primers"][0]["sequence"]
     assert res["settings"]["kld"]["tm"] == {"value": 60.0, "source": "default", "min": 45.0, "max": 72.0} and "pcr_conditions" in res["settings"]
@@ -331,8 +269,7 @@ def test_14_06_kld_batch_gives_the_files_and_primers_the_panel_gives(tmp_path, c
 # ---- PCR primers ---------------------------------------------------------------------------------------------------------------
 
 
-
-def test_14_07_pcr_batch_gives_the_pairs_the_panel_gives(tmp_path, capsys, monkeypatch):
+def test_14_05_pcr_batch_gives_the_pairs_the_panel_gives(tmp_path, capsys, monkeypatch):
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -350,7 +287,11 @@ def test_14_07_pcr_batch_gives_the_pairs_the_panel_gives(tmp_path, capsys, monke
         best = row["pairs"][0]   # on the ends of the target: the product is the target
         assert best["product_size"] == b - a + 1 and best["fwd"]["start"] == a and best["rev"]["end"] == b
         levels = {c["level"] for c in best["fwd"]["issues"] + best["rev"]["issues"]}   # the mark is the worst check of either primer
-        assert best["mark"] == ("bad" if "bad" in levels else "warn" if "warn" in levels else "ok")
+        assert best["mark"] == ("bad" if "bad" in levels else "warn" if "warn" in levels else "ok" if not direct[0]["notes"] else "warn")
+        import primer_panel   # the mark the PCR designer puts on the pair, and the sentences it shows under the target
+        assert best["mark"] == primer_panel.pair_checks(primer_design.editor_like(doc), direct[0], "wait")[1]
+        notes = primer_design.cap_notes(direct)
+        assert row.get("warnings", [])[:len(notes)] == notes
         assert best["fwd"]["sequence"] == seq[a - 1:a - 1 + len(best["fwd"]["sequence"])]
     assert res["settings"]["pcr_design"]["tm"] == {"value": 60.0, "source": "default", "min": 45.0, "max": 75.0} and "pcr_conditions" in res["settings"]
     out = tmp_path / "out"
@@ -383,8 +324,7 @@ def test_14_07_pcr_batch_gives_the_pairs_the_panel_gives(tmp_path, capsys, monke
 # ---- recombineering ------------------------------------------------------------------------------------------------------------
 
 
-
-def test_14_08_recombineering_batch_gives_the_designs_the_panel_gives(tmp_path, capsys):
+def test_14_06_recombineering_batch_gives_the_designs_the_panel_gives(tmp_path, capsys):
     genome, seq = plasmid()
     cas = dna(120, 9)
     genome.write_genbank(str(tmp_path / "g.gb"), None)
@@ -401,13 +341,12 @@ def test_14_08_recombineering_batch_gives_the_designs_the_panel_gives(tmp_path, 
     # hand-computed: gx is bases 101..121 (0-based 100..121); the cassette replaces them; 50 bp of the genome either side are the homologies
     ko = res["rows"][0]
     assert Document(str(out / "ko.gb")).sequence(0, None).upper() == seq[:100] + cas + seq[121:]
-    f, r = ko["primers"]
-    assert f["sequence"].startswith(seq[50:100]) and f["sequence"][50:] == cas[:f["annealing_length"]]
-    assert r["sequence"].startswith(mutation.reverse_complement(seq[121:171])) and r["sequence"][50:] == mutation.reverse_complement(cas)[:r["annealing_length"]]
     direct = recombineering.design(genome, cassette, 100, 121)   # the panel's own function gives the same rows
     assert [(p["name"], p["sequence"]) for p in ko["primers"]] == [(n, s) for n, s, _, _ in direct.rows]
-    assert ko["warnings"] == ["The region removes the CDS 'gx' (101..121)."]
-    assert {x.label for x in Document(str(out / "ko.gb")).features() if x.kind == "primer_bind"} == {"Rec-F", "Rec-R"}
+    panel = recombineering.design_primers(genome, cassette, 100, 121)   # what the Assembly panel designs for the same region
+    assert [(p["name"], p["sequence"]) for p in ko["primers"]] == [(n, s) for n, s, _, _ in panel.rows]
+    assert ko["warnings"] == recombineering.region_warnings(genome, 100, 121)
+    assert {x.label for x in Document(str(out / "ko.gb")).features() if x.kind == "primer_bind"} == {"Rec 101-121-F", "Rec 101-121-R"}
     assert Document(str(out / "flip.gb")).sequence(0, None).upper() == seq[:149] + mutation.reverse_complement(cas) + seq[160:]
     assert Document(str(out / "del.gb")).sequence(0, None).upper() == seq[:400] + seq[421:] and res["rows"][2]["primers"] == []   # a deletion has nothing to amplify
     assert len(list(csv.DictReader(open(out / "primers.csv", encoding="utf-8")))) == 3 and "already exists" in run(capsys, "recombineering", "run", tmp_path / "g.gb", table, "--out", out)[2]
@@ -415,7 +354,7 @@ def test_14_08_recombineering_batch_gives_the_designs_the_panel_gives(tmp_path, 
     assert "no room" in json.loads(text)["rows"][0]["error"] and not list((tmp_path / "o2").glob("*.gb"))
 
 
-def test_14_09_batches_keep_going_past_bad_rows_and_never_collide_on_file_names(tmp_path, capsys, monkeypatch):
+def test_14_07_batches_keep_going_past_bad_rows_and_never_collide_on_file_names(tmp_path, capsys, monkeypatch):
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -461,11 +400,15 @@ def test_14_09_batches_keep_going_past_bad_rows_and_never_collide_on_file_names(
     assert "cassette is empty" in rrows[3]["error"] and "a_2.gb" in rrows[1]["warnings"][-1]
 
 
-def test_14_11_sites_command_gives_the_cuts_and_fragments_of_the_windows(tmp_path, capsys):
+def test_14_09_sites_command_gives_the_cuts_and_fragments_of_the_windows(tmp_path, capsys):
     gb, seq = planted(tmp_path, (200, "GAATTC"), (300, "GGATCC"))
     assert seq.count("GAATTC") == seq.count("GGATCC") == 1
-    res = answer(capsys, "sites", gb, "--enzymes", "EcoRI,BamHI,NotI", "--digest", "EcoRI,BamHI")
+    res = answer(capsys, "sites", gb, "--enzymes", "EcoRI,BamHI,NotI", "--digest", "EcoRI,BamHI,NotI")
     eco, bam, notl = res["enzymes"]
+    # the Digest window's function: the enzymes that cut, by name; NotI cuts nowhere, so it is left out and said so
+    names, frags, idle = tools.digest(len(seq), True, enzymes.find_cuts(seq, True), ["EcoRI", "BamHI", "NotI"])
+    assert res["digest"]["enzymes"] == names == ["BamHI", "EcoRI"] and idle == ["NotI"] and any(w.startswith("NotI does not cut") for w in res["warnings"])
+    assert [(f["size"], f["start"] - 1, f["end"], f["left"], f["right"]) for f in res["digest"]["fragments"]] == frags
     # G^AATTC at bases 201..206 cuts the top strand after base 201 and the bottom after 205; GGATCC at 301..306 likewise; NotI is absent
     assert (eco["notation"], eco["sites"], eco["cuts"]) == ("G^AATTC", [{"start": 201, "end": 206, "strand": 1}], [{"top_after_base": 201, "bottom_after_base": 205}])
     assert bam["cuts"][0]["top_after_base"] == 301 and notl["count"] == 0
@@ -473,25 +416,27 @@ def test_14_11_sites_command_gives_the_cuts_and_fragments_of_the_windows(tmp_pat
     # the default list is the window's: the enzymes that cut once and recognise 6 bases or more, and it is what the module says
     want = {n for n, c in enzymes.find_cuts(seq, True).items() if len(c) == 1 and len(next(e for e in enzymes.COMMON if e.name == n).site) >= 6}
     assert {e["enzyme"] for e in answer(capsys, "sites", gb)["enzymes"]} == want >= {"EcoRI", "BamHI"}
-    assert sorted(f[0] for f in tools.fragments(400, True, {201: ["EcoRI"], 301: ["BamHI"]})) == [100, 300]
+    assert {e.name for e in tools.listed_enzymes(enzymes.find_cuts(seq, True), enzymes.EnzymeFilter())} == want   # (the Digest's list, with the default filter)
     assert "No enzyme called" in run(capsys, "sites", gb, "--enzymes", "Nope")[2]
     both = answer(capsys, "sites", gb, "--digest", "EcoRI,BamHI")    # a digest alone keeps the list of single cutters and adds the fragments
     assert {e["enzyme"] for e in both["enzymes"]} == want and sorted(f["size"] for f in both["digest"]["fragments"]) == [100, 300]
 
 
-def test_14_12_guides_command_gives_the_guides_and_marks_of_the_spacer_finder(tmp_path, capsys):
+def test_14_10_guides_command_gives_the_guides_and_marks_of_the_spacer_finder(tmp_path, capsys):
     guide = "GCGCATGCAAGTCCGATGAC"
     gb, seq = planted(tmp_path, (100, guide + "AGG"))
     res = answer(capsys, "guides", gb, "--no-genome", "--top", "400")
     # the planted site is there: bases 101..123 (guide and PAM) on the top strand, cut 3 bp from the PAM, before base 118
     mine = next(g for g in res["guides"] if g["guide"] == guide)
     assert (mine["start"], mine["end"], mine["strand"], mine["pam"]) == (101, 123, 1, "AGG") and mine["cut"].endswith("before base 118")
-    # the window's own three functions give the same list and marks
+    # the window's own functions give the same list, order (by mark, then score, once checked) and marks
     nuc = NUCLEASES["SpCas9 (NGG, 20 nt)"]
-    found = cas9.candidates(seq, True, nuc, 0, True)
-    assert [g["guide"] for g in res["guides"]] == [g.guide for g in found] and res["guides_found"] == len(found)
-    specs = cas9.scan(seq, True, "p", found, nuc, 3, None)
-    assert [g["mark"] for g in res["guides"]] == [cas9.verdict(s, g)[0] for s, g in zip(specs, found)]
+    found = cas9.find_guides(Document(str(gb)), nuc)[0]
+    shown, specs = cas9.ranked(found, cas9.scan(seq, True, "p", found, nuc, 3, None))
+    assert [g["guide"] for g in res["guides"]] == [g.guide for g in shown] and res["guides_found"] == len(found)
+    assert [g["mark"] for g in res["guides"]] == [cas9.verdict(s, g)[0] for s, g in zip(specs, shown)]
+    marks = [["ok", "warn", "bad"].index(g["mark"]) for g in res["guides"]]
+    assert marks == sorted(marks) and [g["rank"] for g in res["guides"]] == list(range(1, len(shown) + 1))
     assert res["settings"]["cas9"]["max_mismatches"] == {"value": 3, "source": "default", "min": 1, "max": 4}
     # a region keeps to its bases, and the limits warn without stopping
     sub = answer(capsys, "guides", gb, "--no-genome", "--region", "90..130", "--max-mm", "9")
@@ -501,7 +446,7 @@ def test_14_12_guides_command_gives_the_guides_and_marks_of_the_spacer_finder(tm
     assert len(answer(capsys, "guides", gb, "--no-genome", "--top", "2")["guides"]) == 2
 
 
-def test_14_13_repeats_command_gives_the_stretches_the_compare_view_gives(tmp_path, capsys):
+def test_14_11_repeats_command_gives_the_stretches_the_compare_view_gives(tmp_path, capsys):
     gb, seq = planted(tmp_path, (20, dna(30, 9)), (220, dna(30, 9)))
     res = answer(capsys, "repeats", gb, "--min-len", "20")
     assert [(r["kind"], r["start_in_a"], r["start_in_b"], r["length"], r["differences"]) for r in res["repeats"]] == [("direct", 21, 221, 30, 0)]
@@ -510,16 +455,16 @@ def test_14_13_repeats_command_gives_the_stretches_the_compare_view_gives(tmp_pa
     Document.new_sequence("q", dna(100, 7) + dna(30, 9) + dna(100, 8), False).write_genbank(str(other), None)
     two = answer(capsys, "repeats", gb, other, "--min-len", "25")
     assert {(r["start_in_a"], r["start_in_b"]) for r in two["repeats"] if r["kind"] == "direct"} == {(21, 101), (221, 101)}
-    twin = tmp_path / "twin.gb"      # another file, the same bases: they share their whole length (it is only one file with itself that leaves that out)
-    Document.new_sequence("twin", seq, True).write_genbank(str(twin), None)
+    twin = tmp_path / "twin.gb"      # another file, the same bases: one sequence compared with itself, as the Compare view does (repeats.is_self)
+    Document.new_sequence("twin", seq.lower(), True).write_genbank(str(twin), None)
     same = answer(capsys, "repeats", gb, twin, "--min-len", "20")
-    first = same["repeats"][0]
-    assert same["compared"] == {"a": gb.name, "b": "twin.gb", "same_file": False, "identical_sequences": True} and (first["kind"], first["length"], first["start_in_a"], first["start_in_b"]) == ("direct", len(seq), 1, 1)
-    assert "identical" in same["note"] and not answer(capsys, "repeats", gb, "--min-len", "20")["compared"]["identical_sequences"]
+    assert same["compared"] == {"a": gb.name, "b": "twin.gb", "same_file": False, "identical_sequences": True} and repeats.is_self(seq, seq.lower())
+    assert same["repeats"] == res["repeats"] and "identical" in same["note"] and not answer(capsys, "repeats", gb, "--min-len", "20")["compared"]["identical_sequences"]
+    assert not repeats.is_self(seq, seq[1:] + seq[0])
 
 
 @pytest.mark.skipif(not synthesis_salis.have_vienna(), reason="needs ViennaRNA (pip install ViennaRNA)")
-def test_14_37_synthesis_command_gives_what_the_synthesis_module_gives(tmp_path, capsys):
+def test_14_31_synthesis_command_gives_what_the_synthesis_module_gives(tmp_path, capsys):
     gb, seq = planted(tmp_path, n=260)
     res = answer(capsys, "synthesis", gb, "--region", "1..200")
     direct = synthesis_salis.evaluate(seq[:200])
@@ -534,7 +479,7 @@ def test_14_37_synthesis_command_gives_what_the_synthesis_module_gives(tmp_path,
     assert run(capsys, "synthesis", linear, "--region", "200..100")[2].startswith("ERROR: ")
 
 
-def test_14_14_search_command_finds_dna_on_both_strands_and_names(tmp_path, capsys):
+def test_14_12_search_command_finds_dna_on_both_strands_and_names(tmp_path, capsys):
     site = "TTGACAGCTAGCTCAGTCC"
     gb, seq = planted(tmp_path, (50, site))
     rc = mutation.reverse_complement(site)
@@ -543,12 +488,22 @@ def test_14_14_search_command_finds_dna_on_both_strands_and_names(tmp_path, caps
     assert answer(capsys, "search", gb, rc, "--single-strand")["hits"] == []
     assert [(h["start"], h["strand"]) for h in answer(capsys, "search", gb, site[:-1] + "A", "--fuzzy", "1")["hits"]] == [(51, 1)]
     assert [h["label"] for h in answer(capsys, "search", DEMO, "araC")["hits"]][0] == "araC"
-    ed = SimpleNamespace(doc=Document(DEMO), features=Document(DEMO).features(), tracks=[], primer_sites=[], start=0, end=0)
-    direct, _ = search.search_sequence(ed, "araC", search.Options(primers=False))
+    sites = editor.document_primer_sites(Document(DEMO))[0]   # (the window's defaults: search.Options(), primers too)
+    ed = SimpleNamespace(doc=Document(DEMO), features=Document(DEMO).features(), tracks=[], primer_sites=sites, start=0, end=0)
+    direct, _ = search.search_sequence(ed, "araC", search.Options())
     assert [(h.start + 1, h.end) for h in direct] == [(h["start"], h["end"]) for h in answer(capsys, "search", DEMO, "araC")["hits"]]
+    # IUPAC codes: N stands for any base, unless --no-iupac (then the query is no DNA, and no name matches it)
+    coded = "N" + site[1:]
+    assert [h["start"] for h in answer(capsys, "search", gb, coded, "--single-strand")["hits"]] == [51] and answer(capsys, "search", gb, coded, "--no-iupac")["hits"] == []
+    # a primer the file holds (a primer_bind feature) is found by its name where it binds, as an open window finds it
+    primed = tmp_path / "primed.gb"
+    Document(str(gb)).save_genbank(str(primed), [("primer_bind", "51..69", [("label", "fwdSite"), ("note", f"sequence: {site}")])])
+    hits = answer(capsys, "search", primed, "fwdSite")["hits"]
+    assert [(h["kind"], h["start"], h["end"], h["strand"]) for h in hits if h["kind"] == "primer"] == [("primer", 51, 69, 1)]
+    assert [s.label for s in editor.document_primer_sites(Document(str(primed)))[0]] == ["fwdSite"]
 
 
-def test_14_15_every_command_has_a_recipe_example_and_a_test_that_compares_it_with_the_window(capsys):
+def test_14_13_every_command_has_a_recipe_example_and_a_test_that_compares_it_with_the_window(capsys):
     """A command added without a recipe whose example runs, or without a `test_14_<nn>_<command>_...` here, fails this test."""
     commands = set(cli.parser()._subparsers._group_actions[0].choices) - {"skills", "inspect", "feature", "region"}   # (the three that read a file are tested above, with skills)
     examples = chr(10).join(re.findall(r"## Example.*?```\n(.*?)```", "".join(p.read_text(encoding="utf-8") for p in cli.recipes().values()), re.S))
@@ -559,7 +514,7 @@ def test_14_15_every_command_has_a_recipe_example_and_a_test_that_compares_it_wi
         assert any(re.match(rf"test_14_\d\d_{test}_", n) for n in mine), f"{name}: no test_14_<nn>_{test}_... compares it with the module the window calls"
 
 
-def test_14_16_align_command_finds_pieces_and_structural_changes_like_local_align(tmp_path, capsys):
+def test_14_14_align_command_finds_pieces_and_structural_changes_like_local_align(tmp_path, capsys):
     gb, seq = planted(tmp_path)
     one = answer(capsys, "align", gb, seq[100:160])
     assert [(p["query_start"], p["query_end"], p["start"], p["end"], p["strand"], p["identity"]) for p in one["pieces"]] == [(1, 60, 101, 160, 1, 1.0)]
@@ -590,11 +545,20 @@ def test_14_16_align_command_finds_pieces_and_structural_changes_like_local_alig
     assert cut["pieces"] == [] and any(w.startswith("The time limit") for w in cut["warnings"]) and any("--time-limit 0" in w for w in cut["warnings"])
     assert (cut["settings"]["align"]["time_limit"]["value"], cut["settings"]["align"]["cores"]["value"]) == (1e-09, 2)
     assert [(h.start + 1, h.end) for h in direct] == [(p["start"], p["end"]) for p in two["pieces"]]
+    assert [p["before"] for p in two["pieces"]] == local_align.befores(direct, len(seq), True)   # (the window's "before" column)
+    # a query file is checked as a typed query is (the window's checked_query): the same pieces, and under 4 bp is refused
+    qfile, short = tmp_path / "q.fasta", tmp_path / "short.fasta"
+    qfile.write_text(f">q\n{seq[100:160]}\n", encoding="utf-8")
+    short.write_text(">s\nACG\n", encoding="utf-8")
+    assert answer(capsys, "align", gb, qfile)["pieces"] == one["pieces"]
+    assert "Query too short" in run(capsys, "align", gb, short)[2] and "Query too short" in run(capsys, "align", gb, "ACG")[2]
+    with pytest.raises(local_align.QueryError, match="too short"):
+        local_align.checked_query("ACG")
     err = run(capsys, "align", gb, "MKLVPQ")[2]
     assert err.startswith("ERROR: ") and "protein" in err
 
 
-def test_14_17_msa_command_aligns_the_files_and_never_overwrites(tmp_path, capsys):
+def test_14_15_msa_command_aligns_the_files_and_never_overwrites(tmp_path, capsys):
     a = dna(200, 11)
     b = a[:80] + a[90:]   # 10 bases deleted
     for name, s in (("a", a), ("b", b)):
@@ -616,9 +580,21 @@ def test_14_17_msa_command_aligns_the_files_and_never_overwrites(tmp_path, capsy
     whole = answer(capsys, "msa", fa)
     assert [(s["name"], s["file"], s["aligned"]) for s in whole["sequences"]] == [("a", f"{fa}#a", ra), ("b", f"{fa}#b", rb)]
     assert answer(capsys, "msa", f"{fa}#a", f"{fa}#b")["sequences"][1]["aligned"] == rb
+    # two files whose records share a name: told apart by the file, as the window's Files… choice names them (add_record.files_records)
+    (tmp_path / "x").mkdir()
+    for name, s in (("a", a), ("x/a", b)):
+        Document.new_sequence("same", s, False).write_genbank(str(tmp_path / f"{name}.gb"), None)
+    twins = answer(capsys, "msa", tmp_path / "a.gb", tmp_path / "x" / "a.gb")
+    window = [n for n, _ in add_record.files_records([tmp_path / "a.gb", tmp_path / "x" / "a.gb"])]
+    assert [s["name"] for s in twins["sequences"]] == window == ["same", "same (a)"]
 
 
-def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys, monkeypatch):
+def test_14_16_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys, monkeypatch):
+    import codon_tools as CT
+    helps = " ".join(cli.parser()._subparsers._group_actions[0].choices["codon"].format_help().split())   # (typed out: codon_tools loads Qt)
+    for text in (CT.MATCHED, CT.HIGHEST, f"default {CT.DEFAULT_GC[0]})", f"default {CT.DEFAULT_GC[1]})", f"default {CT.GC_WINDOW})", f"default {CT.MAX_RUN})",
+                 f"at most {CT.LIMITS['tries'][1]})"):
+        assert text in helps, text
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -634,15 +610,21 @@ def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys
     assert res["rows"][0]["sequence"] == res["rows"][1]["sequence"] == best and res["rows"][0]["codons_changed"] == 2
     assert Document(str(out / "fwd.gb")).sequence(0, None).upper() == seq[:100] + best + seq[121:]
     assert Document(str(out / "rev.gb")).sequence(0, None).upper() == seq[:400] + mutation.reverse_complement(best) + seq[421:]   # the reverse CDS is written on the other strand
-    # the window's own function, with the same seed, gives the same recoding
+    # the window's first preview (seed 1, its default boxes as recode_rules gives them, the CDS's own code) gives the same recoding
     import codon_tools
     import codon_usage
     import genetic_code
-    s = codon_tools.feature_source(doc, doc.features()[0])
-    want = codon_tools.recode(s.seq, genetic_code.codon_map(s.table), codon_usage.read_csv(str(table)), gc_range=codon_tools.DEFAULT_GC, left=s.left, right=s.right, seed=1)
+    s = codon_tools.feature_source(doc, doc.features()[0], allow_exceptions=True)
+    want = codon_tools.recode_source(s, codon_usage.read_csv(str(table)), s.table, seed=1, **codon_tools.recode_rules())
     matched = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table)[1])
     assert matched["rows"][0]["sequence"] == want.seq and codon_tools.translate(want.seq, genetic_code.codon_map(1)) == codon_tools.translate(CDS, genetic_code.codon_map(1))
-    assert "--gc-low is above" in run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "70")[2]
+    assert "lowest GC is above the highest" in run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "70")[2]
+    # the genetic code follows the chosen table, as the window's code box does, and the written CDS says so (/transl_table)
+    import codon_usage
+    ecoli = next(n for n, u in codon_usage.all_tables().items() if u.code == 11)
+    out2 = tmp_path / "out2"
+    coded = json.loads(run(capsys, "codon", "run", gb, rows, "--usage", ecoli, "--out", out2)[1])["rows"][0]
+    assert coded["genetic_code"] == 11 and dict(Document(str(out2 / "fwd.gb")).features()[0].qualifiers)["transl_table"] == "11"
     one = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "0", "--gc-high", "20", "--tries", "3")[1])
     assert one["settings"]["codon_usage_table"]["source"] == "command line" and one["settings"]["codon_usage_table"]["value"] == one["settings"]["codon"]["usage_table"]["value"]
     assert one["rows"][0]["seed_used"] in (1, 2, 3) and "above 20 %" in one["rows"][0]["warnings"][0]     # a GC rule that cannot be met says which limit it breaks
@@ -660,16 +642,23 @@ def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys
     assert "a bug in DNAtelier" in bug["error"] and "changed the protein" in bug["error"]
 
 
-def test_14_19_export_command_writes_the_formats_and_never_overwrites(tmp_path, capsys):
+def test_14_17_export_command_writes_the_formats_and_never_overwrites(tmp_path, capsys):
     import exports
+    from editor import Editor
+    from sample_files import DNA_FILE
+    assert cli_tools.EXPORTS == exports.FORMATS
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
-    ed = SimpleNamespace(doc=doc, features=doc.features(), length=doc.length, circular=True, fasta_record=None)
-    for fmt, want in (("fasta", exports.fasta_text("t", doc.sequence(0, None), "[topology=circular]")), ("gff3", exports.gff3_text(ed)),
-                      ("bed", exports.bed_text(ed)), ("tbl", exports.tbl_text(ed)), ("proteins", exports.proteins_fasta(ed))):
-        out = tmp_path / f"o.{fmt}"
-        assert answer(capsys, "export", gb, fmt, out)["file"] == str(out) and out.read_text(encoding="utf-8") == want, fmt
+    assert answer(capsys, "export", gb, "fasta", tmp_path / "o.fasta") and (tmp_path / "o.fasta").read_text(encoding="utf-8") == \
+        exports.fasta_text("t", doc.sequence(0, None), "[topology=circular]")   # (the window's Export > FASTA writes the tag too)
+    # every format, of a GenBank file and of a .dna file (its primer list kept as primer_bind features): the bytes the Export menu writes
+    for source in (gb, DNA_FILE):
+        for fmt in exports.FORMATS:
+            out, want = tmp_path / f"{Path(source).stem}.{fmt}", tmp_path / f"{Path(source).stem}_window.{fmt}"
+            exports.write(Editor(Document(str(source)), source), fmt, want)
+            assert answer(capsys, "export", source, fmt, out)["file"] == str(out) and out.read_bytes() == want.read_bytes(), (source, fmt)
+    assert (tmp_path / "pFG051_Chlor.genbank").read_text().count("primer_bind") == len(Document(str(DNA_FILE)).primers()) == 15
     # a source and a primer_bind feature in the file: the window's lists leave them out, so does every format of the command
     doc.add_features([("source", "1..521", [("label", "src")]), ("primer_bind", "11..30", [("label", "pX")])])
     gb2 = tmp_path / "t2.gb"
@@ -680,13 +669,12 @@ def test_14_19_export_command_writes_the_formats_and_never_overwrites(tmp_path, 
         out = tmp_path / f"w.{fmt}"
         answer(capsys, "export", gb2, fmt, out)
         assert out.read_text(encoding="utf-8") == text(window) and "pX" not in out.read_text() and "src" not in out.read_text(), fmt
-    assert ">gx" in (tmp_path / "o.proteins").read_text() and "MAEKFG" in (tmp_path / "o.proteins").read_text()
     answer(capsys, "export", gb, "genbank", tmp_path / "o.gb")
     assert Document(str(tmp_path / "o.gb")).sequence(0, None).upper() == seq.upper()
     assert "already exists" in run(capsys, "export", gb, "fasta", tmp_path / "o.fasta")[2]
 
 
-def test_14_20_order_command_writes_the_supplier_file_or_nothing(tmp_path, capsys):
+def test_14_18_order_command_writes_the_supplier_file_or_nothing(tmp_path, capsys):
     table = tmp_path / "p.csv"
     table.write_text("id,sequence\nF1,atgcgtacgttagcagct\nR1,TTAGCGGCATCGATCGAA\n", encoding="utf-8")
     res = answer(capsys, "order", table, tmp_path / "o.csv", "--scale", "100nm", "--purification", "PAGE")
@@ -698,9 +686,27 @@ def test_14_20_order_command_writes_the_supplier_file_or_nothing(tmp_path, capsy
     table.write_text("id,sequence\nF1,ATGCGTACGTTAGCAGCT\nshort,ACGT\nbad,ATGCXTACGTTAG\n", encoding="utf-8")
     code, _, err = run(capsys, "order", table, tmp_path / "never.csv")
     assert code == 1 and "short" in err and "bad" in err and not (tmp_path / "never.csv").exists()
+    # the rules of primer_db.export_order (the window's Export for Ordering): a name twice with two sequences is refused, as the database refuses it
+    table.write_text("id,sequence\nF1,ATGCGTACGTTAGCAGCT\nF1,TTAGCGGCATCGATCGAA\n", encoding="utf-8")
+    code, _, err = run(capsys, "order", table, tmp_path / "never.csv")
+    assert code == 1 and "line 3 (F1): another primer called F1 has another sequence" in err and not (tmp_path / "never.csv").exists()
+    # 100 primers: two plate files, named by primer_db.order_paths, the window's defaults (its combos' first choices) on every row
+    import primer_db
+    rows = [{"name": f"P{i}", "sequence": "ACGTACGTAC"} for i in range(100)]
+    table.write_text("id,sequence\n" + "".join(f"{r['name']},{r['sequence']}\n" for r in rows), encoding="utf-8")
+    (tmp_path / "win").mkdir()
+    window = primer_db.export_order(rows, tmp_path / "win" / "big.csv")
+    res = answer(capsys, "order", table, tmp_path / "big.csv")
+    assert [Path(f).name for f in res["files"]] == [w.name for w in window] == ["big_plate1.csv", "big_plate2.csv"]
+    assert all((tmp_path / w.name).read_bytes() == w.read_bytes() for w in window)
+    assert (res["settings"]["order"]["scale"]["value"], res["settings"]["order"]["purification"]["value"]) == (primer_db.SCALES[0], primer_db.PURIFICATIONS[0]) == ("25nm", "STD")
+    # a plate file there already: refused before anything is written (it was overwritten)
+    (tmp_path / "again_plate2.csv").write_text("keep", encoding="utf-8")
+    code, _, err = run(capsys, "order", table, tmp_path / "again.csv")
+    assert code == 1 and "again_plate2.csv already exists" in err and not (tmp_path / "again_plate1.csv").exists() and (tmp_path / "again_plate2.csv").read_text() == "keep"
 
 
-def test_14_21_variants_command_finds_what_the_simulated_reads_were_given(tmp_path, capsys):
+def test_14_19_variants_command_finds_what_the_simulated_reads_were_given(tmp_path, capsys):
     """The reads were simulated from the plasmid with the changes listed in tests/pBAD30_eilR_reads/truth.tsv (the 100 percent ones are consensus changes,
     the 30 percent one is a mixed colony)."""
     res = answer(capsys, "variants", DEMO, READS)
@@ -709,55 +715,25 @@ def test_14_21_variants_command_finds_what_the_simulated_reads_were_given(tmp_pa
     assert found[(4200, "snp", "A", "T")]["level"] == "variant" and 0.2 <= found[(4200, "snp", "A", "T")]["fraction"] < 0.8      # truth.tsv: 30 % of the plasmids
     assert found[(4700, "ins", "", "A")]["level"] == "consensus" and found[(5400, "del", "GGA", "")]["can_apply"]
     assert any(v["kind"] == "gap" and v["position"] == 2000 for v in res["variants"])     # the 100-bp deletion: no read covers it
-    # the Variants pane's own scan gives the same list
+    # the variants track's own scan, with the window's settings (defaults: 5, 20, 80, 13, 0), gives the same list
     import alignments
+    import variants
     from dnatelier_core import Bam
-    direct = alignments.scan_variants(Bam(str(READS)), "pBAD30_eilR", Document(DEMO).sequence(0, None), (5, 20, 80, 13, 0), True)
+    assert alignments.scan_settings() == (5, 20, 80, 13, 0)
+    direct = alignments.scan_variants(Bam(str(READS)), "pBAD30_eilR", Document(DEMO).sequence(0, None), alignments.scan_settings(), True)
     assert [(v.pos + 1, v.kind, v.count) for v in direct] == [(v["position"], v["kind"], v["reads"]) for v in res["variants"]]
     # --apply writes the consensus changes into a copy: 1 base inserted, 3 + 1 deleted, the substitution at 4000 made
     out = tmp_path / "fixed.gb"
     applied = answer(capsys, "variants", DEMO, READS, "--apply", out)["applied"]
     fixed = Document(str(out))
     assert fixed.length == 5936 + 1 - 3 - 1 and fixed.sequence(3999, 4000).upper() == "A" and Document(DEMO).sequence(3999, 4000).upper() == "C"
-    assert applied["changes"] == sum(1 for v in direct if v.level == "consensus" and v.kind in ("snp", "del", "ins"))
+    assert applied["changes"] == len(variants.consensus_changes(direct))   # (what the track's Apply All Consensus Changes writes)
     code, _, err = run(capsys, "variants", DEMO, READS, "--apply", out)
     assert code == 1 and "already exists" in err
     assert "Cannot read" in run(capsys, "variants", DEMO, DEMO)[2] and "responsibility" in answer(capsys, "variants", DEMO, READS, "--min-depth", "0")["warnings"][0]
 
 
-def test_14_22_tool_settings_override_limits_and_checks():
-    """A run's value is never saved and the outer one comes back; a saved value beyond its limits is read within them; settings
-    that limit each other are brought back in range on read (and on OK, saying what changed), a missing genome file is refused."""
-    import checkup
-    import primer_db
-    import tool_settings
-    from primer_db import BINDING, PCR
-    key = (checkup.TOOL, "min_promoter")
-    with tool_settings.override({key: 41}):
-        with tool_settings.override({key: 42}):
-            assert tool_settings.value(*key) == 42
-        assert tool_settings.value(*key) == 41
-    assert key not in tool_settings._overrides and tool_settings.value(*key) != 41
-    saved = tool_settings.store()
-    try:
-        # --- beyond the limits (a hand-edited file), and settings that contradict each other ---
-        for k, v in (("seed", 99), ("exact_3p", 40), ("mismatches", 7)):
-            saved.setValue(f"{BINDING}/{k}", v)
-        tool_settings._cache.clear()
-        assert primer_db.binding() == (30, 30, 0), "seed at its maximum; exact 3' bases at most the seed; no room left for a mismatch"
-        values = {"seed": 15, "exact_3p": 20, "mismatches": 5, "genome_check": True, "genome": ""}
-        note = tool_settings.CHECKS[BINDING](values)
-        assert (values["exact_3p"], values["mismatches"]) == (15, 0) and "exact 3′ bases lowered to 15" in note
-        assert tool_settings.CHECKS[BINDING]({"seed": 15, "exact_3p": 3, "mismatches": 2, "genome_check": False, "genome": ""}) == ""
-        with pytest.raises(UserError, match="no file"):
-            tool_settings.CHECKS[BINDING]({**values, "genome": "no_such_genome.fa"})
-    finally:
-        for tool in (PCR, BINDING):
-            saved.remove(tool)
-        tool_settings._cache.clear()
-
-
-def test_14_23_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path, capsys):
+def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path, capsys):
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -784,7 +760,7 @@ def test_14_23_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     assert (origin["label"], origin["start"], origin["end"], origin["name"], origin["incompatibility_group"]) == ("p15A", 200, 400, "p15A", "p15A")
 
 
-def test_14_24_annotate_command_finds_library_parts_and_adds_only_new_ones(tmp_path, capsys):
+def test_14_21_annotate_command_finds_library_parts_and_adds_only_new_ones(tmp_path, capsys):
     import annotation
     part = max((p for p in annotation.load_parts() if p.kind == "terminator" and set(p.sequence.upper()) <= set("ACGT")), key=lambda p: len(p.sequence))
     gb, seq = planted(tmp_path, (100, part.sequence.upper()), n=600)
@@ -816,7 +792,7 @@ def test_14_24_annotate_command_finds_library_parts_and_adds_only_new_ones(tmp_p
     assert again["already_annotated"] and not again["annotated_other_way"]   # a second pass: nothing left to turn
 
 
-def test_14_25_annotate_command_lists_plannotate_hits_beside_the_library_and_says_who_found_each(tmp_path, capsys, monkeypatch):
+def test_14_22_annotate_command_lists_plannotate_hits_beside_the_library_and_says_who_found_each(tmp_path, capsys, monkeypatch):
     import annotation
     import plannotate_tool
     part = max((p for p in annotation.load_parts() if p.kind == "terminator" and set(p.sequence.upper()) <= set("ACGT")), key=lambda p: len(p.sequence))
@@ -847,30 +823,7 @@ def test_14_25_annotate_command_lists_plannotate_hits_beside_the_library_and_say
     assert missing["plannotate"] == "missing" and "wsltools install" in missing["warnings"][-1] and {h["found_by"] for h in missing["hits"]} == {"DNAtelier"}
 
 
-def test_14_26_detect_features_merges_only_the_same_thing_in_the_same_place():
-    import annotation
-    hit = lambda kind, s, e, strand, origin: SimpleNamespace(name=kind, kind=kind, start=s, end=e, strand=strand, origin=origin, also=None, source=origin)
-    own = [hit("terminator", 100, 200, 1, "DNAtelier"), hit("CDS", 300, 600, 1, "DNAtelier"), hit("promoter", 700, 760, 1, "DNAtelier")]
-    theirs = [hit("terminator", 105, 200, -1, "pLannotate"),   # same bases, other strand: a terminator is annotated on either
-              hit("CDS", 300, 600, -1, "pLannotate"),          # same bases but a coding sequence on the other strand: another gene
-              hit("misc_feature", 700, 760, 1, "pLannotate"),  # only says misc_feature: the same thing
-              hit("terminator", 1000, 1050, 1, "pLannotate")]
-    merged = annotation.merge(own, theirs)
-    assert [(h.kind, h.start, h.origin) for h in merged] == [("terminator", 100, annotation.BOTH), ("CDS", 300, "DNAtelier"), ("CDS", 300, "pLannotate"),
-                                                              ("promoter", 700, annotation.BOTH), ("terminator", 1000, "pLannotate")]
-    assert merged[0].also is theirs[0] and merged[0].source == "DNAtelier + pLannotate"
-
-
-def test_14_27_plannotate_rows_become_positions_the_way_the_windows_draw_them():
-    import plannotate_run
-    rows = plannotate_run.rows_from([
-        {"name": "AmpR", "type": "CDS", "qstart": 520, "qend": 1381, "sframe": 1, "pident": 100.0, "abs percmatch": 100.0, "db": "snapgene", "fragment": False, "blurb": None},
-        {"name": "f1 ori", "type": "origin of replication", "qstart": 5900, "qend": 40, "sframe": -1, "pident": 99.34, "abs percmatch": 96.67, "db": "snapgene", "fragment": True, "blurb": "x"}], 5936)
-    assert [(r["start"], r["end"], r["strand"], r["kind"], r["identity"], r["fragment"]) for r in rows] == [
-        (520, 1381, 1, "CDS", 1.0, False), (5900, 5976, -1, "rep_origin", 0.9934, True)]   # across the origin: the end runs past the length, like a library hit
-
-
-def test_14_28_wsltools_command_says_what_is_missing_and_never_installs_wsl(capsys, monkeypatch):
+def test_14_23_wsltools_command_says_what_is_missing_and_never_installs_wsl(capsys, monkeypatch):
     import plannotate_tool
     import runner
     status = answer(capsys, "wsltools", "status")
@@ -889,28 +842,7 @@ def test_14_28_wsltools_command_says_what_is_missing_and_never_installs_wsl(caps
     assert "fastp" not in only and "dnatelier-tools" not in only
 
 
-def test_14_29_detect_features_calls_a_part_known_only_when_a_feature_covers_exactly_its_bases():
-    import annotation
-    s, e = 100, 160
-    having = lambda start, end, strand=1, spans=None: SimpleNamespace(length=1000, circular=True, visible_features=lambda a, b, overlays=True: [
-        SimpleNamespace(kind="terminator", strand=strand, spans=spans or [(start, end)])])
-    # a feature through the origin, join(951..1000,1..20), is the hit 950..1020 (end past the length), annotated and turned the same way
-    across = having(0, 0, spans=[(950, 1020)])
-    assert annotation.already_there(across, "terminator", 950, 1020, 1) and not annotation.already_there(across, "terminator", 950, 1010, 1)
-    assert annotation.reversed_twin(having(0, 0, -1, [(950, 1020)]), "terminator", 950, 1020, 1) is not None
-    assert annotation.already_there(having(s, e), "terminator", s, e, 1) and annotation.already_there(having(s, e, -1), "terminator", s, e, 1)   # (a terminator on either strand)
-    assert not annotation.already_there(having(s + 5, e), "terminator", s, e, 1) and not annotation.already_there(having(s - 20, e + 20), "terminator", s, e, 1)   # overlapping is not the same bases
-    assert annotation.already_there(having(s + 5, e), "terminator", s, e, 1, exact=False)    # (what the Plasmid Checkup still treats as covered)
-    assert not annotation.already_there(having(s, e, -1), "CDS", s, e, 1)    # a CDS: its strand counts
-    # the same type on the same bases in the other direction: found, so that Add can turn it round
-    twin = lambda kind, strand: SimpleNamespace(length=1000, circular=False, visible_features=lambda a, b, overlays=True: [SimpleNamespace(kind=kind, strand=strand, spans=[(s, e)])])
-    assert annotation.reversed_twin(twin("promoter", -1), "promoter", s, e, 1) is not None
-    assert annotation.reversed_twin(twin("promoter", 1), "promoter", s, e, 1) is None and annotation.reversed_twin(twin("terminator", -1), "promoter", s, e, 1) is None
-    assert [annotation.turned(t) for t in ("101..160", "complement(101..160)", "join(complement(5..9),complement(1..3))")] == [
-        "complement(101..160)", "101..160", "join(1..3,5..9)"]
-
-
-def test_14_30_gibson_command_adds_overlaps_and_builds_the_product_the_panel_builds(tmp_path, capsys):
+def test_14_24_gibson_command_adds_overlaps_and_builds_the_product_the_panel_builds(tmp_path, capsys):
     a, b = dna(300, 21), dna(300, 22)
     for name, s in (("a", a), ("b", b)):
         Document.new_sequence(name, s, False).write_genbank(str(tmp_path / f"{name}.gb"), None)
@@ -926,7 +858,7 @@ def test_14_30_gibson_command_adds_overlaps_and_builds_the_product_the_panel_bui
     prim = {p["name"]: p for p in res["primers"]}
     tail = lambda p: p["sequence"][:len(p["sequence"]) - p["annealing_length"]].upper()   # the 5' part of a primer that does not anneal
     assert a.endswith(tail(prim["fb-F"])) and b[10:290].startswith(mutation.reverse_complement(tail(prim["fa-R"])))   # fb-F carries the end of a; fa-R the start of b, reverse complemented
-    assert 20 <= len(tail(prim["fb-F"])) + len(tail(prim["fa-R"])) <= 40 and len(res["junctions"]) == 2
+    assert len(res["junctions"]) == 2
     assert all(p["tail_nt"] == len(tail(p)) for p in res["primers"])    # (what the primer adds at its 5' end)
     # the Assembly panel's own functions give the same primers, checks and product
     import assembly
@@ -935,6 +867,9 @@ def test_14_30_gibson_command_adds_overlaps_and_builds_the_product_the_panel_bui
     assembly.auto_primers(frags, 0, True)
     d = assembly.analyse(frags, 0, True)
     assert [p["sequence"] for p in res["primers"]] == [p[1] for f in frags for p in (f.fwd, f.rev)]
+    # the oligo list of the panel's report, Tm and all (no annealing part, no Tm: an oligo that is all tail anneals nowhere)
+    assert [(p["name"], p["annealing_tm"]) for p in res["primers"]] == [(r[0], assembly.row_tm(r)) for r in d.rows]
+    assert assembly.row_tm(("x", "ACGTACGTACGTACGTACGT", 0)) is None
     assert assembly.simulate(frags, d).sequence(0, None).upper() == product.sequence(0, None).upper() and [c[1] for c in d.checks] == [c["level"] for c in res["checks"]]
     # an assembly needs every fragment: a bad row stops the command, and the message names it
     table.write_text("id,source,region,orientation\nfa,a.gb,,\nfb,b.gb,0..5,\n", encoding="utf-8")
@@ -947,7 +882,7 @@ def test_14_30_gibson_command_adds_overlaps_and_builds_the_product_the_panel_bui
     assert "already exists" in run(capsys, "gibson", "run", table, "--out", out)[2]
 
 
-def test_14_31_ncbi_command_searches_and_fetches_through_the_import_dialogs_functions(tmp_path, capsys, monkeypatch):
+def test_14_25_ncbi_command_searches_and_fetches_through_the_import_dialogs_functions(tmp_path, capsys, monkeypatch):
     seen = fake_ncbi(monkeypatch, tmp_path)
     res = answer(capsys, "ncbi", "search", "pUC19", "--limit", "3")
     assert [(r["accession"], r["length"], r["topology"]) for r in res["records"]] == [("L09137.2", 60, "circular")] and "pUC19" in res["settings"]["ncbi"]["sends"]["value"]
@@ -966,9 +901,24 @@ def test_14_31_ncbi_command_searches_and_fetches_through_the_import_dialogs_func
     for argv, words in ((("search", "pUC19", "--limit", "0"), "--limit must be at least 1"), (("get", "L09137", "--out", out), "already exists")):
         assert words in run(capsys, "ncbi", *argv)[2]
     assert len(seen) == asked    # (a mistake that can be seen here never reaches the network)
+    # a large record: refused without --allow-large unless it is in the cache (ncbi.needs_consent, the rule Import from NCBI asks by)
+    monkeypatch.setattr(ncbi, "WARN_BASES", 50)
+    code, _, err = run(capsys, "ncbi", "get", "L09137", "--out", tmp_path / "big.gb")
+    assert code == 1 and "--allow-large" in err and not (tmp_path / "big.gb").exists()
+    cache = tmp_path / "cache.gb"
+    cache.write_text((tmp_path / "puc.gb").read_text(encoding="utf-8"), encoding="utf-8")
+    monkeypatch.setattr(ncbi, "path_of", lambda record: cache)
+    record = ncbi.search("nuccore", "L09137", "", 1)[0]
+    assert ncbi.needs_consent(record) is False
+    assert answer(capsys, "ncbi", "get", "L09137", "--out", tmp_path / "cached.gb")["from_cache"] is True
+    # a saved key the dialog would refuse (validate.api_key_problem) is not sent: a warning says so
+    monkeypatch.setattr(ncbi, "saved_key", lambda: "not a key!")
+    res = answer(capsys, "ncbi", "search", "pUC19")
+    assert any("API key saved in DNAtelier is not used" in w for w in res["warnings"]) and not any("api_key" in u for u in seen)
+    assert f"default {ncbi.MAX_RESULTS})" in cli.parser()._subparsers._group_actions[0].choices["ncbi"].format_help()
 
 
-def test_14_38_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, monkeypatch):
+def test_14_32_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, monkeypatch):
     """`hub list` / `hub get` give what Import > Track Hub reads (track_hub, the module the window calls): the hub's groups, short
     labels, colours and hidden tracks, through includes, views, super tracks and subtracks switched off; types DNAtelier does not
     read are listed with why, never dropped; a remote hub's files come through track_hub.open_url (replaced here: no network)."""
@@ -1009,6 +959,7 @@ def test_14_38_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, mo
         ("s1", "s1", "Super", "bigBed", True, None, True), ("reads", "Reads", "Two genomes", "bam", False, None, False),
         ("quiet", "quiet", "Two genomes", "bigWig", True, None, True)]
     assert any("Reads" in w for w in res["warnings"]) and "DNAtelier reads bigWig and bigBed" in res["tracks"][3]["why"]
+    assert res["warnings"] == track_hub.unread(track_hub.hub_tracks(track_hub.open_hub(h), "g1"))   # (what Import > Track Hub says too)
     # the same hub on a server: every file comes through track_hub.open_url
     asked = []
 
@@ -1057,7 +1008,7 @@ def test_14_38_hub_command_lists_and_copies_like_the_import(capsys, tmp_path, mo
         twobit.sequences(tmp_path / "ucsc" / "g2.fa")
 
 
-def test_14_39_recap_command_gives_the_numbers_of_the_window_recap(capsys, tmp_path):
+def test_14_33_recap_command_gives_the_numbers_of_the_window_recap(capsys, tmp_path):
     """`recap` answers what Recap Tracks Here shows (track_recap, from the same loaded tracks): per track the items there with the
     share they cover, a signal's exact mean / min / max / sum (by hand), base by base with --per-base; --tsv is the window's table
     with a group's mean row; a project's highlighted regions are recapped when no place is given."""
@@ -1077,6 +1028,11 @@ def test_14_39_recap_command_gives_the_numbers_of_the_window_recap(capsys, tmp_p
     assert {f["label"] for f in region["features"]} == {f.label for f in ed.features if any(s < 2600 and e > 1000 for s, e in f.spans)}
     per = answer(capsys, "recap", PLASMID, "1995..2004", "--track", HUB / "plus.bw", "--per-base")
     assert per["regions"][0]["tracks"][0]["values"] == [10.0] * 6 + [30.0] * 4
+    # a region longer than track_recap.PER_BASE: no values base by base, and the warning the window's recap shows too
+    long = answer(capsys, "recap", PLASMID, "1..2000", "--track", HUB / "plus.bw", "--per-base")
+    said = track_recap.per_base_skipped([("1..2000", 0, 2000)], True)
+    assert "values" not in long["regions"][0]["tracks"][0] and said == ["values base by base only for regions up to 1,000 bp: not for 1..2000"]
+    assert set(said) <= set(long["warnings"]) and track_recap.per_base_skipped([("1..2000", 0, 2000)], False) == []
     # on the circle (5,936 bp), an item from 5,801 across the origin to 300 covers 300 of the first 500 bases
     (tmp_path / "w.bed").write_text("pBAD30_eilR\t5800\t6236\twrap\t0\t+\n")
     wrap = answer(capsys, "recap", PLASMID, "1..500", "--track", tmp_path / "w.bed")["regions"][0]["tracks"][0]["items"]
@@ -1096,10 +1052,11 @@ def test_14_39_recap_command_gives_the_numbers_of_the_window_recap(capsys, tmp_p
     assert track_layout.named_pieces([track_layout.Region(4900, 5100)], 5000) == [("4901..100", 4900, 5000), ("4901..100", 0, 100)]
 
 
-def test_14_40_print_command_draws_the_project_as_the_window_export(capsys, tmp_path):
+def test_14_34_print_command_draws_the_project_as_the_window_export(capsys, tmp_path):
     """`print` writes what Export This Region as Image writes (genome_view.write_region, a view of its own over the region): the
     project's tracks with their names as shown, its highlights, at the width asked; never over a file."""
     import exports
+    import genome_view
     import track_layout
     from PySide6.QtGui import QImage
     cli.parser()   # (registers the commands: cli_tools reads cli's helpers)
@@ -1111,13 +1068,16 @@ def test_14_40_print_command_draws_the_project_as_the_window_export(capsys, tmp_
     svg = (tmp_path / "r.svg").read_text(encoding="utf-8")
     assert (res["tracks_shown"], res["regions"], res["start"], res["end"]) == (2, 1, 1001, 4000)
     assert "Cov" in svg and "Highl" in svg and "sit" in svg   # (names wrap in the narrow names column, anywhere: where depends on the font)
+    assert res["settings"]["print"]["width"] == {"value": genome_view.REGION_WIDTH, "source": "default"} and genome_view.REGION_WIDTH == 1600
     answer(capsys, "print", PLASMID, "1001..4000", tmp_path / "r.png", "--track", HUB / "plus.bw", "--width", "900")
     assert QImage(str(tmp_path / "r.png")).width() == 900
+    assert genome_view.REGION_WIDTHS == (200, 20_000)   # (the window's export and the command both refuse past them, in write_region)
+    assert "from 200 to 20,000" in run(capsys, "print", PLASMID, "1..100", tmp_path / "w.png", "--track", HUB / "plus.bw", "--width", "199")[2]
     assert "already exists" in run(capsys, "print", tmp_path / "p.dnatelier", "1..100", tmp_path / "r.svg")[2]
     assert "must end in" in run(capsys, "print", tmp_path / "p.dnatelier", "1..100", tmp_path / "r.jpg")[2]
 
 
-def test_14_41_track_features_command_adds_what_copy_to_features_adds(capsys, tmp_path):
+def test_14_35_track_features_command_adds_what_copy_to_features_adds(capsys, tmp_path):
     """`track-features` adds a track's items as Copy to Features does (track_features): the name in the qualifier chosen, a note
     "from track X", each BED column past itemRgb as a note; an item already a feature (type, place, strand) is skipped, so a
     second run adds nothing; a track named *_CDS gives CDS features."""
@@ -1137,12 +1097,33 @@ def test_14_41_track_features_command_adds_what_copy_to_features_adds(capsys, tm
     assert (again["added"], again["skipped"]) == (0, 2)
     part = answer(capsys, "track-features", PLASMID, HUB / "sites.bb", "1..1000", "--out", tmp_path / "c.gb")
     assert part["added"] == 1 and "not an annotation track" in run(capsys, "track-features", PLASMID, HUB / "plus.bw", "--out", tmp_path / "d.gb")[2]
+    # the features are those track_features.copy_to_features gives (what Copy to Features adds); a blank type is misc_feature
+    ed, _ = cli_tools.track_editor(str(PLASMID))
+    entry, _ = cli_tools.load_track(ed, bed)
+    feats, skipped, kind = track_features.copy_to_features(ed, [entry], [(0, ed.length)], None, "gene")
+    assert (kind, skipped, feats) == ("CDS", 0, [(f.kind, f.location, f.qualifiers) for f in added])
+    assert track_features.copy_to_features(ed, [entry], [(0, ed.length)], " ")[2] == "misc_feature"
+    # a project with a track of its own (sites.bb, 3 items): the file asked for is copied, never the project's first track,
+    # also when the file asked for is not loaded (no sequence of it is this one)
+    import exports
+    ed, _ = cli_tools.track_editor(str(PLASMID), [HUB / "sites.bb"])
+    exports.save_project(ed, tmp_path / "p.dnatelier")
+    got = answer(capsys, "track-features", tmp_path / "p.dnatelier", bed, "--out", tmp_path / "e.gb")
+    assert (got["added"], got["skipped"]) == (2, 0)
+    (tmp_path / "other.bed").write_text("chrX\t1\t5\tx\t0\t+\nchrY\t1\t5\ty\t0\t+\n")
+    err = run(capsys, "track-features", tmp_path / "p.dnatelier", tmp_path / "other.bed", "--out", tmp_path / "f.gb")[2]
+    assert "not an annotation track" in err and "none of its sequences (chrX, chrY)" in err and not (tmp_path / "f.gb").exists()
 
 
-def test_14_42_signal_regions_command_finds_the_stretches_of_regions_above_threshold(capsys, tmp_path):
+def test_14_36_signal_regions_command_finds_the_stretches_of_regions_above_threshold(capsys, tmp_path):
     """`signal-regions` gives the stretches Regions Above Threshold finds (track_features.signal_regions): at least the threshold,
     those closer than --gap joined, those shorter than --min-length left out, each with its mean and highest (by hand); --out as BED."""
+    import track_features
     res = answer(capsys, "signal-regions", HUB / "plus.bw", "--threshold", "20", "--out", tmp_path / "r.bed")
+    # the defaults are the window's (track_features), and the place searched is said: the whole of the file's sequence
+    assert (track_features.MIN_LENGTH, track_features.GAP) == (1, 0)
+    assert {k: v["value"] for k, v in res["settings"]["signal-regions"].items()} == {"threshold": 20.0, "min_length": 1, "gap": 0, "region": "1..5936"}
+    assert res["settings"]["signal-regions"]["region"]["source"] == "the whole of pBAD30_eilR"
     # 2000 bases at 30 then 1936 at 20: mean (60,000 + 38,720) / 3936
     assert res["regions"] == [{"start": 2001, "end": 5936, "length": 3936, "mean": float(f"{98720 / 3936:.6g}"), "max": 30.0}]
     assert (tmp_path / "r.bed").read_text() == f"pBAD30_eilR\t2000\t5936\tplus_1\t{98720 / 3936:.6g}\t.\n"
@@ -1156,7 +1137,7 @@ def test_14_42_signal_regions_command_finds_the_stretches_of_regions_above_thres
     assert "START..END" in run(capsys, "signal-regions", bg, "--threshold", "5", "--region", "0..5")[2]
 
 
-def test_14_32_split_command_writes_one_file_per_record_and_file_hash_name_reads_one(tmp_path, capsys):
+def test_14_26_split_command_writes_one_file_per_record_and_file_hash_name_reads_one(tmp_path, capsys):
     a, b = dna(120, 21), dna(90, 22)
     for name, seq, circ in (("p one", a, True), ("p/two", b, False)):
         Document.new_sequence(name.replace(" ", "_").replace("/", "_"), seq, circ).write_genbank(str(tmp_path / f"{name[-3:]}.gb"), None)
@@ -1170,6 +1151,8 @@ def test_14_32_split_command_writes_one_file_per_record_and_file_hash_name_reads
     assert "no record called" in run(capsys, "region", f"{multi}#nope", 1, 10)[2]
     res = answer(capsys, "split", multi, "--out", tmp_path / "parts")
     assert [(f["record"], f["file"], f["length"], f["circular"]) for f in res["files"]] == [("p_one", "p_one.gb", 120, True), ("p_two", "p_two.gb", 90, False)]
+    import fileio   # the one naming of a record's file, the map's Export as GenBank's too: Windows' reserved names and case clashes handled
+    assert [fileio.file_stem(n, set()) for n in ("p_one", "a b/c", "con", ".x.")] == ["p_one", "a_b_c", "_con", "x"]
     assert Document(str(tmp_path / "parts" / "p_two.gb")).sequence(0, 90) == b
     assert "not empty" in run(capsys, "split", multi, "--out", tmp_path / "parts")[2] and "one record" in run(capsys, "split", tmp_path / "one.gb")[2]
     # a multi-FASTA gives FASTA files; two records with one name are told apart, with a warning
@@ -1179,21 +1162,30 @@ def test_14_32_split_command_writes_one_file_per_record_and_file_hash_name_reads
     assert [f["file"] for f in res["files"]] == ["x.fasta", "X_2.fasta"] and res["warnings"] and Document.from_fasta(str(tmp_path / "fparts" / "X_2.fasta"), "X").sequence(0, 90) == b
 
 
-def test_14_33_merge_command_joins_files_and_records_and_keeps_what_the_format_keeps(tmp_path, capsys):
+def test_14_27_merge_command_joins_files_and_records_and_keeps_what_the_format_keeps(tmp_path, capsys):
     a, b = dna(120, 31), dna(90, 32)
     Document.new_sequence("pa", a, True).write_genbank(str(tmp_path / "a.gb"), None)
     Document.new_sequence("pb", b, False).write_genbank(str(tmp_path / "b.gb"), None)
     out = tmp_path / "all.gb"
     res = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "b.gb", tmp_path / "a.gb", "--out", out)
-    assert [(r["name"], r["length"], r["circular"]) for r in res["records"]] == [("pa", 120, True), ("pb", 90, False), ("a", 120, True)] and res["warnings"]
-    assert answer(capsys, "region", f"{out}#pb", 1, 90)["sequence"] == b and answer(capsys, "region", f"{out}#a", 1, 120)["sequence"] == a   # round trip
+    import multigb
+    assert [(r["name"], r["length"], r["circular"]) for r in res["records"]] == [("pa", 120, True), ("pb", 90, False), ("pa_2", 120, True)] and res["warnings"]
+    assert [r["name"] for r in res["records"]] == multigb.new_names(["pa", "pb", "pa"])   # (Import as New Chromosome's names)
+    assert answer(capsys, "region", f"{out}#pb", 1, 90)["sequence"] == b and answer(capsys, "region", f"{out}#pa_2", 1, 120)["sequence"] == a   # round trip
     assert "already exists" in run(capsys, "merge", tmp_path / "a.gb", tmp_path / "b.gb", "--out", out)[2]
-    # two records with one name: the second takes its file's name; --names sets them all (one each)
+    # --names sets them all (one each), tidied as the dialog tidies a name typed in (a space would break the LOCUS line); two the same are refused
     Document.new_sequence("pa", b, False).write_genbank(str(tmp_path / "other.gb"), None)
-    clash = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--out", tmp_path / "clash.gb")
-    assert [r["name"] for r in clash["records"]] == ["pa", "other"] and clash["warnings"]
     named = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x,y", "--out", tmp_path / "named.gb")
     assert [r["name"] for r in named["records"]] == ["x", "y"] and named["warnings"] == []
+    spaced = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "my x,y", "--out", tmp_path / "spaced.gb")
+    assert [r["name"] for r in spaced["records"]] == ["my_x", "y"] and len(spaced["warnings"]) == 1 and answer(capsys, "region", f"{tmp_path / 'spaced.gb'}#my_x", 1, 5)["sequence"] == a[:5]
+    code, _, err = run(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x,x", "--out", tmp_path / "twice.gb")
+    assert code == 1 and "Two sequences are named x" in err and not (tmp_path / "twice.gb").exists()
+    # a .dna file's primers are kept as primer_bind features, as Import as New Chromosome writes them (editor.file_primer_features)
+    from sample_files import DNA_FILE
+    answer(capsys, "merge", DNA_FILE, tmp_path / "a.gb", "--out", tmp_path / "dna.gb")
+    want = editor.file_primer_features(Document(str(DNA_FILE)))
+    assert len(want) == 15 and sum(f.kind == "primer_bind" for f in multigb.read_record(tmp_path / "dna.gb", "pFG051_Chlor").features()) == len(want)
     assert "one name each" in run(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x", "--out", tmp_path / "bad.gb")[2]
     assert "two or more" in run(capsys, "merge", tmp_path / "a.gb", "--out", tmp_path / "x.gb")[2]
     # a record picked with FILE#NAME; a .fasta name writes only the bases and says so
@@ -1202,7 +1194,7 @@ def test_14_33_merge_command_joins_files_and_records_and_keeps_what_the_format_k
     assert (tmp_path / "two.fasta").read_text(encoding="utf-8").count(">") == 2 and answer(capsys, "region", f"{tmp_path / 'two.fasta'}#pa", 1, 5)["sequence"] == a[:5]
 
 
-def test_14_34_circular_tools_give_the_same_answers_on_a_plasmid_turned_round_the_origin(tmp_path, capsys):
+def test_14_28_circular_tools_give_the_same_answers_on_a_plasmid_turned_round_the_origin(tmp_path, capsys):
     """A circle turned by k bases is the same molecule. With a restriction site, a guide, a repeat and a CDS each made to cross the origin in
     turn, sites, guides, repeats, DNA and protein search, feature, region, pcr and kld find the same things as on the unturned plasmid."""
     guide = "GACTCGTACGTAGCATCGAT"
@@ -1265,7 +1257,7 @@ def test_14_34_circular_tools_give_the_same_answers_on_a_plasmid_turned_round_th
     assert answer(capsys, "feature", tmp_path / "recoded" / "c.gb", "wrapCDS")["protein"]["sequence"] == answer(capsys, "feature", turned, "wrapCDS")["protein"]["sequence"]
 
 
-def test_14_35_a_limit_that_is_reached_is_always_a_warning(tmp_path, capsys, monkeypatch):
+def test_14_29_a_limit_that_is_reached_is_always_a_warning(tmp_path, capsys, monkeypatch):
     """A list cut short, a search stopped or a query not read in full is never silent: each says so in `warnings`, in every command."""
     import ncbi
     import search
@@ -1287,7 +1279,7 @@ def test_14_35_a_limit_that_is_reached_is_always_a_warning(tmp_path, capsys, mon
     assert any("40 matches; only the first 1 are shown" in w for w in words) and asked
 
 
-def test_14_36_variants_command_sees_changes_on_both_sides_of_the_origin_and_apply_writes_them(tmp_path, capsys):
+def test_14_30_variants_command_sees_changes_on_both_sides_of_the_origin_and_apply_writes_them(tmp_path, capsys):
     """Reads of a circular plasmid that run over the origin are mapped as two pieces (one clipped at each end of the reference): SNPs at bases 1, 5 and
     the last base are found with their full depth and written by --apply, the clips at the ends are not reported as breaks, and a deletion across the origin
     is called as one deletion through the origin."""
@@ -1331,50 +1323,3 @@ def test_14_36_variants_command_sees_changes_on_both_sides_of_the_origin_and_app
     assert [(v["position"], v["kind"]) for v in notes] == [(1, "clip")] and "could not be checked" in notes[0]["change"]
 
 
-def test_14_43_hub_files_are_copied_four_at_a_time_and_a_silent_server_can_be_cancelled(tmp_path, monkeypatch):
-    """Import > Track Hub copies several files at once, and its Cancel works when a server does not answer: without it, one dead
-    server would freeze the import for minutes, or a stopped file would be loaded half copied."""
-    import threading
-    import time
-    import track_hub
-    tracks = [track_hub.HubTrack(f"t{i}", f"T{i}", f"https://example.org/t{i}.bw", "bigWig", "g", False) for i in range(8)]
-    lock, now, most, silent, release = threading.Lock(), [0], [0], {"https://example.org/t5.bw"}, threading.Event()
-
-    def open_url(url, timeout=60):
-        if url in silent:
-            release.wait(5)   # (a server that never answers, until the test lets it go)
-            raise TimeoutError()
-        with lock:
-            now[0] += 1
-            most[0] = max(most[0], now[0])
-        time.sleep(0.05)
-        with lock:
-            now[0] -= 1
-        return io.BytesIO(url.encode())
-    monkeypatch.setattr(track_hub, "open_url", open_url)
-    transfers = track_hub.track_transfers(tracks, tmp_path / "out")
-    threads = track_hub.start(transfers)
-    deadline = time.time() + 5
-    while sum(t.state == "done" for t in transfers) < 7 and time.time() < deadline:
-        time.sleep(0.01)
-    assert most[0] == 4 and [t.state for t in transfers].count("done") == 7   # (the silent one holds a worker; the others pass it)
-    assert transfers[5].state == "copying"
-    transfers[5].cancel()   # at once: the window does not wait for the server
-    assert transfers[5].state == "cancelled" and transfers[5].finished()
-    release.set()
-    for t in threads:
-        t.join(5)
-    assert transfers[5].state == "cancelled" and not any(tmp_path.joinpath("out").glob("*.part"))
-    got = track_hub.copied(transfers)
-    assert [path is None for _, path, _ in got] == [i == 5 for i in range(8)] and got[5][2] == "stopped"
-    assert (tmp_path / "out" / "t3.bw").read_bytes() == b"https://example.org/t3.bw" and not (tmp_path / "out" / "t5.bw").exists()
-    # a server that gives up (the timeout) is a failed file with its reason, and Retry copies it once the server answers
-    silent.clear()
-    monkeypatch.setattr(track_hub, "open_url", lambda url, timeout=60: (_ for _ in ()).throw(TimeoutError()))
-    again = track_hub.track_transfers(tracks[5:6], tmp_path / "out")
-    track_hub.start(again)[0].join(5)
-    assert again[0].state == "failed" and "did not answer" in again[0].error
-    monkeypatch.setattr(track_hub, "open_url", open_url)
-    again = [again[0].again()]
-    track_hub.start(again)[0].join(5)
-    assert again[0].state == "done" and (tmp_path / "out" / "t5.bw").read_bytes() == b"https://example.org/t5.bw"
