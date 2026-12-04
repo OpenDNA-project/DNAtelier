@@ -155,6 +155,23 @@ def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers(tmp_path):
     again = Editor(Document(str(path)), path)
     assert [(r.start, r.end, r.name, r.color) for r in again.track_layout.regions] == [(90, 110, "over", "#ffb300")]
     assert not again.features
+    # a highlight of two separate stretches (a file edited by hand, or by another program) is its two stretches, not one region
+    # over the gap between them: in what is drawn, exported and recapped, and still after it is renamed. One with no part on
+    # this record is no region (it stopped the list): like any such feature it stays in the file, and the file's note says so.
+    path = tmp_path / "parts.gb"
+    path.write_text("LOCUS       s                        100 bp    DNA     linear UNK 01-JAN-1970\n"
+                    "FEATURES             Location/Qualifiers\n"
+                    "     highlight       join(11..20,51..60)\n                     /label=\"two\"\n"
+                    "     highlight       J00194.1:100..202\n                     /label=\"far\"\n"
+                    "ORIGIN\n        1 " + " ".join(["ACGTACGTAC"] * 6) + "\n       61 " + " ".join(["ACGTACGTAC"] * 4) + "\n//\n")
+    parts = Editor(Document(str(path)), path)
+    (two,) = parts.track_layout.regions
+    assert len(parts.highlights) == 2 and any("another record" in note for note in parts.doc.notes), parts.doc.notes
+    assert (two.start, two.end, two.spans) == (10, 60, [(10, 20), (50, 60)]) and track_layout.region_pieces(two, parts.length) == [(10, 20), (50, 60)]
+    assert track_layout.regions_bed([two], "s", parts.length) == "s\t10\t20\ttwo\t0\t.\t10\t20\t255,179,0\ns\t50\t60\ttwo\t0\t.\t50\t60\t255,179,0\n"
+    parts.track_layout.change_regions([two], name="renamed", color="#26a69a")
+    assert [(f.label, f.location) for f in parts.highlights] == [("renamed", "join(11..20,51..60)"), ("far", "J00194.1:100..202")]
+    assert [(r.name, r.color, r.spans) for r in parts.track_layout.regions] == [("renamed", "#26a69a", [(10, 20), (50, 60)])]
     assert ed.track_layout.style("x.bw").overlay is None
     sig = track_layout.Layout()
     sig.load_json({"nodes": ["s"], "styles": {"s": {"render": "heatmap", "summary": "max", "range": "fixed", "low": -2, "high": 5.5,

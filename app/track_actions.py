@@ -83,7 +83,7 @@ def region_actions(menu, view, pos=None):
     ed = view.editor
     spans = selection_spans(ed)
     menu.addSection("Selection" if spans else "Regions")
-    highlight_actions(menu, view, [r for r in ed.track_layout.regions if pos is not None and r.start <= pos < r.end])
+    highlight_actions(menu, view, [r for r in ed.track_layout.regions if pos is not None and any(s <= pos < e for s, e in region_pieces(r, ed.length))])
     menu.addAction("Highlight Selection…", lambda: highlight_selection(view)).setEnabled(bool(spans))
     menu.addAction("Recap Tracks Here…", lambda: show_recap(view, [("selection", s, e) for s, e in spans])).setEnabled(bool(spans))
     menu.addAction("Export This Region as Image…", lambda: export_region_image(view, *spans[0])).setEnabled(len(spans) == 1)
@@ -491,14 +491,14 @@ class RegionsTab(QWidget):
     def refresh(self):
         try:
             regions = self.editor.track_layout.regions
-            shown = [(r.start, r.end, r.name, r.color) for r in regions]
+            shown = [(r.spans, r.name, r.color) for r in regions]
             if shown == self.shown:
                 return
             self.shown = shown
             self.tree.blockSignals(True)
             self.tree.clear()
             for i, r in enumerate(regions):
-                item = QTreeWidgetItem([r.name, f"{r.start + 1:,}", f"{r.end:,}", f"{r.end - r.start:,}"])
+                item = QTreeWidgetItem([r.name, f"{r.start + 1:,}", f"{r.end:,}", f"{sum(e - s for s, e in r.spans):,}"])
                 item.setData(0, Qt.UserRole, i)
                 item.setIcon(0, swatch(r.color))
                 item.setFlags(item.flags() | Qt.ItemIsEditable)
