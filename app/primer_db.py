@@ -7,6 +7,7 @@ Names are unique: the same name with a different sequence is refused, never over
 """
 import csv
 import datetime
+import io
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
@@ -163,12 +164,11 @@ class PrimerDB:
             taken.add(r["name"])
 
     def save(self):
-        tmp = self.path.with_suffix(".tmp")  # write then rename: never a half-written DB
-        with open(tmp, "w", encoding="utf-8", newline="") as fh:
-            writer = csv.DictWriter(fh, FIELDS, delimiter="\t")
-            writer.writeheader()
-            writer.writerows(self.rows)
-        fileio.replace(tmp, self.path)
+        out = io.StringIO(newline="")
+        writer = csv.DictWriter(out, FIELDS, delimiter="\t")
+        writer.writeheader()
+        writer.writerows(self.rows)
+        fileio.write_text(self.path, out.getvalue())
         notifier.changed.emit()
 
     def find(self, name):

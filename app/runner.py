@@ -17,9 +17,9 @@ import tomllib
 from datetime import datetime
 from pathlib import Path
 
-import fileio
-import msa
+from msa import is_alignment
 from multigb import GENBANK_EXT
+from reference import byte_lines
 from sourcefiles import FASTA_EXT as _FASTA, OPEN_FILTER
 
 RECIPES = Path(__file__).with_name("tools.toml")
@@ -226,15 +226,9 @@ def open_kind(path, msa=False):
     if name.endswith(TRACK_EXT):
         return "track"
     if name.endswith(FASTA_EXT) and Path(path).is_file() and Path(path).stat().st_size <= MSA_SNIFF_LIMIT:
-        if is_alignment(fileio.read_text(path)):
+        if is_alignment(byte_lines(path)):   # (streamed: a genome is neither decoded nor held to say it is not one)
             return "msa"
     return "document" if name.endswith(SEQ_EXT) else "browser" if name.endswith(REPORT_EXT) else "folder"
-
-
-def is_alignment(fasta_text):
-    """An aligned FASTA: at least two records, with gaps (rows of different widths too: `msa.read_aligned` pads them and says so)."""
-    _, rows = msa.parse_aligned_fasta(fasta_text)
-    return len(rows) >= 2 and any("-" in r for r in rows)
 
 
 def summary(folder):

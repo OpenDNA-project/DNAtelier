@@ -172,8 +172,9 @@ class PdbHit:
     chains: str = ""          # the chains that are this protein ("A, C")
 
 
-class Hits(list):
-    """The entries a PDB search listed; `total` is how many the PDB says match (more than were listed when the limit was reached)."""
+class Found(list):
+    """The entries a search listed (PDB, NCBI); `total` is how many the service says match (more than were listed when the limit was
+    reached)."""
     total = 0
 
 
@@ -192,7 +193,7 @@ def search_pdb(sequence, identity=0.5, rows=25, details=True):
         found = data.get("result_set", [])
     except (StructureError, ValueError) as e:
         raise StructureError(f"The PDB search failed ({e})") from None
-    hits, entities = Hits(), []
+    hits, entities = Found(), []
     for item in found:
         try:
             match = item["services"][0]["nodes"][0]["match_context"][0]
@@ -297,7 +298,7 @@ def linked_pdb(sequence, codes=(), accession="", most=100):
     try:
         data = json.loads(fetch("https://data.rcsb.org/graphql", json.dumps({"query": graphql}).encode(),
                                 {"Content-Type": "application/json"}))["data"]
-        hits = Hits()
+        hits = Found()
         for e in data.get("entries") or []:
             best = None
             for entity in e.get("polymer_entities") or []:

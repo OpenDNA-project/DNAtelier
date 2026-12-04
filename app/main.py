@@ -2261,9 +2261,7 @@ def write_smoke_report(win, path):
               "sequence": ed.doc.name if ed is not None else None, "length": ed.length if ed is not None else 0,
               "missing": [f for f in BUNDLED_FILES if not (here / f).exists()], "frozen": bool(getattr(sys, "frozen", False)),
               "platform": sys.platform, "qt": qVersion()}
-    tmp = Path(path).with_suffix(".tmp")
-    tmp.write_text(json.dumps(report, indent=1), encoding="utf-8")
-    fileio.replace(tmp, path)
+    fileio.write_text(path, json.dumps(report, indent=1))
 
 
 def app_icon():

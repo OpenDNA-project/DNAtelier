@@ -461,6 +461,9 @@ def test_01_54_every_text_format_reads_the_same_whatever_was_done_to_the_file(tm
     if name in COMPRESSED:
         for label, data in (("gzip", gzip.compress(plain)), ("bgzip", bgzf(plain)), ("gzip of a Windows file", gzip.compress(variants["byte order mark and CRLF"]))):
             assert read(written(label, data, ".gz")) == want, label
+        # compressed or not is read from the file's first bytes, not from its name
+        assert read(written("gzip whose name lost .gz", gzip.compress(plain))) == want
+        assert read(written("plain named .gz", plain, ".gz")) == want
 
     if isinstance(empty, type):
         with pytest.raises(empty):

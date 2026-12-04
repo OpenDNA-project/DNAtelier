@@ -20,7 +20,8 @@ from PySide6.QtCore import QBuffer, QByteArray, QIODevice, QRectF, Qt, QPointF
 from PySide6.QtGui import QFont, QFontMetricsF, QGuiApplication, QPainter, QPen, QPixmap
 
 import theme
-from cut_sites import _after, _distance, locate_site
+from cut_sites import _after, _distance
+from enzymes import locate_site
 from editor import complement, mono_font
 from enzymes import notation
 

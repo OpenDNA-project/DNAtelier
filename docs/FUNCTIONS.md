@@ -259,7 +259,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
 - `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, read as the window reads them), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
 - `spans_of(editor, text)` — [(start, end)] (0-based, end excluded) of START..END or a feature's name (cli.target_range): two parts through the origin.
-- `named(regions, length=None)` — [(name, start, end)] of highlights (track_layout.Region), an unnamed one named by its place; one through the origin is given as its two pieces under one name (the recap reads a stretch of the sequence).
 - `cmd_recap(args)` — Every loaded track over regions (track_recap: what Recap Tracks Here shows): the place given, the regions of a BED file, else the project's highlighted regions.
 - `cmd_print(args)` — The Alignment view over START..END as an image file (genome_view.write_region: what Export This Region as Image writes).
 - `cmd_track_features(args)` — A track's items as features of the sequence, written to a new GenBank file (track_features: what Copy to Features adds).
@@ -349,7 +348,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `feature_layout(feature, length)` — cas9_layout of a feature saved as a guide site (None for another feature, or one whose size no longer fits).
 - `cas9_tip(layout, fetch, length, label=None)` — Tooltip (rich text) for a guide site. `fetch(a, b)` returns the bases [a, b) of the sequence.
 - `cas9_mark_tip(nuclease, start, strand, length, fetch, label=None)` — The tooltip of a guide site found by the Spacer Finder (`start`: top-strand position of its first base).
-- `locate_site(enzyme, seq, circular, top, bottom)` — (start, end, strand, top, bottom) of the recognition site that makes the cut (`top`, `bottom`) (gaps, as find_cuts gives them), with the cuts counted on from the site's start (not reduced, so a cut across the origin keeps its distance to the site); None if no site of `enzyme` gives that cut.
 - `enzyme_tip(enzyme, seq, circular, top, bottom)` — Tooltip (rich text) for the cut of `enzyme` (an enzymes.Enzyme) at (`top`, `bottom`) on `seq`: the recognition site with its cut marked (G^AATTC), the bases each strand is cut after (numbered from 1), the ends it leaves, and for an enzyme that cuts outside its site how far away.
 - `hover_site(editor, key)` — What the sequence view draws while the pointer rests on a restriction cut: (start, end, top cut, bottom cut) of its recognition site, the cuts counted on from the site (not reduced, see locate_site); None if `key` (see hover.describe_cut) is not the cut of a known enzyme (a Cas9 guide has no recognition site).
 - `unique_site_tip(editor, name, pos)` — Tooltip for an enzyme name drawn on the sequence (View > Restriction Sites): the enzyme `name` cutting the top strand at gap `pos`.
@@ -423,7 +421,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `describe(e)` — One line on an enzyme: where it cuts and the ends it leaves ("GAATTC: G^AATTC, 5' overhang 4 nt"). An enzyme that cuts outside its site (Type IIS: BsaI, BbsI...) is written the way suppliers do, GGTCTC(1/5), so the overhang's sequence is whatever you put there.
 - `find_cuts(seq, circular, enzymes=None)` — {enzyme name: sorted [(top cut, bottom cut)]} for every enzyme of `enzymes` (default: COMMON) that cuts: where it cuts each strand, as the position of the gap between two bases on the top strand's numbering (the cut falls before the base at that index). The two differ for sticky ends: EcoRI G^AATTC cuts the top strand after base 1 of its site and the bottom strand after base 5, so (site + 1, site + 5). A blunt cutter has the same number twice; an enzyme that cuts on both sides of its site has two pairs. Searches both strands (an enzyme that is not its own reverse complement is looked for in both orientations, the cuts mirrored); on circular sequences also finds sites spanning the origin.
 - `site_spans(seq, circular, enzyme)` — [(start, end, strand)] of every recognition site of `enzyme` (an Enzyme), on either strand, in order of position; an enzyme that is its own reverse complement is listed once (strand 1). On a circular sequence a site can run across the origin (end passes the length).
-- `cut_pairs(seq, circular, enzyme)` — What `find_cuts(seq, circular, [enzyme])` gives for that one enzyme, made from its sites (`site_spans`), so a caller that then needs the sites too (cut_sites.locate_site) scans the sequence once.
+- `site_cuts(seq, circular, enzyme)` — [(start, end, strand, top, bottom)]: each cut of each site (`site_spans`), the cuts counted on from the site's start (not reduced: across the origin they pass the length, or fall below 0). An enzyme that cuts on both sides of its site (BcgI) gives two per site.
+- `cut_pairs(seq, circular, enzyme)` — What `find_cuts(seq, circular, [enzyme])` gives for that one enzyme, made from its sites (`site_cuts`), so a caller that then needs the sites too (locate_site) scans the sequence once.
+- `locate_site(enzyme, seq, circular, top, bottom)` — (start, end, strand, top, bottom) of the recognition site that makes the cut (`top`, `bottom`) (gaps, as find_cuts gives them), with the cuts counted on from the site's start (not reduced, so a cut across the origin keeps its distance to the site); None if no site of `enzyme` gives that cut.
 - `find_sites(seq, circular)` — {enzyme name: sorted top-strand cut positions} for every common enzyme that cuts (see find_cuts).
 
 ## app/exports.py
@@ -530,6 +530,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `read_text(path)` — The whole text of a file whose encoding it does not state. Everything this program writes is UTF-8, and so is nearly everything it reads, but a file that has been through Excel or a Windows editor holds `é` as a single byte: `decode_text` (the core's one chain: UTF-8, then Windows-1252, then Latin-1) reads it rather than replacing the character or refusing the file. A byte order mark at the start is dropped, as `utf-8-sig` did.
 - `read_rows(path)` — `read_text` as a file-like of lines, for `csv` and for `readlines`. `newline=""` is what the csv module asks for: without it a value quoted across two lines is split, which is why this is one helper and not three copies of the expression.
 - `replace(tmp, path, tries=50, pause=0.1)` — os.replace(tmp, path), retried for up to ~5 s when the target is a file that is busy; any other error is raised at once.
+- `replacing(path)` — The Path of a temporary file beside `path` to write: when the block ends without an error it is `replace`d over `path`. A crash never leaves half a file, and a write that fails leaves no temporary file behind (the error is raised).
+- `write_text(path, text)` — Write `text` (UTF-8, its line endings as given) over `path` through a temporary file (`replacing`).
 
 ## app/folder_search.py
 
@@ -677,6 +679,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/msa.py
 
 - `parse_aligned_fasta(text)` — (names, rows) of an aligned FASTA text, as MAFFT (--auto) and Clustal Omega (--outfmt=fa) write it.
+- `is_alignment(lines)` — An aligned FASTA, from its lines (bytes, read by the rules of `parse_aligned_fasta`; a file's are streamed, and stop as soon as it knows): at least two records, with gaps (rows of different widths too: `read_aligned` pads them and says so).
 - `read_aligned(text)` — The Alignment of an aligned FASTA text. Rows shorter than the widest are padded with gaps at their end, as alignment viewers do, and a note says how many (the file may not be aligned at all). ValueError when the text holds no sequence.
 - `to_fasta(names, seqs)` — (no description)
 - `unique_names(names)` — `names` with a number added to the ones that repeat (two files with one name stay two rows).
@@ -692,7 +695,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/multigb.py
 
 - `is_multi_genbank(path)` — True for a text GenBank or EMBL file with more than one record line (the file is streamed, and stops at the second).
-- `read_record(path, name)` — The Document of record `name` of the file. The record is read as bytes, as opening a GenBank file itself does (the core hands the raw bytes to its parser): a byte that is not UTF-8 must reach the record unchanged, or it would come back changed when the record is saved. Only each record's own first line is decoded, to find the one asked for.
+- `read_record(path, name)` — The Document of record `name` of the file. The record is read as bytes, as opening a GenBank file itself does (the core hands the raw bytes to its parser): a byte that is not UTF-8 must reach the record unchanged, or it would come back changed when the record is saved. Only that record is read, from where `record_spans` finds it.
 - `sibling_editors(editor)` — [(name, Editor)] for the other records of the open editor's file: each is an ordinary Editor of its record, so every tool that works on "the open sequence" can be run on them one after the other (Detect Features, ...). Kept on `editor` (reading a chromosome takes a moment); `forget_siblings` drops them when the file changes.
 - `forget_siblings(editor)` — (no description)
 - `save_document(path, name, doc, primers=None)` — Write `doc` (the record `name` of the multi-record file `path`) into the file, the other records unchanged.
@@ -703,7 +706,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `append_fasta(path, records)` — Add sequences [(name, Document)] at the end of the FASTA file `path` (only the bases: FASTA has no features). Its `.fai` index is deleted, so it is built again, with the new sequences, the next time the file is read.
 - `record_spans(path)` — (bytes before the first record, [(name, start, end)]) of the records of a GenBank, EMBL or FASTA file, in file order: each record runs from its LOCUS / ID / '>' line to the next one (blank lines between records go with the one before). The file is scanned in blocks for the start of a line ("\nLOCUS", "\nID ", "\n>"), not read line by line, so a genome of gigabytes is quick.
 - `rewrite_records(path, names)` — Write the file with its records in the order of `names` (record names it has; a record left out is removed). Each record is copied byte for byte, through a temporary file renamed over the original; a FASTA file's `.fai` is deleted (rebuilt the next time the file is read).
-- `charset_of(path)` — The encoding a file that is not UTF-8 is read as, decided on the whole file as the core's `decode_text` decides it on a whole text: Windows-1252, or Latin-1 when it holds one of the 5 bytes Windows-1252 does not define.
 - `write_record(path, name, text)` — Replace record `name` of the file by `text` (one GenBank record, written with the file's own line endings); the others are copied byte for byte, or written as UTF-8 when the file was not (`_rewrite`). Written to a temporary file first and renamed over the original, so a crash never leaves half a file.
 
 ## app/mutation.py
@@ -900,7 +902,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `byte_lines(path)` — The lines of a file as bytes (it can be a genome: only a record's own line is ever decoded), the first one without a byte order mark, so that the first record starts with LOCUS, ID or > like the others.
 - `is_fasta_file(path)` — (no description)
-- `record_chunks(path)` — The lines (bytes) of each record of a GenBank or EMBL file, one record at a time. A record runs from its LOCUS (ID) line to the next one: the rule `genbank_records` counts by and `multigb.record_spans` cuts by, so that every reader agrees on what the records are whatever the file does with its `//` lines (one inside a comment, one missing between two records: cut at `//`, such a file listed records that could not be read). A record that does not end with `//` is given one, which the parser asks for.
+- `has_several_records(path)` — True for a GenBank or EMBL file with more than one record line. The file is scanned in blocks for the start of a line, as `multigb.record_spans` does (a genome of gigabytes is quick), and the scan stops at the second.
+- `closed_record(record)` — [the bytes of one record up to the blank lines after it (a view of `record`: a chromosome is not copied), its ending]: a `//` line is added when it has none (the parser asks for one). Written with `writelines`.
+- `record_chunks(path)` — Each record of a GenBank or EMBL file as `closed_record` gives it, one record at a time. A record runs from its LOCUS (ID) line to the next one: the rule `genbank_records` counts by and `multigb.record_spans` cuts by, so that every reader agrees on what the records are whatever the file does with its `//` lines (one inside a comment, one missing between two records: cut at `//`, such a file listed records that could not be read). A record that does not end with `//` is given one, which the parser asks for (`closed_record`).
 - `record_words(line)` — What a record's first line says, after LOCUS or ID: the words of a GenBank LOCUS line, the semicolon-separated fields of an EMBL ID line (`ID X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The name is the first of them.
 - `record_name_of(raw, fallback='')` — The name a record is known by, from its first line (bytes or text). The one place that reads it, so the name the record list shows, the name a record is cut out by and the name it is saved under cannot drift apart.
 - `genbank_records(path)` — [(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines. The file is streamed.
@@ -941,7 +945,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `wrap(command)` — A user's line as the session runs it: eval (a syntax error must not end the shell), no stdin (a program waiting for input would read the next commands), then the exit status after a marker.
 - `stop_children(pid, keep)` — bash that stops every program the session started (all descendants of its shell), not the shell and not `keep` (the cat that carries the session's output).
 - `open_kind(path, msa=False)` — What `open` does with a file: "track" (genome view), "msa" (Multiple alignment tab), "document" (a new window), "browser" (the system's viewer, for a report: REPORT_EXT) or "folder" (anything else, a program included, is never started: its folder is shown).
-- `is_alignment(fasta_text)` — An aligned FASTA: at least two records, with gaps (rows of different widths too: `msa.read_aligned` pads them and says so).
 - `summary(folder)` — The QC summary lines of a run, read from what its tools left in `folder`. A report that is cut short or is not what its tool usually writes gets a line that says so (the run still ends), and a number QUAST gives as `-` is shown as `?`.
 - `reports(folder)` — The tools' own HTML reports in a run folder.
 - `default_output(pipeline, doc, reads1, doc_path)` — The output path a run suggests: the pipeline's `output` name beside the reads (or the document).
@@ -1141,7 +1144,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `import_regions(view)` — (no description)
 - `export_regions(view, regions)` — (no description)
 - `export_region_image(view, start, end)` — The view's tracks over start..end, as they are shown (order, looks, highlights), as an SVG or PNG file.
-- `named_pieces(editor, regions)` — [(name, start, end)] for the recap, which reads a stretch: a region through the origin gives its two pieces.
 - `show_recap(view, regions)` — (no description)
 - `add_item_feature(view, entry, item)` — (no description)
 - `scope_spans(view, scope)` — [(start, end)] of a scope, SCOPES[scope].
@@ -1210,6 +1212,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `default_style(key)` — A row's style before anything is chosen: the sequence and the annotations frozen, the GC % hidden.
 - `region_pieces(r, length)` — [(start, end)] of a region: two when it runs through the origin (for drawing, BED and the recap, which know no wrap).
+- `named_pieces(regions, length=None)` — [(name, start, end)] of highlights for the recap, an unnamed one named by its place; one through the origin is given as its two pieces under one name (the recap reads a stretch of the sequence).
 - `regions_bed(regions, seqid, length=None)` — Highlights as BED lines (sequence, start, end, name, score 0, strand ., thickStart, thickEnd, itemRgb), so a genome browser shows them in their colours. `length`: of the sequence, to write a region through the origin as its two pieces.
 - `read_regions_bed(text, length)` — ([Region], [what was not read]) from BED text: name and itemRgb kept when there; a line that is not a region of a sequence of `length` bases is named, not dropped silently. The sequence column is not checked (a BED of another name for the same sequence is common).
 - `name_groups(labels, parts=1)` — {label: group name} for "Group by name": the first `parts` parts of each name (split on _ - . and spaces). A label with no more parts than that, or whose group would hold it alone, gets no group (it stays where it is).

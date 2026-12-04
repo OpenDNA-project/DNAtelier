@@ -128,6 +128,21 @@ def parse_aligned_fasta(text):
     return names, ["".join(r) for r in rows]
 
 
+def is_alignment(lines):
+    """An aligned FASTA, from its lines (bytes, read by the rules of `parse_aligned_fasta`; a file's are streamed, and stop as soon
+    as it knows): at least two records, with gaps (rows of different widths too: `read_aligned` pads them and says so)."""
+    records, gapped = 0, False
+    for line in lines:
+        line = line.strip()
+        if line.startswith(b">"):
+            records += 1
+        elif records and b"-" in line:
+            gapped = True
+        if records >= 2 and gapped:
+            return True
+    return False
+
+
 def read_aligned(text):
     """The Alignment of an aligned FASTA text. Rows shorter than the widest are padded with gaps at their end, as alignment viewers
     do, and a note says how many (the file may not be aligned at all). ValueError when the text holds no sequence."""

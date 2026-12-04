@@ -56,7 +56,7 @@ def test_01_15_a_project_file_carries_everything_back(tmp_path):
     assert meta["track_layout"] == {"nodes": [{"group": "Sequence", "keys": list(track_layout.BUILTIN), "collapsed": False},
                                               {"group": "Hub", "keys": ["extra.gff3"], "collapsed": False}, "s.bw"],
                                     "styles": {"extra.gff3": {"mode": "dense"}, "GC %": {"shown": True}, "Bases": {"frozen": False}}}
-    assert not list(tmp_path.glob("*.part")), "written through a temporary file"
+    assert not list(tmp_path.glob("*.saving")), "written through a temporary file"
     doc, back = exports.open_project(project)
     assert doc.sequence() == ed.doc.sequence() and back == meta
     # every feature comes back whole (kind, location, qualifiers), plus the file's primer at the site its bases say

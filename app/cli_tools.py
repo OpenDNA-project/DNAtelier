@@ -354,7 +354,7 @@ def codon_row(doc, row, args, usage, avoid, out_dir):
             raise UserError(s)
         r = CT.recode_tries(s, usage, args.tries, args.seed, method=args.method, avoid=avoid, max_run=CT.MAX_RUN if args.max_run is None else args.max_run,
                              rbs=not args.no_rbs, gc_range=gc_range(args), window=CT.GC_WINDOW if args.window is None else args.window)
-    except (UserError, RuntimeError) as e:   # (RuntimeError: recoding that changed the protein, which writes nothing)
+    except UserError as e:   # (anything else is a bug of ours, recoding that changed the protein included: `cli` says so)
         rec["error"] = str(e)
         return rec
     rec.update(status="ok", **C.span_fields(doc, s.start + 1, s.end), strand=s.strand, genetic_code=s.table, codons=r.codons, codons_changed=r.changed, seed_used=r.seed, gc_before=round(r.gc_before, 1),
@@ -778,13 +778,6 @@ def spans_of(editor, text):
     return split_at_origin(first - 1, last, editor.length)
 
 
-def named(regions, length=None):
-    """[(name, start, end)] of highlights (track_layout.Region), an unnamed one named by its place; one through the origin is
-    given as its two pieces under one name (the recap reads a stretch of the sequence)."""
-    import track_layout
-    return [(r.name or f"{r.start + 1}..{r.end}", s, e) for r in regions for s, e in track_layout.region_pieces(r, length)]
-
-
 def cmd_recap(args):
     """Every loaded track over regions (track_recap: what Recap Tracks Here shows): the place given, the regions of a BED file,
     else the project's highlighted regions."""
@@ -792,7 +785,7 @@ def cmd_recap(args):
     import track_recap
     ed, warnings = track_editor(args.source, args.track)
     if not (args.where or args.regions):
-        regions = named(ed.track_layout.regions, ed.length)
+        regions = track_layout.named_pieces(ed.track_layout.regions, ed.length)
     else:
         regions = [(args.where, s, e) for s, e in spans_of(ed, args.where)] if args.where else []
     if args.regions:
@@ -800,7 +793,7 @@ def cmd_recap(args):
             found, unread = track_layout.read_regions_bed(fileio.read_text(args.regions), ed.length)
         except OSError as e:
             raise UserError(f"cannot read {args.regions}: {e}") from None
-        regions += named(found)
+        regions += track_layout.named_pieces(found)
         warnings += [f"{args.regions}: {u}" for u in unread]
     if not regions:
         raise UserError("no region: give START..END (or a feature's name), --regions FILE.bed, or a project with highlighted regions.")

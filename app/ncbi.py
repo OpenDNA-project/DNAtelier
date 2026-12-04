@@ -104,11 +104,6 @@ def call(endpoint, params, key="", timeout=60):
             time.sleep(1.5 * (attempt + 1))   # "too many requests": NCBI counts by address, so wait longer and ask again
 
 
-class Records(list):
-    """The records a search listed; `total` is how many NCBI says match (more than were listed when the limit was reached)."""
-    total = 0
-
-
 def search(db, term, key="", limit=MAX_RESULTS):
     """The records of database `db` ("nuccore" / "protein") that match `term` (an accession, or words: E. coli K-12 complete genome)."""
     term = term.strip()
@@ -118,11 +113,11 @@ def search(db, term, key="", limit=MAX_RESULTS):
         found = json.loads(call("esearch.fcgi", {"db": db, "term": term, "retmax": limit, "retmode": "json"}, key))
         ids = found["esearchresult"]["idlist"]
         if not ids:
-            return Records()
+            return structure.Found()
         summary = json.loads(call("esummary.fcgi", {"db": db, "id": ",".join(ids), "retmode": "json"}, key))["result"]
     except (ValueError, KeyError) as e:
         raise NcbiError(f"NCBI's answer could not be read ({e!r}).") from None
-    out = Records(Record(uid=uid, accession=s.get("accessionversion") or s.get("caption", uid), title=s.get("title", ""), length=int(s.get("slen") or 0),
+    out = structure.Found(Record(uid=uid, accession=s.get("accessionversion") or s.get("caption", uid), title=s.get("title", ""), length=int(s.get("slen") or 0),
                          organism=s.get("organism", ""), updated=s.get("updatedate", ""), db=db, topology=s.get("topology", "linear"),
                          source=s.get("sourcedb", "")) for uid in ids if (s := summary.get(uid)))
     out.total = int(found["esearchresult"].get("count") or len(out))
@@ -203,7 +198,7 @@ def search_genomes(term, reference_only=True, key="", limit=MAX_RESULTS):
             {"filters.reference_only": "true" if reference_only else "false", "page_size": limit})
     answer = _datasets_json(url, key)
     reports = answer.get("reports", [])
-    out = Records()
+    out = structure.Found()
     for r in reports:
         info, stats = r.get("assembly_info", {}), r.get("assembly_stats", {})
         out.append(Assembly(accession=r.get("accession", ""), organism=r.get("organism", {}).get("organism_name", ""),

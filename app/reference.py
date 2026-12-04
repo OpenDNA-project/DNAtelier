@@ -12,6 +12,7 @@ one-record files, again one at a time. Circular or linear: a GenBank / .dna reco
 is read with the first bases after it, so a site across the origin is found.
 """
 
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -51,28 +52,51 @@ def is_fasta_file(path):
 RECORD_START = (b"LOCUS", b"ID   ")   # the first line of a GenBank record, of an EMBL one
 
 
+_RECORD_LINE = re.compile(b"\n(?:" + b"|".join(re.escape(m) for m in RECORD_START) + b")")
+
+
+def has_several_records(path):
+    """True for a GenBank or EMBL file with more than one record line. The file is scanned in blocks for the start of a line, as
+    `multigb.record_spans` does (a genome of gigabytes is quick), and the scan stops at the second."""
+    found, tail = 0, b"\n"   # (the file's first line starts a line too)
+    with open(path, "rb") as fh:
+        block = fh.read(1 << 22).removeprefix(BOM)
+        while block:
+            data = tail + block
+            found += len(_RECORD_LINE.findall(data))
+            if found > 1:
+                return True
+            tail = data[-5:]   # (shorter than a match: a marker cut by the block boundary is found once, next time)
+            block = fh.read(1 << 22)
+    return False
+
+
+def closed_record(record):
+    """[the bytes of one record up to the blank lines after it (a view of `record`: a chromosome is not copied), its ending]:
+    a `//` line is added when it has none (the parser asks for one). Written with `writelines`."""
+    end = len(record)
+    while end and record[end - 1] in b" \t\r\n":
+        end -= 1
+    last = record[record.rfind(b"\n", 0, end) + 1:end].lstrip()
+    return [memoryview(record)[:end], b"\n" if last.startswith(b"//") else b"\n//\n"]
+
+
 def record_chunks(path):
-    """The lines (bytes) of each record of a GenBank or EMBL file, one record at a time. A record runs from its LOCUS (ID) line to
+    """Each record of a GenBank or EMBL file as `closed_record` gives it, one record at a time. A record runs from its LOCUS (ID) line to
     the next one: the rule `genbank_records` counts by and `multigb.record_spans` cuts by, so that every reader agrees on what
     the records are whatever the file does with its `//` lines (one inside a comment, one missing between two records: cut at
     `//`, such a file listed records that could not be read). A record that does not end with `//` is given one, which the
-    parser asks for."""
-    def closed(chunk):
-        while chunk and not chunk[-1].strip():   # blank lines after the record
-            chunk.pop()
-        if not chunk[-1].startswith(b"//"):
-            chunk.append(b"\n//\n")   # ("\n": the last line may have no line ending); appended, not copied: a record can be a chromosome
-        return chunk
+    parser asks for (`closed_record`)."""
     chunk = None
     for line in byte_lines(path):
         if line.startswith(RECORD_START):
             if chunk:
-                yield closed(chunk)
+                yield closed_record(b"".join(chunk))
             chunk = [line]
         elif chunk is not None:
             chunk.append(line)
     if chunk:
-        yield closed(chunk)
+        yield closed_record(b"".join(chunk))
 
 
 def record_words(line):
@@ -110,7 +134,8 @@ def split_genbank(path, folder):
     """Yield the Path of a temporary one-record file for each record of a multi-record GenBank or EMBL file, one at a time."""
     for n, chunk in enumerate(record_chunks(path), 1):
         part = Path(folder) / f"record{n}.gb"
-        part.write_bytes(b"".join(chunk))   # byte for byte: a decode here would write the loss into a file
+        with open(part, "wb") as out:   # byte for byte: a decode here would write the loss into a file
+            out.writelines(chunk)
         yield part
         part.unlink(missing_ok=True)
 
@@ -148,14 +173,11 @@ class Reference:
             self.records = [(n, int(l), fa.circular(n)) for n, l in fa.sequences()]
             if not self.records:
                 raise OSError(f"{self.path.name}: no FASTA sequence found")
+        elif has_several_records(self.path):   # (first: the core would parse every record before refusing the file)
+            self.records = genbank_records(self.path)   # read one at a time
         else:
-            try:
-                self._doc = Document(str(self.path))
-                self.records = [(self._doc.name, self._doc.length, self._doc.circular)]
-            except OSError as e:
-                if "a document holds one record" not in str(e):   # (the core's message for a GenBank or EMBL file of several)
-                    raise
-                self.records = genbank_records(self.path)   # several records: read one at a time
+            self._doc = Document(str(self.path))
+            self.records = [(self._doc.name, self._doc.length, self._doc.circular)]
         self.single = len(self.records) == 1
 
     # -- what the file is

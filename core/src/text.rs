@@ -25,16 +25,16 @@ const HIGH: [char; 32] = [
 /// The byte order mark some Windows programs put at the start of a UTF-8 file. It is not part of the text.
 pub const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
 
-/// The lines of a text file read line by line (a track, a signal), whatever was done to the file on the way: a name that
-/// ends in `.gz` is decompressed (bgzip or plain gzip: a bgzip file is a gzip file of several members), a byte order mark
-/// is dropped, a line ends at LF or CRLF, and each line is decoded on its own (`decode`), so one byte that is not UTF-8
-/// costs neither the file nor the character.
+/// The lines of a text file read line by line (a track, a signal), whatever was done to the file on the way: a file that
+/// starts with the gzip mark is decompressed, whatever its name (bgzip or plain gzip: a bgzip file is a gzip file of several
+/// members), a byte order mark is dropped, a line ends at LF or CRLF, and each line is decoded on its own (`decode`), so one
+/// byte that is not UTF-8 costs neither the file nor the character.
 pub fn lines(path: &Path) -> io::Result<impl Iterator<Item = io::Result<String>>> {
-    let file = File::open(path)?;
-    let reader: Box<dyn BufRead> = if path.to_string_lossy().to_lowercase().ends_with(".gz") {
+    let mut file = BufReader::new(File::open(path)?);
+    let reader: Box<dyn BufRead> = if file.fill_buf()?.starts_with(&[0x1f, 0x8b]) {
         Box::new(BufReader::new(flate2::read::MultiGzDecoder::new(file)))
     } else {
-        Box::new(BufReader::new(file))
+        Box::new(file)
     };
     Ok(reader.split(b'\n').enumerate().map(|(n, line)| line.map(|mut bytes| {
         if n == 0 && bytes.starts_with(UTF8_BOM) {

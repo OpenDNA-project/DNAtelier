@@ -16,8 +16,12 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: a highlighted region of the Alignment view is now a feature of the file: it follows an edit, comes back with Undo, travels through a rotation or a reverse complement, and is saved in the GenBank file instead of only in a project.
 - Changed: a highlight through the origin of a circular sequence is one region (it was two), drawn, exported and recapped as its two pieces.
 - Changed: a restriction-site tooltip, a primer's specificity check and reading the records of a large file are about twice as fast; they scanned or read the sequence more than once.
+- Changed: opening one record of a large multi-record file reads only that record, saving a record of a file that is not UTF-8 reads the file twice instead of three times, and opening a large FASTA beside another file no longer loads it whole to look for gaps.
 
 **Bugfixes**
+- A GenBank genome saved by a Windows editor (with a byte order mark) no longer loads the whole file into memory to open.
+- A compressed track whose name lost its `.gz` now opens, and a plain track named `.gz` is no longer refused.
+- A project save that fails no longer leaves a half-written `.part` file beside the project.
 - A tool that fails because of a bug now says so and offers to report it, instead of showing the bug as a sentence telling you
   to fix your input. This is the Assembly, Recombineering, KLD and Codon panels, and the alignment and codon-table readers;
   on the command line such a failure is a traceback, and a mistake a sender can fix is still one `ERROR:` line.
@@ -124,6 +128,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The updater no longer refuses to install because the folder's name is written in another case (Windows).
 
 **UI/UX**
+- Recap of the Tracks names an unnamed highlighted region by its place (`101..500`), as the command line does; its name was left empty.
 - The standard colours of the annotation types (Defaults tab of the colour picker, Settings > Colors) are laid out in three columns, all in view without scrolling.
 - Go to Position (Ctrl+G) asks for the same number as the position box of the toolbar, so both put the cursor in the same place.
 - The warning that your IDT login could not be stored securely is now a box of its own: the next status line erased it.

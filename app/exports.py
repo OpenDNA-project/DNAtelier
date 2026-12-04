@@ -234,11 +234,9 @@ def save_project(editor, path, layout=None):
     with tempfile.TemporaryDirectory() as tmp:
         gb = Path(tmp) / "sequence.gb"
         editor.doc.write_genbank(str(gb), editor.file_primer_features())
-        part = path.with_name(path.name + ".part")   # a crash mid-write never leaves a broken project
-        with zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:
+        with fileio.replacing(path) as part, zipfile.ZipFile(part, "w", zipfile.ZIP_DEFLATED) as z:   # never a broken project
             z.write(gb, "sequence.gb")
             z.writestr("project.json", json.dumps(project_meta(editor, path, layout), indent=1))
-        fileio.replace(part, path)
 
 
 def read_project(path, folder):

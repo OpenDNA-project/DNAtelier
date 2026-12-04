@@ -148,6 +148,20 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     assert multigb.is_multi_genbank(VIBRIO)
     assert [(n, length) for n, length, _ in multigb.records(VIBRIO)] == [("NC_002505", 2961149), ("NC_002506", 1072315)]
 
+    # --- the record count reads the file in 4 MB blocks: a second record line cut by a block boundary still counts, and so
+    # does a first one behind a byte order mark
+    from reference import BOM, has_several_records
+    for k in range(7):   # the line break before the second LOCUS 6 bytes before the boundary ... on it
+        cut = tmp_path / f"cut{k}.gb"
+        cut.write_bytes(b"LOCUS a\n" + b"x" * ((1 << 22) - 8 - 6 + k) + b"\nLOCUS b\n")
+        assert has_several_records(cut), k
+    assert not has_several_records(PLASMID)
+    marked = tmp_path / "marked.gb"
+    marked.write_bytes(BOM + b"LOCUS a\n//\nLOCUS b\n//\n")
+    assert has_several_records(marked)
+    marked.write_bytes(BOM + b"LOCUS a\n//\n")
+    assert not has_several_records(marked)
+
 
 def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path, monkeypatch):
     """Records are reordered and removed with each copied byte for byte (GenBank, and FASTA with a byte order mark, CRLF, no final
@@ -301,8 +315,12 @@ def test_01_49_saving_one_record_of_a_file_that_is_not_utf_8_writes_the_whole_fi
     multigb.save_document(path, name, multigb.read_record(path, name))
     text = path.read_text(encoding="utf-8")
     assert "the \u0081 one" in text and "it\u0092s the \u0081 one" in text
-    # and block by block it gives what the core's decode gives for the whole text, for every byte there is
-    for raw in (bytes(range(256)), bytes(b for b in range(256) if b not in multigb._UNDEFINED)):
-        every = tmp_path / "every.txt"
-        every.write_bytes(raw)
-        assert raw.decode(multigb.charset_of(every)) == decode_text(raw)[0]
+    # and Python's cp1252, which the save recodes with, refuses the bytes the core reads as Latin-1 and reads the others as the
+    # core does, for every byte there is
+    for b in range(128, 256):
+        raw = bytes([b])
+        try:
+            ours = (raw.decode("cp1252"), "Windows-1252")
+        except UnicodeDecodeError:
+            ours = (raw.decode("latin-1"), "Latin-1")
+        assert ours == decode_text(raw), hex(b)

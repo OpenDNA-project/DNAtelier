@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 import units
 from editor import reverse_complement
-from enzymes import COMMON, cut_pairs, notation, site_spans
+from enzymes import COMMON, cut_pairs, locate_site, notation
 
 # ---- Cas nucleases ----------------------------------------------------------------------------------------------------
 
@@ -172,20 +172,6 @@ def cas9_mark_tip(nuclease, start, strand, length, fetch, label=None):
 
 
 # ---- restriction enzymes ------------------------------------------------------------------------------------------------
-
-
-def locate_site(enzyme, seq, circular, top, bottom):
-    """(start, end, strand, top, bottom) of the recognition site that makes the cut (`top`, `bottom`) (gaps, as find_cuts gives
-    them), with the cuts counted on from the site's start (not reduced, so a cut across the origin keeps its distance to the
-    site); None if no site of `enzyme` gives that cut."""
-    n, L = len(seq), len(enzyme.site)
-    for s, e, strand in site_spans(seq, circular, enzyme):
-        pairs = enzyme.cuts if strand > 0 else tuple((L - b, L - t) for t, b in enzyme.cuts)
-        for t, b in pairs:
-            ct, cb = s + t, s + b
-            if (ct, cb) == (top, bottom) or (circular and n and (ct - top) % n == 0 and (cb - bottom) % n == 0):
-                return s, e, strand, ct, cb
-    return None
 
 
 def _distance(q, s, e):

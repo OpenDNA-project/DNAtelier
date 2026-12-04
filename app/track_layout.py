@@ -332,6 +332,13 @@ def region_pieces(r, length):
     return [(r.start, length), (0, r.end - length)] if length and r.end > length else [(r.start, r.end)]
 
 
+def named_pieces(regions, length=None):
+    """[(name, start, end)] of highlights for the recap, an unnamed one named by its place; one through the origin is given as its
+    two pieces under one name (the recap reads a stretch of the sequence)."""
+    return [(r.name or f"{r.start + 1}..{(r.end - 1) % length + 1 if length else r.end}", s, e)   # (through the origin: its end)
+            for r in regions for s, e in region_pieces(r, length)]
+
+
 def regions_bed(regions, seqid, length=None):
     """Highlights as BED lines (sequence, start, end, name, score 0, strand ., thickStart, thickEnd, itemRgb), so a genome
     browser shows them in their colours. `length`: of the sequence, to write a region through the origin as its two pieces."""

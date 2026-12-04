@@ -8,8 +8,10 @@ from pathlib import Path
 import pytest
 
 # Never the user's own settings folder, also when one test file is run alone: this run's settings go in a folder of its own.
+# Each pytest-xdist worker too: they inherit the folder the main process made, and one worker's delete of window.ini while
+# another has it open fails on Windows (the tests that failed only under `-n`).
 _data = None
-if "DNATELIER_DATA_DIR" not in os.environ:
+if "DNATELIER_DATA_DIR" not in os.environ or "PYTEST_XDIST_WORKER" in os.environ:
     _data = os.environ["DNATELIER_DATA_DIR"] = tempfile.mkdtemp(prefix="dnatelier_test_")
 
 # The app modules the tests import (dnatelier_core, editor, search...) live in app/; every test folder shares this one entry.

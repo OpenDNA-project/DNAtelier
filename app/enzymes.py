@@ -167,35 +167,50 @@ def site_spans(seq, circular, enzyme):
     that is its own reverse complement is listed once (strand 1). On a circular sequence a site can run across the origin (end
     passes the length)."""
     global _last_spans
-    key = (circular, enzyme.site)
-    if _last_spans and _last_spans[0] is seq and _last_spans[1] == key:   # the same scan again (a tooltip asks twice): not repeated
-        return list(_last_spans[2])
+    key = (hash(seq), len(seq), circular, enzyme.site)   # (not `seq` itself: a genome's copy would stay in memory until the next scan)
+    if _last_spans and _last_spans[0] == key:   # the same scan again (a tooltip asks twice): not repeated
+        return list(_last_spans[1])
     L = len(enzyme.site)
     spans = sorted((i, i + L, strand) for i, strand in find_motifs(seq, [enzyme.site], circular)[0])
-    _last_spans = (seq, key, spans)   # (holds `seq` until the next scan: the open document holds it anyway)
+    _last_spans = (key, spans)
     return list(spans)
 
 
 _last_spans = None
 
 
+def site_cuts(seq, circular, enzyme):
+    """[(start, end, strand, top, bottom)]: each cut of each site (`site_spans`), the cuts counted on from the site's start (not
+    reduced: across the origin they pass the length, or fall below 0). An enzyme that cuts on both sides of its site (BcgI) gives
+    two per site."""
+    L = len(enzyme.site)
+    return [(s, e, strand, s + t, s + b) for s, e, strand in site_spans(seq, circular, enzyme)
+            for t, b in (enzyme.cuts if strand > 0 else [(L - b, L - t) for t, b in enzyme.cuts])]
+
+
 def cut_pairs(seq, circular, enzyme):
-    """What `find_cuts(seq, circular, [enzyme])` gives for that one enzyme, made from its sites (`site_spans`), so a caller that
-    then needs the sites too (cut_sites.locate_site) scans the sequence once.
+    """What `find_cuts(seq, circular, [enzyme])` gives for that one enzyme, made from its sites (`site_cuts`), so a caller that
+    then needs the sites too (locate_site) scans the sequence once.
 
     A second copy of the core's arithmetic on purpose: `test_08_02` compares the two for every common enzyme, which is how a wrong
     cut is caught. Keep it that way, or the two drift apart."""
-    n, L = len(seq), len(enzyme.site)
+    n = len(seq)
     out = set()
-    for s, _, strand in site_spans(seq, circular, enzyme):
-        for top, bottom in enzyme.cuts:
-            t, b = (top, bottom) if strand > 0 else (L - bottom, L - top)
-            t, b = s + t, s + b
-            if circular:
-                out.add((t % n, b % n))
-            elif 0 < t < n and 0 < b < n:
-                out.add((t, b))
+    for *_, t, b in site_cuts(seq, circular, enzyme):
+        if circular:
+            out.add((t % n, b % n))
+        elif 0 < t < n and 0 < b < n:
+            out.add((t, b))
     return sorted(out)
+
+
+def locate_site(enzyme, seq, circular, top, bottom):
+    """(start, end, strand, top, bottom) of the recognition site that makes the cut (`top`, `bottom`) (gaps, as find_cuts gives
+    them), with the cuts counted on from the site's start (not reduced, so a cut across the origin keeps its distance to the
+    site); None if no site of `enzyme` gives that cut."""
+    n = len(seq)
+    return next((c for c in site_cuts(seq, circular, enzyme)
+                 if c[3:] == (top, bottom) or (circular and n and (c[3] - top) % n == 0 and (c[4] - bottom) % n == 0)), None)
 
 
 def find_sites(seq, circular):

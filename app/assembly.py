@@ -12,7 +12,7 @@ from dnatelier_core import Document
 
 import overhangs as OH
 from editor import complement, gc_percent, primer_bind_features, reverse_complement as rc
-from enzymes import COMMON, find_cuts, find_sites, site_spans
+from enzymes import COMMON, find_cuts, find_sites, locate_site, site_spans
 from primer_panel import MARKS, band, hairpin_level, intrinsic_checks, melting_temp, specificity_checks, structure, worst
 import theme
 from uikit import plural
@@ -929,17 +929,6 @@ def cut_fragment(f, enzymes):
     return ring[t1:t2], t1, cut_end(ring, n, n1, t1, t1 + d1), cut_end(ring, n, n2, t2, t2 + d2), [], note
 
 
-def _site_around(seq, circular, enzyme, top, bottom):
-    """(start, end) of the recognition site of `enzyme` (an Enzyme) that makes the cut (top, bottom), as find_cuts reports it."""
-    n, L = len(seq), len(enzyme.site)
-    for s, e, strand in site_spans(seq, circular, enzyme):
-        for t, b in enzyme.cuts:   # (an enzyme that cuts on both sides of its site, BcgI, has two)
-            cut = (s + t, s + b) if strand > 0 else (s + L - b, s + L - t)
-            if (cut[0] % n, cut[1] % n) == (top, bottom) if circular else cut == (top, bottom):
-                return s, e
-    return None
-
-
 def digest_pieces(doc, enzymes):
     """The fragments that exist when `doc` is cut with `enzymes`, between neighbouring cuts: [SimpleNamespace(start, end, kept, left, right)].
     `start` / `end`: a stretch of the document that holds both whole sites (so that cutting it again with the same enzymes gives exactly this
@@ -955,7 +944,7 @@ def digest_pieces(doc, enzymes):
     for k in range(m if circ and m > 1 else m - 1):
         (t1, b1, n1), (t2, b2, n2) = cuts[k], cuts[k + 1] if k + 1 < m else (cuts[0][0] + n, cuts[0][1], cuts[0][2])
         d1, d2 = off(t1, b1), off(t2, b2)
-        s1, s2 = _site_around(seq, circ, RESTRICTION[n1], t1 % n, b1), _site_around(seq, circ, RESTRICTION[n2], t2 % n, b2)
+        s1, s2 = locate_site(RESTRICTION[n1], seq, circ, t1 % n, b1), locate_site(RESTRICTION[n2], seq, circ, t2 % n, b2)   # (start, end, ...) of each site
         if not (s1 and s2):
             continue
         a = s1[0] + (n * round((t1 - s1[0]) / n) if circ else 0)

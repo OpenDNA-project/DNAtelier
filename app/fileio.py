@@ -12,6 +12,7 @@ a file, a genome search reads the reference. The reader lets go in a moment, so 
 import io
 import os
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 from dnatelier_core import decode_text
@@ -45,3 +46,22 @@ def replace(tmp, path, tries=50, pause=0.1):
                 break
             time.sleep(pause)
     return os.replace(tmp, path)
+
+
+@contextmanager
+def replacing(path):
+    """The Path of a temporary file beside `path` to write: when the block ends without an error it is `replace`d over `path`. A
+    crash never leaves half a file, and a write that fails leaves no temporary file behind (the error is raised)."""
+    path = Path(path)
+    tmp = path.with_name(path.name + ".saving")
+    try:
+        yield tmp
+        replace(tmp, path)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+def write_text(path, text):
+    """Write `text` (UTF-8, its line endings as given) over `path` through a temporary file (`replacing`)."""
+    with replacing(path) as tmp:
+        tmp.write_text(text, encoding="utf-8", newline="")

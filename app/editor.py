@@ -1478,7 +1478,9 @@ class Editor(QObject):
 
     def write_highlights(self, add=(), changes=()):
         """Write highlight features (`add`: (kind, location, qualifiers)) or change them (`changes`: as `edit_features`), as one
-        undo step. Unlike `add_features` nothing is selected: a highlight is not one of the listed features."""
+        undo step. Unlike `add_features` nothing is selected: a highlight is not one of the listed features. One or the other:
+        both would be two undo steps."""
+        assert not (add and changes), "write_highlights: add or changes, not both"
         if add:
             self.doc.add_features(list(add))
         elif changes:

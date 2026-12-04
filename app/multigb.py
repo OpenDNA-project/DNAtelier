@@ -14,7 +14,7 @@ from pathlib import Path
 from dnatelier_core import Document, decode_text
 
 import fileio
-from reference import BOM, RECORD_START, byte_lines, genbank_records, is_fasta_file, record_chunks, record_name_of
+from reference import BOM, RECORD_START, closed_record, genbank_records, has_several_records, is_fasta_file, record_name_of
 
 
 GENBANK_EXT = {".gb", ".gbk", ".gbff", ".genbank", ".gen", ".ape", ".embl"}
@@ -26,15 +26,9 @@ def is_multi_genbank(path):
     if path.suffix.lower() not in GENBANK_EXT:
         return False
     try:
-        n = 0
-        for line in byte_lines(path):
-            if line.startswith(RECORD_START):
-                n += 1
-                if n > 1:
-                    return True
+        return has_several_records(path)
     except OSError:
-        pass
-    return False
+        return False
 
 
 records = genbank_records   # [(name, length, circular)] of the records, in file order
@@ -43,17 +37,21 @@ records = genbank_records   # [(name, length, circular)] of the records, in file
 def read_record(path, name):
     """The Document of record `name` of the file. The record is read as bytes, as opening a GenBank file itself does (the core
     hands the raw bytes to its parser): a byte that is not UTF-8 must reach the record unchanged, or it would come back changed
-    when the record is saved. Only each record's own first line is decoded, to find the one asked for."""
-    for n, lines in enumerate(record_chunks(path), 1):
-        if record_name_of(lines[0], f"record{n}") == name:
-            handle, tmp = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_record_")
-            with os.fdopen(handle, "wb") as out:   # byte for byte, as the write side already does
-                out.writelines(lines)
-            try:
-                return Document(tmp)
-            finally:
-                Path(tmp).unlink(missing_ok=True)
-    raise OSError(f"{Path(path).name}: no record named {name}")
+    when the record is saved. Only that record is read, from where `record_spans` finds it."""
+    _, spans = record_spans(path)
+    span = next(((s, e) for n, s, e in spans if n == name), None)
+    if span is None:
+        raise OSError(f"{Path(path).name}: no record named {name}")
+    with open(path, "rb") as fh:
+        fh.seek(span[0])
+        record = closed_record(fh.read(span[1] - span[0]))
+    handle, tmp = tempfile.mkstemp(suffix=".gb", prefix="dnatelier_record_")
+    with os.fdopen(handle, "wb") as out:   # byte for byte, as the write side already does
+        out.writelines(record)
+    try:
+        return Document(tmp)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
 
 
 def sibling_editors(editor):
@@ -225,19 +223,6 @@ def rewrite_records(path, names):
         Path(str(path) + ".fai").unlink(missing_ok=True)
 
 
-_UNDEFINED = b"\x81\x8d\x8f\x90\x9d"   # the 5 bytes Windows-1252 has no character for (core/src/text.rs)
-
-
-def charset_of(path):
-    """The encoding a file that is not UTF-8 is read as, decided on the whole file as the core's `decode_text` decides it on a
-    whole text: Windows-1252, or Latin-1 when it holds one of the 5 bytes Windows-1252 does not define."""
-    with open(path, "rb") as fh:
-        while block := fh.read(1 << 22):
-            if any(b in block for b in _UNDEFINED):
-                return "latin-1"
-    return "cp1252"
-
-
 def _rewrite(path, write):
     """Write the file `path` again: `write(src, out, recode)` copies what it keeps of the open file `src` to `out`, passing every
     block it copies through `recode`, into a temporary file that is renamed over the original at the end, once. A crash or a
@@ -246,29 +231,28 @@ def _rewrite(path, write):
     The blocks are copied byte for byte, which is right for a UTF-8 file and wrong for one that is not (a file from a Windows
     program): what the save adds is UTF-8, and the file would then hold two encodings, which no reader can get right. So
     `recode` checks, as the blocks go by, that what is written is UTF-8; at the first byte that is not, the copy starts again
-    with a `recode` that writes each block as UTF-8. The encodings left are one byte per character, so a block never cuts one
-    in two, and the file is never held in memory."""
-    path = Path(path)
-    tmp = path.with_name(path.name + ".saving")
+    with a `recode` that writes each block from Windows-1252 as UTF-8, and once more from Latin-1 at a byte Windows-1252 does
+    not define: the core's `decode_text` chain, decided on the whole file as the core decides it on a whole text (Python's
+    cp1252 refuses the same 5 bytes the core's table leaves undefined: test_01_49). Both are one byte per character, so a
+    block never cuts one in two, and the file is never held in memory."""
     check = codecs.getincrementaldecoder("utf-8")()
 
     def checked(block):
         check.decode(block)   # UnicodeDecodeError: not UTF-8
         return block
 
-    def run(recode):
-        with open(path, "rb") as src, open(tmp, "wb") as out:
-            write(src, out, recode)
-    try:
+    with fileio.replacing(path) as tmp:
+        def run(recode):
+            with open(path, "rb") as src, open(tmp, "wb") as out:
+                write(src, out, recode)
         try:
             run(checked)
             check.decode(b"", True)   # a multi-byte character cut off at the end of the file
         except UnicodeDecodeError:
-            charset = charset_of(path)
-            run(lambda block: block.decode(charset).encode("utf-8"))
-        fileio.replace(tmp, path)
-    finally:
-        tmp.unlink(missing_ok=True)
+            try:
+                run(lambda block: block.decode("cp1252").encode("utf-8"))
+            except UnicodeDecodeError:
+                run(lambda block: block.decode("latin-1").encode("utf-8"))
 
 
 def _copy(src, out, n, recode):

@@ -418,16 +418,14 @@ impl Document {
             notes.extend(charset.map(crate::text::note));
             notes.extend(found);
             gb_io::reader::parse_slice(genbank.as_bytes())
-        } else if bom > 0 {
-            let (text, charset) = decoded()?;
-            notes.extend(charset.map(crate::text::note));
-            gb_io::reader::parse_slice(text.as_bytes())
         } else {
-            // The file is handed to the parser as it is: a GenBank file is UTF-8, and streaming it keeps a genome out of
-            // memory. Only when that fails is it read again and decoded, so a Windows-1252 file is not refused whole.
+            // The file is handed to the parser as it is (past the mark): a GenBank file is UTF-8, and streaming it keeps a genome
+            // out of memory. Only when that fails is it read again and decoded, so a Windows-1252 file is not refused whole.
             // shortcut: a file that fails to parse for any other reason is read whole before that error is reported;
             // check for valid UTF-8 by streaming if opening a corrupt genome ever feels slow.
-            match gb_io::reader::parse_file(path) {
+            let mut file = File::open(path)?;
+            io::Seek::seek(&mut file, io::SeekFrom::Start(bom as u64))?;
+            match gb_io::reader::SeqReader::new(file).collect::<Result<Vec<_>, _>>() {
                 Err(e) => match decoded()? {
                     (_, None) => Err(e), // it was valid UTF-8, so the parser means it
                     (text, Some(charset)) => {

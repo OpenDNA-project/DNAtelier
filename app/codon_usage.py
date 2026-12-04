@@ -172,12 +172,9 @@ def save_user(table):
         raise UserError("A codon table needs a name.")
     if is_builtin(table.name):
         raise UserError(f"'{table.name}' is a built-in table and cannot be changed: give your copy another name.")
-    path = _file(table.name)
-    tmp = path.with_suffix(".tmp")
     try:
-        tmp.write_text(json.dumps({"name": table.name, "source": table.source, "note": table.note,
-                                   "code": table.code, "per_thousand": table.per_thousand}, indent=1), encoding="utf-8")
-        fileio.replace(tmp, path)
+        fileio.write_text(_file(table.name), json.dumps({"name": table.name, "source": table.source, "note": table.note,
+                                                         "code": table.code, "per_thousand": table.per_thousand}, indent=1))
     except OSError as e:
         raise UserError(f"The table '{table.name}' could not be saved ({e}). Nothing was changed on disk.") from None
     tool_settings.notifier.changed.emit(genetic_code.TOOL)

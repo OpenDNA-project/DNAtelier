@@ -135,10 +135,8 @@ def save_code(name, aas, starts, id=None, note=""):
             raise ValueError("No room for another genetic code of your own (145 at most).")
     elif id < FIRST_USER or id > LAST_ID or (id in TABLES and TABLES[id].builtin):
         raise ValueError("A built-in genetic code cannot be changed: duplicate it first.")
-    tmp = _file(id).with_suffix(".tmp")
     try:
-        tmp.write_text(json.dumps({"id": id, "name": name, "aas": aas, "starts": starts, "note": note}, indent=1), encoding="utf-8")
-        fileio.replace(tmp, _file(id))
+        fileio.write_text(_file(id), json.dumps({"id": id, "name": name, "aas": aas, "starts": starts, "note": note}, indent=1))
     except OSError as e:
         raise ValueError(f"The genetic code '{name}' could not be saved ({e}). Nothing was changed on disk.") from None
     _add(id, name, aas, starts, False, note=note)

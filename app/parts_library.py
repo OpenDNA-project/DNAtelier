@@ -259,8 +259,6 @@ def remove_parts(keys):
         else:
             kept.append(line)
     if gone:
-        tmp = path.with_suffix(".tmp")   # write then rename: never a half-written library
-        tmp.write_text("".join(kept), encoding="utf-8", newline="")
-        fileio.replace(tmp, path)
+        fileio.write_text(path, "".join(kept))
         notifier.changed.emit()
     return gone

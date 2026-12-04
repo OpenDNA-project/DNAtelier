@@ -618,7 +618,7 @@ def test_14_17_msa_command_aligns_the_files_and_never_overwrites(tmp_path, capsy
     assert answer(capsys, "msa", f"{fa}#a", f"{fa}#b")["sequences"][1]["aligned"] == rb
 
 
-def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys):
+def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys, monkeypatch):
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -652,6 +652,12 @@ def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys
     assert "--tries is between" in run(capsys, "codon", "check", gb, rows, "--usage", table, "--tries", "99")[2]
     nogc = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table, "--no-gc")[1])["settings"]["codon"]   # the settings say what was applied
     assert nogc["gc_limits"]["value"] == "none" and "gc_low" not in nogc and "gc_window" not in nogc
+    # the safety check that fires when recoding changed the protein is a bug of ours: said to be one, not the row's mistake
+    def changed(*a, **k):
+        raise RuntimeError("Recoding changed the protein: nothing was written.")
+    monkeypatch.setattr(codon_tools, "recode_tries", changed)
+    bug = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table)[1])["rows"][0]
+    assert "a bug in DNAtelier" in bug["error"] and "changed the protein" in bug["error"]
 
 
 def test_14_19_export_command_writes_the_formats_and_never_overwrites(tmp_path, capsys):
@@ -1086,6 +1092,8 @@ def test_14_39_recap_command_gives_the_numbers_of_the_window_recap(capsys, tmp_p
         ("here", "sites.bb", "1", "", ""), ("here", "plus.bw", "1600", "17.5", "28000.0"), ("here", "minus.bw", "1600", "5.0", "8000.0"),
         ("here", "Coverage (mean of 2)", "1600.0", "11.25", "18000.0")]
     assert "no region" in run(capsys, "recap", PLASMID, *tracks)[2]
+    # an unnamed region is named by its place, the window's recap as the command's: through the origin, by where it ends
+    assert track_layout.named_pieces([track_layout.Region(4900, 5100)], 5000) == [("4901..100", 4900, 5000), ("4901..100", 0, 100)]
 
 
 def test_14_40_print_command_draws_the_project_as_the_window_export(capsys, tmp_path):
