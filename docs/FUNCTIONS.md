@@ -9,13 +9,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/add_record.py
 
-- `distinct_name(name, stem, taken)` — `name`, or "name (stem)" when `taken` has it (a name two files share, told apart by the file `stem`; a name the file itself repeats gets a number too: "name (stem) 2"...). `taken` gets the answer.
-- `files_records(paths, topology=False)` — [(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart by the file (distinct_name).
+- `files_records(paths, topology=False)` — [(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart by the file (multigb.distinct_name).
 - `open_name(editor)` — (no description)
 - `document_records(editor, topology=False)` — [(name, bases)] of every record of the open document's file ([(name, bases, circular)] with `topology`), the open one as it is on screen (edits not saved yet); just the open sequence while it has no file.
 - `source_records(path)` — The sequences of the file `path` that can be added: [SimpleNamespace(name, length, load)] in file order, `load()` giving the Document of that one sequence (a big file is not read whole: only the records chosen are loaded, one at a time).
-- `file_primers(doc, path)` — The primer_bind features to write with `doc`, read from the file `path`: a .dna file's primer list, as Save As GenBank writes it (Editor.file_primer_features). In the window's thread: an Editor is a Qt object.
-- `append_records(path, records, fasta, primers=None)` — Add [(name, Document)] at the end of the file `path`: FASTA (only the bases) or GenBank (record k with the primer_bind features `primers[k]`, see file_primers). Import as New Chromosome and the `merge` command write the same records.
 - `current_names(editor)` — The record names the open file already has (the LOCUS names of a GenBank file, the sequence names of a FASTA file).
 
 ## app/alignments.py
@@ -246,11 +243,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `query_bases(text)` — The DNA of a QUERY argument: a file (GenBank or FASTA: its first record) when one is named, else the bases written there.
 - `cmd_align(args)` — (no description)
 - `new_path(path)` — `path` as a Path, refused when it exists: nothing is overwritten.
-- `records_of(files)` — [(label, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one.
+- `records_of(files)` — [(label, file, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one.
 - `cmd_msa(args)` — (no description)
-- `write_records(path, records, fasta, primers=None)` — A new file `path` with [(name, Document)] as records: GenBank (features and topology kept, each with its `primers`) or FASTA (only the bases). Written as Import as New Chromosome adds them (add_record.append_records).
+- `write_records(path, records, fasta, primers=None)` — A new file `path` with [(name, Document)] as records: GenBank (features and topology kept, each with its `primers`) or FASTA (only the bases). Written as Import as New Chromosome adds them (multigb.append_records).
 - `cmd_split(args)` — (no description)
-- `cmd_merge(args)` — Import as New Chromosome into a new file: the dialog's names (multigb.new_names, names_problem) and its writing, a .dna file's primers kept as primer_bind features (add_record.file_primers).
+- `cmd_merge(args)` — Import as New Chromosome into a new file: the dialog's names (multigb.new_names, names_problem) and its writing, a .dna file's primers kept as primer_bind features (editor.file_primer_features).
 - `gc_range(args)` — (no description)
 - `codon_row(doc, row, args, usage, rules, out_dir)` — (no description)
 - `cmd_codon(args)` — (no description)
@@ -411,7 +408,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `primer_list(*more)` — [(name, sequence)] of the primers whose binding sites are looked for: the database's, then each list of `more`, once each.
 - `find_binding(seq, circular, primers, rule, warm)` — Per primer of [(name, sequence)], [(start, end, strand, mismatches)] where it binds under the binding `rule` (seed, exact 3′, mismatches; primer_db.binding) and the Tm rule `warm` (primer_db.tm_rule).
 - `binding_sites(primers, hits, n)` — The sites of `primers` [(name, sequence)] at `hits` (find_binding's) on a sequence of n bases: the first MAX_SITES of each, with key, label, sequence, strand, start, end, spans, mismatches and tail (the 5′ bases that hang off).
-- `document_primer_sites(doc)` — (sites, {name: sites found}) of the primers of the database and of `doc` on `doc`, under the user's binding and Tm rules, as an open window finds them (binding_sites: at most MAX_SITES drawn per primer).
+- `document_primer_sites(doc, named='')` — (sites, {name: sites found}) of the primers of the database and of `doc` on `doc`, under the user's binding and Tm rules, as an open window finds them (binding_sites: at most MAX_SITES drawn per primer). `named`: only the primers whose name holds it (lower case), as a search for a name keeps (each primer is a scan of the whole sequence).
+- `file_primer_features(doc, primer_set=None, stored=None)` — primer_bind features to write with `doc` (Editor.file_primer_features, which passes what the user ticked; with no editor: every primer the file stores, `file_primer_set`, and its primer_bind features): every exact site of each, then a stored primer with no exact site as it was.
 - `primer_bind_features(sequence, circular, primers)` — [(kind, location, qualifiers, (name, SEQUENCE))] of every exact binding site of `primers` [(name, sequence)] on `sequence` (one primer_bind each, written like the SnapGene reader does: the note carries the whole primer).
 - `site_location(start, end, strand, length, circular=True)` — GenBank location text for a binding site (end may pass the origin). Start = end is a site between two bases: `k^k+1`, `n^1` at the origin of a circle (`circular`), `0^1` before the first base and `n^n+1` after the last one of a line.
 - `split_at_origin(start, end, length)` — [(start, end)] of bases start..end on a sequence of `length` bases: two parts when `end` passes the origin (a circle).
@@ -657,7 +655,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `design(old, new, circular=True, tm=DEFAULT_TM, group=DEFAULT_GROUP, warn_insert=DEFAULT_WARN)` — `design_selected` for the changes `auto` picks; `.skipped` lists the others.
 - `design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GROUP, warn_insert=DEFAULT_WARN)` — The KLD primers that make the `chosen` changes ((start, end, text) on `old`, as `changes` gives them) in `old`, the sequence as saved. Returns SimpleNamespace(rows, notes, product, change, skipped): rows [(name, sequence, annealing length)], notes [(level, text)] ("warn" is the orange one), the sequence the primers make, the stretch replaced (start, end, text) and []. Bases between chosen changes stay as they are in `old`. Raises ValueError when it cannot be done.
 - `with_primers(doc, r)` — `doc` (the plasmid after the changes) with the two primers of `design_selected`'s result `r` placed where they bind: the file the panel's "Save as New File" and the command line write. A plasmid whose bases are not `r.product` is replaced by it (never expected).
-- `edited_plasmid(doc, r, change=None, spin=0)` — The plasmid after the design, with the primers placed where they bind: the file the panel's "Save as New File" and the `kld` command write. `doc` is the plasmid the design was made from. With `change` ((start, end, text), what the command has to make itself; the panel's copy is already edited), the change is applied here on a copy turned by `spin` bases (a change through the origin is designed on a turned plasmid), and the result is turned back so the file's first base is first again — unless the change replaced it, and then the first base after the change.
+- `edited_plasmid(doc, r, change, spin=0)` — The `kld` command's file: a copy of the plasmid `doc` with the `change` (start, end, text) made, then the primers placed as the panel's "Save as New File" places them (with_primers; the panel's copy is edited already). A change through the origin is designed on the plasmid turned by `spin` bases: the result is turned back so the file's first base is first again, unless the change replaced it (then the first base after the change).
 - `describe(old, c, warn)` — One change in words, for the list.
 
 ## app/local_align.py
@@ -731,6 +729,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `record_spans(path)` — (bytes before the first record, [(name, start, end)]) of the records of a GenBank, EMBL or FASTA file, in file order: each record runs from its LOCUS / ID / '>' line to the next one (blank lines between records go with the one before). The file is scanned in blocks for the start of a line ("\nLOCUS", "\nID ", "\n>"), not read line by line, so a genome of gigabytes is quick.
 - `rewrite_records(path, names)` — Write the file with its records in the order of `names` (record names it has; a record left out is removed). Each record is copied byte for byte, through a temporary file renamed over the original; a FASTA file's `.fai` is deleted (rebuilt the next time the file is read).
 - `write_record(path, name, text)` — Replace record `name` of the file by `text` (one GenBank record, written with the file's own line endings); the others are copied byte for byte, or written as UTF-8 when the file was not (`_rewrite`). Written to a temporary file first and renamed over the original, so a crash never leaves half a file.
+- `distinct_name(name, stem, taken)` — `name`, or "name (stem)" when `taken` has it (a name two files share, told apart by the file `stem`; a name the file itself repeats gets a number too: "name (stem) 2"...). `taken` gets the answer.
+- `append_records(path, records, fasta, primers=None)` — Add [(name, Document)] at the end of the file `path`: FASTA (only the bases) or GenBank (record k with the primer_bind features `primers[k]`, see editor.file_primer_features). Import as New Chromosome and the `merge` command write the same records.
 
 ## app/mutation.py
 
@@ -751,6 +751,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/ncbi.py
 
 - `saved_key()` — The API key the user saved in Import from NCBI ("" when none): in the system's secure store (secret_store).
+- `usable_key()` — (key, problem) of the saved API key: a key that is not well formed is never sent (key "", and the reason why).
 - `save_key(key)` — Keep the API key typed in Import from NCBI (an empty one is forgotten).
 - `fetch(url, timeout=60)` — The text at `url`; NcbiError when NCBI cannot be reached or refuses.
 - `call(endpoint, params, key='', timeout=60)` — One E-utilities request (waiting first so the rate limit is kept); the answer text.
@@ -924,11 +925,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `apply(genome, start, end, bases, features)` — A new Document: `genome` with [start, end) replaced by `bases` (and their `features`, located inside `bases`). On a circular genome `end` may pass the length: the region then runs through the origin, which stays where it was.
 - `primer_rows(left, right, c, tm=DEFAULT_TM, stem='Rec')` — The two primers that amplify cassette `c` (bases, in the orientation it goes in) with the homologies as 5' tails.
-- `stem_of(start, end, stem=None)` — What the cassette's primers are called: "Rec 101-121" names the region they replace (first base, last base), so two designs on one genome never share a name. The panel and the `recombineering` command name them the same way.
+- `stem_of(start, end)` — What the cassette's primers are called: "Rec 101-121" names the region they replace (first base, last base), so two designs on one genome never share a name. The panel and the `recombineering` command name them the same way.
 - `region_warnings(genome, start, end)` — What replacing genome[start:end) costs its annotations: one sentence per feature the region removes outright and per feature it cuts in two. `end` above the length (or `start` below 0) when the region runs through the origin.
 - `attach_primers(doc, rows)` — The cassette's two primers placed on the recombinant `doc` where they bind, the way the panel puts a fragment's primers on the product it opens.
-- `design(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM, stem=None)` — The cassette (a Document) replaces genome[start:end]. `flip`: it goes in reverse-complemented. An empty cassette is a deletion (no primers: nothing to amplify), start == end an insertion. Returns SimpleNamespace(left, right: the homologies; rows: [(name, 5'->3' sequence, annealing length, "recombineering")]; product: the recombinant Document).
-- `design_primers(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM, stem=None)` — `design` without the recombinant genome (a bacterial genome is megabytes to copy): SimpleNamespace(left, right, rows) only.
+- `design(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — The cassette (a Document) replaces genome[start:end]. `flip`: it goes in reverse-complemented. An empty cassette is a deletion (no primers: nothing to amplify), start == end an insertion. Returns SimpleNamespace(left, right: the homologies; rows: [(name, 5'->3' sequence, annealing length, "recombineering")]; product: the recombinant Document).
+- `design_primers(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — `design` without the recombinant genome (a bacterial genome is megabytes to copy): SimpleNamespace(left, right, rows) only.
 
 ## app/reference.py
 

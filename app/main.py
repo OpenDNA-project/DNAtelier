@@ -21,7 +21,7 @@ from dnatelier_core import Document, Fasta
 
 from display_panel import DisplayPanel
 from history_panel import HistoryPanel, side_panel_width
-from editor import Editor, _PasteCleaner, clean_pasted, stored_primers
+from editor import Editor, _PasteCleaner, clean_pasted, file_primer_features, stored_primers
 from shortcuts import ShortcutsDialog
 from sponsors import SponsorsDialog, show_at_startup, tip_of_the_day
 from feature_dialog import edit_feature
@@ -726,8 +726,8 @@ class MainWindow(QMainWindow):
             docs = run_busy(self, f"Reading {Path(path).name}…", lambda: [(r.load(), name) for r, name in chosen])
             # primers of a .dna file (its primer list) are written as primer_bind features, as Save As GenBank does; read here,
             # in the window's thread (an Editor is a Qt object)
-            primers = None if fasta else [add_record.file_primers(doc, path) for doc, _ in docs]
-            run_busy(self, f"Adding to {ed.path.name}…", lambda: add_record.append_records(ed.path, [(name, doc) for doc, name in docs], fasta, primers))
+            primers = None if fasta else [file_primer_features(doc) for doc, _ in docs]
+            run_busy(self, f"Adding to {ed.path.name}…", lambda: multigb.append_records(ed.path, [(name, doc) for doc, name in docs], fasta, primers))
         except (OSError, ValueError) as e:
             QMessageBox.critical(self, title, f"{ed.path}\n\n{e}")
             return False

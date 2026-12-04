@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (QAbstractItemView, QDialog, QDialogButtonBox, QHe
 
 from dnatelier_core import Document, Fasta
 
-from editor import Editor
 
 import button_style
 import exports
@@ -24,25 +23,14 @@ from reference import is_fasta_file, split_genbank
 from uikit import plural, right_aligned
 
 
-def distinct_name(name, stem, taken):
-    """`name`, or "name (stem)" when `taken` has it (a name two files share, told apart by the file `stem`; a name the file itself
-    repeats gets a number too: "name (stem) 2"...). `taken` gets the answer."""
-    out, n = name, 0
-    while out in taken:
-        n += 1
-        out = f"{name} ({stem})" + (f" {n}" if n > 1 else "")
-    taken.add(out)
-    return out
-
-
 def files_records(paths, topology=False):
     """[(name, bases)] of every record of the files ([(name, bases, circular)] with `topology`); a name two files share is told apart
-    by the file (distinct_name)."""
+    by the file (multigb.distinct_name)."""
     out, taken = [], set()
     for path in paths:
         recs = source_records(path)
         for rec, doc in zip(recs, _documents(path, recs), strict=True):
-            name = distinct_name(rec.name, Path(path).stem, taken)
+            name = multigb.distinct_name(rec.name, Path(path).stem, taken)
             out.append((name, doc.sequence(), doc.circular) if topology else (name, doc.sequence()))
     return out
 
@@ -90,21 +78,6 @@ def source_records(path):
     if not out:
         raise OSError("no sequence in this file")
     return out
-
-
-def file_primers(doc, path):
-    """The primer_bind features to write with `doc`, read from the file `path`: a .dna file's primer list, as Save As GenBank writes it
-    (Editor.file_primer_features). In the window's thread: an Editor is a Qt object."""
-    return Editor(doc, Path(path)).file_primer_features()
-
-
-def append_records(path, records, fasta, primers=None):
-    """Add [(name, Document)] at the end of the file `path`: FASTA (only the bases) or GenBank (record k with the primer_bind features
-    `primers[k]`, see file_primers). Import as New Chromosome and the `merge` command write the same records."""
-    if fasta:
-        multigb.append_fasta(path, records)
-    else:
-        multigb.append_genbank(path, [multigb.renamed_genbank(doc, name, p) for (name, doc), p in zip(records, primers or [None] * len(records))])
 
 
 def current_names(editor):

@@ -128,10 +128,9 @@ def cmd_repeats(args):
     sa = a.sequence(0, None)
     one_file = b is a
     sb = sa if one_file else b.sequence(0, None)
-    same = repeats.is_self(sa, sb)   # (the Compare view's rule: equal bases are one sequence compared with itself, from one file or two)
     circular = a.circular and b.circular   # (a stretch may run through the origin when both are circles)
-    res = repeats.pair_repeats(sa, sb, settings["repeats"]["min_length"]["value"], settings["repeats"]["mismatches"]["value"], same=same, circular=circular)
-    identical = not one_file and same
+    res = repeats.pair_repeats(sa, sb, settings["repeats"]["min_length"]["value"], settings["repeats"]["mismatches"]["value"], circular=circular)
+    identical = not one_file and repeats.is_self(sa, sb)   # (then pair_repeats compares them as one with itself, as the Compare view does)
     mixed = "One sequence is circular and the other linear: stretches through an origin are not looked for." if a.circular != b.circular else ""
     note = "the two sequences are identical: compared as one sequence with itself, as the window does (each pair of copies once, the whole-length match left out)" if identical else ""
     return answer(settings, caps=[res.capped, mixed], compared={"a": Path(args.file).name, "b": Path(args.other or args.file).name, "same_file": one_file, "identical_sequences": identical},
@@ -167,9 +166,9 @@ def cmd_search(args):
     ed = doc_editor(doc)
     cut = []
     if opts.primers:   # the primers of the database and of the file, where they bind under the user's rules: what an open window searches
-        ed.primer_sites, totals = editor.document_primer_sites(doc)
+        ed.primer_sites, totals = editor.document_primer_sites(doc, args.query.strip().lower())
         cut = [f"Primer {name} binds {k:,} places: only the first {editor.MAX_SITES} are searched, as in the window."
-               for name, k in totals.items() if k > editor.MAX_SITES and args.query.strip().lower() in name.lower()]
+               for name, k in totals.items() if k > editor.MAX_SITES]
     hits, note = search.search_sequence(ed, args.query, opts)
     n = doc.length
     return answer({"search": {"both_strands": {"value": opts.both}, "iupac_codes": {"value": opts.iupac}, "fuzzy_mismatches": {"value": opts.fuzzy},
@@ -223,23 +222,24 @@ def new_path(path):
 
 
 def records_of(files):
-    """[(label, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one."""
+    """[(label, file, Document)] for the files given: a file of several records gives all of them (label FILE#NAME), `FILE#NAME` gives that one."""
     out = []
     for f in files:
+        path = f if Path(f).is_file() else f.rsplit("#", 1)[0]
         names = C.file_records(f) if Path(f).is_file() else None
         if names is None or len(names) == 1:
-            out.append((f, C.load(f)))
+            out.append((f, path, C.load(f)))
         else:
-            out += [(f"{f}#{n}", C.load(f"{f}#{n}")) for n in names]
+            out += [(f"{f}#{n}", path, C.load(f"{f}#{n}")) for n in names]
     return out
 
 
 def cmd_msa(args):
     import msa
-    from add_record import distinct_name
-    labels, docs = zip(*records_of(args.files)) if args.files else ((), ())
+    from multigb import distinct_name
+    labels, paths, docs = zip(*records_of(args.files)) if args.files else ((), (), ())
     taken = set()   # (a name two files share is told apart by the file, as the window's Files… choice does)
-    names = msa.unique_names([distinct_name(d.name, Path(f if Path(f).is_file() else f.rsplit("#", 1)[0]).stem, taken) for f, d in zip(labels, docs)])
+    names = [distinct_name(d.name, Path(p).stem, taken) for p, d in zip(paths, docs)]
     out = new_path(args.out) if args.out else None
     aln = msa.align(names, [d.sequence(0, None) for d in docs], circular=[d.circular for d in docs])   # (raises UserError)
     if out:
@@ -257,10 +257,10 @@ def cmd_msa(args):
 
 def write_records(path, records, fasta, primers=None):
     """A new file `path` with [(name, Document)] as records: GenBank (features and topology kept, each with its `primers`) or FASTA
-    (only the bases). Written as Import as New Chromosome adds them (add_record.append_records)."""
-    import add_record
+    (only the bases). Written as Import as New Chromosome adds them (multigb.append_records)."""
+    import multigb
     Path(path).write_bytes(b"")
-    add_record.append_records(path, records, fasta, primers)
+    multigb.append_records(path, records, fasta, primers)
 
 
 def cmd_split(args):
@@ -288,9 +288,9 @@ def cmd_split(args):
 
 def cmd_merge(args):
     """Import as New Chromosome into a new file: the dialog's names (multigb.new_names, names_problem) and its writing, a .dna file's
-    primers kept as primer_bind features (add_record.file_primers)."""
-    import add_record
+    primers kept as primer_bind features (editor.file_primer_features)."""
     import multigb
+    from editor import file_primer_features
     from sourcefiles import FASTA_EXT
     out = new_path(args.out)
     fasta = out.suffix.lower() in FASTA_EXT
@@ -298,20 +298,20 @@ def cmd_merge(args):
     sources, given = records_of(args.files), csv_list(args.names)
     if given and len(given) != len(sources):
         raise UserError(f"--names gives {len(given)} names for {len(sources)} sequences: one name each, in the order of the files.")
-    wanted = given or [doc.name or Path(label).stem for label, doc in sources]   # (the dialog's first names: add_record.source_records)
+    wanted = given or [doc.name or Path(path).stem for _, path, doc in sources]   # (the dialog's first names: add_record.source_records)
     if given:
         names = [multigb.record_name(n) for n in given]   # (as the dialog tidies a name typed in)
         if problem := multigb.names_problem(names):
             raise UserError(f"--names: {problem}")
     else:
         names = multigb.new_names(wanted)
-    records = list(zip(names, (d for _, d in sources), (lb for lb, _ in sources)))
+    records = list(zip(names, (d for _, _, d in sources), (lb for lb, _, _ in sources)))
     for (name, _, label), want in zip(records, wanted):
         if name != want:
             warnings.append(f"{label}: the record is called {name} in the merged file (a record name is one word, never another record's)")
     if len(records) < 2:
         raise UserError("merge needs two or more sequences: give several files (a file of several records counts for all of them).")
-    primers = None if fasta else [add_record.file_primers(d, lb if Path(lb).is_file() else lb.rsplit("#", 1)[0]) for _, d, lb in records]
+    primers = None if fasta else [file_primer_features(d) for _, d, _ in records]
     write_records(out, [(n, d) for n, d, _ in records], fasta, primers)
     if fasta:
         warnings.append("FASTA keeps only the bases: features and circular topology are not written (use a .gb file name to keep them).")
@@ -375,14 +375,14 @@ def cmd_codon(args):
     if usage is None:
         raise UserError("No codon usage table is set: name one with --usage, or choose one in DNAtelier (Tools > Settings > Codon usage).")
     avoid = pick_enzymes(csv_list(args.avoid))
-    rules = CT.recode_rules(args.method, avoid, gc_range(args), args.window, args.max_run, not args.no_rbs)
+    rules = CT.recode_rules(args.method or CT.MATCHED, avoid, gc_range(args), args.window, args.max_run, not args.no_rbs)
     low, high = CT.LIMITS["tries"]
     if not low <= args.tries <= high:
         raise UserError(f"--tries is between {low} and {high}.")
     out_dir = C.make_out_dir(args, args.plasmid, "_codon")
     lim, g = CT.LIMITS, CT.DEFAULT_GC
     settings = C.effective_settings({"codon": {
-        "usage_table": {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}, "method": C.given(args.method if args.method != CT.MATCHED else None, CT.MATCHED),
+        "usage_table": {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}, "method": C.given(args.method, CT.MATCHED),
         "avoid_sites": {"value": [e.name for e in avoid]},
         **({"gc_limits": {"value": "none", "source": "command line: --no-gc"}} if args.no_gc else
            {"gc_low": C.given(args.gc_low, g[0], lim["gc"], "--gc-low"), "gc_high": C.given(args.gc_high, g[1], lim["gc"], "--gc-high"),
@@ -618,10 +618,10 @@ def cmd_gibson(args):
     A.auto_primers(frags, 0, circular, min_ov=g["min_overlap"], max_ov=g["max_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])
     d = A.analyse(frags, 0, circular, min_ov=g["min_overlap"], min_tm=g["overlap_tm"], tm=g["annealing_tm"])   # (raises UserError)
     product = A.simulate(frags, d)
-    # d.rows is the oligo list the panel's report shows (assembly.frag_rows), Tm and all
-    primers = [{"fragment": name.rsplit("-", 1)[0], "name": name, "sequence": seq, "annealing_length": an, "tail_nt": len(seq) - an,
-                "annealing_tm": A.row_tm(row), "role": "forward" if name.endswith("-F") else "reverse"}
-               for row in d.rows for name, seq, an in [row[:3]]]
+    # d.rows is the oligo list the panel's report shows (assembly.frag_rows: each fragment's forward, then reverse primer), Tm and all
+    owners = [(f.name, role) for f in frags for role, p in (("forward", f.fwd), ("reverse", f.rev)) if p]
+    primers = [{"fragment": name, **rec, "tail_nt": len(rec["sequence"]) - rec["annealing_length"], "role": role}
+               for (name, role), rec in zip(owners, C.primer_records(d.rows), strict=True)]
     levels = [lv for _, lv, _ in d.checks]
     verdict = "bad" if not d.ok else "warn" if "warn" in levels else "ok"   # (d.ok: every junction fits and no check is red, as the panel decides)
     result = {"settings": settings, "warnings": C.setting_warnings(settings), "verdict": verdict,
@@ -653,10 +653,8 @@ def cmd_ncbi(args):
     if args.limit is not None and args.limit < 1:
         raise UserError("--limit must be at least 1.")
     out = new_path(args.out) if args.action == "get" else None   # (before the network is used)
-    import validate
-    key, warnings = ncbi.saved_key().strip(), []
-    if key and (problem := validate.api_key_problem(key)):   # (the dialog's check: a bad key is never sent)
-        key, warnings = "", [f"The API key saved in DNAtelier is not used: {problem}"]
+    key, problem = ncbi.usable_key()   # (the window's rule: a bad key is never sent)
+    warnings = [f"The API key saved in DNAtelier is not used: {problem}"] if problem else []
     settings = {"ncbi": {"database": {"value": args.db, "source": "command line" if args.db != "nuccore" else "default"},
                          "api_key": {"value": "set" if key else "none", "source": "saved in DNAtelier (Import from NCBI)" if key else "default: 3 requests a second"},
                          "sends": {"value": f"only {args.query!r} to eutils.ncbi.nlm.nih.gov"}}}
@@ -946,23 +944,22 @@ def register(sub, cli):
     s.add_argument("files", nargs="+")
     s.add_argument("--out", help="also write the alignment as FASTA to this new file")
     s.set_defaults(run=cmd_msa)
-    import codon_tools as CT
     s = sub.add_parser("codon", help="recode CDS features for a codon usage table keeping the protein (check: report only; run: also write plasmids)")
     s.add_argument("action", choices=["check", "run"])
     s.add_argument("plasmid")
     s.add_argument("targets", help="CSV with the columns id,feature")
     s.add_argument("--out", help="run: a new output folder (default: PLASMID_codon next to the plasmid)")
     s.add_argument("--usage", help="a codon usage table: its name in DNAtelier, or a CSV file (default: the one chosen in DNAtelier)")
-    s.add_argument("--method", default=CT.MATCHED, help=f'"{CT.MATCHED}" (default) or "{CT.HIGHEST}"')
+    s.add_argument("--method", help='"Frequency matched" (default) or "Highest frequency"')   # (help texts: codon_tools loads Qt; test_14_18 checks them)
     s.add_argument("--avoid", help="comma-separated enzymes whose sites must not appear")
-    s.add_argument("--gc-low", type=int, help=f"lowest GC percent in every window (default {CT.DEFAULT_GC[0]})")
-    s.add_argument("--gc-high", type=int, help=f"highest GC percent (default {CT.DEFAULT_GC[1]})")
+    s.add_argument("--gc-low", type=int, help="lowest GC percent in every window (default 35)")
+    s.add_argument("--gc-high", type=int, help="highest GC percent (default 65)")
     s.add_argument("--no-gc", action="store_true", help="no GC limits")
-    s.add_argument("--window", type=int, help=f"bases per GC window (default {CT.GC_WINDOW})")
-    s.add_argument("--max-run", type=int, help=f"longest run of one base (default {CT.MAX_RUN})")
+    s.add_argument("--window", type=int, help="bases per GC window (default 50)")
+    s.add_argument("--max-run", type=int, help="longest run of one base (default 5)")
     s.add_argument("--no-rbs", action="store_true", help="allow an internal ribosome binding site")
     s.add_argument("--seed", type=int, default=1, help="the random draw of a frequency-matched recoding (default 1; the same seed gives the same sequence)")
-    s.add_argument("--tries", type=int, default=1, help=f"try this many seeds (seed, seed+1, ...) and keep the recoding with the fewest rules not met (default 1; at most {CT.LIMITS['tries'][1]})")
+    s.add_argument("--tries", type=int, default=1, help="try this many seeds (seed, seed+1, ...) and keep the recoding with the fewest rules not met (default 1; at most 50)")
     s.set_defaults(run=cmd_codon, returns_code=True)
     s = sub.add_parser("export", help="write the sequence as genbank, fasta, gff3, bed, tbl (NCBI feature table) or proteins (FASTA of the CDS)")
     s.add_argument("file")

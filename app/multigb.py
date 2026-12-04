@@ -307,3 +307,23 @@ def write_record(path, name, text):
         src.seek(span[1])
         _copy(src, out, None, recode)
     _rewrite(path, write)
+
+
+def distinct_name(name, stem, taken):
+    """`name`, or "name (stem)" when `taken` has it (a name two files share, told apart by the file `stem`; a name the file itself
+    repeats gets a number too: "name (stem) 2"...). `taken` gets the answer."""
+    out, n = name, 0
+    while out in taken:
+        n += 1
+        out = f"{name} ({stem})" + (f" {n}" if n > 1 else "")
+    taken.add(out)
+    return out
+
+
+def append_records(path, records, fasta, primers=None):
+    """Add [(name, Document)] at the end of the file `path`: FASTA (only the bases) or GenBank (record k with the primer_bind features
+    `primers[k]`, see editor.file_primer_features). Import as New Chromosome and the `merge` command write the same records."""
+    if fasta:
+        append_fasta(path, records)
+    else:
+        append_genbank(path, [renamed_genbank(doc, name, p) for (name, doc), p in zip(records, primers or [None] * len(records))])

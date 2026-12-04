@@ -49,10 +49,10 @@ def primer_rows(left, right, c, tm=DEFAULT_TM, stem="Rec"):
     return [(f"{stem}-F", left + c[:nf], nf, "recombineering"), (f"{stem}-R", rc(right) + rc(c)[:nr], nr, "recombineering")]
 
 
-def stem_of(start, end, stem=None):
+def stem_of(start, end):
     """What the cassette's primers are called: "Rec 101-121" names the region they replace (first base, last base), so two designs
     on one genome never share a name. The panel and the `recombineering` command name them the same way."""
-    return stem or f"Rec {start + 1}-{end}"
+    return f"Rec {start + 1}-{end}"
 
 
 def region_warnings(genome, start, end):
@@ -84,27 +84,26 @@ def attach_primers(doc, rows):
     return doc
 
 
-def design(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM, stem=None):
+def _cassette(cassette, flip):
+    """A copy of the cassette in the orientation it goes in."""
+    cas = snapshot(cassette)
+    if flip:
+        cas.reverse_complement()
+    return cas
+
+
+def design(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM):
     """The cassette (a Document) replaces genome[start:end]. `flip`: it goes in reverse-complemented. An empty cassette is a
     deletion (no primers: nothing to amplify), start == end an insertion. Returns SimpleNamespace(left, right: the
     homologies; rows: [(name, 5'->3' sequence, annealing length, "recombineering")]; product: the recombinant Document)."""
-    g = _bases(genome)
-    arms = (_arm(g, start - left, start, genome.circular), _arm(g, end, end + right, genome.circular))
-    cas = snapshot(cassette)
-    if flip:
-        cas.reverse_complement()
-    c = _bases(cas)
-    rows = primer_rows(arms[0], arms[1], c, tm, stem_of(start, end, stem))
+    d, cas = design_primers(genome, cassette, start, end, left, right, flip, tm), _cassette(cassette, flip)
     feats = [(f.kind, f.location, f.qualifiers) for f in cas.copy_features(0, cas.length)]
-    product = attach_primers(apply(genome, start, end, c, feats), rows)
-    return SimpleNamespace(left=arms[0], right=arms[1], rows=rows, product=product)
+    d.product = attach_primers(apply(genome, start, end, _bases(cas), feats), d.rows)
+    return d
 
 
-def design_primers(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM, stem=None):
+def design_primers(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM):
     """`design` without the recombinant genome (a bacterial genome is megabytes to copy): SimpleNamespace(left, right, rows) only."""
     g = _bases(genome)
     arms = (_arm(g, start - left, start, genome.circular), _arm(g, end, end + right, genome.circular))
-    cas = snapshot(cassette)
-    if flip:
-        cas.reverse_complement()
-    return SimpleNamespace(left=arms[0], right=arms[1], rows=primer_rows(arms[0], arms[1], _bases(cas), tm, stem_of(start, end, stem)))
+    return SimpleNamespace(left=arms[0], right=arms[1], rows=primer_rows(arms[0], arms[1], _bases(_cassette(cassette, flip)), tm, stem_of(start, end)))

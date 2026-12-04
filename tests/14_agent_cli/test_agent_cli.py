@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
 import add_record
+import assembly
 import cas9
 import cli
 import cli_tools
@@ -332,7 +333,9 @@ def test_14_06_kld_batch_gives_the_files_and_primers_the_panel_gives(tmp_path, c
         row = next(r for r in res["rows"] if r["id"] == name)
         assert [p["sequence"] for p in row["primers"]] == [seq_ for _, seq_, _ in direct.rows]
         assert [p["score"] for p in row["primers"]] == [round(direct.scores[n], 1) for n, _, _ in direct.rows]   # the score the panel shows beside each primer
-        panel = kld.edited_plasmid(doc, direct, edit)   # the file the panel's "Save as New File" writes: the same document
+        panel = assembly.snapshot(doc, doc.name)   # the file the panel's "Save as New File" writes: its edited copy, then with_primers
+        panel.replace(s, e, t)
+        panel = kld.with_primers(panel, direct)
         assert made.sequence(0, None).upper() == panel.sequence(0, None).upper()
         assert sorted(f.location for f in made.features() if f.kind == "primer_bind") == \
                sorted(f.location for f in panel.features() if f.kind == "primer_bind")
@@ -677,6 +680,11 @@ def test_14_17_msa_command_aligns_the_files_and_never_overwrites(tmp_path, capsy
 
 
 def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys, monkeypatch):
+    import codon_tools as CT
+    helps = " ".join(cli.parser()._subparsers._group_actions[0].choices["codon"].format_help().split())   # (typed out: codon_tools loads Qt)
+    for text in (CT.MATCHED, CT.HIGHEST, f"default {CT.DEFAULT_GC[0]})", f"default {CT.DEFAULT_GC[1]})", f"default {CT.GC_WINDOW})", f"default {CT.MAX_RUN})",
+                 f"at most {CT.LIMITS['tries'][1]})"):
+        assert text in helps, text
     doc, seq = plasmid()
     gb = tmp_path / "t.gb"
     doc.write_genbank(str(gb), None)
@@ -1327,7 +1335,6 @@ def test_14_33_merge_command_joins_files_and_records_and_keeps_what_the_format_k
     Document.new_sequence("pb", b, False).write_genbank(str(tmp_path / "b.gb"), None)
     out = tmp_path / "all.gb"
     res = answer(capsys, "merge", tmp_path / "a.gb", tmp_path / "b.gb", tmp_path / "a.gb", "--out", out)
-    import add_record
     import multigb
     assert [(r["name"], r["length"], r["circular"]) for r in res["records"]] == [("pa", 120, True), ("pb", 90, False), ("pa_2", 120, True)] and res["warnings"]
     assert [r["name"] for r in res["records"]] == multigb.new_names(["pa", "pb", "pa"])   # (Import as New Chromosome's names)
@@ -1341,10 +1348,10 @@ def test_14_33_merge_command_joins_files_and_records_and_keeps_what_the_format_k
     assert [r["name"] for r in spaced["records"]] == ["my_x", "y"] and len(spaced["warnings"]) == 1 and answer(capsys, "region", f"{tmp_path / 'spaced.gb'}#my_x", 1, 5)["sequence"] == a[:5]
     code, _, err = run(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x,x", "--out", tmp_path / "twice.gb")
     assert code == 1 and "Two sequences are named x" in err and not (tmp_path / "twice.gb").exists()
-    # a .dna file's primers are kept as primer_bind features, as Import as New Chromosome writes them (add_record.file_primers)
+    # a .dna file's primers are kept as primer_bind features, as Import as New Chromosome writes them (editor.file_primer_features)
     from sample_files import DNA_FILE
     answer(capsys, "merge", DNA_FILE, tmp_path / "a.gb", "--out", tmp_path / "dna.gb")
-    want = add_record.file_primers(Document(str(DNA_FILE)), DNA_FILE)
+    want = editor.file_primer_features(Document(str(DNA_FILE)))
     assert len(want) == 15 and sum(f.kind == "primer_bind" for f in multigb.read_record(tmp_path / "dna.gb", "pFG051_Chlor").features()) == len(want)
     assert "one name each" in run(capsys, "merge", tmp_path / "a.gb", tmp_path / "other.gb", "--names", "x", "--out", tmp_path / "bad.gb")[2]
     assert "two or more" in run(capsys, "merge", tmp_path / "a.gb", "--out", tmp_path / "x.gb")[2]

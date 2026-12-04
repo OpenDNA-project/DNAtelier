@@ -279,7 +279,7 @@ class GenomeDialog(QDialog):
         self._selected()
 
     def _key(self):
-        return ncbi.saved_key()   # set in Import from NCBI (the command line reads it the same way)
+        return ncbi.usable_key()[0]   # set in Import from NCBI (the command line reads it the same way)
 
     def _run(self, work, what, cancellable=False):
         self.token = token = object()

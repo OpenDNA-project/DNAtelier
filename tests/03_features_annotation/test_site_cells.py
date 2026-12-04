@@ -54,7 +54,7 @@ def test_03_22_a_feature_the_user_hid_still_annotates_a_hit(tmp_path):
     ed = Editor(doc, tmp_path / "s.gb")
     ed.set_features_hidden([feature_key(f) for f in ed.features], True)
     ed.set_display(hidden_kinds={"terminator", "promoter"})
-    assert ed.visible_features(0, 400, overlays=False) == []   # (what the views draw: nothing)
+    assert ed.visible_features(0, 400) == []   # (what the views draw: nothing)
     assert annotation.already_there(ed, "terminator", 190, 210, 1) and annotation.already_there(ed, "terminator", 190, 210, 1, exact=False)
     assert annotation.reversed_twin(ed, "promoter", 300, 340, 1).label == "back"
     # the hit on the hidden terminator is annotated: not ticked, not added; the promoter found the other way is ticked and turned round

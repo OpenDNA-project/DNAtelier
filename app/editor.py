@@ -210,12 +210,28 @@ def binding_sites(primers, hits, n):
             for (name, seq), found in zip(primers, hits) for i, (s, e, strand, mm) in enumerate(found[:MAX_SITES])]
 
 
-def document_primer_sites(doc):
+def document_primer_sites(doc, named=""):
     """(sites, {name: sites found}) of the primers of the database and of `doc` on `doc`, under the user's binding and Tm rules, as an
-    open window finds them (binding_sites: at most MAX_SITES drawn per primer)."""
-    primers = primer_list(file_primer_set(doc).values())
+    open window finds them (binding_sites: at most MAX_SITES drawn per primer). `named`: only the primers whose name holds it (lower case),
+    as a search for a name keeps (each primer is a scan of the whole sequence)."""
+    primers = [p for p in primer_list(file_primer_set(doc).values()) if named in p[0].lower()]
     hits = find_binding(doc.sequence(), doc.circular, primers, binding(), tm_rule())
     return binding_sites(primers, hits, doc.length), {name: len(found) for (name, _), found in zip(primers, hits)}
+
+
+def file_primer_features(doc, primer_set=None, stored=None):
+    """primer_bind features to write with `doc` (Editor.file_primer_features, which passes what the user ticked; with no editor: every
+    primer the file stores, `file_primer_set`, and its primer_bind features): every exact site of each, then a stored primer with no
+    exact site as it was."""
+    primer_set = file_primer_set(doc) if primer_set is None else primer_set
+    # (every primer and exact site, not only those drawn: a file keeps what other programs read from it)
+    sites = primer_bind_features(doc.sequence(), doc.circular, list(primer_set.values()))
+    out, written = [f[:3] for f in sites], {f[3] for f in sites}
+    for f in (f for f in doc.features() if f.kind == PRIMER_KIND) if stored is None else stored:
+        key = (f.label, stored_sequence(doc, f).upper())
+        if key in primer_set and key not in written:   # (not one taken out of the file: In file unticked)
+            out.append((f.kind, f.location, f.qualifiers))
+    return out
 
 
 def primer_bind_features(sequence, circular, primers):
@@ -1125,13 +1141,9 @@ class Editor(QObject):
             self.display_changed.emit()
             self._choice_changed()
 
-    def visible_features(self, start, end, overlays=True):
-        """Features drawn in [start, end) (not those of hidden types); with `overlays`, the tools' temporary ones too."""
-        out = [f for f in annotations(self.doc.features_in(start, end)) if self.visible(f)]
-        if overlays:
-            out += [o for o in self.overlay_features
-                    if self.visible(o) and any(s < end and e > start for s, e in o.spans)]
-        return out
+    def visible_features(self, start, end):
+        """Features drawn in [start, end) (not those of hidden types), the tools' temporary ones too."""
+        return [f for f in annotations(self.doc.features_in(start, end)) if self.visible(f)] +                [o for o in self.overlay_features if self.visible(o) and any(s < end and e > start for s, e in o.spans)]
 
     # ---- temporary features (a tool's results, shown without being added) ---------------------------------------
     overlays = {}           # owner -> [feature-like SimpleNamespace]; set per instance by set_overlay
@@ -1696,14 +1708,7 @@ class Editor(QObject):
         not written: Import to This Sequence makes it part of the file. A stored primer with no exact site (a few
         mismatches) is kept as it was. (Every save writes these: the primers and sites hidden go with them, _write_display.)"""
         self._write_display()
-        # (every primer and exact site, not only those drawn: a file keeps what other programs read from it)
-        sites = primer_bind_features(self.doc.sequence(), self.doc.circular, list(self.file_primer_set.values()))
-        out, written = [f[:3] for f in sites], {f[3] for f in sites}
-        for f in self.file_primers:
-            key = self._stored_key(f)
-            if key in self.file_primer_set and key not in written:   # (not one taken out of the file: In file unticked)
-                out.append((f.kind, f.location, f.qualifiers))
-        return out
+        return file_primer_features(self.doc, self.file_primer_set, self.file_primers)
 
     def lookup(self, name):
         """Best match for a name (the genome view's "go to gene"): a feature whose label,

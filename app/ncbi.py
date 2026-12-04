@@ -48,6 +48,14 @@ def saved_key():
     return str(secret_store.load(KEY_NAME).get("api_key", ""))
 
 
+def usable_key():
+    """(key, problem) of the saved API key: a key that is not well formed is never sent (key "", and the reason why)."""
+    from validate import api_key_problem
+    key = saved_key().strip()
+    problem = api_key_problem(key) if key else ""
+    return ("", problem) if problem else (key, "")
+
+
 def save_key(key):
     """Keep the API key typed in Import from NCBI (an empty one is forgotten)."""
     if key != saved_key():
