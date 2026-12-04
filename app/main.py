@@ -61,19 +61,16 @@ import db_tabs
 import reference_picker
 from reference import is_fasta_file
 import theme
-import track_check
 import track_files
 import track_hub
 import track_import
 import track_panel
-from track_check import match_contig   # (tests/01_file_formats_io/test_multi_record.py reads it from here)
 from sequence_view import SequenceView
 from terminal import Terminal
 from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, pane
 from cas9 import Cas9Dialog
 import tool_settings
 import codon_dialog
-import codon_usage
 from code_switch import CodeSwitch, shown as code_switch_shown
 from tool_settings import SettingsDialog
 
@@ -965,19 +962,10 @@ class MainWindow(QMainWindow):
                 view.set_size(letters)
 
     def _apply_project(self, meta, path):
-        """What a DNAtelier Project holds besides the GenBank part: display, tracks and BAM files, the DNA lock."""
-        ed = self.editor
-        ed.apply_project_display(meta)
-        missing = []
-        for entry, found in exports.project_tracks(meta, path):
-            if found is None:
-                missing.append(entry["path"])
-            else:
-                self.load_track(found, entry.get("seqid"), types=entry.get("types", track_import.ALL),
-                                fields=entry.get("fields", track_import.ALL), name=entry.get("name"))
-        ed.track_layout.load_json(meta.get("track_layout"), ed.row_keys(), ed.length)   # the tracks' order, groups, look and highlights
+        """What a DNAtelier Project holds besides the GenBank part (exports.apply_project, with the window's questions and
+        messages for its tracks), and the DNA lock."""
+        missing, _, said = exports.apply_project(self.editor, meta, path, lambda found, **kw: (self.load_track(found, **kw), []))
         self.set_dna_locked(bool(meta.get("dna_locked")))
-        said = [m for m in (genetic_code.adopt(meta.get("genetic_code")), codon_usage.adopt(meta.get("codon_usage"))) if m]
         if said:
             self.statusBar().showMessage(" ".join(said), 8000)
         if missing:
@@ -1851,7 +1839,7 @@ class MainWindow(QMainWindow):
         dialog = HubDialog(self, self.editor)
         if dialog.exec() != QDialog.Accepted:
             return
-        said = [f"{t.label}: {t.why}" for t in dialog.tracks if t.why]   # (listed in the dialog, not loaded: said again here)
+        said = track_hub.unread(dialog.tracks)   # (listed in the dialog, not loaded: said again here)
         if dialog.with_genome.isChecked():
             self._import_hub_genome(dialog.hub, dialog.genome.currentText(), dialog.genome_got, dialog.copied, said)
         else:
@@ -1890,12 +1878,12 @@ class MainWindow(QMainWindow):
 
     def load_track(self, path, seqid=None, quiet=False, types=None, fields=None, group=None, said=None, name=None, read=None):
         """Add a GFF3/GTF/BED/bigBed/VCF file as a track of the genome view (and to Find), a bigWig/bedGraph/wig file as a
-        signal track, or a BAM file as coverage + reads. `quiet`: no questions: None when the track has nothing for this sequence.
-        `types`, `fields`: the feature types and extra fields to keep (a project's; track_import.ALL: everything); None: asked
-        for a GFF/GTF file (see _track_choice). `group`: the group of the Alignment view it goes in. `said`: a list that collects
-        the warnings (one message for many files: load_tracks) instead of a message each. `name`: the track's name (a project's,
-        so its rows keep their place and look), else the file's. `read`: files already opened ({path: reader or OSError}:
-        track_files.read_many)."""
+        signal track, or a BAM file as coverage + reads (track_files.load, with the window's questions). `quiet`: no questions:
+        None when the track has nothing for this sequence. `types`, `fields`: the feature types and extra fields to keep (a
+        project's; track_import.ALL: everything); None: asked for a GFF/GTF file. `group`: the group of the Alignment view it
+        goes in. `said`: a list that collects the warnings (one message for many files: load_tracks) instead of a message each.
+        `name`: the track's name (a project's, so its rows keep their place and look), else the file's. `read`: files already
+        opened ({path: reader or OSError}: track_files.read_many)."""
         ed = self.editor
         file_name = Path(path).name
 
@@ -1907,84 +1895,31 @@ class MainWindow(QMainWindow):
             else:
                 QMessageBox.warning(self, title, f"{path}\n\n{text}")
 
-        kind = track_files.track_kind(path)
-        try:
-            track = (read or {}).pop(path, None)
-            if isinstance(track, Exception):
-                raise track
-            if track is None:
-                track = run_busy(self, f"Reading {file_name}…", lambda: track_files.read(path, kind))
-        except OSError as e:
-            if said is not None:
-                said.append(f"{file_name}: not read ({e})")
-            else:
-                QMessageBox.critical(self, "Cannot Read Track", f"{path}\n\n{e}")
-            return None
-        lengths = dict(track.sequences())
-        seqs = list(lengths)
-        if not seqs:
-            warn("Empty track", "no annotations in it.")
-            return None
-        if notes := getattr(track, "notes", None):   # (a BAM has none)
-            warn("Part of the track was not read", " ".join(notes))
-        # Which sequence of the track is this document? Given (a project), same name ("chr1" = "1"), or the only one, or ask.
-        seqid = seqid if seqid in seqs else match_contig(seqs, ed.doc.name, ed.fasta_record)
-        if seqid is None and len(seqs) == 1 and not quiet:
-            seqid = seqs[0]   # the only one: shown here even if its name differs (warned below)
-        if seqid is None and quiet:
-            return None
-        if seqid is None:
-            seqid, ok = QInputDialog.getItem(self, "Track Sequence",
-                                             f"Which sequence of {file_name} is {ed.doc.name}?", seqs, 0, False)
-            if not ok:
-                return None
-        if kind == "track":
-            chosen = self._track_choice(track, path, seqid, quiet, types, fields, warn)
-            if chosen is None:
-                return None
-            types, fields, again = chosen
-            if again:   # the sequence was made circular: read again (its warnings were said), so the features across the origin come back
-                return self.load_track(path, seqid, True, types, fields, group, said, name)
-            if not any(s == seqid for s, _ in track.sequences()):
-                if not quiet:
-                    warn("Empty track", f"no feature of the chosen types on {seqid}.")
-                return None
-        # Does it belong to this sequence? A warning only: the track is loaded anyway (a renamed or edited sequence is common).
-        problems = track_check.mismatches(ed, track if kind == "track" else None, seqid, None if kind == "track" else lengths[seqid],
-                                          path, signal=track if kind == "signal" else None)
-        if problems:
-            warn("Track may not match this sequence", "may not match this sequence: " + " ".join(problems) +
-                 " It is loaded anyway; check that it is the right file.")
-        entry, unread = track_files.make_entry(ed, kind, track, path, seqid, name, types, fields or ())
-        if unread:
-            warn("Track colours", unread)
-        self.set_genome_visible(True)
-        ed.add_track(entry, group)
-        return entry
+        def pick_seq(seqs):   # no sequence of the file is named like this one: the only one (warned if it differs), or ask
+            if quiet or len(seqs) == 1:
+                return None if quiet else seqs[0]
+            seqid, ok = QInputDialog.getItem(self, "Track Sequence", f"Which sequence of {file_name} is {ed.doc.name}?", seqs, 0, False)
+            return seqid if ok else None
 
-    def _track_choice(self, track, path, seqid, quiet, types, fields, warn):
-        """Which feature types and extra fields of an annotation track to keep: the dialog for a GFF/GTF file (every type with its
-        number of lines; none for a BED or VCF file, a project that says, or `quiet`), and what to do with features across the
-        origin when this sequence is linear (`quiet`: left out, said through `warn`). Keeps them in `track`; (types, fields, read
-        again) or None when cancelled."""
-        ed = self.editor
-        found = track.types()
-        if types is None and track_files.is_gff(found) and not quiet:
-            dialog = track_import.TrackImportDialog(self, Path(path).name, found, track_import.detected_fields(track))
-            if dialog.exec() != QDialog.Accepted:
-                return None
-            types, fields = dialog.choice()
-        types, fields = track_files.choose(track, types, fields)   # (quiet: the types the dialog ticks)
-        dropped = track.keep(types, seqid, ed.length if ed.circular else None)
-        if dropped:
-            text = (f"{plural(dropped, 'feature')} of {Path(path).name} cross the origin (the end comes before the start), and this "
-                    "sequence is linear: it is probably a circular sequence annotated as linear.")
-            if quiet:
-                warn("Features across the origin", text + " Those features were left out.")
-            elif ask(self, "Features across the origin", text, [("circular", "Make Circular and Re-import"), ("as_is", "Import as Is")],
-                     "circular", "Import as Is leaves them out.") == "circular" and self.set_circular(True):
-                return types, fields, True
-        return types, fields, False
+        def pick_types(track):   # every type with its number of lines
+            dialog = track_import.TrackImportDialog(self, file_name, track.types(), track_import.detected_fields(track))
+            return dialog.choice() if dialog.exec() == QDialog.Accepted else None
+
+        def circularize(text):
+            return ask(self, "Features across the origin", text, [("circular", "Make Circular and Re-import"), ("as_is", "Import as Is")],
+                       "circular", "Import as Is leaves them out.") == "circular" and self.set_circular(True)
+
+        track = (read or {}).pop(path, None)
+        if track is None:
+            try:
+                track = run_busy(self, f"Reading {file_name}…", lambda: track_files.read(path, track_files.track_kind(path)))
+            except OSError as e:
+                track = e
+        entry, _ = track_files.load(ed, path, name, seqid, types, fields, group, track, warn, pick_seq,
+                                    None if quiet else pick_types, None if quiet else circularize)
+        if entry is not None:
+            self.set_genome_visible(True)
+        return entry
 
     def remove_tracks(self):
         """File > Remove Tracks: every annotation / variant track and read alignment loaded on this sequence (the files are not

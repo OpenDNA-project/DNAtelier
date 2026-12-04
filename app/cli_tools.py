@@ -713,9 +713,7 @@ def cmd_hub(args):
     remote = track_hub.is_url(hub.source)
     settings = {"hub": {"source": {"value": hub.source}, "genome": {"value": genome, "source": "command line" if args.genome else "the hub's only genome"},
                          "sends": {"value": "requests for the hub's own files, to its server" if remote else "nothing: a hub on this computer"}}}
-    unread = [t for t in tracks if t.why]
-    caps = [f"{plural(len(unread), 'track')} of a type DNAtelier does not read, listed but not copied: {', '.join(t.label for t in unread[:10])}"
-            + (" …" if len(unread) > 10 else "")] if unread else []
+    caps = track_hub.unread(tracks)
     listed = [{"name": t.name, "label": t.label, "group": t.group, "type": t.kind, "hidden": t.hidden, "color": t.color, "url": t.url,
                "read": not t.why, **({"why": t.why} if t.why else {})} for t in tracks]
     if args.action == "list":
@@ -740,11 +738,9 @@ def cmd_hub(args):
 
 def track_editor(source, tracks=()):
     """An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order,
-    groups, look and highlighted regions, read as the window reads them), with the track files `tracks` added at the end:
-    (editor, [warnings]). What `print` and `recap` draw and count is what the window shows."""
+    groups, look and highlighted regions, applied as the window applies it: exports.apply_project), with the track files
+    `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows."""
     import exports
-    import track_files
-    import track_import
     from editor import Editor
     warnings, meta = [], None
     if exports.is_project(source):
@@ -752,23 +748,24 @@ def track_editor(source, tracks=()):
             doc, meta = exports.open_project(source)
         except OSError as e:
             raise UserError(f"{source}: {e}") from None
+        warnings += [f"{source}: {note}" for note in doc.notes]   # (what the window shows in About This File)
     else:
         doc = C.load(source)
     ed = Editor(doc, source)
     if meta is not None:
-        ed.apply_project_display(meta)
-        for saved, found in exports.project_tracks(meta, source):
-            if found is None:
-                warnings.append(f"{saved['path']}: a track of the project, not found (moved or deleted)")
-            else:
-                warnings += track_files.load(ed, found, saved.get("name"), saved.get("seqid"), saved.get("types", track_import.ALL),
-                                             saved.get("fields", track_import.ALL))[1]
-        ed.track_layout.load_json(meta.get("track_layout"), ed.row_keys(), ed.length)
+        missing, said, _ = exports.apply_project(ed, meta, source, adopt=False)
+        warnings += [f"{m}: a track of the project, not found (moved or deleted)" for m in missing] + said
     for path in tracks or ():
-        if not Path(path).is_file():
-            raise UserError(f"Track file not found: {path}")
-        warnings += track_files.load(ed, path)[1]
+        warnings += load_track(ed, path)[1]
     return ed, warnings
+
+
+def load_track(editor, path):
+    """A track file given on the command line, loaded on `editor` (track_files.load): (entry or None, [warnings])."""
+    import track_files
+    if not Path(path).is_file():
+        raise UserError(f"Track file not found: {path}")
+    return track_files.load(editor, path)
 
 
 def spans_of(editor, text):
@@ -799,9 +796,7 @@ def cmd_recap(args):
         raise UserError("no region: give START..END (or a feature's name), --regions FILE.bed, or a project with highlighted regions.")
     if not ed.loaded():
         warnings.append("no track loaded: add --track FILE, or give a project that has tracks")
-    long = [n for n, s, e in regions if e - s > track_recap.PER_BASE]
-    if args.per_base and long:
-        warnings.append(f"--per-base: values base by base only for regions up to {track_recap.PER_BASE:,} bp; not for {', '.join(long[:5])}")
+    warnings += track_recap.per_base_skipped(regions, args.per_base)
     recaps = track_recap.recap(ed, regions, args.per_base)
     if args.tsv:
         for w in warnings:
@@ -813,38 +808,35 @@ def cmd_recap(args):
 
 def cmd_print(args):
     """The Alignment view over START..END as an image file (genome_view.write_region: what Export This Region as Image writes)."""
-    from genome_view import write_region
+    from genome_view import REGION_WIDTH, write_region
+    width = REGION_WIDTH if args.width is None else args.width
     ed, warnings = track_editor(args.source, args.track)
     spans = spans_of(ed, args.where)
     if len(spans) > 1:
         raise UserError(f"{args.where} runs through the origin: print the two parts one at a time.")
-    if not 200 <= args.width <= 20_000:
-        raise UserError("--width is in pixels, from 200 to 20,000.")
     out = new_path(args.out)
     try:
-        write_region(ed, *spans[0], out, args.width)
-    except OSError as e:
+        write_region(ed, *spans[0], out, width)
+    except (OSError, ValueError) as e:
         raise UserError(str(e)) from None
     shown = [k for k in ed.track_layout.keys() if ed.track_of(k) is not None and ed.track_layout.style(k).shown]
-    return answer({"print": {"width": {"value": args.width}}}, caps=warnings, file=str(out), bytes=out.stat().st_size,
+    return answer({"print": {"width": {"value": width, "source": "default" if args.width is None else "command line"}}}, caps=warnings, file=str(out), bytes=out.stat().st_size,
                   start=spans[0][0] + 1, end=spans[0][1], tracks_shown=len(shown), regions=len(ed.track_layout.regions))
 
 
 def cmd_track_features(args):
     """A track's items as features of the sequence, written to a new GenBank file (track_features: what Copy to Features adds)."""
     import track_features
-    ed, warnings = track_editor(args.genome, [args.track_file])
-    entry = next(iter(ed.loaded()), None)
+    ed, warnings = track_editor(args.genome)
+    entry, said = load_track(ed, args.track_file)   # (this file's entry, never one of a project's tracks)
+    warnings += said
     if entry is None or entry.kind != "track":
         raise UserError(f"{args.track_file} is not an annotation track of this sequence (GFF, GTF, BED, bigBed, VCF): " + "; ".join(warnings))
-    label = Path(args.track_file).name
-    kind = args.type or track_features.default_type(label)
     if args.name_in not in track_features.NAME_FIELDS:
         raise UserError(f"--name-in is one of {', '.join(track_features.NAME_FIELDS)}.")
     spans = spans_of(ed, args.where) if args.where else [(0, ed.length)]
     out = new_path(args.out)
-    feats, skipped = track_features.to_features(track_features.items_in(entry, spans, ed.length), label, kind, args.name_in,
-                                                track_features.feature_keys(ed.features), ed.length, ed.circular)
+    feats, skipped, kind = track_features.copy_to_features(ed, [entry], spans, args.type, args.name_in)
     if feats:
         ed.doc.add_features(feats)
     ed.doc.write_genbank(str(out), None)
@@ -871,19 +863,22 @@ def cmd_signal_regions(args):
     seq = args.seq or (next(iter(lengths)) if len(lengths) == 1 else None)
     if seq not in lengths:
         raise UserError(f"name the sequence with --seq: one of {', '.join(list(lengths)[:10])}.")
-    start, end = 0, lengths[seq]
+    start, end, whole = 0, lengths[seq], not args.where
     if args.where:
         m = re.fullmatch(r"(\d+)\.\.(\d+)", args.where)
         if not m or not 1 <= int(m.group(1)) <= int(m.group(2)) <= lengths[seq]:
             raise UserError(f"{args.where!r}: give START..END with 1 <= START <= END <= {lengths[seq]:,}.")
         start, end = int(m.group(1)) - 1, int(m.group(2))
-    if args.min_length < 1 or args.gap < 0:
+    least = track_features.MIN_LENGTH if args.min_length is None else args.min_length
+    gap = track_features.GAP if args.gap is None else args.gap
+    if least < 1 or gap < 0:
         raise UserError("--min-length is at least 1 and --gap at least 0 (bp).")
     out = new_path(args.out) if args.out else None
-    found = track_features.signal_regions(signal, seq, start, end, args.threshold, args.min_length, args.gap)
+    found = track_features.signal_regions(signal, seq, start, end, args.threshold, least, gap)
     if out:
         out.write_text(track_features.regions_bed(found, seq, Path(args.signal).stem), encoding="utf-8")
-    return answer({"signal-regions": {"threshold": {"value": args.threshold}, "min_length": {"value": args.min_length}, "gap": {"value": args.gap}}},
+    return answer({"signal-regions": {"threshold": {"value": args.threshold}, "min_length": {"value": least}, "gap": {"value": gap},
+                                      "region": {"value": f"{start + 1}..{end}", "source": f"the whole of {seq}" if whole else "command line"}}},
                   caps=signal.notes, sequence=seq, regions=[{"start": s + 1, "end": e, "length": e - s, "mean": float(f"{mean:.6g}"),
                                                              "max": float(f"{top:.6g}")} for s, e, mean, top in found],
                   **({"file": str(out)} if out else {}))
@@ -1065,7 +1060,7 @@ def register(sub, cli):
     s.add_argument("where", help="START..END (1-based) or a feature's name")
     s.add_argument("out", help="the new image file: .svg (vector), .png or .tif")
     s.add_argument("--track", action="append", help=tracks_help)
-    s.add_argument("--width", type=int, default=1600, help="the image's width in pixels (default 1600)")
+    s.add_argument("--width", type=int, help="the image's width in pixels, 200 to 20,000 (default: that of Export This Region as Image)")
     s.set_defaults(run=cmd_print)
     s = sub.add_parser("track-features", help="a track's items as features of the sequence, in a new GenBank file (as Copy to Features)")
     s.add_argument("genome", help="the sequence (GenBank)")
@@ -1078,8 +1073,8 @@ def register(sub, cli):
     s = sub.add_parser("signal-regions", help="the stretches where a signal track (bigWig, bedGraph, wig) is at least a threshold, optionally as BED")
     s.add_argument("signal")
     s.add_argument("--threshold", type=float, required=True, help="the lowest value of a stretch")
-    s.add_argument("--min-length", dest="min_length", type=int, default=1, help="leave out stretches shorter than this (bp, default 1)")
-    s.add_argument("--gap", type=int, default=0, help="join stretches this close or closer (bp, default 0)")
+    s.add_argument("--min-length", dest="min_length", type=int, help="leave out stretches shorter than this (bp; default: keep every stretch)")
+    s.add_argument("--gap", type=int, help="join stretches this close or closer (bp; default: only those that touch)")
     s.add_argument("--seq", help="the sequence of the file (needed when it has several)")
     s.add_argument("--region", dest="where", help="only START..END (1-based)")
     s.add_argument("--out", help="a new BED file of the stretches")

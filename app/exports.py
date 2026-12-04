@@ -273,3 +273,25 @@ def project_file(entry, project_path):
         return str(p)
     return None
 
+
+def apply_project(editor, meta, path, load=None, adopt=True):
+    """What DNAtelier Project `path` holds besides the GenBank part (`meta`), applied to `editor`: the window's File > Open and
+    the command line's track commands both come here. Its display; its tracks, alignments and signals, each through
+    `load(file, seqid=, types=, fields=, name=)` -> (entry or None, [warnings]) (the window's asks its questions; default
+    track_files.load, no questions); their order, groups, look and highlights; with `adopt`, its genetic code and codon usage
+    table, which become the user's settings (the command line does not adopt: none of its track commands translates).
+    Returns ([files of the project not found], [warnings], [what adopting changed])."""
+    import track_files
+    import track_import
+    editor.apply_project_display(meta)
+    load = load or (lambda found, **kw: track_files.load(editor, found, **kw))
+    missing, warnings = [], []
+    for saved, found in project_tracks(meta, path):
+        if found is None:
+            missing.append(saved["path"])
+        else:
+            warnings += load(found, seqid=saved.get("seqid"), types=saved.get("types", track_import.ALL),
+                             fields=saved.get("fields", track_import.ALL), name=saved.get("name"))[1]
+    editor.track_layout.load_json(meta.get("track_layout"), editor.row_keys(), editor.length)   # the tracks' order, groups, look and highlights
+    adopted = [m for m in (genetic_code.adopt(meta.get("genetic_code")), codon_usage.adopt(meta.get("codon_usage"))) if m] if adopt else []
+    return missing, warnings, adopted

@@ -1652,10 +1652,16 @@ def legend_html():
     )
 
 
-def write_region(editor, start, end, path, width=1600):
+REGION_WIDTH, REGION_WIDTHS = 1600, (200, 20_000)   # px: an image of a region (Export This Region as Image, `print`)
+
+
+def write_region(editor, start, end, path, width=REGION_WIDTH):
     """The Alignment view of `editor` over bases start..end (0-based, end excluded) as an image file (SVG, or PNG / TIFF by the
     extension), `width` px wide and as tall as its tracks: drawn by a view of its own, never shown, so it holds what the file's
-    track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be written."""
+    track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be
+    written, ValueError for a width outside REGION_WIDTHS."""
+    if not REGION_WIDTHS[0] <= width <= REGION_WIDTHS[1]:
+        raise ValueError(f"the width is in pixels, from {REGION_WIDTHS[0]:,} to {REGION_WIDTHS[1]:,}.")
     fmt = {"svg": "svg", "png": "png", "tif": "tiff", "tiff": "tiff"}.get(Path(path).suffix.lower().lstrip("."))
     if fmt is None:
         raise OSError(f"{Path(path).name}: the file name must end in .svg, .png or .tif")

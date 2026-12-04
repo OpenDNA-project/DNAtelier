@@ -12,7 +12,8 @@ import add_record
 import fileio
 import multigb
 from editor import Editor, reverse_complement
-from main import match_contig, other_records_note
+from main import other_records_note
+from track_check import match_contig
 from reference import split_genbank
 from sample_files import DNA_FILE, PLASMID, PLASMID2, VIBRIO
 

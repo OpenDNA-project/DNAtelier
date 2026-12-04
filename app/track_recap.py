@@ -72,6 +72,13 @@ def _track(entry, start, end, per_base, length):
     return out
 
 
+def per_base_skipped(regions, per_base):
+    """[warning] when values base by base were asked for (`per_base`) and some of `regions` [(name, start, end)] are longer
+    than PER_BASE: they get the summary values only (recap leaves the values out)."""
+    long = [name for name, s, e in regions if e - s > PER_BASE]
+    return [f"values base by base only for regions up to {PER_BASE:,} bp: not for {', '.join(long)}"] if per_base and long else []
+
+
 def recap(editor, regions, per_base=False):
     """[{name, start, end, length, gc, features, tracks}] for `regions` [(name, start, end)] (0-based, end excluded, within the
     sequence). `tracks`: [{track, label, group, kind, ...}] in the view's order (see the module's docstring for what each kind

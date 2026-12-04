@@ -8,7 +8,7 @@
 signal-regions SIGNAL --threshold VALUE [--min-length BP] [--gap BP] [--region START..END] [--seq NAME] [--out NEW.bed]
 ```
 
-A stretch is a run of bases whose value is at least `--threshold`. Stretches `--gap` bp apart or closer are joined into one; stretches shorter than `--min-length` are left out (after joining). `--region` limits the search (1-based, inclusive); `--seq` names the sequence when the file has several.
+A stretch is a run of bases whose value is at least `--threshold`. Stretches `--gap` bp apart or closer are joined into one; stretches shorter than `--min-length` are left out (after joining). `--region` limits the search (1-based, inclusive; the answer's `settings` say which place was searched, the whole sequence when none is given); `--seq` names the sequence when the file has several. The defaults are those of Regions Above Threshold: every stretch kept, only touching ones joined.
 
 The answer lists each stretch with `start`, `end` (1-based), `length`, its `mean` and `max` (read from the values themselves, over the whole stretch: joined bases included, bases with no value not counted). `--out` also writes them as BED (name `<file>_<n>`, the mean as the score), to load as a track or to give to `recap --regions`.
 
