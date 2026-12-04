@@ -491,14 +491,14 @@ class RegionsTab(QWidget):
     def refresh(self):
         try:
             regions = self.editor.track_layout.regions
-            shown = [(r.spans, r.name, r.color) for r in regions]
+            shown = [(r.start, r.end, r.name, r.color) for r in regions]
             if shown == self.shown:
                 return
             self.shown = shown
             self.tree.blockSignals(True)
             self.tree.clear()
             for i, r in enumerate(regions):
-                item = QTreeWidgetItem([r.name, f"{r.start + 1:,}", f"{r.end:,}", f"{sum(e - s for s, e in r.spans):,}"])
+                item = QTreeWidgetItem([r.name, f"{r.start + 1:,}", f"{r.end:,}", f"{r.end - r.start:,}"])
                 item.setData(0, Qt.UserRole, i)
                 item.setIcon(0, swatch(r.color))
                 item.setFlags(item.flags() | Qt.ItemIsEditable)

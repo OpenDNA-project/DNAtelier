@@ -11,12 +11,15 @@ adding and removing rows and loading a saved layout are not).
 The highlighted regions (`regions`) are bands drawn across every track, listed in the panel's Regions tab, recapped and
 exported as BED. They are not kept here: each is a feature of the document (`editor.HIGHLIGHT_KIND`), so it follows every
 edit, Undo, a rotation and a reverse complement, and is written into the file. One through the origin is ONE region whose
-`end` passes the length, and one a file gives several parts (`join(10..20,50..60)`) keeps them: `region_pieces` gives the
-stretches to draw, export as BED and recap, read from the feature as every other feature's are (`units.pieces`).
+`end` passes the length (`region_pieces` splits it for drawing, BED and the recap).
+
+A region is ONE stretch of the open sequence, with no direction: it is there to look at a place in detail, and everything
+the window makes is one stretch. A highlight feature that another program gave several parts (`join(10..20,50..60)`) is
+read as the one stretch from its first base to its last, and is written so when it is renamed or recoloured.
 """
 import re
 from collections import Counter
-from dataclasses import asdict, dataclass, field, replace
+from dataclasses import asdict, dataclass, field
 
 import units
 
@@ -64,20 +67,12 @@ def default_style(key):
 @dataclass
 class Region:
     """A highlighted region: bases start..end (0-based, end excluded; `end` passes the length when it runs through the
-    origin), a name, a colour ("#rrggbb") and the index of the feature it is (None for one not yet added). One read from the
-    file also has the feature's own parts (`spans`, as the core holds them: start..end is then from its first base to its
-    last, over any gap between them) and its location as the file writes it."""
+    origin), a name, a colour ("#rrggbb") and the index of the feature it is (None for one not yet added)."""
     start: int
     end: int
     name: str = ""
     color: str = REGION_COLOR
     index: int = field(default=None, compare=False)
-    spans: list = field(default=None, compare=False)
-    location: str = field(default=None, compare=False)
-
-    def __post_init__(self):
-        if self.spans is None:
-            self.spans = [(self.start, self.end)]
 
 
 @dataclass
@@ -183,7 +178,8 @@ class Layout:
         """Rename or recolour highlights (`name`, `color`), as one undo step."""
         if self.editor is None or not regions:
             return
-        self.editor.write_highlights(changes=[(r.index, _feature_of(replace(r, **fields), self.editor)) for r in regions])
+        changed = [Region(r.start, r.end, fields.get("name", r.name), fields.get("color", r.color), r.index) for r in regions]
+        self.editor.write_highlights(changes=[(r.index, _feature_of(r, self.editor)) for r in changed])
         self.on_change(True)
 
     def remove_regions(self, regions):
@@ -320,22 +316,20 @@ def _region(r):
 def _region_of(f):
     """The Region a highlight feature is (its colour from the ApE colour qualifier, its name from /label)."""
     quals = dict(f.qualifiers)
-    start, end = units.extent(f, 0, False)
-    return Region(start, end, f.label or "", quals.get("ApEinfo_fwdcolor") or REGION_COLOR, f.index, list(f.spans), f.location)
+    start, end = units.extent(f, 0, False)   # one stretch, whatever parts the file gave it
+    return Region(start, end, f.label or "", quals.get("ApEinfo_fwdcolor") or REGION_COLOR, f.index)
 
 
 def _feature_of(r, editor):
-    """(kind, location, qualifiers) of a highlight: one feature, its location through the origin when `end` passes the length.
-    One that is a feature already keeps the location the file gave it (renaming it must not join its parts)."""
+    """(kind, location, qualifiers) of a highlight: one feature, its location through the origin when `end` passes the length."""
     from editor import COLOR_KEYS, HIGHLIGHT_KIND, site_location   # here: editor imports this module
-    return (HIGHLIGHT_KIND, r.location or site_location(r.start, r.end, 1, editor.length, editor.doc.circular),
+    return (HIGHLIGHT_KIND, site_location(r.start, r.end, 1, editor.length, editor.doc.circular),
             ([("label", r.name)] if r.name else []) + [(k, r.color) for k in COLOR_KEYS])
 
 
 def region_pieces(r, length):
-    """[(start, end)] of the stretches of a region, each inside the sequence: its parts, and two for a part that runs through
-    the origin (for drawing, BED and the recap, which know no wrap). `length`: of the sequence, None to cut nothing."""
-    return units.pieces(r, length, True)
+    """[(start, end)] of a region: two when it runs through the origin (for drawing, BED and the recap, which know no wrap)."""
+    return [(r.start, length), (0, r.end - length)] if length and r.end > length else [(r.start, r.end)]
 
 
 def regions_bed(regions, seqid, length=None):

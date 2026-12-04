@@ -19,7 +19,6 @@ Last full triage: 2026-12-01
 - **Deferred to a change of its own** (decided 2026-12-03): `app/cli.py` turns every `ValueError` and `OSError` of a command into an `ERROR:` line, so a
   coding mistake that raises `ValueError` reads as the sender's error, with no traceback. Decided fix: `UserError` becomes a `ValueError`, the compute
   modules (`assembly`, `kld`, `recombineering`, `codon_tools`) raise it where the sentence is for the user, and the catch is narrowed to `UserError` and `OSError`.
-- `app/track_actions.py`: a highlight through the origin is exported as two BED lines and comes back from that file as two highlights.
 - `app/add_record.py`: the records are counted from the `LOCUS` lines and their sequences split at the `//` lines; a file where the two differ (a line
   that starts with `//` inside a comment) stops Add Records with an error instead of listing the records. Not reproduced.
 - `app/cas9.py`: in a background genome whose copy of the open sequence was edited or is cut at another place, the guide's own site is known again (by
