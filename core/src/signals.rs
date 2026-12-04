@@ -7,8 +7,7 @@
 //! same way (each level sums blocks 8 times wider than the one below), so a whole-genome view adds up blocks, not bases.
 
 use std::collections::HashMap;
-use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io;
 use std::path::Path;
 use std::sync::Mutex;
 
@@ -191,7 +190,7 @@ impl Signal {
         // a wig section: (sequence, next start for fixedStep, step, span); None: bedGraph lines
         let mut wig: Option<(String, Option<u64>, u64, u64)> = None;
         let (mut skipped, mut first_bad) = (0usize, None);
-        for (n, line) in BufReader::new(File::open(path)?).lines().enumerate() {
+        for (n, line) in crate::text::lines(path)?.enumerate() {
             let line = line?;
             let t = line.trim();
             if t.is_empty() || t.starts_with('#') {
@@ -370,7 +369,7 @@ mod tests {
 
     fn write(dir: &Path, name: &str, text: &str) -> std::path::PathBuf {
         let p = dir.join(name);
-        File::create(&p).unwrap().write_all(text.as_bytes()).unwrap();
+        std::fs::File::create(&p).unwrap().write_all(text.as_bytes()).unwrap();
         p
     }
 

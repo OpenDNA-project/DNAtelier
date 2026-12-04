@@ -25,13 +25,24 @@ MAX_SECONDS = 600          # a search that takes longer stops and says how far i
 MAX_HITS = 200             # sites kept per list (the verdict only needs to know there are some)
 
 
+BOM = b"\xef\xbb\xbf"   # the byte order mark a Windows editor puts before the first line: not part of it
+
+
+def byte_lines(path):
+    """The lines of a file as bytes (it can be a genome: only a record's own line is ever decoded), the first one without a
+    byte order mark, so that the first record starts with LOCUS, ID or > like the others."""
+    with open(path, "rb") as fh:
+        for n, line in enumerate(fh):
+            yield line.removeprefix(BOM) if n == 0 else line
+
+
 def is_fasta_file(path):
     path = Path(path)
     if path.suffix.lower() in FASTA_EXT:
         return True
     try:
         with open(path, "rb") as fh:
-            return fh.read(64).lstrip()[:1] == b">"
+            return fh.read(64).removeprefix(BOM).lstrip()[:1] == b">"
     except OSError:
         return False
 
@@ -40,21 +51,20 @@ def genbank_records(path):
     """[(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines
     (`ID   X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed."""
     out = []
-    with open(path, "rb") as fh:   # bytes, because the file can be a genome: only a record's own line is text, and it is
-        for raw in fh:             # decoded as the core decodes it, so the same bytes give the same name on both sides
-            if not raw.startswith((b"LOCUS", b"ID   ")):
-                continue
-            line = decode_text(raw)[0]
-            if line.startswith("LOCUS"):
-                parts = line.split()
-                try:
-                    out.append((parts[1], int(parts[2]), "circular" in line.lower()))
-                except (IndexError, ValueError):
-                    out.append((parts[1] if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
-            else:
-                words = line[5:].replace(";", " ").split()
-                size = next((int(a) for a, b in zip(words, words[1:]) if b.rstrip(".").upper() == "BP" and a.isdigit()), 0)
-                out.append((words[0] if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
+    for raw in byte_lines(path):   # only a record's own line is text, and it is decoded as the core decodes it, so the
+        if not raw.startswith((b"LOCUS", b"ID   ")):   # same bytes give the same name on both sides
+            continue
+        line = decode_text(raw)[0]
+        if line.startswith("LOCUS"):
+            parts = line.split()
+            try:
+                out.append((parts[1], int(parts[2]), "circular" in line.lower()))
+            except (IndexError, ValueError):
+                out.append((parts[1] if len(parts) > 1 else f"record{len(out) + 1}", 0, False))
+        else:
+            words = line[5:].replace(";", " ").split()
+            size = next((int(a) for a, b in zip(words, words[1:]) if b.rstrip(".").upper() == "BP" and a.isdigit()), 0)
+            out.append((words[0] if words else f"record{len(out) + 1}", size, "circular" in line.lower()))
     return out
 
 

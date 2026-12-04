@@ -9,6 +9,10 @@
 //! certainly UTF-8 and nothing else is guessed. Windows-1252 comes next because it is what a Windows program writes,
 //! and it leaves 5 of the 256 bytes undefined. Latin-1 defines all 256, so the chain can never fail.
 
+use std::fs::File;
+use std::io::{self, BufRead, BufReader};
+use std::path::Path;
+
 /// 0x80..=0x9F in Windows-1252; `\0` for the 5 bytes it does not define. The other 224 bytes are Latin-1, which is the
 /// identity: byte 0xE9 is `U+00E9`.
 const HIGH: [char; 32] = [
@@ -17,6 +21,31 @@ const HIGH: [char; 32] = [
     '\0', '\u{2018}', '\u{2019}', '\u{201C}', '\u{201D}', '\u{2022}', '\u{2013}', '\u{2014}',
     '\u{02DC}', '\u{2122}', '\u{0161}', '\u{203A}', '\u{0153}', '\0', '\u{017E}', '\u{0178}',
 ];
+
+/// The byte order mark some Windows programs put at the start of a UTF-8 file. It is not part of the text.
+pub const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+
+/// The lines of a text file read line by line (a track, a signal), whatever was done to the file on the way: a name that
+/// ends in `.gz` is decompressed (bgzip or plain gzip: a bgzip file is a gzip file of several members), a byte order mark
+/// is dropped, a line ends at LF or CRLF, and each line is decoded on its own (`decode`), so one byte that is not UTF-8
+/// costs neither the file nor the character.
+pub fn lines(path: &Path) -> io::Result<impl Iterator<Item = io::Result<String>>> {
+    let file = File::open(path)?;
+    let reader: Box<dyn BufRead> = if path.to_string_lossy().to_lowercase().ends_with(".gz") {
+        Box::new(BufReader::new(flate2::read::MultiGzDecoder::new(file)))
+    } else {
+        Box::new(BufReader::new(file))
+    };
+    Ok(reader.split(b'\n').enumerate().map(|(n, line)| line.map(|mut bytes| {
+        if n == 0 && bytes.starts_with(UTF8_BOM) {
+            bytes.drain(..UTF8_BOM.len());
+        }
+        if bytes.last() == Some(&b'\r') {
+            bytes.pop();
+        }
+        decode(bytes).0
+    })))
+}
 
 /// The text of `bytes`, and the encoding it had to be read as (`None` when it was already UTF-8, the usual case).
 /// Never fails: the last encoding of the chain defines every byte.

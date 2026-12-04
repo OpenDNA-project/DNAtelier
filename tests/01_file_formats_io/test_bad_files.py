@@ -346,3 +346,122 @@ def test_01_53_a_file_in_a_format_we_cannot_write_is_saved_through_save_as(tmp_p
     embl.write_bytes(EMBL_1252.format("a test").encode("utf-8"))
     Document(str(embl)).write_genbank(str(embl), None)
     assert embl.read_text(encoding="utf-8").startswith("LOCUS"), "which is what Save As is for"
+
+
+def _document(path):
+    doc = Document(str(path))
+    return doc.name, doc.definition, doc.sequence(), doc.circular
+
+
+def _fasta(path):
+    from dnatelier_core import Fasta
+    found = Fasta(str(path)).sequences()
+    return found, [Document.from_fasta(str(path), name).sequence() for name, _ in found]
+
+
+def _track(path):
+    from dnatelier_core import Track
+    track = Track(str(path))
+    return [(seq, track.query(seq, 0, 10_000, 100)[0]) for seq, _ in track.sequences()], track.notes
+
+
+def _signal(path):
+    from dnatelier_core import Signal
+    signal = Signal(str(path))
+    return [(seq, length, signal.stats(seq, 0, length)) for seq, length in signal.sequences()], signal.notes
+
+
+def _alignment(path):
+    import msa
+    aligned = msa.read_aligned(fileio.read_text(path))
+    return aligned.names, aligned.rows
+
+
+def _primers(path):
+    from primer_panel import parse_primer_list
+    return parse_primer_list(fileio.read_text(path))
+
+
+def _records(path):
+    import multigb
+    names = [name for name, *_ in multigb.records(path)]
+    read = [(doc.name, doc.definition, doc.sequence()) for doc in (multigb.read_record(path, name) for name in names)]
+    return multigb.is_multi_genbank(path), names, read, [name for name, *_ in multigb.record_spans(path)[1]]
+
+
+def _hub(path):
+    import track_hub
+    return track_hub.stanzas(track_hub.read_text(path))
+
+
+def _protein(path):
+    import ncbi
+    return ncbi.protein_of(path)
+
+
+def _parts(path):
+    import parts_library
+    return parts_library._meta_and_rows(path)
+
+
+# Every text format the program reads, as the smallest file that says something: (file name, its text, how it is read, what an
+# empty file gives). Each text holds `é`, the character a Windows program writes as one byte. A new format is a new row.
+TEXT_READERS = [
+    ("genbank.gb", GENBANK_1252.format("modifié"), _document, OSError),
+    ("embl.embl", EMBL_1252.format("modifié"), _document, OSError),
+    ("fasta.fa", ">modifié a plasmid\nACGTRYKMN-\nacgt\n>second\nGGGG\n", _fasta, ([], [])),   # (the window says "no sequence in this FASTA file")
+    ("track.bed", "chr1\t0\t10\tmodifié\t0\t-\nchr1\t20\t30\tplain\n", _track, OSError),
+    ("track.gff3", "##gff-version 3\nchr1\tsrc\tgene\t10\t100\t.\t+\t.\tID=g1;Name=modifié\nchr2\tsrc\tgene\t5\t60\t.\t-\t.\tID=g2\n", _track, OSError),
+    ("track.gtf", 'chr1\tsrc\tgene\t10\t100\t.\t+\t.\tgene_id "g1"; gene_name "modifié"\nchr1\tsrc\tgene\t200\t300\t.\t-\t.\tgene_id "g2"\n', _track, OSError),
+    ("track.vcf", "##fileformat=VCFv4.2\n#CHROM\tPOS\tID\tREF\tALT\tQUAL\nchr1\t100\tmodifié\tA\tG\t50\nchr1\t200\t.\tACGT\tA\t.\n", _track, OSError),
+    ("signal.bedgraph", "# modifié\nchr1\t0\t10\t1.5\nchr1\t10\t20\t2\n", _signal, OSError),
+    ("signal.wig", "# modifié\nfixedStep chrom=chr1 start=1 step=10 span=10\n1.5\n2\n", _signal, OSError),
+    ("aligned.fasta", ">modifié\nAC-T\n>second\nACGT\n", _alignment, ValueError),
+    ("primers.tsv", "name\tsequence\nmodifié\tACGTACGTACGTACGTAC\nsecond\tGGGGCCCCGGGGCCCCAA\n", _primers, []),
+    ("records.gb", GENBANK_1252.format("modifié") + GENBANK_1252.format("modifié aussi").replace("TEST", "COPY"), _records, (False, [], [], [])),
+    ("hub.txt", "hub demo\nshortLabel modifié\ngenomesFile genomes.txt\n\ngenome g1\ntrackDb g1/trackDb.txt\n", _hub, []),
+    ("protein.faa", ">modifié a protein\nMKT\nAAA\n>second\nMM\n", _protein, IndexError),   # (the two callers catch it and say so)
+    ("parts.tsv", "#title: modifié\nname\tsequence\ttype\nmodifié\tACGTACGTAC\tpromoter\n", _parts, ({}, [])),
+]
+COMPRESSED = ("track.bed", "track.gff3", "track.gtf", "track.vcf")   # read through a `.gz` too
+
+
+@pytest.mark.parametrize("name, text, read, empty", TEXT_READERS, ids=[row[0] for row in TEXT_READERS])
+def test_01_54_every_text_format_reads_the_same_whatever_was_done_to_the_file(tmp_path, name, text, read, empty):
+    """The same file comes back from a Windows editor with CRLF line endings, a byte order mark, its accents as single bytes or
+    its last line ending gone, and from a compressor as `.gz`. None of that is content, so every reader must give exactly what
+    it gives for the plain UTF-8 file. Each reader used to have its own answer: a byte order mark refused a GenBank or EMBL
+    file and became part of a track's first sequence name, an accent refused a bedGraph, and a `.vcf.gz` made by `gzip` rather
+    than `bgzip` stopped with "failed to fill whole buffer".
+
+    An empty file is the one variant that is not the same file: it is an error with a message (or, for the two readers the
+    window checks itself, nothing), never an empty track opened without a word."""
+    import gzip
+    from bam_files import bgzf
+
+    def written(label, data, suffix=""):
+        folder = tmp_path / label
+        folder.mkdir()
+        path = folder / (name + suffix)
+        path.write_bytes(data)
+        return path
+
+    plain = text.encode("utf-8")
+    want = read(written("plain", plain))
+    variants = {"CRLF": plain.replace(b"\n", b"\r\n"),
+                "byte order mark": b"\xef\xbb\xbf" + plain,
+                "byte order mark and CRLF": b"\xef\xbb\xbf" + plain.replace(b"\n", b"\r\n"),
+                "Windows-1252": text.encode("cp1252"),
+                "no final line ending": plain.rstrip(b"\n")}
+    assert all(data != plain for data in variants.values()), "each variant is another file"
+    for label, data in variants.items():
+        assert read(written(label, data)) == want, label
+    if name in COMPRESSED:
+        for label, data in (("gzip", gzip.compress(plain)), ("bgzip", bgzf(plain)), ("gzip of a Windows file", gzip.compress(variants["byte order mark and CRLF"]))):
+            assert read(written(label, data, ".gz")) == want, label
+
+    if isinstance(empty, type):
+        with pytest.raises(empty):
+            read(written("empty", b""))
+    else:
+        assert read(written("empty", b"")) == empty

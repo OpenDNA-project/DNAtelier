@@ -701,8 +701,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `append_fasta(path, records)` — Add sequences [(name, Document)] at the end of the FASTA file `path` (only the bases: FASTA has no features). Its `.fai` index is deleted, so it is built again, with the new sequences, the next time the file is read.
 - `record_spans(path)` — (bytes before the first record, [(name, start, end)]) of the records of a GenBank or FASTA file, in file order: each record runs from its LOCUS / '>' line to the next one (blank lines between records go with the one before). The file is scanned in blocks for the start of a line ("\nLOCUS", "\n>"), not read line by line, so a genome of gigabytes is quick.
 - `rewrite_records(path, names)` — Write the file with its records in the order of `names` (record names it has; a record left out is removed). Each record is copied byte for byte, through a temporary file renamed over the original; a FASTA file's `.fai` is deleted (rebuilt the next time the file is read).
-- `to_utf8(path)` — Write the file again as UTF-8 if it is not (a file from a Windows program). Once: it is UTF-8 afterwards, and every save below copies the records it does not touch byte for byte -- which is right for a UTF-8 file, and would otherwise leave the saved record UTF-8 and the others in the old encoding, a file no reader can get right.
-- `write_record(path, name, text)` — Replace record `name` of the file by `text` (one GenBank record, written with the file's own line endings); the others are copied byte for byte (a byte that is not UTF-8 stays what it was). Written to a temporary file first and renamed over the original, so a crash never leaves half a file.
+- `charset_of(path)` — The encoding a file that is not UTF-8 is read as, decided on the whole file as the core's `decode_text` decides it on a whole text: Windows-1252, or Latin-1 when it holds one of the 5 bytes Windows-1252 does not define.
+- `write_record(path, name, text)` — Replace record `name` of the file by `text` (one GenBank record, written with the file's own line endings); the others are copied byte for byte, or written as UTF-8 when the file was not (`_rewrite`). Written to a temporary file first and renamed over the original, so a crash never leaves half a file.
 
 ## app/mutation.py
 
@@ -896,6 +896,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/reference.py
 
+- `byte_lines(path)` — The lines of a file as bytes (it can be a genome: only a record's own line is ever decoded), the first one without a byte order mark, so that the first record starts with LOCUS, ID or > like the others.
 - `is_fasta_file(path)` — (no description)
 - `genbank_records(path)` — [(name, length, circular)] of every record of a GenBank file, from the LOCUS lines, or of an EMBL file, from the ID lines (`ID X1; SV 1; circular; genomic DNA; STD; PRO; 84 BP.`). The file is streamed.
 - `split_genbank(path, folder)` — Yield the Path of a temporary one-record file for each record of a multi-record GenBank file, one at a time.
@@ -1178,7 +1179,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `is_url(source)` — (no description)
 - `open_url(url, timeout=60)` — An open reply for `url` (the one network call here: tests replace it), with the program's name and version as the user agent (some servers refuse a bare name: see structure.USER_AGENT).
 - `fetch(url, timeout=60)` — The bytes at `url` (a hub's text files: small).
-- `read_text(source)` — (no description)
+- `read_text(source)` — The text of a hub file. One on disk is a file the user brings, read like every other (`fileio.read_text`: an accent a Windows editor wrote as one byte is kept, a byte order mark dropped); one from a server is taken as UTF-8.
 - `resolve(base, rel)` — `rel` (a URL, an absolute path or a path relative to the file `base`) as a URL or a path.
 - `stanzas(text)` — [{key: value}] of a hub file: blank lines between stanzas, `#` comments, indentation ignored.
 - `open_hub(source)` — The hub at `source`: a hub.txt as a URL or a path, or a folder holding hub.txt.

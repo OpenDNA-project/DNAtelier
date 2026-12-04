@@ -24,6 +24,7 @@ Which sources are used is remembered in settings.ini (`Parts Library/off`): the 
 Detect Common Features both read `load_parts()`, which skips the sources that are switched off.
 """
 import csv
+import io
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -72,16 +73,21 @@ def user_library():
     return data_dir() / "parts.tsv"
 
 
+def _lines(path):
+    """The lines of a collection file, line endings kept (a quoted value can hold one). Read like every file the user can have
+    edited (`fileio.read_text`): a library saved by Excel is not UTF-8."""
+    return io.StringIO(fileio.read_text(path), newline="").readlines()
+
+
 def _meta_and_rows(path):
     """(`#key: value` header, csv.DictReader rows) of a collection file."""
     meta, lines = {}, []
-    with open(path, newline="", encoding="utf-8") as fh:
-        for line in fh:
-            if line.startswith("#"):
-                key, _, v = line[1:].partition(":")
-                meta[key.strip().lower()] = v.strip()
-            else:
-                lines.append(line)
+    for line in _lines(path):
+        if line.startswith("#"):
+            key, _, v = line[1:].partition(":")
+            meta[key.strip().lower()] = v.strip()
+        else:
+            lines.append(line)
     return meta, list(csv.DictReader(lines, delimiter="\t"))
 
 
@@ -243,8 +249,7 @@ def remove_parts(keys):
     keys = {(n, s.upper()) for n, s in keys}
     if not keys or not path.exists():
         return 0
-    with open(path, newline="", encoding="utf-8") as fh:
-        lines = fh.readlines()
+    lines = _lines(path)
     header = next((i for i, line in enumerate(lines) if not line.startswith("#")), len(lines))
     columns = lines[header].rstrip("\r\n").split("\t") if header < len(lines) else list(FIELDS)
     kept, gone = lines[:header + 1], 0

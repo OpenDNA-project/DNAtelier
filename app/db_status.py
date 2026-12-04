@@ -5,6 +5,7 @@ Every check returns a Status (rows of (label, value, level), level "ok", "warn" 
 facts the dialog shows; nothing here changes a database."""
 import csv
 import datetime
+import io
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -14,6 +15,7 @@ from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import QFormLayout, QLabel, QWidget
 
 import button_style
+import fileio
 from uikit import plural
 
 DNA = set("ACGTN")
@@ -122,10 +124,9 @@ def primers():
     if not _file_rows(st, path, "ok", "Empty (no file yet): Primers → New Primer… adds the first one"):
         return st
     try:
-        with open(path, newline="", encoding="utf-8") as fh:
-            reader = csv.DictReader(fh, delimiter="\t")
-            on_disk = list(reader)
-            columns = reader.fieldnames or []
+        reader = csv.DictReader(io.StringIO(fileio.read_text(path), newline=""), delimiter="\t")   # (as PrimerDB reads it)
+        on_disk = list(reader)
+        columns = reader.fieldnames or []
     except (OSError, UnicodeDecodeError, csv.Error) as e:
         st.add("State", f"Cannot be read: {e}", "error")
         return st

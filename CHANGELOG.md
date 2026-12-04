@@ -32,6 +32,19 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - A FASTA sequence whose name holds an accented character written by a Windows program keeps that character, in the list of
   records and in the LOCUS line when it is saved as GenBank; it was shown and saved as `?`. Such a file's `.fai` index,
   written by another program, is read instead of refusing the file.
+- A BED, GFF, GTF or VCF track file that holds an accented character written by a Windows program is read, with the character;
+  one such byte anywhere refused the whole file. The same for a bedGraph or wig file.
+- A GenBank or EMBL file that starts with a byte order mark (saved as "UTF-8 with BOM" by a Windows editor) opens; it was refused.
+- A track or signal file that starts with a byte order mark no longer puts its first line on a sequence of its own that matches nothing.
+- A `.vcf.gz`, `.gff.gz` or `.bed.gz` compressed with plain gzip is read like one made with bgzip; it stopped with "failed to fill whole buffer",
+  and a `.bed.gz` was read as GFF.
+- An empty track or signal file is refused with a message instead of being loaded as a track with nothing in it.
+- A GenBank file of several records that starts with a byte order mark lists all its records; the first one was left out without a word.
+- A track hub on disk (`hub.txt`, `trackDb.txt`) saved by a Windows editor keeps the accented characters of its labels, and one
+  that starts with a byte order mark is recognised as a hub.
+- A protein FASTA file, or a Features Database file, that holds an accented character written by a Windows program or starts with
+  a byte order mark is read; the protein file was refused and the database file was left out of the list.
+- Settings no longer says "Cannot be read" of a Primer Database file that is not UTF-8, which the program reads.
 - Editing the bases of a large sequence (over 50 kb) no longer leaves the primer binding sites drawn where they were before the edit
   while they are looked for again: the sites the edit moved stop being drawn until the new ones arrive. The same for setting the
   origin, Linearize, Plasmid/Linear and Reverse Complement, which move every base.

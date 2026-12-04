@@ -13,7 +13,7 @@ def _reg2bin(beg, end):
     return 0
 
 
-def _bgzf(data):
+def bgzf(data):
     """BGZF (blocked gzip) of `data`, with the empty end-of-file block the format asks for."""
     out = b""
     for i in range(0, len(data), 0xff00):
@@ -56,4 +56,4 @@ def write_bam(path, refs, reads):
                           r["flag"], len(seq), r["mate_ref"], r["mate_pos"], r["tlen"])
         rec += name + cigar + bytes(packed) + qual
         body += struct.pack("<i", len(rec)) + rec
-    Path(path).write_bytes(_bgzf(head + body))
+    Path(path).write_bytes(bgzf(head + body))

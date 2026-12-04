@@ -8,7 +8,7 @@
 
 use std::collections::{HashMap, HashSet};
 use std::fs::File;
-use std::io::{self, BufRead, BufReader};
+use std::io;
 use std::path::Path;
 
 /// One annotation, 0-based end-exclusive coordinates. On a circular sequence an item may cross the origin: its `end` is then
@@ -53,17 +53,12 @@ impl Track {
         if is_bigbed(path) {   // (by its contents, whatever its name): its entries are BED lines
             return Self::read(path, "bigBed", true, false, bigbed_lines(path)?.into_iter().map(Ok));
         }
-        let bed = lower.ends_with(".bed");
-        let vcf = lower.ends_with(".vcf") || lower.ends_with(".vcf.gz");
-        // `Box<dyn BufRead>` = "any line reader": plain file, or bgzip-compressed VCF
-        // (the .vcf.gz that bcftools writes).
-        let reader: Box<dyn BufRead> = if lower.ends_with(".gz") {
-            Box::new(BufReader::new(noodles::bgzf::io::Reader::new(File::open(path)?)))
-        } else {
-            Box::new(BufReader::new(File::open(path)?))
-        };
+        let name = lower.strip_suffix(".gz").unwrap_or(&lower);   // (compressed: the format is the name's before it)
+        let bed = name.ends_with(".bed");
+        let vcf = name.ends_with(".vcf");
         let format = if bed { "BED" } else if vcf { "VCF" } else { "GFF/GTF" };
-        Self::read(path, format, bed, vcf, reader.lines())
+        // (compressed or not, with a byte order mark or a byte that is not UTF-8: see `text::lines`)
+        Self::read(path, format, bed, vcf, crate::text::lines(path)?)
     }
 
     /// The items of `lines` (named `format` in the notes; `bed`, `vcf`: how to read them, else GFF/GTF).
@@ -278,7 +273,10 @@ pub fn is_bigbed(path: &Path) -> bool {
 /// The notes of a text file read line by line: "N lines were skipped as not valid FORMAT (first: line L, why).", or an error
 /// when no line at all was valid (`nothing`).
 pub fn skipped_notes(path: &Path, format: &str, skipped: usize, first_bad: Option<(usize, &str)>, nothing: bool) -> io::Result<Vec<String>> {
-    let Some((line, why)) = first_bad else { return Ok(Vec::new()) };
+    let Some((line, why)) = first_bad else {
+        // (a file that holds nothing is said to, never opened as an empty track)
+        return if nothing { Err(io::Error::new(io::ErrorKind::InvalidData, format!("{}: the file holds no {format} line", path.display()))) } else { Ok(Vec::new()) };
+    };
     if nothing {
         return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{}: line {line} is not valid {format} ({why})", path.display())));
     }
@@ -449,6 +447,11 @@ chr2\tsrc\tgene\t5\t6\t.\t.\t.\tgene_id \"x1\"; gene_name \"tiny\"\n\
         // a sequence whose name starts like a header line is data (the two real headers above are not), and nothing is noted
         assert_eq!(b.query("track_1", 0, 100, 10).0.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), vec!["mine"]);
         assert!(b.notes.is_empty(), "{:?}", b.notes);
+
+        // a file from a Windows program: `é` is the one byte 0xE9, which is not UTF-8, and CRLF ends the lines. It is read, name whole.
+        std::fs::write(&bed, b"chr1\t0\t10\tmodifi\xe9\r\nchr1\t20\t30\tplain\r\n").unwrap();
+        let w = Track::open(&bed).unwrap();
+        assert_eq!(w.query("chr1", 0, 100, 10).0.iter().map(|i| i.name.as_str()).collect::<Vec<_>>(), vec!["modifié", "plain"]);
 
         std::fs::write(&bed, "chr1\tnot-a-number\t10\n").unwrap();
         assert!(Track::open(&bed).is_err());

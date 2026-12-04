@@ -20,6 +20,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import fileio
 import twobit
 from user_error import UserError
 
@@ -45,11 +46,12 @@ def fetch(url, timeout=60):
 
 
 def read_text(source):
+    """The text of a hub file. One on disk is a file the user brings, read like every other (`fileio.read_text`: an accent a
+    Windows editor wrote as one byte is kept, a byte order mark dropped); one from a server is taken as UTF-8."""
     try:
-        data = fetch(source) if is_url(source) else Path(source).read_bytes()
+        return fetch(source).decode("utf-8", errors="replace") if is_url(source) else fileio.read_text(source)
     except OSError as e:   # (urllib's errors are OSErrors)
         raise UserError(f"cannot read {source}: {e}") from None
-    return data.decode("utf-8", errors="replace")
 
 
 def resolve(base, rel):

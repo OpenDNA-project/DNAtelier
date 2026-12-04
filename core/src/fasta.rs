@@ -170,7 +170,7 @@ impl IndexedFasta {
 }
 
 /// The three bytes some programs write at the very start of a UTF-8 text file.
-const UTF8_BOM: &[u8] = &[0xEF, 0xBB, 0xBF];
+use crate::text::UTF8_BOM;
 
 /// Copy FASTA `src` to `dst`, replacing the bases of sequence `name` with `seq` (wrapped at
 /// 60). Streams line by line, so a 3 GB genome is never in memory. `dst` may be `src`: we

@@ -22,6 +22,7 @@ import zipfile
 from dataclasses import dataclass
 from urllib.parse import quote, urlencode
 
+import fileio
 import project
 import secret_store
 import structure
@@ -156,7 +157,7 @@ def get(record, key=""):
 
 def protein_of(path):
     """(name, amino acids) of the first record of a FASTA file."""
-    lines = path.read_text(encoding="utf-8").splitlines()
+    lines = fileio.read_text(path).splitlines()   # (a file the user brings as well as one fetched here)
     body = []
     for line in lines[1:]:
         if line.startswith(">"):

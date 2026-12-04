@@ -400,17 +400,23 @@ impl Document {
             doc.note_remote_features();
             return Ok(doc);
         }
+        // A byte order mark (a Windows editor's) is not part of the file, and both parsers refuse it: it is dropped first.
+        let bom = if head.starts_with(crate::text::UTF8_BOM) { crate::text::UTF8_BOM.len() } else { 0 };
         // gb-io returns one `Seq` per record in the file (an EMBL file is first turned into GenBank text).
-        let embl = crate::embl::looks_like_embl(&head);
+        let embl = crate::embl::looks_like_embl(&head[bom..]);
         let mut notes = Vec::new();
         // The text of the file, and the encoding it had to be read as (`None`: it was UTF-8).
-        let decoded = || -> io::Result<(String, Option<&'static str>)> { Ok(crate::text::decode(std::fs::read(path)?)) };
+        let decoded = || -> io::Result<(String, Option<&'static str>)> { Ok(crate::text::decode(std::fs::read(path)?.split_off(bom))) };
         let mut records = if embl {
             let (text, charset) = decoded()?;
             let (genbank, found) = crate::embl::to_genbank(&text);
             notes.extend(charset.map(crate::text::note));
             notes.extend(found);
             gb_io::reader::parse_slice(genbank.as_bytes())
+        } else if bom > 0 {
+            let (text, charset) = decoded()?;
+            notes.extend(charset.map(crate::text::note));
+            gb_io::reader::parse_slice(text.as_bytes())
         } else {
             // The file is handed to the parser as it is: a GenBank file is UTF-8, and streaming it keeps a genome out of
             // memory. Only when that fails is it read again and decoded, so a Windows-1252 file is not refused whole.

@@ -940,8 +940,10 @@ class Editor(QObject):
         self.reveal.emit(self.start)
 
     def _changed(self, keep_lanes=False, moved_from=None):
-        """`moved_from`: the position an edit of the BASES started at, 0 for one that can move any base (undo, a rotation, a
-        reverse complement). None when only features changed, so no site moved: pass a position whenever the bases change."""
+        """`moved_from`: the position an edit of the BASES started at; the sites that reach it or go beyond have moved. 0 is a
+        position like any other: every site reaches base 0 or beyond, so none is kept, which is also right for an edit that can
+        move any base (undo, a rotation, a reverse complement). None when only features changed, so no site moved: pass a
+        position whenever the bases change."""
         with timed("editor: refresh after an edit"):
             self._refresh(keep_lanes, moved_from)
         self.version += 1
@@ -1238,7 +1240,7 @@ class Editor(QObject):
         return not self.dna_locked
 
     def _edit(self, action, cursor, moved_from=0):
-        """`moved_from`: the position the edit starts at (the sites at or after it have moved; 0 when it is not one place)."""
+        """`moved_from`: the position the edit starts at (see `_changed`; 0, the start, when it is not one place)."""
         try:
             action()
         except (OSError, ValueError) as e:

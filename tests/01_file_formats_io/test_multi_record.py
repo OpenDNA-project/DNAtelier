@@ -201,18 +201,34 @@ def test_01_14_records_are_added_reordered_and_removed_byte_for_byte(tmp_path, m
     assert Document.from_fasta(str(target), "chrB").sequence() == "GGCC" * 10, "the old last line was ended, not joined"
 
 
-def test_01_49_saving_one_record_of_a_file_that_is_not_utf_8_writes_the_whole_file_as_utf_8(tmp_path):
+def test_01_49_saving_one_record_of_a_file_that_is_not_utf_8_writes_the_whole_file_as_utf_8(tmp_path, monkeypatch):
     """The records a save does not touch are copied byte for byte, which is right for a UTF-8 file and wrong for one that is not:
     the saved record comes back as UTF-8 and the others stay Windows-1252, leaving a file in two encodings that no reader can
     get right. A file that was not UTF-8 is therefore written whole, once; after that it is UTF-8 and the byte-for-byte copy
-    takes over again."""
+    takes over again.
+
+    It is written as UTF-8 by the save itself, in the one copy the save makes: a save that fails leaves the file as it was,
+    still in its old encoding (it used to be converted first, by a rename of its own, whatever happened to the save)."""
+    from dnatelier_core import decode_text
     one = PLASMID.read_text(encoding="utf-8").rstrip("\n") + "\n"
     two = one.replace(Document(str(PLASMID)).name, "copy", 1)
     path = tmp_path / "two.gb"
     said = lambda text, which: text.replace("FEATURES ", f"DEFINITION  it’s the {which} one\nFEATURES ", 1)
-    path.write_bytes((said(one, "first") + said(two, "second")).encode("cp1252"))
+    windows = (said(one, "first") + said(two, "second")).encode("cp1252")
+    path.write_bytes(windows)
 
     name = multigb.records(path)[0][0]
+
+    # --- a save that cannot replace the file changes nothing: not one byte, and no stray file
+    def locked(tmp, target, *args, **kwargs):
+        raise PermissionError(13, "The process cannot access the file because it is being used by another process")
+    with monkeypatch.context() as m:
+        m.setattr(fileio, "replace", locked)
+        with pytest.raises(PermissionError):
+            multigb.save_document(path, name, multigb.read_record(path, name))
+    assert path.read_bytes() == windows and not list(tmp_path.glob("*.saving"))
+
+    # --- the save that works writes every record as UTF-8
     doc = multigb.read_record(path, name)
     multigb.save_document(path, name, doc)
 
@@ -223,3 +239,23 @@ def test_01_49_saving_one_record_of_a_file_that_is_not_utf_8_writes_the_whole_fi
     before = path.read_bytes()
     multigb.save_document(path, name, multigb.read_record(path, name))
     assert path.read_bytes() == before, "the file is UTF-8 now: saving again changes nothing"
+
+    # --- the other two ways a file is written again: records reordered, a record added
+    for change in (lambda: multigb.rewrite_records(path, ["copy", name]),
+                   lambda: multigb.append_genbank(path, [multigb.renamed_genbank(Document(str(PLASMID)), "third")])):
+        path.write_bytes(windows)
+        change()
+        text = path.read_text(encoding="utf-8")   # raises if a record was left in Windows-1252
+        assert "it’s the first one" in text and "it’s the second one" in text
+
+    # --- a file holding a byte Windows-1252 does not define: the records the save copies are read as Latin-1, their 0x92 too.
+    # Their encoding is decided on the whole file, as the core decides it on a whole text, never block by block.
+    path.write_bytes(windows.replace(b"the second one", b"the \x81 one"))
+    multigb.save_document(path, name, multigb.read_record(path, name))
+    text = path.read_text(encoding="utf-8")
+    assert "the \u0081 one" in text and "it\u0092s the \u0081 one" in text
+    # and block by block it gives what the core's decode gives for the whole text, for every byte there is
+    for raw in (bytes(range(256)), bytes(b for b in range(256) if b not in multigb._UNDEFINED)):
+        every = tmp_path / "every.txt"
+        every.write_bytes(raw)
+        assert raw.decode(multigb.charset_of(every)) == decode_text(raw)[0]
