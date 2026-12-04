@@ -32,7 +32,7 @@ from tool_settings import Param, SettingsDialog
 from reference import Reference, as_reference
 from sequence_view import TEMP_COLOR
 from uikit import fit_columns, plural, run_cancellable
-from primer_db import (ORDER_FORMATS, PLATE_SIZE, PURIFICATIONS, SCALES, export_order, conditions, tm_rule, MAX_NAME, MAX_NOTE, MAX_PRIMER, add_primers, name_taken, BINDING, binding, db,  # noqa: F401 (re-exported)
+from primer_db import (ORDER_FORMATS, PLATE_SIZE, PURIFICATIONS, SCALES, export_order, order_paths, conditions, tm_rule, MAX_NAME, MAX_NOTE, MAX_PRIMER, add_primers, name_taken, BINDING, binding, db,  # noqa: F401 (re-exported)
                        primer_problem, update_primer)
 
 MAX_LISTED = 8     # positions listed in a report before "... and N more"
@@ -798,8 +798,13 @@ def export_for_ordering(parent, names=None):
     path, _ = QFileDialog.getSaveFileName(parent, "Export Primers for Ordering", "primer_order.csv", "CSV (*.csv)")
     if not path:
         return []
+    fmt = dialog.format.currentText()
+    others = [p for p in order_paths(path, len(rows), fmt) if p.exists() and p != Path(path)]   # (the save dialog asked only about `path`)
+    if others and QMessageBox.question(parent, "Export for Ordering", "These plate files exist and will be replaced:\n"
+                                       + "\n".join(str(p) for p in others)) != QMessageBox.Yes:
+        return []
     try:
-        written = export_order(rows, path, dialog.format.currentText(), dialog.scale.currentText(), dialog.purification.currentText())
+        written = export_order(rows, path, fmt, dialog.scale.currentText(), dialog.purification.currentText())
     except (OSError, ValueError) as e:
         QMessageBox.critical(parent, "Export Failed", f"{path}\n\n{e}")
         return []
