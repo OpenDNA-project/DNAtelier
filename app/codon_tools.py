@@ -42,7 +42,7 @@ PREVIEW_CAP = 30000     # a CDS longer than this (bases) gets no side panel (the
 DELAY_MS = 300          # the side panel waits this long after the last change before it is redrawn
 BASES = set("ACGT")
 DEFAULT_GC = (35, 65)   # the Recode window's "Keep GC between" boxes
-LIMITS = {"gc": (0, 100), "window": (10, 1000), "max_run": (3, 20)}   # what its boxes accept
+LIMITS = {"gc": (0, 100), "window": (10, 1000), "max_run": (3, 20), "tries": (1, 50)}   # what its boxes accept (tries: the command line's seeds)
 
 
 # ---- the CDS to work on ---------------------------------------------------------------------------------------------------
@@ -149,6 +149,17 @@ def _score(text, lo, hi, *rules):
     return sum((b - a) // 10 + 1 if what == "GC content" else 1 for what, a, b in problems(text, lo, hi, *rules))
 
 
+def recode_rules(method=MATCHED, avoid=(), gc_range=DEFAULT_GC, window=None, max_run=None, rbs=True):
+    """The rules `recode` takes, as the Recode window's boxes and the command line set them (`gc_range` None: no GC limits; `window`, `max_run`
+    None: GC_WINDOW, MAX_RUN). Raises UserError for an unknown method or a lowest GC above the highest."""
+    if method not in (MATCHED, HIGHEST):
+        raise UserError(f"The method is {MATCHED!r} or {HIGHEST!r}.")
+    if gc_range and gc_range[0] > gc_range[1]:
+        raise UserError("The lowest GC is above the highest.")
+    return dict(method=method, avoid=list(avoid), max_run=MAX_RUN if max_run is None else max_run, rbs=rbs, gc_range=gc_range,
+                window=GC_WINDOW if window is None else window)
+
+
 def recode_source(s, usage, target_table=None, **rules):
     """`recode` of the CDS `s` (from `cds_source` / `feature_source`) for the codon usage `usage` and the genetic code id `target_table` (None: the
     CDS's own); `rules` as `recode` takes them (and `seed`)."""
@@ -156,24 +167,18 @@ def recode_source(s, usage, target_table=None, **rules):
                   target=genetic_code.codon_map(target_table or s.table), **rules)
 
 
-def recode_tries(s, usage, tries=1, seed=1, **rules):
+def recode_tries(s, usage, tries=1, seed=1, target_table=None, **rules):
     """`recode_source` with the seeds `seed` .. `seed + tries - 1`: the result with the fewest rules not met (the first one on a tie; it stops at
-    the first with none), with `.seed` = the seed that gave it. One try is what the window's first preview gives."""
+    the first with none), with `.seed` = the seed that gave it. One try is what the window's first preview gives (its Draw Again: the next seed)."""
     best = None
     for k in range(tries):
-        r = recode_source(s, usage, seed=seed + k, **rules)
+        r = recode_source(s, usage, target_table, seed=seed + k, **rules)
         r.seed = seed + k
         if best is None or len(r.unmet) < len(best.unmet):
             best = r
         if not best.unmet:
             break
     return best
-
-
-def write_recoded(doc, s, r):
-    """Write the recoded bases of `r` over the CDS `s` in `doc` (same length: nothing moves); one undo step even when it runs through the origin."""
-    bases = recoded_bases(s, r)
-    (doc.overwrite if s.end <= doc.length else doc.overwrite_across_origin)(s.start, bases)
 
 
 def recoded_bases(s, r):
@@ -199,7 +204,8 @@ def apply_recode(editor, s, r, table):
 
 
 def code_for_table(table, current):
-    """The genetic code (id) a codon usage table implies: its own, else `current` (a table you made has none: the code box keeps what it shows)."""
+    """The genetic code (id) a codon usage table implies: its own, else `current` (a table you made has none: the code box keeps what it shows).
+    The Recode window's code box follows a table chosen there; the command line's --usage the same way (with no --usage: the CDS's own code)."""
     code = getattr(table, "code", None)
     return current if code is None else code
 
@@ -488,19 +494,21 @@ class RecodeDialog(ToolDialog):
         self._changed()
 
     def rules(self):
+        """recode_rules for the boxes (UserError when they contradict each other)."""
         avoid = [self.enzymes.item(i).data(Qt.UserRole) for i in range(self.enzymes.count())
                  if self.enzymes.item(i).checkState() == Qt.Checked]
-        return dict(method=self.method.currentText(), avoid=avoid, max_run=self.run.value(), rbs=self.rbs.isChecked(),
-                    gc_range=(self.gc_low.value(), self.gc_high.value()) if self.gc_on.isChecked() else None,
-                    window=self.window.value())
+        return recode_rules(self.method.currentText(), avoid, (self.gc_low.value(), self.gc_high.value()) if self.gc_on.isChecked() else None,
+                            self.window.value(), self.run.value(), self.rbs.isChecked())
 
     def _work(self):
         """A function giving (recoding, None) or (None, why not) for what the boxes say NOW (read here, on the GUI thread, so it may run in a
         thread), or None with the reason shown when the boxes contradict each other."""
-        if self.gc_on.isChecked() and self.gc_low.value() > self.gc_high.value():
-            button_style.set_status(self.report, "The lowest GC is above the highest.", "bad")
+        try:
+            rules = self.rules()
+        except UserError as e:
+            button_style.set_status(self.report, str(e), "bad")
             return None
-        src, usage, code, seed, rules = self.src, self.tables[self.usage.currentText()], self.code.currentData(), self.attempt, self.rules()
+        src, usage, code, seed = self.src, self.tables[self.usage.currentText()], self.code.currentData(), self.attempt
 
         def work(stop=None):
             try:

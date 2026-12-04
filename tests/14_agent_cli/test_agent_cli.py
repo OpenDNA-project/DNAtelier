@@ -634,15 +634,15 @@ def test_14_18_codon_batch_recodes_in_place_keeping_the_protein(tmp_path, capsys
     assert res["rows"][0]["sequence"] == res["rows"][1]["sequence"] == best and res["rows"][0]["codons_changed"] == 2
     assert Document(str(out / "fwd.gb")).sequence(0, None).upper() == seq[:100] + best + seq[121:]
     assert Document(str(out / "rev.gb")).sequence(0, None).upper() == seq[:400] + mutation.reverse_complement(best) + seq[421:]   # the reverse CDS is written on the other strand
-    # the window's own function, with the same seed, gives the same recoding
+    # the window's first preview (seed 1, its default boxes as recode_rules gives them, the CDS's own code) gives the same recoding
     import codon_tools
     import codon_usage
     import genetic_code
-    s = codon_tools.feature_source(doc, doc.features()[0])
-    want = codon_tools.recode(s.seq, genetic_code.codon_map(s.table), codon_usage.read_csv(str(table)), gc_range=codon_tools.DEFAULT_GC, left=s.left, right=s.right, seed=1)
+    s = codon_tools.feature_source(doc, doc.features()[0], allow_exceptions=True)
+    want = codon_tools.recode_source(s, codon_usage.read_csv(str(table)), s.table, seed=1, **codon_tools.recode_rules())
     matched = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table)[1])
     assert matched["rows"][0]["sequence"] == want.seq and codon_tools.translate(want.seq, genetic_code.codon_map(1)) == codon_tools.translate(CDS, genetic_code.codon_map(1))
-    assert "--gc-low is above" in run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "70")[2]
+    assert "lowest GC is above the highest" in run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "70")[2]
     one = json.loads(run(capsys, "codon", "check", gb, rows, "--usage", table, "--gc-low", "0", "--gc-high", "20", "--tries", "3")[1])
     assert one["settings"]["codon_usage_table"]["source"] == "command line" and one["settings"]["codon_usage_table"]["value"] == one["settings"]["codon"]["usage_table"]["value"]
     assert one["rows"][0]["seed_used"] in (1, 2, 3) and "above 20 %" in one["rows"][0]["warnings"][0]     # a GC rule that cannot be met says which limit it breaks
@@ -709,17 +709,19 @@ def test_14_21_variants_command_finds_what_the_simulated_reads_were_given(tmp_pa
     assert found[(4200, "snp", "A", "T")]["level"] == "variant" and 0.2 <= found[(4200, "snp", "A", "T")]["fraction"] < 0.8      # truth.tsv: 30 % of the plasmids
     assert found[(4700, "ins", "", "A")]["level"] == "consensus" and found[(5400, "del", "GGA", "")]["can_apply"]
     assert any(v["kind"] == "gap" and v["position"] == 2000 for v in res["variants"])     # the 100-bp deletion: no read covers it
-    # the Variants pane's own scan gives the same list
+    # the variants track's own scan, with the window's settings (defaults: 5, 20, 80, 13, 0), gives the same list
     import alignments
+    import variants
     from dnatelier_core import Bam
-    direct = alignments.scan_variants(Bam(str(READS)), "pBAD30_eilR", Document(DEMO).sequence(0, None), (5, 20, 80, 13, 0), True)
+    assert alignments.scan_settings() == (5, 20, 80, 13, 0)
+    direct = alignments.scan_variants(Bam(str(READS)), "pBAD30_eilR", Document(DEMO).sequence(0, None), alignments.scan_settings(), True)
     assert [(v.pos + 1, v.kind, v.count) for v in direct] == [(v["position"], v["kind"], v["reads"]) for v in res["variants"]]
     # --apply writes the consensus changes into a copy: 1 base inserted, 3 + 1 deleted, the substitution at 4000 made
     out = tmp_path / "fixed.gb"
     applied = answer(capsys, "variants", DEMO, READS, "--apply", out)["applied"]
     fixed = Document(str(out))
     assert fixed.length == 5936 + 1 - 3 - 1 and fixed.sequence(3999, 4000).upper() == "A" and Document(DEMO).sequence(3999, 4000).upper() == "C"
-    assert applied["changes"] == sum(1 for v in direct if v.level == "consensus" and v.kind in ("snp", "del", "ins"))
+    assert applied["changes"] == len(variants.consensus_changes(direct))   # (what the track's Apply All Consensus Changes writes)
     code, _, err = run(capsys, "variants", DEMO, READS, "--apply", out)
     assert code == 1 and "already exists" in err
     assert "Cannot read" in run(capsys, "variants", DEMO, DEMO)[2] and "responsibility" in answer(capsys, "variants", DEMO, READS, "--min-depth", "0")["warnings"][0]
@@ -892,8 +894,8 @@ def test_14_28_wsltools_command_says_what_is_missing_and_never_installs_wsl(caps
 def test_14_29_detect_features_calls_a_part_known_only_when_a_feature_covers_exactly_its_bases():
     import annotation
     s, e = 100, 160
-    having = lambda start, end, strand=1, spans=None: SimpleNamespace(length=1000, circular=True, visible_features=lambda a, b, overlays=True: [
-        SimpleNamespace(kind="terminator", strand=strand, spans=spans or [(start, end)])])
+    having = lambda start, end, strand=1, spans=None: SimpleNamespace(length=1000, circular=True, doc=SimpleNamespace(features_in=lambda a, b: [
+        SimpleNamespace(kind="terminator", strand=strand, spans=spans or [(start, end)])]))
     # a feature through the origin, join(951..1000,1..20), is the hit 950..1020 (end past the length), annotated and turned the same way
     across = having(0, 0, spans=[(950, 1020)])
     assert annotation.already_there(across, "terminator", 950, 1020, 1) and not annotation.already_there(across, "terminator", 950, 1010, 1)
@@ -903,7 +905,7 @@ def test_14_29_detect_features_calls_a_part_known_only_when_a_feature_covers_exa
     assert annotation.already_there(having(s + 5, e), "terminator", s, e, 1, exact=False)    # (what the Plasmid Checkup still treats as covered)
     assert not annotation.already_there(having(s, e, -1), "CDS", s, e, 1)    # a CDS: its strand counts
     # the same type on the same bases in the other direction: found, so that Add can turn it round
-    twin = lambda kind, strand: SimpleNamespace(length=1000, circular=False, visible_features=lambda a, b, overlays=True: [SimpleNamespace(kind=kind, strand=strand, spans=[(s, e)])])
+    twin = lambda kind, strand: SimpleNamespace(length=1000, circular=False, doc=SimpleNamespace(features_in=lambda a, b: [SimpleNamespace(kind=kind, strand=strand, spans=[(s, e)])]))
     assert annotation.reversed_twin(twin("promoter", -1), "promoter", s, e, 1) is not None
     assert annotation.reversed_twin(twin("promoter", 1), "promoter", s, e, 1) is None and annotation.reversed_twin(twin("terminator", -1), "promoter", s, e, 1) is None
     assert [annotation.turned(t) for t in ("101..160", "complement(101..160)", "join(complement(5..9),complement(1..3))")] == [

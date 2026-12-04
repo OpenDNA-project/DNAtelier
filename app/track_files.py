@@ -90,7 +90,7 @@ def load(editor, path, name=None, seqid=None, types=None, fields=None, group=Non
         return None, [f"{file_name}: not read ({e})"]
     warnings = [f"{file_name}: {note}" for note in getattr(reader, "notes", [])]
     seqs = [s for s, _ in reader.sequences()]
-    seqid = seqid if seqid in seqs else track_check.match_contig(seqs, editor.doc.name, editor.fasta_record) or (seqs[0] if len(seqs) == 1 else None)
+    seqid = track_check.pick_contig(seqs, editor, seqid)
     if seqid is None:
         return None, warnings + [f"{file_name}: none of its sequences ({', '.join(seqs[:5]) or 'none'}) is this one ({editor.doc.name}): not loaded"]
     if kind == "track":

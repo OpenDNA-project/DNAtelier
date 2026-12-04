@@ -200,7 +200,7 @@ def already_there(editor, kind, s, e, strand, exact=True):
     part); with `exact` False, it covers most of them or lies mostly inside them (a shorter annotation of the same thing).
     Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand."""
     probe = SimpleNamespace(start=s, end=e)
-    for f in editor.visible_features(s, e, overlays=False):   # a tool's temporary ones are not annotations
+    for f in annotations(editor.doc.features_in(s, e)):   # the file's: hiding one, or a tool's temporary ones, changes nothing
         if f.kind == genes.GENE or (kind == "CDS" and f.strand != strand) or units.is_site(f):   # (a site between two bases covers none)
             continue
         fs, fe = genes.span_of([f], editor.length, editor.circular)
@@ -218,7 +218,7 @@ def reversed_twin(editor, kind, s, e, strand):
     """The existing feature of the same type on exactly these bases but in the other direction (both have one), or None."""
     if not strand:
         return None
-    for f in editor.visible_features(s, e, overlays=False):
+    for f in annotations(editor.doc.features_in(s, e)):
         if f.kind == kind and f.strand == -strand and genes.span_of([f], editor.length, editor.circular) == (s, e):
             return f
     return None
@@ -256,6 +256,23 @@ def features_for(editor, chosen):
     """Feature tuples for the ticked hits."""
     n = editor.length
     return [(h.kind, site_location(h.start, h.end, h.strand, n), [("label", h.name), ("note", note_for(h))]) for h in chosen]
+
+
+def default_choice(hits):
+    """The hits Add writes unless the user ticks otherwise: the new ones, and those found the other way of a type whose direction
+    is its function (TURN_KINDS). The window ticks these; the command line's --add writes them."""
+    return [h for h in hits if (h.reversed is None and not h.known) or (h.reversed is not None and h.kind in TURN_KINDS)]
+
+
+def add_hits(target, chosen):
+    """Write the chosen hits into `target` (an Editor, undoable, or a Document): turn round the file's feature of each hit found the
+    other way, add the others. Returns (added, turned)."""
+    turn = [h for h in chosen if h.reversed is not None]
+    fresh = [h for h in chosen if h.reversed is None]
+    turn_features(target, turn)   # (first: adding features may renumber them, and these are found by number)
+    if fresh:
+        target.add_features(features_for(target, fresh))
+    return len(fresh), len(turn)
 
 
 class InstallDialog(QDialog):
@@ -382,6 +399,7 @@ class DetectDialog(ToolDialog):
                     h.record = name
                 self.hits += found
         # (signals blocked: each tick written would ask _can_add about a half-filled table; unblocked even if the refill fails)
+        ticked = set(map(id, default_choice(self.hits)))
         with QSignalBlocker(self.table), self.table.refilling(len(self.hits)):
             for i, h in enumerate(self.hits):
                 length = (self.others[h.record] if h.record else self.editor).length
@@ -393,8 +411,7 @@ class DetectDialog(ToolDialog):
                     item = self.table.put(i, c, v, key=keys.get(c), right=c == 3)
                     if c == 0:
                         item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-                        turn = h.reversed is not None and h.kind in TURN_KINDS
-                        item.setCheckState(Qt.Checked if turn or not (h.known or h.reversed is not None) else Qt.Unchecked)
+                        item.setCheckState(Qt.Checked if id(h) in ticked else Qt.Unchecked)
                         if h.reversed is not None:
                             item.setToolTip("Annotated in the other direction: ticked, Add turns the file's feature round (its name and notes stay)")
                         elif h.known:
@@ -452,16 +469,10 @@ class DetectDialog(ToolDialog):
                 f"({', '.join(away)}). They are written straight into the file (no undo). Continue?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        fresh = lambda hits: [h for h in hits if h.reversed is None]
-        turn = lambda hits: [h for h in hits if h.reversed is not None]
-        turn_features(self.editor, turn(here))   # (first: adding features may renumber them, and these are found by number)
-        if fresh(here):
-            self.editor.add_features(features_for(self.editor, fresh(here)))
+        add_hits(self.editor, here)
         for name, hits in away.items():
             other = self.others[name]
-            turn_features(other, turn(hits))
-            if fresh(hits):
-                other.add_features(features_for(other, fresh(hits)))
+            add_hits(other, hits)
             try:
                 multigb.save_record_of(other)
             except OSError as e:   # (the file is open elsewhere, the disk is full: said, and the other sequences are still tried)

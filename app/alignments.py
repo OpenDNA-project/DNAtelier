@@ -1,5 +1,5 @@
 """How BAM reads and variants are shown: the "Alignments" settings, IGV-style read colours
-and the variant / consensus thresholds. Used by the genome view and the Variants pane.
+and the variant / consensus thresholds. Used by the genome view (the Alignment view's read and variants tracks) and the command line's `variants`.
 
 Read colours (mode "Pair orientation & insert size", like IGV's default):
 - grey: a normal pair (left read forward, right read reverse, insert within limits), or
@@ -138,7 +138,7 @@ def describe(pos, kind, ref, alt, count, depth, length=None):
 
 def scan_variants(bam, seqid, reference, settings, circular=False):
     """The positions where the reads of `bam` (sequence `seqid`) differ from `reference` (the bases): [SimpleNamespace(pos, kind, ref, alt,
-    count, depth, level, text)], `settings` as `_scan_settings` gives them. `circular`: the sequence is a circle (see `Bam.variants`: reads over
+    count, depth, level, text)], `settings` as `scan_settings` gives them. `circular`: the sequence is a circle (see `Bam.variants`: reads over
     the origin are not breaks, nothing near an end is left out, a deletion through the origin is one deletion). Raises OSError when the reads cannot be read."""
     min_depth, variant_pct, consensus_pct, min_baseq, min_mapq = settings
     found = bam.variants(seqid, reference, min_depth, variant_pct / 100, min_baseq, min_mapq, circular)
@@ -154,10 +154,10 @@ def start_scan(entry, editor):
     background thread; sets entry.variants = [SimpleNamespace(pos, kind, ref, alt, count,
     depth, level, text)] and emits relay.variants_ready. Settings changes start a new scan
     (the token makes a late result of an older scan be dropped)."""
-    if getattr(entry, "scanning", False) and entry.variants is None and entry.scan_settings == _scan_settings():
+    if getattr(entry, "scanning", False) and entry.variants is None and entry.scan_settings == scan_settings():
         return
     entry.scan_token = getattr(entry, "scan_token", 0) + 1
-    entry.scanning, entry.scan_settings = True, _scan_settings()
+    entry.scanning, entry.scan_settings = True, scan_settings()
     token, reference, circular = entry.scan_token, editor.doc.sequence(), editor.doc.circular
     bam, seqid = entry.bam, entry.seqid
 
@@ -173,6 +173,7 @@ def start_scan(entry, editor):
     QThreadPool.globalInstance().start(work)
 
 
-def _scan_settings():
+def scan_settings():
+    """The thresholds of the variant scan, from the Alignments settings: (min_depth, variant_pct, consensus_pct, min_baseq, min_mapq)."""
     return (setting("min_depth"), setting("variant_pct"), setting("consensus_pct"), setting("min_baseq"),
             setting("min_mapq"))

@@ -51,7 +51,7 @@ from uikit import run_busy
 from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, TOOL as ALIGNMENTS, classify, flag_level, insert_limits,
                         relay as scan_relay, setting, start_scan)
 from editor import arrow, text_color_on
-from variants import annotate_variants, apply_variants, can_apply, change_text, short_text
+from variants import annotate_variants, apply_variants, can_apply, change_text, consensus_changes, short_text
 from sequence_view import TEMP_COLOR, primer_color
 
 LEFT = 74         # px for track names, at least (longer names widen the column: see GenomeCanvas.left)
@@ -426,11 +426,11 @@ class GenomeCanvas(QWidget):
         track_actions.region_actions(menu, self.panel, pos)
         if kind == "variants":
             a = self.editor.track_of(name)
-            # changes the reads spell out (not the breaks and no-read stretches, which are flagged but not changes)
-            consensus = [v for v in (a.variants or []) if v.level == "consensus" and v.kind in ("snp", "del", "ins")] if a else []
+            found = (a.variants or []) if a else []
+            consensus, written = consensus_changes(found, applicable=False), consensus_changes(found)   # (an insertion read as N is annotated, not written)
             menu.addSeparator()
-            menu.addAction(f"Apply All Consensus Changes to Sequence ({len(consensus)})",
-                           lambda: apply_variants(self.editor, a, consensus)).setEnabled(bool(consensus))
+            menu.addAction(f"Apply All Consensus Changes to Sequence ({len(written)})",
+                           lambda: apply_variants(self.editor, a, written)).setEnabled(bool(written))
             menu.addAction(f"Annotate All Consensus Changes ({len(consensus)})",
                            lambda: annotate_variants(self.editor, a, consensus)).setEnabled(bool(consensus))
         track_panel.show_menu(menu, global_pos)

@@ -340,29 +340,31 @@ def gc_range(args):
     return None if args.no_gc else (CT.DEFAULT_GC[0] if args.gc_low is None else args.gc_low, CT.DEFAULT_GC[1] if args.gc_high is None else args.gc_high)
 
 
-def codon_row(doc, row, args, usage, avoid, out_dir):
+def codon_row(doc, row, args, usage, rules, out_dir):
     import codon_tools as CT
     from assembly import snapshot
+    from editor import Editor
     from mutation import find_feature
     rec = {"id": row["id"], "feature": row["feature"], "status": "error"}
+    made = snapshot(doc, doc.name) if out_dir is not None else doc   # (the copy this row writes; read from it, so the feature's index is its own)
     try:
-        f = find_feature(doc, row["feature"])
+        f = find_feature(made, row["feature"])
         if f.kind != "CDS":
             raise UserError(f"{row['feature']!r} is a {f.kind}, not a CDS.")
-        s = CT.feature_source(doc, f)
+        s = CT.feature_source(made, f, allow_exceptions=True)   # (a /transl_except codon is kept, as the window keeps it)
         if isinstance(s, str):
             raise UserError(s)
-        r = CT.recode_tries(s, usage, args.tries, args.seed, method=args.method, avoid=avoid, max_run=CT.MAX_RUN if args.max_run is None else args.max_run,
-                             rbs=not args.no_rbs, gc_range=gc_range(args), window=CT.GC_WINDOW if args.window is None else args.window)
+        code = CT.code_for_table(usage, s.table) if args.usage else s.table   # (the window's code box: the CDS's own, or a chosen table's)
+        r = CT.recode_tries(s, usage, args.tries, args.seed, code, **rules)
     except UserError as e:   # (anything else is a bug of ours, recoding that changed the protein included: `cli` says so)
         rec["error"] = str(e)
         return rec
-    rec.update(status="ok", **C.span_fields(doc, s.start + 1, s.end), strand=s.strand, genetic_code=s.table, codons=r.codons, codons_changed=r.changed, seed_used=r.seed, gc_before=round(r.gc_before, 1),
+    rec.update(status="ok", **C.span_fields(doc, s.start + 1, s.end), strand=s.strand, genetic_code=code, codons=r.codons, codons_changed=r.changed, seed_used=r.seed, gc_before=round(r.gc_before, 1),
                gc_after=round(r.gc_after, 1), warnings=[f"Could not be met: {u}" for u in r.unmet], sequence=r.seq)
     if out_dir is not None:
-        made = snapshot(doc, doc.name)
-        CT.write_recoded(made, s, r)
-        made.write_genbank(str(out_dir / f"{row['file_stem']}.gb"), None)
+        path = out_dir / f"{row['file_stem']}.gb"
+        CT.apply_recode(Editor(made, path), s, r, code)   # (as the window's Apply: the bases and the CDS's /transl_table)
+        made.write_genbank(str(path), None)
         rec["file"] = f"{row['file_stem']}.gb"
     return rec
 
@@ -384,14 +386,11 @@ def cmd_codon(args):
         raise UserError(f"No codon usage table called {args.usage!r}. Choices: {', '.join(tables) or 'none (import one in DNAtelier: Tools > Settings > Codon usage)'}.")
     if usage is None:
         raise UserError("No codon usage table is set: name one with --usage, or choose one in DNAtelier (Tools > Settings > Codon usage).")
-    if args.method not in (CT.MATCHED, CT.HIGHEST):
-        raise UserError(f"--method must be {CT.MATCHED!r} or {CT.HIGHEST!r}.")
     avoid = pick_enzymes(csv_list(args.avoid))
-    gc = gc_range(args)
-    if gc and gc[0] > gc[1]:
-        raise UserError("--gc-low is above --gc-high.")
-    if not 1 <= args.tries <= 50:
-        raise UserError("--tries is between 1 and 50.")
+    rules = CT.recode_rules(args.method, avoid, gc_range(args), args.window, args.max_run, not args.no_rbs)
+    low, high = CT.LIMITS["tries"]
+    if not low <= args.tries <= high:
+        raise UserError(f"--tries is between {low} and {high}.")
     out_dir = C.make_out_dir(args, args.plasmid, "_codon")
     lim, g = CT.LIMITS, CT.DEFAULT_GC
     settings = C.effective_settings({"codon": {
@@ -403,7 +402,7 @@ def cmd_codon(args):
         "no_internal_rbs": {"value": not args.no_rbs}, "seed": {"value": args.seed, "source": "command line" if args.seed != 1 else "default (the window's first preview)"},
         "tries": {"value": args.tries, "source": "command line" if args.tries != 1 else "default (one seed, as the window's first preview)"}}})
     settings["codon_usage_table"] = {"value": usage.name, "source": "command line" if args.usage else codon_usage.active_source()}   # (the table used, not the saved one)
-    records = C.run_rows(rows, lambda row: codon_row(doc, row, args, usage, avoid, out_dir), "feature")
+    records = C.run_rows(rows, lambda row: codon_row(doc, row, args, usage, rules, out_dir), "feature")
     return C.finish(out_dir, settings, records, ["id", "feature", "file", "codons", "codons_changed", "gc_before", "gc_after", "warnings"],
                     lambda r: [[r["id"], r["feature"], r.get("file", ""), r["codons"], r["codons_changed"], r["gc_before"], r["gc_after"], " | ".join(r["warnings"])]],
                     lambda r: bool(r.get("warnings")))
@@ -447,7 +446,7 @@ def cmd_order(args):
     return answer({"order": {"format": {"value": fmt}, "scale": {"value": args.scale}, "purification": {"value": args.purification}}}, primers=len(rows), files=[str(w) for w in written])
 
 
-# ---- variants: where sequencing reads (a BAM) differ from the plasmid (the Variants pane) -----------------------------------------
+# ---- variants: where sequencing reads (a BAM) differ from the plasmid (the Alignment view's variants track) -----------------------------------------
 
 VARIANT_FLAGS = {"min_depth": "--min-depth", "variant_pct": "--variant-pct", "consensus_pct": "--consensus-pct", "min_baseq": "--min-baseq", "min_mapq": "--min-mapq"}
 
@@ -468,17 +467,17 @@ def cmd_variants(args):
     if not lengths:
         raise UserError(f"{args.reads} has no sequence in its header.")
     seqid = args.seqid
+    ed = doc_editor(doc)
     if seqid is None:
-        seqid = track_check.match_contig(list(lengths), doc.name) or (next(iter(lengths)) if len(lengths) == 1 else None)   # (as the window picks it)
+        seqid = track_check.pick_contig(list(lengths), ed)   # (as the window picks it)
         if seqid is None:
             raise UserError(f"{args.reads} holds reads for several sequences ({', '.join(lengths)}): name the one that is this plasmid with --seqid.")
     elif seqid not in lengths:
         raise UserError(f"{args.reads} has no sequence called {seqid!r} (it has: {', '.join(lengths)}).")
-    warnings = track_check.mismatches(SimpleNamespace(fasta_record=None, doc=doc, length=doc.length), None, seqid, lengths[seqid], args.reads)
+    warnings = track_check.mismatches(ed, None, seqid, lengths[seqid], args.reads)
     with tool_settings_block(alignments.TOOL, VARIANT_FLAGS, args) as settings:
-        values = tuple(settings[k]["value"] for k in ("min_depth", "variant_pct", "consensus_pct", "min_baseq", "min_mapq"))
         try:
-            found = alignments.scan_variants(bam, seqid, doc.sequence(0, None), values, doc.circular)
+            found = alignments.scan_variants(bam, seqid, doc.sequence(0, None), alignments.scan_settings(), doc.circular)
         except OSError as e:
             raise UserError(f"Cannot read the reads of {args.reads}: {e}")
     out = answer({"variants": settings}, reads=str(args.reads), sequence=seqid, reference_length=lengths[seqid], variants=[
@@ -486,7 +485,7 @@ def cmd_variants(args):
          "level": v.level, "change": V.change_text(v), "can_apply": V.can_apply(v)} for v in found])
     out["warnings"] += warnings
     if args.apply:
-        chosen = [v for v in found if v.level == "consensus" and V.can_apply(v)]
+        chosen = V.consensus_changes(found)
         target = new_path(args.apply)
         V.apply_to_document(doc, chosen)   # (the document was read for this command alone)
         doc.write_genbank(str(target), None)
@@ -501,8 +500,7 @@ def doc_editor(doc):
     """What the modules that take an editor (annotation, checkup, search, exports) read of one, for a document with no window: no selection,
     tracks or primer sites. A module that reads one more attribute needs it here (tests/14_agent_cli/test_agent_cli.py runs every command)."""
     from editor import annotations
-    return SimpleNamespace(doc=doc, length=doc.length, circular=doc.circular, features=annotations(doc.features()), groups={}, fasta_record=None, tracks=[], primer_sites=[], start=0, end=0,
-                           visible_features=lambda start, end, overlays=True: annotations(doc.features_in(start, end)))
+    return SimpleNamespace(doc=doc, length=doc.length, circular=doc.circular, features=annotations(doc.features()), groups={}, fasta_record=None, tracks=[], primer_sites=[], start=0, end=0)
 
 
 @contextmanager
@@ -555,13 +553,9 @@ def cmd_annotate(args):
         out["warnings"].append(f"pLannotate was not used: {plannotate.text}" + (" Install it with: DNAtelier-cli wsltools install --only plannotate" if plannotate.name == "missing" else ""))
     if args.add:
         target = new_path(args.add)
-        fresh = [h for h in hits if not h.known and h.reversed is None]
-        turn = [h for h in hits if h.reversed is not None and h.kind in annotation.TURN_KINDS]   # (as the window ticks them)
-        annotation.turn_features(doc, turn)   # (before the new ones are added: the feature indexes are the ones read)
-        if fresh:
-            doc.add_features(annotation.features_for(ed, fresh))
+        added, turned = annotation.add_hits(doc, annotation.default_choice(hits))   # (what the window ticks, written as its Add writes it)
         doc.write_genbank(str(target), None)
-        out["added"] = {"file": str(target), "features": len(fresh), "turned_round": len(turn), "skipped_already_annotated": len(hits) - len(fresh) - len(turn)}
+        out["added"] = {"file": str(target), "features": added, "turned_round": turned, "skipped_already_annotated": len(hits) - added - turned}
     return out
 
 
@@ -963,22 +957,23 @@ def register(sub, cli):
     s.add_argument("files", nargs="+")
     s.add_argument("--out", help="also write the alignment as FASTA to this new file")
     s.set_defaults(run=cmd_msa)
+    import codon_tools as CT
     s = sub.add_parser("codon", help="recode CDS features for a codon usage table keeping the protein (check: report only; run: also write plasmids)")
     s.add_argument("action", choices=["check", "run"])
     s.add_argument("plasmid")
     s.add_argument("targets", help="CSV with the columns id,feature")
     s.add_argument("--out", help="run: a new output folder (default: PLASMID_codon next to the plasmid)")
     s.add_argument("--usage", help="a codon usage table: its name in DNAtelier, or a CSV file (default: the one chosen in DNAtelier)")
-    s.add_argument("--method", default="Frequency matched", help='"Frequency matched" (default) or "Highest frequency"')
+    s.add_argument("--method", default=CT.MATCHED, help=f'"{CT.MATCHED}" (default) or "{CT.HIGHEST}"')
     s.add_argument("--avoid", help="comma-separated enzymes whose sites must not appear")
-    s.add_argument("--gc-low", type=int, help="lowest GC percent in every window (default 35)")
-    s.add_argument("--gc-high", type=int, help="highest GC percent (default 65)")
+    s.add_argument("--gc-low", type=int, help=f"lowest GC percent in every window (default {CT.DEFAULT_GC[0]})")
+    s.add_argument("--gc-high", type=int, help=f"highest GC percent (default {CT.DEFAULT_GC[1]})")
     s.add_argument("--no-gc", action="store_true", help="no GC limits")
-    s.add_argument("--window", type=int, help="bases per GC window (default 50)")
-    s.add_argument("--max-run", type=int, help="longest run of one base (default 5)")
+    s.add_argument("--window", type=int, help=f"bases per GC window (default {CT.GC_WINDOW})")
+    s.add_argument("--max-run", type=int, help=f"longest run of one base (default {CT.MAX_RUN})")
     s.add_argument("--no-rbs", action="store_true", help="allow an internal ribosome binding site")
     s.add_argument("--seed", type=int, default=1, help="the random draw of a frequency-matched recoding (default 1; the same seed gives the same sequence)")
-    s.add_argument("--tries", type=int, default=1, help="try this many seeds (seed, seed+1, ...) and keep the recoding with the fewest rules not met (default 1; at most 50)")
+    s.add_argument("--tries", type=int, default=1, help=f"try this many seeds (seed, seed+1, ...) and keep the recoding with the fewest rules not met (default 1; at most {CT.LIMITS['tries'][1]})")
     s.set_defaults(run=cmd_codon, returns_code=True)
     s = sub.add_parser("export", help="write the sequence as genbank, fasta, gff3, bed, tbl (NCBI feature table) or proteins (FASTA of the CDS)")
     s.add_argument("file")

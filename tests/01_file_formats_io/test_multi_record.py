@@ -2,6 +2,7 @@
 others unchanged; records are added, reordered and removed with every other record copied byte for byte."""
 
 import re
+from types import SimpleNamespace
 from tempfile import TemporaryDirectory
 
 import pytest
@@ -12,7 +13,8 @@ import add_record
 import fileio
 import multigb
 from editor import Editor, reverse_complement
-from main import match_contig, other_records_note
+from main import other_records_note
+from track_check import match_contig, pick_contig
 from reference import split_genbank
 from sample_files import DNA_FILE, PLASMID, PLASMID2, VIBRIO
 
@@ -137,6 +139,10 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
     assert match_contig(["1", "2"], "chr2") == "2" and match_contig(["Chr1", "Chr2"], "chr1") == "Chr1"
     assert match_contig(["1", "chr1"], "chrX") is None and match_contig(["chr1", "1"], "chr1") == "chr1"
     assert match_contig(["chr7"], "chr1") is None
+    # the pick the window, a project's tracks and the command line share: given, else the document's or FASTA record's name, else the only one
+    on = lambda name, record=None: SimpleNamespace(doc=SimpleNamespace(name=name), fasta_record=record)
+    assert pick_contig(["x", "chr2"], on("p", "chr2")) == "chr2" and pick_contig(["x", "chr2"], on("p", "chr2"), given="x") == "x"
+    assert pick_contig(["x"], on("p")) == "x" and pick_contig(["x"], on("p"), only=False) is None and pick_contig(["x", "y"], on("p")) is None
     fa = tmp_path / "g.fa"
     fa.write_text(">chr1\nACGT\n>chr2\nGGCC\n>chr3\nTTAA\n")
     ed = Editor(Document.from_fasta(str(fa), "chr1"), fa)

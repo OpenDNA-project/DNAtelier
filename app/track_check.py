@@ -25,6 +25,14 @@ def match_contig(seqs, *names):
     return close[0] if len(close) == 1 else None
 
 
+def pick_contig(seqs, editor, given=None, only=True):
+    """The sequence of a track or BAM file (`seqs`) that is `editor`'s, or None: `given` when the file has it, else the one named like the
+    document or its FASTA record (match_contig), else (with `only`) the file's only one. The window, a project's tracks and the command line pick it here."""
+    if given in seqs:
+        return given
+    return match_contig(seqs, editor.doc.name, editor.fasta_record) or (seqs[0] if only and len(seqs) == 1 else None)
+
+
 def mismatches(editor, track, seqid, length=None, path="", signal=None):
     """Plain sentences, empty when the track fits. `track`: a dnatelier_core Track (None for a BAM, then `length` is the length of
     its reference `seqid`). `signal`: a dnatelier_core Signal (then `track` is None): a bigWig states its sequence's length, a

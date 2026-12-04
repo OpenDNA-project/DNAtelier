@@ -66,7 +66,7 @@ import track_files
 import track_hub
 import track_import
 import track_panel
-from track_check import match_contig   # (tests/01_file_formats_io/test_multi_record.py reads it from here)
+from track_check import pick_contig
 from sequence_view import SequenceView
 from terminal import Terminal
 from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, pane
@@ -1928,9 +1928,7 @@ class MainWindow(QMainWindow):
         if notes := getattr(track, "notes", None):   # (a BAM has none)
             warn("Part of the track was not read", " ".join(notes))
         # Which sequence of the track is this document? Given (a project), same name ("chr1" = "1"), or the only one, or ask.
-        seqid = seqid if seqid in seqs else match_contig(seqs, ed.doc.name, ed.fasta_record)
-        if seqid is None and len(seqs) == 1 and not quiet:
-            seqid = seqs[0]   # the only one: shown here even if its name differs (warned below)
+        seqid = pick_contig(seqs, ed, seqid, only=not quiet)   # (the only one is shown even if its name differs: warned below)
         if seqid is None and quiet:
             return None
         if seqid is None:
