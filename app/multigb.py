@@ -191,8 +191,9 @@ def record_spans(path):
         for k, start in enumerate(starts):
             fh.seek(start)
             line = decode_text(fh.readline(65536))[0]
-            # "> chr1 x" names chr1, as the FASTA index does
-            name = (line[1:].split() or [""])[0] if fasta else record_name_of(line)
+            # "> chr1 x" names chr1, as the FASTA index does. A record whose line carries no name is "recordN" here too, as
+            # `genbank_records` and `read_record` call it: the list, the open and the save must agree or the save cannot find it.
+            name = (line[1:].split() or [""])[0] if fasta else record_name_of(line, f"record{k + 1}")
             spans.append((name, start, starts[k + 1] if k + 1 < len(starts) else offset))
     return (starts[0] if starts else offset), spans
 

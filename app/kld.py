@@ -98,7 +98,7 @@ def design_selected(old, chosen, circular=True, tm=DEFAULT_TM, group=DEFAULT_GRO
     wrap = chosen[0][0] + n - chosen[-1][1]
     if len(chosen) > 1 and n - max(max(g for g, _ in gaps), wrap) > group:
         raise UserError(f"The selected changes span {n - max(max(g for g, _ in gaps), wrap):,} bp (more than {group}): untick some, "
-                         "or raise \"Group changes within\".")
+                        "or raise \"Group changes within\".")
     linear = old   # the sequence after the changes, bases as they stand in the file: the origin stays where it is
     for s_, e_, t_ in reversed(chosen):
         linear = linear[:s_] + t_.upper() + linear[e_:]

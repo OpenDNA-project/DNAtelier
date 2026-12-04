@@ -109,6 +109,14 @@ def test_01_13_one_record_is_read_and_saved_in_place(tmp_path, monkeypatch):
         assert [multigb.read_record(odd, n).sequence() for n in (a, b)] == [seq_a, seq_b], label
         assert add_record.files_records([odd]) == [(a, seq_a), (b, seq_b)], label
 
+    # --- a record whose LOCUS line carries no name: the list, the opener and the save must call it the same thing, or the
+    # save cannot find the record the list offered (they said "record2" and "" respectively)
+    noname = tmp_path / "noname.gb"
+    noname.write_bytes(raw[a] + b"LOCUS\nORIGIN\n//\n")
+    assert names(noname) == [a, "record2"] == [n for n, _, _ in multigb.record_spans(noname)[1]]
+    multigb.write_record(noname, "record2", first)   # the save finds it; the record is replaced by a named one
+    assert names(noname) == [a, a]
+
     # --- an EMBL file of several records is listed, read and split like a GenBank one: its records start with ID, not LOCUS,
     # and the readers knew only LOCUS, so File > Open, FILE#NAME, split and Add Records refused the file
     embl = tmp_path / "two.embl"
