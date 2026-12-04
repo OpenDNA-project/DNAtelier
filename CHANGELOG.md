@@ -5,6 +5,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.11 (2026-12-04)
+
 **Features**
 - Changed: the command line for agents now runs the same code as the windows for every command, so the two give the same answers; where they differed, the command line now follows the window.
 - Changed: recombineering primers are named after the region they replace (Rec 101-121-F), in the window and on the command line.
