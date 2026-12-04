@@ -8,10 +8,10 @@
 track-features SEQUENCE.gb TRACK --out NEW.gb [START..END] [--type TYPE] [--name-in QUALIFIER]
 ```
 
-Every item of `TRACK` on this sequence (or only those overlapping `START..END`, 1-based, or a feature's name) becomes a feature of the copy written to `--out` (a new file: the original is not changed). Each feature gets:
+Every item of `TRACK` on this sequence (or only those overlapping `START..END`, 1-based, or a feature's name) becomes a feature of the copy written to `--out` (a new file: the original is not changed). The track named here is the one copied, also when `SEQUENCE.gb` is a DNAtelier Project that has tracks of its own. Each feature gets:
 
 - the item's name, in `/label` (or the qualifier given by `--name-in`: `gene`, `locus_tag`, `product`, `note`);
-- a note `from track <file name>`, the item's own note, and each extra column of the BED file as a note of its own (`height=81`, `TU_length=1380`...);
+- a note `from track <the track's name in the Alignment view>`, the item's own note, and each extra column of the BED file as a note of its own (`height=81`, `TU_length=1380`...);
 - the type `--type` (default: `CDS` for a track whose name ends in `_CDS`, else `misc_feature`).
 
 An item that is already a feature of the sequence (same type, same place, same strand) is skipped and counted in `skipped`: running it twice adds nothing the second time.

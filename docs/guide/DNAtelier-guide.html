@@ -761,7 +761,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <p><a id="chapter-4"></a></p>
 <h1>Chapter 4: Search</h1>
 <blockquote>
-<p><strong>Reading this as an agent?</strong> <a href="#c4-s2">Section 2</a> says what a query can be, <a href="#c4-s3">section 3</a> the options. The same engine runs without a window: <code>DNAtelier-cli search FILE.gb QUERY [--fuzzy N] [--single-strand] [--protein] [--details] [--enzymes]</code> (recipe: <code>skills show search</code>), one JSON answer.</p>
+<p><strong>Reading this as an agent?</strong> <a href="#c4-s2">Section 2</a> says what a query can be, <a href="#c4-s3">section 3</a> the options. The same engine runs without a window: <code>DNAtelier-cli search FILE.gb QUERY [--fuzzy N] [--single-strand] [--no-iupac] [--protein] [--details] [--enzymes]</code> (recipe: <code>skills show search</code>), one JSON answer.</p>
 </blockquote>
 <p><a id="c4-s1"></a></p>
 <h2>1. The search bar</h2>
@@ -842,7 +842,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li><strong>A position</strong>: <code>Ctrl+G</code>, or the From / To boxes (<a href="#chapter-3">chapter 3</a>).</li>
 <li><strong>A feature in the table</strong>: the <em>Filter features…</em> box above the Features table narrows the list (<a href="#chapter-5">chapter 5</a>).</li>
 <li><strong>Where a sequence is, with gaps and mismatches</strong>: Local Align, <code>Ctrl+Shift+B</code> (<a href="#chapter-9">chapter 9</a>). Its <em>Folder</em> scope asks "which of my plasmids carries this sequence?" over every file of a folder.</li>
-<li><strong>From the command line</strong>: <code>DNAtelier-cli search FILE.gb QUERY</code> gives the same hits as JSON (<code>kind</code>, <code>label</code>, <code>start</code>, <code>end</code>, <code>strand</code>, <code>mismatches</code>, and <code>feature_index</code> for a feature, usable as <code>#INDEX</code> in other commands).</li>
+<li><strong>From the command line</strong>: <code>DNAtelier-cli search FILE.gb QUERY</code> gives the same hits as JSON (primers of the database and of the file are searched too, where they bind, as in the window) (<code>kind</code>, <code>label</code>, <code>start</code>, <code>end</code>, <code>strand</code>, <code>mismatches</code>, and <code>feature_index</code> for a feature, usable as <code>#INDEX</code> in other commands).</li>
 </ul>
 <p><a id="c4-s7"></a></p>
 <h2>7. Shortcuts (search)</h2>
@@ -1492,7 +1492,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <p><a id="c7-s4"></a></p>
 <h2>4. Restriction sites</h2>
 <ul>
-<li>DNAtelier knows <strong>252 common enzymes</strong>: 43 are Type IIS (<code>BsaI</code>, <code>BsmBI</code>, <code>BbsI</code>, <code>SapI</code>…), 45 blunt, 161 have aliases (isoschizomers: <code>AarI</code> is also <code>PaqCI</code>). Sites of 4 to 15 bases, with degenerate (<code>GGYRCC</code>) and interrupted (<code>CCANNNNNTGG</code>) sites. Both strands are searched, across the origin of a circular sequence.</li>
+<li>DNAtelier knows <strong>252 common enzymes</strong>: 54 are Type IIS (<code>BsaI</code>, <code>BsmBI</code>, <code>BbsI</code>, <code>SapI</code>…), 45 blunt, 161 have aliases (isoschizomers: <code>AarI</code> is also <code>PaqCI</code>). Sites of 4 to 15 bases, with degenerate (<code>GGYRCC</code>) and interrupted (<code>CCANNNNNTGG</code>) sites. Both strands are searched, across the origin of a circular sequence.</li>
 <li>Only four enzymes cut <em>only</em> methylated DNA (<code>BisI</code>, <code>BlsI</code>, <code>DpnI</code>, <code>GlaI</code>) and are hidden by default. Blocking by Dam, Dcm or CpG methylation is <strong>not</strong> modelled.</li>
 <li><strong>Owned</strong> marks the enzymes in your own inventory (a list kept in your data folder).</li>
 </ul>
@@ -1594,7 +1594,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li><code>DNAtelier-cli kld check|run PLASMID.gb MUTATIONS.csv [--out] [--tm 60] [--group 30] [--warn 120]</code>: columns <code>id,mutation</code> in HGVS (<code>lacZ:p.Asp120Ala</code>, <code>lacZ:c.360G&gt;C</code>, <code>o.1234_1240del</code>). Writes <code>&lt;id&gt;.gb</code> (with both primers), <code>primers.csv</code>, <code>report.jsonl</code>, <code>settings.json</code>.</li>
 <li><code>DNAtelier-cli recombineering check|run GENOME.gb TABLE.csv [--out] [--homology 50] [--tm 60] [--primers-only]</code>: columns <code>id,region,cassette</code> (+ <code>orientation</code>); a cassette of <code>none</code> is a deletion with no primers. Only replacements and deletions, not an insertion between two bases. Each recombinant is a full copy of the genome: for a bacterial genome that is several megabytes per row, so use <code>--primers-only</code> when only the primers are wanted.</li>
 <li><code>DNAtelier-cli synthesis A.gb [--region START..END]</code>: the Synthesis Success Calculator of <a href="#c7-s6">section 6</a>, one JSON answer. It needs ViennaRNA, accepts only <code>A C G T</code>, reads a straight piece (a warning says so for a circle) and takes about 10 s per 1,000 bases: test a region. The answer has <code>probability</code> and <code>predicted_quick_synthesis</code>, and the nine measures with the <code>places</code> where each was counted.</li>
-<li><code>DNAtelier-cli sites FILE.gb [--enzymes A,B] [--min-sites N] [--max-sites N] [--digest A,B]</code>: read-only, one JSON answer. By default the unique cutters with a site of 6 bases or more. <code>--enzymes</code> lists exactly those (aliases accepted), whatever their count. <code>--digest</code> gives the fragments of those enzymes together (<code>size</code>, <code>start</code>, <code>end</code>, <code>left</code>, <code>right</code>, largest first; a circular single cut has <code>start</code> &gt; <code>end</code>). The enzyme list is the same 252 as the window.</li>
+<li><code>DNAtelier-cli sites FILE.gb [--enzymes A,B] [--min-sites N] [--max-sites N] [--digest A,B]</code>: read-only, one JSON answer. By default the unique cutters with a site of 6 bases or more. <code>--enzymes</code> lists exactly those (aliases accepted), whatever their count. <code>--digest</code> gives the fragments of those enzymes together (<code>size</code>, <code>start</code>, <code>end</code>, <code>left</code>, <code>right</code>, largest first; a circular single cut has <code>start</code> &gt; <code>end</code>); an enzyme that does not cut is left out of the digest, with a warning. The enzyme list is the same 252 as the window.</li>
 <li>Values on the command line are for that run only. A value beyond the window's limits is used with a warning.</li>
 </ul>
 <hr />
@@ -2331,7 +2331,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <li>Per row: <code>codons</code>, <code>codons_changed</code>, <code>gc_before</code>, <code>gc_after</code>, <code>warnings</code>, <code>seed_used</code>, <code>sequence</code>, <code>genetic_code</code>, <code>strand</code>. The CDS's own table is used, as in the window.</li>
 <li><code>DNAtelier-cli search PLASMID QUERY --protein</code>: the protein motif search.</li>
 <li><code>DNAtelier-cli export FILE proteins OUT</code>: the translations as FASTA (<a href="#chapter-12">chapter 12</a>).</li>
-<li><code>DNAtelier-cli inspect</code> and <code>feature</code>: every CDS carries <code>protein</code> (<code>frame</code>, <code>table</code>, <code>length</code> without the stop, <code>sequence</code> with <code>*</code> for a stop), or a <code>note</code> saying why not. <strong>The command line reads a CDS more simply than the window</strong> (no <code>/transl_except</code>, no start-codon M rule), so they may differ for such a CDS.</li>
+<li><code>DNAtelier-cli inspect</code> and <code>feature</code>: every CDS carries <code>protein</code> (<code>frame</code>, <code>table</code>, <code>length</code> without the stop, <code>sequence</code> with <code>*</code> for a stop), or a <code>note</code> saying why not. It is what the window's Copy Translation gives (<code>/transl_except</code> and a start codon read as Met included); a <code>warning</code> beside it means DNAtelier cannot follow that CDS's annotation in full and read it plainly from <code>/codon_start</code> and the table.</li>
 </ul>
 <p><a id="c10-s11"></a></p>
 <h2>11. Good to know</h2>
@@ -2888,7 +2888,7 @@ nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}na
 <h2>6. Files, records and the network</h2>
 <ul>
 <li><strong><code>inspect</code>, <code>feature</code>, <code>region</code></strong>: <a href="#c5-s9">chapter 5, section 9</a>.</li>
-<li><strong><code>export FILE FORMAT NEW_FILE</code></strong>: <code>genbank</code>, <code>fasta</code> (<code>[topology=circular]</code> in the header for a circle), <code>gff3</code>, <code>bed</code> (0-based starts), <code>tbl</code>, <code>proteins</code> (final stop removed, each CDS's own table). The new file must not exist.</li>
+<li><strong><code>export FILE FORMAT NEW_FILE</code></strong>: <code>genbank</code> (a .dna file's primers kept as <code>primer_bind</code> features), <code>fasta</code> (<code>[topology=circular]</code> in the header for a circle), <code>gff3</code>, <code>bed</code> (0-based starts), <code>tbl</code>, <code>proteins</code> (final stop removed, each CDS's own table). The new file must not exist.</li>
 <li><strong><code>order</code></strong>: <a href="#c6-s9">chapter 6, section 9</a>. Ask the user for the scale and purification; do not assume.</li>
 <li><strong>Files of several records</strong>: write <strong><code>FILE#NAME</code></strong> wherever a command takes a file (<code>inspect "genome.gb#NC_002506"</code>). A bare name is refused with the list of names. <code>msa</code> takes such a file whole. <strong><code>split FILE [--out NEW_FOLDER]</code></strong> writes one file per record; <strong><code>merge A B … --out NEW_FILE [--names X,Y,Z]</code></strong> joins. Never cut a file by hand with <code>sed</code>.</li>
 <li><strong><code>ncbi search WORDS [--db nuccore|protein] [--limit N]</code></strong> and <strong><code>ncbi get ACCESSION --out NEW_FILE [--db …] [--allow-large]</code></strong>. Tell the user which words <code>ncbi</code> sends before the first call (what leaves the computer, and the size limits: <a href="#c2-s6">chapter 2, section 6</a>). A gene name often lists whole genomes first, so show the list and ask which record. <code>--allow-large</code> is needed over 20 million bases: ask first.</li>

@@ -36,7 +36,7 @@ del_araC,araC,none,
 recombineering check GENOME.gb TABLE.csv
 ```
 
-Nothing is written. JSON: `settings`, `summary` and one record per row: `status`, `error`, the region, the cassette length, the `left_homology` and `right_homology` sequences, both `primers` (name, full sequence with the homology tail, annealing length and Tm) and `warnings`. Exit code 1: at least one row failed.
+Nothing is written. JSON: `settings`, `summary` and one record per row: `status`, `error`, the region, the cassette length, the `left_homology` and `right_homology` sequences, both `primers` (name, full sequence with the homology tail, annealing length and Tm; they are called `Rec <first>-<last>-F` and `-R` after the region they replace, as the tool's window names them) and `warnings`. Exit code 1: at least one row failed.
 
 ## 4. Show the settings, then wait for the user's OK
 

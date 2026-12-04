@@ -8,7 +8,7 @@
 export FILE FORMAT NEW_FILE
 ```
 
-`FORMAT`: `genbank`, `fasta` (with `[topology=circular]` in the header for a circular plasmid), `gff3`, `bed` (0-based starts), `tbl`, `proteins` (one FASTA record per CDS, final stop removed, translated with the CDS's own table). `NEW_FILE` must not exist: nothing is overwritten. JSON: `file`, `bytes`, `features`.
+`FORMAT`: `genbank` (a .dna file's primers are kept as `primer_bind` features, as Save As writes them), `fasta` (with `[topology=circular]` in the header for a circular plasmid), `gff3`, `bed` (0-based starts), `tbl`, `proteins` (one FASTA record per CDS, final stop removed, translated with the CDS's own table). `NEW_FILE` must not exist: nothing is overwritten. JSON: `file`, `bytes`, `features`.
 
 ## Example
 
