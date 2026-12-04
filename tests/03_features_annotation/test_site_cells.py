@@ -44,7 +44,7 @@ def test_03_20_a_site_between_two_bases_is_not_an_annotation_of_a_hit(tmp_path):
     assert annotation.already_there(ed, "promoter", 190, 210, 1, exact=False)
 
 
-def test_03_XX_a_feature_the_user_hid_still_annotates_a_hit(tmp_path):
+def test_03_22_a_feature_the_user_hid_still_annotates_a_hit(tmp_path):
     """Hiding a feature (right-click > Hide) or its whole type only changes the drawing: Detect Features and the Plasmid Checkup still count
     it, so Add does not annotate the same part twice, and a hidden feature the other way round is still the one Add turns round."""
     import annotation
