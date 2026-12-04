@@ -456,6 +456,15 @@ def worst(checks):
     return min((level for _, level, _ in checks), key=order.index, default="info")
 
 
+def pair_checks(editor, pair, genome_mode="wait"):
+    """The checks of a designed pair's two primers and the pair's mark, for the PCR designer and the `pcr` command: ({"fwd", "rev"}
+    checks, level). The mark is the worst check of either primer, raised to "warn" when the pair itself carries a note (a note of
+    the design is never a silent one)."""
+    checks = {k: primer_checks(editor, pair[k]["seq"], genome_mode) for k in ("fwd", "rev")}
+    level = worst(checks["fwd"] + checks["rev"])
+    return checks, ("warn" if level == "ok" and pair["notes"] else level)
+
+
 NAME_WORDS = {"name", "primer", "primer name", "id", "oligo"}
 SEQUENCE_WORDS = {"sequence", "seq", "sequence (5'-3')", "sequence 5'-3'", "sequence (5'→3')", "primer sequence"}
 HEADER_WORDS = NAME_WORDS | SEQUENCE_WORDS

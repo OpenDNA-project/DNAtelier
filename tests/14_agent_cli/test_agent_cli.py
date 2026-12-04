@@ -318,6 +318,11 @@ def test_14_06_kld_batch_gives_the_files_and_primers_the_panel_gives(tmp_path, c
         direct = kld.design_selected(seq, [edit])                                      # the panel's own function gives the same primers
         row = next(r for r in res["rows"] if r["id"] == name)
         assert [p["sequence"] for p in row["primers"]] == [seq_ for _, seq_, _ in direct.rows]
+        assert [p["score"] for p in row["primers"]] == [round(direct.scores[n], 1) for n, _, _ in direct.rows]   # the score the panel shows beside each primer
+        panel = kld.edited_plasmid(doc, direct, edit)   # the file the panel's "Save as New File" writes: the same document
+        assert made.sequence(0, None).upper() == panel.sequence(0, None).upper()
+        assert sorted(f.location for f in made.features() if f.kind == "primer_bind") == \
+               sorted(f.location for f in panel.features() if f.kind == "primer_bind")
     rows = list(csv.DictReader(open(out / "primers.csv", encoding="utf-8")))
     assert [r["id"] for r in rows] == ["sub", "rev", "del"] and rows[0]["forward_primer"] == res["rows"][0]["primers"][0]["sequence"]
     assert res["settings"]["kld"]["tm"] == {"value": 60.0, "source": "default", "min": 45.0, "max": 72.0} and "pcr_conditions" in res["settings"]
@@ -350,7 +355,11 @@ def test_14_07_pcr_batch_gives_the_pairs_the_panel_gives(tmp_path, capsys, monke
         best = row["pairs"][0]   # on the ends of the target: the product is the target
         assert best["product_size"] == b - a + 1 and best["fwd"]["start"] == a and best["rev"]["end"] == b
         levels = {c["level"] for c in best["fwd"]["issues"] + best["rev"]["issues"]}   # the mark is the worst check of either primer
-        assert best["mark"] == ("bad" if "bad" in levels else "warn" if "warn" in levels else "ok")
+        assert best["mark"] == ("bad" if "bad" in levels else "warn" if "warn" in levels else "ok" if not direct[0]["notes"] else "warn")
+        import primer_panel   # the mark the PCR designer puts on the pair, and the sentences it shows under the target
+        assert best["mark"] == primer_panel.pair_checks(primer_design.editor_like(doc), direct[0], "wait")[1]
+        notes = primer_design.cap_notes(direct)
+        assert row.get("warnings", [])[:len(notes)] == notes
         assert best["fwd"]["sequence"] == seq[a - 1:a - 1 + len(best["fwd"]["sequence"])]
     assert res["settings"]["pcr_design"]["tm"] == {"value": 60.0, "source": "default", "min": 45.0, "max": 75.0} and "pcr_conditions" in res["settings"]
     out = tmp_path / "out"
@@ -406,8 +415,10 @@ def test_14_08_recombineering_batch_gives_the_designs_the_panel_gives(tmp_path, 
     assert r["sequence"].startswith(mutation.reverse_complement(seq[121:171])) and r["sequence"][50:] == mutation.reverse_complement(cas)[:r["annealing_length"]]
     direct = recombineering.design(genome, cassette, 100, 121)   # the panel's own function gives the same rows
     assert [(p["name"], p["sequence"]) for p in ko["primers"]] == [(n, s) for n, s, _, _ in direct.rows]
-    assert ko["warnings"] == ["The region removes the CDS 'gx' (101..121)."]
-    assert {x.label for x in Document(str(out / "ko.gb")).features() if x.kind == "primer_bind"} == {"Rec-F", "Rec-R"}
+    panel = recombineering.design_primers(genome, cassette, 100, 121)   # what the Assembly panel designs for the same region
+    assert [(p["name"], p["sequence"]) for p in ko["primers"]] == [(n, s) for n, s, _, _ in panel.rows]
+    assert ko["warnings"] == recombineering.region_warnings(genome, 100, 121) == ["The region removes the CDS 'gx' (101..121)."]
+    assert {x.label for x in Document(str(out / "ko.gb")).features() if x.kind == "primer_bind"} == {"Rec 101-121-F", "Rec 101-121-R"}
     assert Document(str(out / "flip.gb")).sequence(0, None).upper() == seq[:149] + mutation.reverse_complement(cas) + seq[160:]
     assert Document(str(out / "del.gb")).sequence(0, None).upper() == seq[:400] + seq[421:] and res["rows"][2]["primers"] == []   # a deletion has nothing to amplify
     assert len(list(csv.DictReader(open(out / "primers.csv", encoding="utf-8")))) == 3 and "already exists" in run(capsys, "recombineering", "run", tmp_path / "g.gb", table, "--out", out)[2]
@@ -935,6 +946,9 @@ def test_14_30_gibson_command_adds_overlaps_and_builds_the_product_the_panel_bui
     assembly.auto_primers(frags, 0, True)
     d = assembly.analyse(frags, 0, True)
     assert [p["sequence"] for p in res["primers"]] == [p[1] for f in frags for p in (f.fwd, f.rev)]
+    # the oligo list of the panel's report, Tm and all (no annealing part, no Tm: an oligo that is all tail anneals nowhere)
+    assert [(p["name"], p["annealing_tm"]) for p in res["primers"]] == [(r[0], assembly.row_tm(r)) for r in d.rows]
+    assert assembly.row_tm(("x", "ACGTACGTACGTACGTACGT", 0)) is None
     assert assembly.simulate(frags, d).sequence(0, None).upper() == product.sequence(0, None).upper() and [c[1] for c in d.checks] == [c["level"] for c in res["checks"]]
     # an assembly needs every fragment: a bad row stops the command, and the message names it
     table.write_text("id,source,region,orientation\nfa,a.gb,,\nfb,b.gb,0..5,\n", encoding="utf-8")

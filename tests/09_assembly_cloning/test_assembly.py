@@ -690,6 +690,17 @@ def test_09_08_recombineering_design():
     assert seq(wrap.product) == g[30:950] + cas and (wrap.left, wrap.right) == (g[900:950], g[30:80])
     with pytest.raises(ValueError):
         R.design(Document.new_sequence("l", g, False), cassette, 10, 100)    # no room for 50 nt of homology on a line
+    # one naming rule for the panel and the command line: the primers say which region they replace, and they are on the product
+    assert [n for n, *_ in d.rows] == ["Rec 401-500-F", "Rec 401-500-R"] and R.stem_of(949, 1030) == "Rec 950-1030"
+    assert {f.label for f in d.product.features() if f.kind == "primer_bind"} == {"Rec 401-500-F", "Rec 401-500-R"}
+    # what the region costs the annotations (the warnings both sides show): a feature inside it is removed, one that overlaps is cut
+    genome.set_feature(None, "CDS", "421..460", [("label", "in")])
+    genome.set_feature(None, "CDS", "480..560", [("label", "over")])
+    genome.set_feature(None, "CDS", "1..20", [("label", "ori")])
+    assert R.region_warnings(genome, 400, 500) == ["The region removes the CDS 'in' (421..460).",
+                                                   "The region cuts the CDS 'over' (480..560): only part of it is replaced."]
+    assert R.region_warnings(genome, 950, 1030) == R.region_warnings(genome, -50, 30) == ["The region removes the CDS 'ori' (1..20)."]
+    assert R.region_warnings(genome, 0, 10) == ["The region cuts the CDS 'ori' (1..20): only part of it is replaced."]
 
 
 def test_09_09_kld_primers_for_unsaved_edits():

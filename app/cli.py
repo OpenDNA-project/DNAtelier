@@ -309,10 +309,12 @@ def finish(out_dir, settings, records, header, csv_rows, warned):
     return result, 1 if failed else 0
 
 
-def primer_records(rows):
-    """The primers of a design as records: rows are (name, sequence, annealing length, ...)."""
-    import primer_panel
-    return [{"name": n, "sequence": s, "annealing_length": a, "annealing_tm": primer_panel.melting_temp(s[-a:])} for n, s, a, *_ in rows]
+def primer_records(rows, scores=None):
+    """The primers of a design as records: rows are (name, sequence, annealing length, ...), `scores` the design's primer scores by
+    name (the number the window shows beside each primer)."""
+    from assembly import row_tm
+    return [{"name": r[0], "sequence": r[1], "annealing_length": r[2], "annealing_tm": row_tm(r),
+             **({"score": round(scores[r[0]], 1)} if scores and r[0] in scores else {})} for r in rows]
 
 
 def tm_of(primer):
@@ -344,19 +346,10 @@ def kld_row(source, row, args, usage, out_dir):
     notes = d.notes if d else []
     rec.update(status="ok", feature=r.feature, hgvs_dna=r.hgvs_dna, hgvs_protein=r.hgvs_protein, effect=r.effect,
                warnings=r.warnings + [t for level, t in notes if level == "warn"], notes=[t for level, t in notes if level != "warn"],
-               primers=primer_records(d.rows) if d else [])
+               primers=primer_records(d.rows, d.scores) if d else [])
     if out_dir is not None:   # (a mutation that changes nothing still gets its file: the plasmid as it is)
-        doc = snapshot(source, source.name)
-        if d:
-            if r.shift:
-                doc.rotate(r.shift)
-            doc.replace(r.start, r.end, r.text)
-            doc = kld.with_primers(doc, d)
-            if r.shift:   # back to the file's origin: its first base stays first, unless the change replaced it (then the first base after the change)
-                j = (-r.shift) % source.length
-                first = (r.start + len(r.text) + max(0, j - r.end) if j >= r.start else j) % doc.length
-                if first:
-                    doc.rotate(first)
+        doc = (kld.edited_plasmid(source, d, (r.start, r.end, r.text), r.shift) if d   # the panel's own "Save as New File" document
+               else snapshot(source, source.name))
         doc.write_genbank(str(out_dir / f"{row['file_stem']}.gb"), None)
         rec["file"] = f"{row['file_stem']}.gb"
     return rec
@@ -419,16 +412,14 @@ def pcr_row(doc, row, args):
     ed = primer_design.editor_like(doc)
     out = []
     for rank, p in enumerate(pairs, 1):
-        checks = {k: primer_panel.primer_checks(ed, p[k]["seq"], "wait") for k in ("fwd", "rev")}
+        checks, mark = primer_panel.pair_checks(ed, p, "wait")   # the mark the PCR designer puts on the pair
         out.append({"rank": rank, "product_size": p["size"], "penalty": round(p["penalty"], 2), "notes": p["notes"],
-                    "mark": primer_panel.worst(checks["fwd"] + checks["rev"]),
+                    "mark": mark,
                     **{k: {"sequence": p[k]["seq"], "tm": round(p[k]["tm"], 1), "gc": round(p[k]["gc"]), "start": p[k]["start"] + 1, "end": p[k]["end"],
                            "checks": [{"check": n, "level": lv, "text": t} for n, lv, t in checks[k]]} for k in ("fwd", "rev")}})
     rec.update(status="ok", **span_fields(doc, first, last), pairs=out)
-    if pairs.more:
-        rec["warnings"] = [f"Only the best {len(pairs)} pairs are listed: other pairs were found."]
-    if pairs.window is not None:
-        rec.setdefault("warnings", []).append(f"The search window was narrowed to {pairs.window} bases on each side: on this circular plasmid a wider one would make the two sides meet.")
+    for note in primer_design.cap_notes(pairs):   # the sentences the panel puts under the target
+        rec.setdefault("warnings", []).append(note)
     if all(p["mark"] == "bad" for p in out):   # (the window is the user's choice: only offer a wider one)
         window = opts.get("window", primer_design.DEFAULT_WINDOW)
         rec.setdefault("warnings", []).append(f"Every pair is marked bad with --window {window}. Tell the user, and offer to try a wider search window"
@@ -465,9 +456,7 @@ def cmd_pcr(args):
 def rec_row(genome, row, args, folder, cassettes, out_dir):
     """One recombineering design: the cassette (a GenBank file, or `none` for a deletion) replaces a region of the genome."""
     import recombineering as R
-    from assembly import transfer_primers
     from dnatelier_core import Document
-    from types import SimpleNamespace
     rec = {"id": row["id"], "region": row["region"], "cassette": row["cassette"], "status": "error"}
     writing = out_dir is not None and not args.primers_only   # (only a written genome needs the recombinant: a bacterial genome is costly to copy)
     try:
@@ -489,21 +478,10 @@ def rec_row(genome, row, args, folder, cassettes, out_dir):
     except UserError as e:
         rec["error"] = str(e)
         return rec
-    warnings = []
-    covered = [(first - 1, min(last, genome.length))] + ([(0, last - genome.length)] if last > genome.length else [])   # (a region through the origin is two pieces)
-    for f in genome.features():   # (by the parts of a feature: one that joins the two ends of the plasmid is not "all of it")
-        parts = units.pieces(f, genome.length, genome.circular)
-        if f.kind == "source" or not any(s < b and a < e for s, e in parts for a, b in covered):
-            continue
-        if all(any(a <= s and e <= b for a, b in covered) for s, e in parts):
-            warnings.append(f"The region removes the {f.kind} {f.label!r} ({f.location}).")
-        else:
-            warnings.append(f"The region cuts the {f.kind} {f.label!r} ({f.location}): only part of it is replaced.")
+    warnings = R.region_warnings(genome, first - 1, last)   # (the sentences the panel shows under the design too)
     rec.update(status="ok", **span_fields(genome, first, last), replaced_bp=last - first + 1, cassette_bp=cassette.length, orientation=orientation,
                left_homology=d.left, right_homology=d.right, warnings=warnings, primers=primer_records(d.rows))
-    if writing:
-        if d.rows:
-            transfer_primers(d.product, [SimpleNamespace(fwd=d.rows[0][:2], rev=d.rows[1][:2])])
+    if writing:   # (R.design has put the primers on the recombinant, as the panel puts them on the genome it opens)
         d.product.write_genbank(str(out_dir / f"{row['file_stem']}.gb"), None)
         rec["file"] = f"{row['file_stem']}.gb"
     return rec

@@ -161,6 +161,28 @@ def with_primers(doc, r):
     return doc
 
 
+def edited_plasmid(doc, r, change=None, spin=0):
+    """The plasmid after the design, with the primers placed where they bind: the file the panel's "Save as New File" and the
+    `kld` command write. `doc` is the plasmid the design was made from. With `change` ((start, end, text), what the command has to
+    make itself; the panel's copy is already edited), the change is applied here on a copy turned by `spin` bases (a change through
+    the origin is designed on a turned plasmid), and the result is turned back so the file's first base is first again — unless the
+    change replaced it, and then the first base after the change."""
+    if change is not None:
+        from assembly import snapshot
+        start, end, text = change
+        n, doc = doc.length, snapshot(doc, doc.name)
+        if spin:
+            doc.rotate(spin)
+        doc.replace(start, end, text)
+    doc = with_primers(doc, r)
+    if change is not None and spin:
+        j = (-spin) % n
+        first = (start + len(text) + max(0, j - end) if j >= start else j) % doc.length
+        if first:
+            doc.rotate(first)
+    return doc
+
+
 # ---- the page of the Assembly panel -------------------------------------------------------------------------
 
 
@@ -341,7 +363,7 @@ class KldPage(QWidget):
         for cs, ce, was, c in reversed(spots):   # last first: the places before it do not move
             if not self.manual.get(c, c in ticked):
                 doc.replace(cs, ce, was)
-        return with_primers(doc, r)
+        return edited_plasmid(doc, r)   # (the command line builds its file with the same call)
 
     def _checked(self):
         """The ticked changes of the list, in order."""

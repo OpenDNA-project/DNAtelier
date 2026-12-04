@@ -14,9 +14,9 @@ from html import escape
 
 import button_style
 from primer_db import add_primers
-from primer_design import DEFAULT_MAX_LEN, DEFAULT_MIN_LEN, DEFAULT_TM, DEFAULT_WINDOW, LIMITS, design_region
-from primer_panel import (MARKS, MAX_NAME, ReportView, pair_check, primer_checks, primer_problem,
-                          warm_genome, worst)
+from primer_design import DEFAULT_MAX_LEN, DEFAULT_MIN_LEN, DEFAULT_TM, DEFAULT_WINDOW, LIMITS, cap_notes, design_region
+from primer_panel import (MARKS, MAX_NAME, ReportView, pair_check, pair_checks, primer_checks, primer_problem,
+                          warm_genome)
 from tools import ToolDialog, pcr_product, product_range
 from data_table import DataTable
 from uikit import fit_columns, plural, run_busy
@@ -283,10 +283,9 @@ class PcrPage(ToolDialog):
         # (thousands of candidates: in a thread behind a busy dialog, so the window is drawn and stays alive meanwhile)
         self.pairs = run_busy(self, "Designing primers…", lambda: design_region(ed.doc, **args))
         self._set_target()
-        if getattr(self.pairs, "more", False):   # (never a silent cut: say that other pairs were found)
-            self.target.setText(self.target.text() + f". Only the best {len(self.pairs)} pairs are listed.")
-        if getattr(self.pairs, "window", None) is not None:
-            self.target.setText(self.target.text() + f". Search window narrowed to {self.pairs.window} bases a side (a wider one would make the two sides meet).")
+        notes = cap_notes(self.pairs)   # (never a silent cut: the same sentences the `pcr` command warns with)
+        if notes:
+            self.target.setText(self.target.text() + ". " + " ".join(notes))
         # The genome search (every chromosome) first, with a progress dialog; the checks below then read its results.
         warm_genome(self, ed, [p[k]["seq"] for p in self.pairs for k in ("fwd", "rev")])
         with self.table.refilling(len(self.pairs)):
@@ -294,8 +293,7 @@ class PcrPage(ToolDialog):
                 values = [p["fwd"]["seq"], p["rev"]["seq"], f"{p['fwd']['tm']:.1f} / {p['rev']['tm']:.1f}",
                           f"{p['size']:,}", f"{p['penalty']:.1f}", "; ".join(p["notes"])]
                 # The pair's mark: the worst of all checks of both primers (details below the table).
-                level = worst(primer_checks(ed, p["fwd"]["seq"], "cached") + primer_checks(ed, p["rev"]["seq"], "cached"))
-                mark, color = MARKS["warn" if level == "ok" and p["notes"] else level]
+                mark, color = MARKS[pair_checks(ed, p, "cached")[1]]
                 values[5] = f"{mark} {values[5]}".strip()
                 for c, v in enumerate(values):
                     item = self.table.put(i, c, v, right=c in (2, 3, 4))

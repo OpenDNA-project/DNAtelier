@@ -31,12 +31,12 @@ import recombineering as R
 import runner
 from assembly import (
     FRAG_COLORS, GG_ENZYMES, GIBSON_DEFAULTS, GIBSON_LIMITS, JOINT_COLOR, MAX_EXISTING, RESTRICTION, TAIL_COLOR, Frag, analyse, auto_primers, cut_fragment, digest_pieces, end_words,
-    joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, junction_window, oligo_checks, piece_doc, row_template, simulate, snapshot, transfer_primers,
+    joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, junction_window, oligo_checks, piece_doc, row_template, row_tm, simulate, snapshot,
 )
 from kld import KldPage
 from editor import STORED_KINDS, Editor, annotations, feature_color, stored_primers
 from primer_db import add_primers, db
-from primer_panel import MARKS, checks_html, melting_temp, score, worst
+from primer_panel import MARKS, checks_html, score, worst
 from sequence_view import SequenceView
 from sourcefiles import OPEN_FILTER, add_recent, reachable, read_document, recent_files, shown_name
 from uikit import fit_columns, plural, right_aligned, run_busy
@@ -555,7 +555,7 @@ class ReportDialog(QDialog):
         fit_columns(table, stretch=1, cap=480)   # an oligo's whole sequence, up to 480 px
         for r, row in enumerate(d.rows):
             checks = [c for c in oligo_checks(row, row_template(d, row)) if row[2] or c[0] in ("Hairpin", "Self-dimer")]
-            t = melting_temp(row[1][len(row[1]) - row[2]:]) if row[2] else None
+            t = row_tm(row)
             for c, v in enumerate([row[0], row[1], f"{t:.1f} °C" if t else "", f"{len(row[1])} nt",
                                    f"{score(checks):.1f}", MARKS[worst(checks)][0]]):
                 item = QTableWidgetItem(v)
@@ -1335,10 +1335,10 @@ class AssemblyPanel(QWidget):
 
     def _design_recombineering(self):
         genome, a, b = self._region()
-        g, cassette = genome.sequence(0, None).upper(), self.slots[1]
-        try:
-            rows = R.primer_rows(R._arm(g, a - self.homology[0].value(), a, True), R._arm(g, b, b + self.homology[1].value(), True),
-                                 cassette.core_seq, self.anneal_tm.value(), f"Rec {a + 1}-{b}")
+        cassette = self.slots[1]
+        try:   # the `recombineering` command's own call: the same primers, names and warnings
+            rows = R.design_primers(genome, cassette.core, a, b, self.homology[0].value(), self.homology[1].value(),
+                                    tm=self.anneal_tm.value()).rows
         except UserError as e:
             self.chosen.setText(str(e))
             return
@@ -1346,7 +1346,8 @@ class AssemblyPanel(QWidget):
             cassette.fwd, cassette.rev = [(name, seq, n) for name, seq, n, _ in rows]
             cassette.rebuild()
         self.analyse()
-        self.chosen.setText("Primers designed for the cassette: the genome's homologies are their 5′ tails, drawn in teal on the cassette's sequence.")
+        self.chosen.setText(" ".join(["Primers designed for the cassette: the genome's homologies are their 5′ tails, drawn in teal on "
+                                      "the cassette's sequence."] + R.region_warnings(genome, a, b)))
         self._show_source(self.current)
 
     def _edited(self, preview):
@@ -1359,7 +1360,7 @@ class AssemblyPanel(QWidget):
             if preview:
                 doc.set_feature(None, "misc_feature", f"{a + 1}..{a + cassette.core.length}",
                                 [("label", "cassette"), ("ApEinfo_fwdcolor", FRAG_COLORS[1])])
-            transfer_primers(doc, [cassette])
+            R.attach_primers(doc, [cassette.fwd, cassette.rev])   # (as the command puts them on the genome it writes)
         return doc
 
     def perform(self):
