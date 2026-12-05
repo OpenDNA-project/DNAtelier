@@ -238,6 +238,11 @@ ROLES = {
     "dot_inverted": ("#c62828", "#ff7a70"),
     # a primer's exact binding site in the views (the deep purple was 2.0 on a dark background)
     "primer": ("#5e35b1", "#b39ddb"),
+    # the junction inspector: the fragment on the left of the junction, the one on the right, and the band behind the bases
+    # they share. Two colours only, far apart and readable on both backgrounds: the picture names which fragment is which.
+    "junction_left": ("#1565c0", "#6fa8ff"),
+    "junction_right": ("#2e7d32", "#7fc98a"),
+    "junction_band": ("#dce7ee", "#32424e"),
     # the "WIP" tag of an unfinished feature (wip.py): a burnt orange pill, its white letters at 4.6 to 1; it stands out on the
     # light and the dark backgrounds alike
     "wip": ("#c75300", "#d35d0a"),

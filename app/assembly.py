@@ -199,7 +199,11 @@ def occurrences(text, pattern, circular):
     """How often `pattern` or its reverse complement occurs in `text` (looping if circular)."""
     if circular:
         text += text[:len(pattern) - 1]
-    count = lambda p: sum(text.startswith(p, i) for i in range(len(text) - len(p) + 1))
+    def count(p):   # find() (in C) rather than a startswith at every position: the same answer, overlaps included
+        n, i = 0, text.find(p)
+        while i != -1:
+            n, i = n + 1, text.find(p, i + 1)
+        return n
     return count(pattern) + (0 if rc(pattern) == pattern else count(rc(pattern)))
 
 
@@ -640,8 +644,9 @@ def tail_intervals(d, frags):
         pos += end - start
 
 
-def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=MAX_EXISTING):
-    """Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp)."""
+def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=MAX_EXISTING, recomb=False):
+    """Gibson / HiFi: neighbours fit when the end of one is the start of the next (>= MIN_EXISTING bp).
+    `recomb`: the homologies are recombineering arms, not annealing overlaps."""
     d = Design(frags, circular)
     d.vectors = [False] * len(frags)
     n, seqs = len(frags), d.seqs
@@ -694,14 +699,15 @@ def analyse_gibson(frags, circular, min_ov=20, min_tm=52.0, max_ov=MAX_EXISTING)
             d.check(f"Homology ({label})", "bad", d.problems[j], junction=j, short="ends fit")
             continue
         ov = jt.seq
-        long = len(ov) > 100   # (not MAX_EXISTING: another rule) only a recombineering homology: its Tm and hairpin mean nothing at that length, and cost a lot to compute
+        long = recomb or len(ov) > 100   # a recombineering arm anneals to the chromosome in vivo, not to a neighbour: Tm and hairpin say nothing about it (and cost a lot over 100 bp)
         t = None if long else melting_temp(ov)
         gc = gc_percent(ov)
         hits = occurrences(product, ov, circular)
         d.check(f"Ends fit ({label})", "ok", f"the end of {jt.left} is the start of {jt.right} over {len(ov)} bp", junction=j, short="ends fit")
         d.check(f"Homology ({label})", "ok" if len(ov) >= min_ov else "warn", f"{len(ov)} bp: {ov}"
                 + ("" if len(ov) >= min_ov else f" (shorter than {min_ov} bp: lower efficiency)"), junction=j, short="length")
-        d.check(f"Homology Tm ({label})", "info" if long else band(t, min_tm, 80, 4) if t else "warn", f"{t:.1f} °C" if t else "?", junction=j, short="Tm")
+        d.check(f"Homology Tm ({label})", "info" if long else band(t, min_tm, 80, 4) if t else "warn",
+                f"{t:.1f} °C" if t else "not computed" if long else "?", junction=j, short="Tm")
         d.check(f"Homology GC ({label})", band(gc, 35, 65, 10), f"{gc:.0f} %", junction=j, short="GC")
         d.check(f"Homology unique ({label})", "ok" if hits == 1 else "bad",
                 "occurs once in the product" if hits == 1 else f"occurs {hits} times in the product (wrong joins)",
@@ -1108,12 +1114,13 @@ def junction_cards(d):
 
 def analyse(frags, method, circular, enzyme="BsaI", min_ov=GIBSON_DEFAULTS["min_overlap"], min_tm=GIBSON_DEFAULTS["overlap_tm"],
             tm=ANNEAL_TM, enzymes=("EcoRI", "BamHI"), max_ov=MAX_EXISTING):
-    """Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`). Raises
+    """Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`, 3 recombineering:
+    Gibson's homology check without the Tm and hairpin of an annealing overlap). Raises
     ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites)."""
     if method == 2:
         d = analyse_restriction(frags, circular, enzymes)
     else:
-        d = analyse_golden_gate(frags, circular, enzyme) if method == 1 else analyse_gibson(frags, circular, min_ov, min_tm, max_ov)
+        d = analyse_golden_gate(frags, circular, enzyme) if method == 1 else analyse_gibson(frags, circular, min_ov, min_tm, max_ov, method == 3)
     # One verdict per junction: the worst of its checks (an end that does not fit is always red).
     d.jlevels = ["bad" if jt.kind == "none" else {"info": "ok"}.get(worst(d.jchecks.get(j, [])), worst(d.jchecks.get(j, [])))
                  for j, jt in enumerate(d.joints)]
@@ -1259,12 +1266,14 @@ def junction_facts(d, j):
     return SimpleNamespace(length=length, added=added, shared=max(0, length - sum(c for *_, c in added)))
 
 
-def junction_summary(d, j):
+def junction_summary(d, j, box_name=None):
     """One or two sentences on junction `j` for the inspector: what joins the two fragments, how much of it a primer adds and how much
-    they already shared (the part that was easy to lose track of in the old text)."""
+    they already shared (the part that was easy to lose track of in the old text). `box_name(i)`: what the panel calls fragment i,
+    when it calls it something else (recombineering: Cassette, Target)."""
     jt, n = d.joints[j], len(d.names)
     a, b = j % n, (j + 1) % n
-    left, right = f"Fragment {a + 1}", f"Fragment {b + 1}"
+    box_name = box_name or (lambda i: f"Fragment {i + 1}")
+    left, right = box_name(a), box_name(b)
     if jt.kind == "none":
         return d.problems[j] if j < len(d.problems) and d.problems[j] else f"The ends of {left} and {right} do not fit."
     facts = junction_facts(d, j)
@@ -1272,26 +1281,9 @@ def junction_summary(d, j):
     what = f"The {facts.length} {unit} {word} between {left} and {right}"
     if not facts.added:
         return f"{what} comes from the fragments' own bases: no primer adds anything here."
-    parts = [f"primer {name or '?'} adds {count} nt to the {side} of Fragment {i + 1}" for name, i, side, count in facts.added]
+    parts = [f"primer {name or '?'} adds {count} nt to the {side} of {box_name(i)}" for name, i, side, count in facts.added]
     rest = f"; the other {facts.shared} {unit} were already shared by the two fragments" if facts.shared else ""
     return f"{what}: " + " and ".join(parts) + rest + "."
-
-
-def junction_window(doc, d, j, context=50):
-    """(a Document of the product around junction `j`, where the joint starts in it, where the document starts in the product): the
-    joint and `context` bases each side, round the origin for the junction that closes a circle, with the features and primers there
-    (a primer reaches about 60 bases from it)."""
-    jt, n = d.joints[j], doc.length
-    length = max(len(jt.seq), 1)
-    start = jt.pos % n
-    if doc.circular:
-        span = length + 2 * context
-        if span >= n:   # a product no longer than that: all of it
-            return snapshot(doc, f"Junction {j + 1}"), start, 0
-        first = (start - context) % n
-        return doc.pcr_product(f"Junction {j + 1}", first, first + span, "", ""), context, first
-    lo, hi = max(0, start - context), min(n, start + length + context)
-    return doc.pcr_product(f"Junction {j + 1}", lo, hi, "", ""), start - lo, lo
 
 
 def piece_doc(frags, d, i):

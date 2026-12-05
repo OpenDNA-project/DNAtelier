@@ -13,13 +13,14 @@ once; "Design Primers" designs primers that carry what the method needs; when ev
 checks out, "Perform Assembly" makes the exact product. The references are in Help > Citations.
 """
 import math
+import re
 from html import escape
 from pathlib import Path
 from types import SimpleNamespace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontDatabase, QFontMetrics, QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPolygonF,
+    QColor, QFont, QFontDatabase, QFontMetrics, QFontMetricsF, QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPolygonF,
 )
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
@@ -30,11 +31,11 @@ from PySide6.QtWidgets import (
 import recombineering as R
 import runner
 from assembly import (
-    FRAG_COLORS, GG_ENZYMES, GIBSON_DEFAULTS, GIBSON_LIMITS, JOINT_COLOR, MAX_EXISTING, RESTRICTION, TAIL_COLOR, Frag, analyse, auto_primers, cut_fragment, digest_pieces, end_words,
-    joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, junction_window, oligo_checks, piece_doc, row_template, row_tm, simulate, snapshot,
+    FRAG_COLORS, GG_ENZYMES, GIBSON_DEFAULTS, GIBSON_LIMITS, JOINED_BY, MAX_EXISTING, RESTRICTION, TAIL_COLOR, Frag, analyse, auto_primers, cut_fragment, digest_pieces,
+    end_words, joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, oligo_checks, piece_doc, row_template, row_tm, simulate, snapshot,
 )
 from kld import KldPage
-from editor import STORED_KINDS, Editor, annotations, feature_color, stored_primers
+from editor import STORED_KINDS, Editor, annotations, complement, feature_color, stored_primers
 from primer_db import add_primers, db
 from primer_panel import MARKS, checks_html, score, worst
 from sequence_view import SequenceView
@@ -56,6 +57,12 @@ def mono(points):
     font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
     font.setPointSizeF(points)
     return font
+
+
+def region_of(start, end, length):
+    """The region a recombineering target loses, from a slot that holds what it keeps: that slot runs from the region's
+    end round to its start, so the region is everything in between."""
+    return end - length, start
 
 
 # ---- the map ----------------------------------------------------------------------------------------------
@@ -93,11 +100,14 @@ class AssemblyMap(QWidget):
         super().__init__()
         self.slots, self.circular, self.cards, self.hints, self.fchecks = [], False, [], [], {}
         self.titles = None   # recombineering: what the boxes are called instead of "Fragment n"
+        self.target = None   # the box that only marks a region to replace (the target of an edit): a plain rectangle, fixed in place
         self.current, self.dragging, self.tracks, self.counts = -1, False, [], []
         self.boxes, self.card_rects = [], []   # card_rects: where each junction (its pill) is
         self.loop = None                       # the return arrow of a circular assembly: (leave x, y, right x, top y, left x)
         self.mono_font, self.small = mono(8.5), QFont(self.font())
         self.small.setPointSizeF(max(7.0, self.small.pointSizeF() - 1.5))
+        self.bold = QFont(self.small)
+        self.bold.setBold(True)
         self.setMouseTracking(True)
         self._compute()
 
@@ -132,9 +142,10 @@ class AssemblyMap(QWidget):
             out.append((parts, lane, feature_color(ft), ft.strand, ft.label))
         return out
 
-    def _inner(self, box, flipped):
-        head = min(12.0, box.width() / 4)
-        return box.left() + 5 + (head if flipped else 0), box.width() - 10 - head, box.top() + 20
+    def _inner(self, i):
+        box, flipped = self.boxes[i], self.slots[i].flipped
+        head = 0.0 if i == self.target else min(12.0, box.width() / 4)   # a plain box has no arrow head to keep clear of
+        return box.left() + 5 + (head if flipped else 0), box.width() - 10 - head, box.top() + 34
 
     def _feature_rect(self, inner, part, lane):
         left, width, top = inner
@@ -142,8 +153,8 @@ class AssemblyMap(QWidget):
         x0 = left + a * width
         return QRectF(x0, top + lane * self.LANE, max(2.0, left + b * width - x0), self.LANE - 1.5)
 
-    def _draw_features(self, p, box, i):
-        inner = self._inner(box, self.slots[i].flipped)
+    def _draw_features(self, p, i):
+        inner = self._inner(i)
         left, width, top = inner
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(255, 255, 255, 90))
@@ -160,7 +171,7 @@ class AssemblyMap(QWidget):
                 p.drawPolygon(QPolygonF([QPointF(x, y) for x, y in pts]))
 
     def _feature_at(self, i, pos):
-        inner = self._inner(self.boxes[i], self.slots[i].flipped)
+        inner = self._inner(i)
         for parts, lane, _, _, label in self.tracks[i]:
             if any(self._feature_rect(inner, part, lane).contains(pos) for part in parts):
                 return label
@@ -179,16 +190,24 @@ class AssemblyMap(QWidget):
         failed = self._failed(card)
         return main, (" · ".join(failed[:3]) + (" …" if len(failed) > 3 else "")) if card.brief[1] else "click for why", card.level
 
-    def _pill_size(self, card):
-        bold = QFont(self.small)
-        bold.setBold(True)
+    def _pill_size(self, j, card):
         main, second, _ = self._pill_lines(card)
         sm = QFontMetrics(self.small)
-        return max(self.PILL_MIN, max(QFontMetrics(bold).horizontalAdvance(main), sm.horizontalAdvance(second)) + 22), 2 * sm.height() + 10
+        widest = max(QFontMetrics(self.bold).horizontalAdvance(main), sm.horizontalAdvance(second), sm.horizontalAdvance(self.junction_name(j)))
+        return max(self.PILL_MIN, widest + 22), 3 * sm.height() + 10
+
+    @staticmethod
+    def junction_name(j):
+        """What the junction between box j and the next is called, in every assembly panel."""
+        return f"Junction {j + 1}"
+
+    def box_name(self, i):
+        """What box i is called, in every assembly panel: its role in an edit, else its number."""
+        return self.titles[i] if self.titles and 0 <= i < len(self.titles) else f"Fragment {i + 1}"
 
     def _compute(self):
         n = len(self.slots)
-        sizes = [self._pill_size(c) for c in self.cards]
+        sizes = [self._pill_size(j, c) for j, c in enumerate(self.cards)]
         # The band above the boxes is kept in a line too: ticking Circular moves nothing below the map.
         mid = self.TOP + self.LOOP_H + (self.BOX_H + 16) / 2
         self.boxes, self.card_rects, self.loop = [], [], None
@@ -288,16 +307,17 @@ class AssemblyMap(QWidget):
         p.setPen(QPen(color, 2.4 if card.level == "bad" else 1.5))
         p.drawRoundedRect(rect, 12, 12)
         main, second, level = self._pill_lines(card)
-        bold = QFont(self.small)
-        bold.setBold(True)
         line = QFontMetrics(self.small).height()
-        inner = rect.adjusted(6, 4, -6, -4)
-        p.setFont(bold)
+        inner = rect.adjusted(6, 2, -6, -2)
+        p.setFont(self.small)
+        p.setPen(self._faint())
+        p.drawText(QRectF(inner.left(), inner.top(), inner.width(), line), Qt.AlignCenter, self.junction_name(j))
+        p.setFont(self.bold)
         p.setPen(color)
-        p.drawText(QRectF(inner.left(), inner.top(), inner.width(), line), Qt.AlignCenter, main)
+        p.drawText(QRectF(inner.left(), inner.top() + line, inner.width(), line), Qt.AlignCenter, main)
         p.setFont(self.small)
         p.setPen(self.palette().color(QPalette.Text) if level == "ok" else QColor(LEVEL_COLORS[level]))
-        p.drawText(QRectF(inner.left(), inner.top() + line + 2, inner.width(), line), Qt.AlignCenter, second)
+        p.drawText(QRectF(inner.left(), inner.top() + 2 * line + 1, inner.width(), line), Qt.AlignCenter, second)
 
     # The gray boxes (an empty fragment) take the theme's grays: fixed light grays glared in the dark.
     def _gray(self, current=False):
@@ -317,7 +337,7 @@ class AssemblyMap(QWidget):
             p.drawRoundedRect(box, 6, 6)
             p.setPen(text)
             p.setFont(self.font())
-            p.drawText(box.adjusted(4, 8, -4, -34), Qt.AlignCenter, self.titles[i] if self.titles else f"Fragment {i + 1}")
+            p.drawText(box.adjusted(4, 8, -4, -34), Qt.AlignCenter, self.box_name(i))
             p.setFont(self.small)
             p.setPen(self._faint())
             hint = self.hints[i] if i < len(self.hints) and self.hints[i] else self.EMPTY_HINT
@@ -327,22 +347,29 @@ class AssemblyMap(QWidget):
         p.setBrush(color.lighter(135) if i == self.current else color)
         p.setPen(QPen(text if i == self.current else color.darker(150), 2.5 if i == self.current else 1.2,
                       Qt.DashLine if f.vector else Qt.SolidLine))
-        p.drawPolygon(self._arrow(box, f.flipped))
+        if i == self.target:
+            p.drawRect(box)
+        else:
+            p.drawPolygon(self._arrow(box, f.flipped))
         p.setPen(QColor("#1b1b1b"))
-        p.setFont(self.small)
         flags = self.fchecks.get(i, [])
         level = "bad" if any(c[1] == "bad" for c in flags) else "warn" if any(c[1] == "warn" for c in flags) else None
+        p.setFont(self.bold)
         p.drawText(box.adjusted(6, 2, -38 if level else -26, -(box.height() - 18)), Qt.AlignLeft | Qt.AlignVCenter,
-                   p.fontMetrics().elidedText(f"{i + 1} · {f.name}", Qt.ElideMiddle, int(box.width()) - (44 if level else 32)))
+                   p.fontMetrics().elidedText(self.box_name(i), Qt.ElideRight, int(box.width()) - (44 if level else 32)))
+        p.setFont(self.small)
+        p.drawText(box.adjusted(6, 17, -6, -(box.height() - 33)), Qt.AlignLeft | Qt.AlignVCenter,
+                   p.fontMetrics().elidedText(f.name, Qt.ElideMiddle, int(box.width()) - 12))
         p.drawText(self._source_rect(box), Qt.AlignCenter, "▾")
         if level:
             p.setPen(QColor(LEVEL_COLORS[level]))
             p.drawText(QRectF(box.right() - 40, box.top() + 1, 16, 15), Qt.AlignCenter, MARKS[level][0])
             p.setPen(QColor("#1b1b1b"))
-        self._draw_features(p, box, i)
+        self._draw_features(p, i)
         tails = f.tails[0] + f.tails[1]
         p.drawText(box.adjusted(6, box.height() - 18, -6, -2), Qt.AlignCenter,
-                   f"{len(f.seq):,} bp" + (f" +{tails}" if tails else "") + ("  ◂" if f.flipped else "") + ("  [vector]" if f.vector else ""))
+                   f"{len(f.seq):,} bp" + (f" +{tails}" if tails else "") + ("  ◂" if f.flipped and i != self.target else "")
+                   + ("  [vector]" if f.vector else ""))
 
     # -- mouse
     def mousePressEvent(self, event):
@@ -362,7 +389,7 @@ class AssemblyMap(QWidget):
         if f is None or self._source_rect(self.boxes[i]).contains(event.position()):
             self.source_asked.emit(i, event.globalPosition().toPoint())
             return
-        self.dragging = event.button() == Qt.LeftButton
+        self.dragging = event.button() == Qt.LeftButton and self.target is None
         self.update()
 
     def mouseMoveEvent(self, event):
@@ -379,7 +406,7 @@ class AssemblyMap(QWidget):
         elif not self.dragging and i >= 0 and self.boxes[i].contains(event.position()):
             f = self.slots[i]
             if f is None:
-                self.setToolTip(f"Fragment {i + 1}: click to choose where its DNA comes from")
+                self.setToolTip(f"{self.box_name(i)}: click to choose where its DNA comes from")
                 return
             feature = self._feature_at(i, event.position())
             flags = "\n".join(f"{MARKS[lv][0]} {t}" for _, lv, t in self.fchecks.get(i, []))
@@ -394,8 +421,8 @@ class AssemblyMap(QWidget):
 
     def mouseDoubleClickEvent(self, event):
         i = self._at(event.position())
-        if i >= 0 and self.slots[i] is not None and self.boxes[i].contains(event.position()):
-            self.flip_asked.emit(i)
+        if i >= 0 and i != self.target and self.slots[i] is not None and self.boxes[i].contains(event.position()):
+            self.flip_asked.emit(i)   # the target box keeps a stretch as it lies: there is nothing to turn round
 
 
 class ProductTile(QFrame):
@@ -569,61 +596,220 @@ class ReportDialog(QDialog):
         QVBoxLayout(self).addWidget(tabs)
 
 
-class JunctionDialog(QDialog):
-    """The junction inspector: one junction in the program's own sequence view, on the top strand alone. It shows the product
-    around the joint (the joint selected), so what is where is read the way it is everywhere else: each fragment a bar in its
-    colour, the joint a slate bar, what a primer's tail added an orange bar, the primers drawn as primers, and every base, primer
-    and feature answers to the pointer as in any other view. A sentence says how much of the joint a primer adds and how much the
-    two fragments already shared; the checks of the junction are listed under the sequence. A junction whose ends do not fit has
-    no product to show: the text of its two ends and the reason stand in the view's place."""
+JUNCTION_FLANK = 30   # bases of each fragment shown beside the ones the two share
+NB = "&nbsp;"
 
-    def __init__(self, parent, slots, d, j):
+
+def _tail_at(frag, d, i, five):
+    """The stretch of `d.seqs[i]` that a primer's tail added at one end of fragment `i`, as (start, end), or None.
+    `d.seqs[i]` can be a piece of the fragment rather than all of it (a Golden Gate insert is digested), so the tail is
+    placed through `d.offsets[i]`, and a tail the digest cut away comes back empty."""
+    length = frag.tails[0 if five else 1]
+    if not length:
+        return None
+    whole, off, shown = len(frag.seq), d.offsets[i], len(d.seqs[i])
+    lo, hi = (0, length) if five else (whole - length, whole)
+    lo, hi = max(0, lo - off), min(shown, hi - off)
+    return (lo, hi) if hi > lo else None
+
+
+def _side(frags, d, j, left):
+    """One side of junction `j`: the bases to show, where a primer's tail is in them, the primer that made that end, and how far
+    each of its two strands reaches into the joint (a sticky end is staggered: one strand reaches across, the other stops short)."""
+    jt, n = d.joints[j], len(d.names)
+    i = (j if left else j + 1) % n
+    seq, shared = d.seqs[i], len(jt.seq)
+    # The joint's bases are stored once, at the end of one side or the start of the other: an overlap both sides share sits in
+    # both, an overhang in one. `carries` says whether this side's own bases include them.
+    carries = bool(shared) and (seq.endswith(jt.seq) if left else seq.startswith(jt.seq))
+    edges = (jt.a if left else jt.b) or (None, None)
+    hold = shared if carries else 0
+    window = seq[max(0, len(seq) - hold - JUNCTION_FLANK):] if left else seq[:hold + JUNCTION_FLANK]
+    tail, dropped = _tail_at(frags[i], d, i, five=not left), len(seq) - len(window)
+    if tail is not None:   # the same stretch, counted from the start of the window
+        lo, hi = (tail[0] - dropped, tail[1] - dropped) if left else tail
+        lo, hi = max(0, lo), min(len(window), hi)
+        tail = (lo, hi) if hi > lo else None
+    # Columns of the joint this side's top and bottom strand cover, counted from the joint's left edge.
+    clip = lambda k: min(max(k, 0), shared)
+    reach = tuple(shared if e is None else clip(e - jt.pos if left else shared - (e - jt.pos)) for e in edges[:2])
+    return SimpleNamespace(
+        num=i, name=d.names[i], flipped=d.flipped[i], seq=window, tail=tail, carries=carries, reach=reach,
+        first=dropped if left else 0, total=len(seq), more=len(window) < len(seq),
+        colour=theme.hex("junction_left" if left else "junction_right"),
+        primer=(frags[i].rev if left else frags[i].fwd), fwd=not left)
+
+
+def _picture_bases(side, lo, hi, top):
+    """Bases [lo, hi) of one strand of a side's window: its own in the fragment's colour, what a primer's tail added in orange."""
+    seq = side.seq if top else complement(side.seq)
+    out, run, colour = [], [], None
+    for k in range(lo, hi):
+        c = TAIL_COLOR if (side.tail and side.tail[0] <= k < side.tail[1]) else side.colour
+        if c != colour and run:
+            out.append(f'<span style="color:{colour}">{"".join(run)}</span>')
+            run = []
+        colour = c
+        run.append(seq[k])
+    if run:
+        out.append(f'<span style="color:{colour}">{"".join(run)}</span>')
+    return "".join(out)
+
+
+def _picture_primer(side, columns):
+    """The primer that made this end, as a line as wide as the window with its head at the 3' end, and its name.
+    Real spaces pad it: the caller cuts the line at the band's edge, and an &nbsp; cannot be cut in half."""
+    p = side.primer
+    if not p:
+        return None
+    span = min(len(p[1]), columns)
+    run = ("─" * (span - 1) + "▶") if side.fwd else ("◀" + "─" * (span - 1))
+    name = f"{p[0]} · {len(p[1])} nt, {p[2]} annealing"
+    return ((run + " " * (columns - span)) if side.fwd else (" " * (columns - span) + run)), name
+
+
+def junction_picture(frags, d, j, width, box_name):
+    """Junction `j` as a picture: the two fragments one under the other, both strands, each with the bases it brings to the joint
+    (what a primer's tail added in orange, the rest in the fragment's colour), the primer that made that end drawn over them with
+    its name beside it, and the joint itself shaded in one band across every line. `width(n)`: how wide n characters of the
+    picture's font are in pixels, which is what the shading needs: it is a table column, and Qt sizes table columns in pixels
+    only. `box_name(i)`: what the panel's map calls box i, so the inspector and the map never give a fragment two names."""
+    jt = d.joints[j]
+    a, b = _side(frags, d, j, True), _side(frags, d, j, False)
+    shared = len(jt.seq)
+    la = shared if a.carries else 0
+    cut = len(a.seq) - la            # where the joint begins in the left fragment's window
+    lead = 6 + cut                   # the columns before it: two spaces, "5'-", the ellipsis, then the bases
+    sp = lambda n: NB * max(0, n)
+    printable = lambda text: text.replace(" ", NB)
+    dots = lambda more: "\u2026" if more else NB
+    plain = lambda side, text: f'<span style="color:{side.colour}">{text}</span>' if text else ""
+
+    def label(side):
+        swatch = f'<span style="background-color:{side.colour}">{NB * 3}</span>'
+        turn = "\u25c0 reverse-complemented" if side.flipped else "\u25b6 as given"
+        end = "" if side.more else " \u25c2 the end of the fragment"
+        return (f'<div class="lab">{swatch} <b>{escape(box_name(side.num))}</b> \u00b7 {escape(side.name)} \u00b7 '
+                f'{side.first + 1:,}\u2025{side.first + len(side.seq):,} of {side.total:,} \u00b7 {turn}{end}</div>')
+
+    def joint_part(side, strand, top):
+        """What one strand of one side shows inside the band: the bases it has there, where the band is its own, and nothing
+        where the strand stops short. A side that does not store the joint's bases still carries them on the strand that reaches
+        across, so they are written from the joint itself, in that fragment's colour."""
+        n = side.reach[strand]
+        if side is a:
+            got = _picture_bases(a, cut, cut + n, top) if a.carries else plain(a, (jt.seq if top else complement(jt.seq))[:n])
+            return got + sp(shared - n)
+        got = (_picture_bases(b, shared - n, shared, top) if b.carries else
+               plain(b, (jt.seq if top else complement(jt.seq))[shared - n:]))
+        return sp(shared - n) + got
+
+    rows = []
+    for strand, top in ((0, True), (1, False)):
+        mark, tip = ("5'-", "-3'") if top else ("3'-", "-5'")
+        rows.append((sp(2) + mark + dots(a.more) + _picture_bases(a, 0, cut, top), joint_part(a, strand, top), tip))
+    for one, before in ((a, True), (b, False)):   # between the fragments: each primer over the bases it made
+        drawn = _picture_primer(one, len(one.seq))
+        if drawn is None:   # no primer made this end (a region simply replaced): no line, and no empty row either
+            continue
+        run, name = drawn
+        tag = lambda text: f'<span class="pname">{escape(text)}</span>'
+        line = lambda text: f'<span class="pr">{printable(text)}</span>' if text else ""
+        if before:   # a reverse primer: its 5' end is at the right of the band, and its name goes there
+            rows.append((sp(6) + line(run[:cut]), line(run[cut:]) + sp(shared - la), NB + tag(name)))
+        else:        # a forward primer: its 5' end is at the band's left edge, so its name stands to the left of it
+            lb = shared if b.carries else 0
+            if len(name) + 1 > lead:   # no room there: as much of its name as fits
+                name = name[:max(1, lead - 2)] + "\u2026"
+            rows.append((sp(lead - len(name) - 1) + tag(name) + NB,
+                         sp(shared - lb) + line(run[:lb]), line(run[lb:])))
+    for strand, top in ((0, True), (1, False)):
+        mark, tip = ("5'-", "-3'") if top else ("3'-", "-5'")
+        rows.append((sp(lead - 3) + mark, joint_part(b, strand, top),
+                     _picture_bases(b, shared if b.carries else 0, len(b.seq), top) + dots(b.more) + tip))
+
+    columns = lambda cell: len(re.sub(r"<[^>]+>", "", cell).replace(NB, " "))
+    after = max(columns(post) for _, _, post in rows)
+    # Qt gives a table all the width it has and spreads the slack over its columns, which would widen the shaded one past the
+    # bases it covers: the table and all three columns carry exact pixels. Nothing shared, no band rather than a hairline of one.
+    band = f' bgcolor="{theme.hex("junction_band")}"' if shared else ""
+    body = "".join(f'<tr><td class="c" width="{width(lead)}">{pre}</td>'
+                   f'<td class="c" width="{width(shared)}"{band}>{mid}</td>'
+                   f'<td class="c" width="{width(after)}">{post}</td></tr>' for pre, mid, post in rows)
+    under = (f'{shared:,} {"nt" if jt.kind == "overhang" else "bp"} {JOINED_BY.get(jt.kind, "homology")}' if shared else
+             '<span class="bad">\u2717 the two ends do not fit: they share nothing</span>')
+    return (label(a)
+            + f'<table cellspacing="0" cellpadding="0" border="0" '
+              f'width="{width(lead) + width(shared) + width(after)}">{body}</table>'
+            + f'<div class="under">{sp(lead)}{under}</div>' + label(b))
+
+
+class JunctionDialog(QDialog):
+    """The junction inspector: the two fragments that meet at one junction, one under the other, both strands, each carrying the
+    bases it brings to the joint as PCR leaves them. A fragment's own bases are in its colour (the left one, the right one), what
+    a primer's tail added is orange, and the bases the two share are shaded in one band across every line, the primer that made
+    each end drawn over them. A sentence says how much of the joint a primer adds and how much the two fragments already shared;
+    the checks of the junction are listed underneath. A junction whose ends do not fit is the same picture with no band."""
+
+    def __init__(self, parent, slots, d, j, box_name=None):
         super().__init__(parent)
+        self.box_name = box_name or (lambda i: f"Fragment {i + 1}")
         n, jt = len(d.names), d.joints[j]
         a, b = j % n, (j + 1) % n
-        self.setWindowTitle(f"Junction {j + 1}: {jt.left} → {jt.right}")
-        self.resize(1000, 600)
+        self.setWindowTitle(f"{AssemblyMap.junction_name(j)}: {jt.left} → {jt.right}")
         level = d.jlevels[j] if j < len(d.jlevels) else "ok"
         colour = LEVEL_COLORS.get(level, LEVEL_COLORS["info"])
         if jt.kind == "none":
             what = "✗ the two ends do not fit"
         else:
             what = f"{MARKS.get(level, ('', ''))[0]} {joint_line(jt)}"
-        head = QLabel(f"<b>Junction {j + 1}</b> &nbsp;Fragment {a + 1} → Fragment {b + 1} &nbsp;<span style='color:{colour};font-weight:600'>{escape(what)}</span>")
-        orient = lambda i: f"Fragment {i + 1} = {escape(d.names[i])} {'◀ reverse-complemented' if d.flipped[i] else '▶ as given'}"
-        summary = QLabel(f"<span style='color:gray'>{orient(a)} &nbsp;·&nbsp; {orient(b)}</span><br>{escape(junction_summary(d, j))}", wordWrap=True)
+        head = QLabel(f"<b>{AssemblyMap.junction_name(j)}</b> &nbsp;{self.box_name(a)} → {self.box_name(b)} &nbsp;<span style='color:{colour};font-weight:600'>{escape(what)}</span>")
+        orient = lambda i: f"{self.box_name(i)} = {escape(d.names[i])} {'◀ reverse-complemented' if d.flipped[i] else '▶ as given'}"
+        summary = QLabel(f"<span style='color:gray'>{orient(a)} &nbsp;·&nbsp; {orient(b)}</span><br>{escape(junction_summary(d, j, self.box_name))}", wordWrap=True)
         box = QVBoxLayout(self)
-        self.view, labels = None, [head, summary]
-        if jt.kind == "none":   # no product to show: the two ends as they are, under the reason above
-            text = QTextBrowser()
-            text.setHtml(f"<tt>Fragment {a + 1} ends&nbsp;&nbsp;…{escape(d.seqs[a][-30:])}<br>Fragment {b + 1} starts {escape(d.seqs[b][:30])}…</tt>")
-            body = text
-        else:
-            doc = simulate(slots, d, preview=True)
-            window, at, first = junction_window(doc, d, j)
-            swatch = lambda colour: f"<span style='background-color:{colour}'>&nbsp;&nbsp;&nbsp;&nbsp;</span>"
-            last = first + window.length
-            where = f"{first + 1:,}–{last:,}" if last <= doc.length else f"{first + 1:,}–{doc.length:,} and 1–{last - doc.length:,}"
-            legend = QLabel(f"{swatch(FRAG_COLORS[a % len(FRAG_COLORS)])} Fragment {a + 1} &nbsp;{swatch(FRAG_COLORS[b % len(FRAG_COLORS)])} Fragment {b + 1}"
-                            f" &nbsp;&nbsp;{swatch(TAIL_COLOR)} added by a primer's tail &nbsp;{swatch(JOINT_COLOR)} the joint"
-                            f" &nbsp;<span style='color:{theme.hex('primer')}'><b>━▸</b></span> a primer (hover it)"
-                            f" &nbsp;·&nbsp; top strand, 5′ → 3′, bases {where} of the product (the numbers count from the first shown)")
-            labels.append(legend)
-            editor = Editor(window, f"Junction {j + 1}")
-            editor.set_display(complement=False)   # the second strand would only repeat the first
-            self.view = body = ReadOnlyView(editor)
-            body.resize(960, 280)
-            editor.select(at, at + len(jt.seq))
+        swatch = lambda colour: f"<span style='background-color:{colour}'>&nbsp;&nbsp;&nbsp;&nbsp;</span>"
+        legend = QLabel(f"{swatch(theme.hex('junction_left'))} {self.box_name(a)} &nbsp;{swatch(theme.hex('junction_right'))} {self.box_name(b)}"
+                        f" &nbsp;&nbsp;{swatch(TAIL_COLOR)} added by a primer's tail"
+                        f" &nbsp;{swatch(theme.hex('junction_band'))} the bases the two share"
+                        f" &nbsp;<span style='color:{theme.hex('primer')}'><b>━▸</b></span> the primer that made that end"
+                        f" &nbsp;·&nbsp; both strands, 5′ → 3′ on top; … means the fragment goes on")
+        labels = [head, summary, legend]
+        body = QTextBrowser()
+        body.setLineWrapMode(QTextBrowser.NoWrap)   # a picture of bases is never broken across lines: it scrolls
+        body.setHtml(self._picture(slots, d, j))
+        body.document().setTextWidth(-1)   # measure the picture itself, not the width the widget happens to have
+        picture = body.document().size()
+        body.setMaximumHeight(math.ceil(picture.height()) + 2 * body.frameWidth() + 8)   # the checks get the rest
         for label in labels:
             label.setTextFormat(Qt.RichText)
             label.setWordWrap(True)
             label.setTextInteractionFlags(Qt.TextSelectableByMouse)
             box.addWidget(label)
-        box.addWidget(body, 3)
+        box.addWidget(body)
         box.addWidget(QLabel("<b>Checks</b>"))
         checks = QTextBrowser()
         checks.setHtml(checks_html(d.jchecks.get(j, [])))
-        box.addWidget(checks, 2)
+        checks.document().setTextWidth(-1)
+        box.addWidget(checks, 1)
+        edge = 2 * body.frameWidth() + 2 * box.contentsMargins().left()
+        wide = math.ceil(picture.width()) + edge + 24
+        tall = picture.height() + checks.document().size().height() + edge + 170   # the three labels and the "Checks" line
+        self.resize(min(max(wide, 820), 1600), min(max(math.ceil(tall), 420), 820))
+
+    def _picture(self, slots, d, j):
+        """The picture of the junction, in the dialog's own fixed-width font: it is measured here, because the band behind
+        the shared bases is a table column and Qt sizes those in pixels, not in characters."""
+        font = mono(self.font().pointSizeF())
+        metrics = QFontMetricsF(font)
+        width = lambda n: math.ceil(metrics.horizontalAdvance("A" * n)) if n else 0
+        return (f"<style>"
+                f" td.c, div.under {{ font-family: '{font.family()}'; font-size: {font.pointSizeF()}pt;"
+                f"   line-height: 120%; white-space: pre; }}"
+                f" div.lab {{ color: {theme.hex('status_info')}; margin: 3px 0; }}"
+                f" .pr {{ color: {theme.hex('primer')}; }}"
+                f" .pname {{ color: {theme.hex('status_info')}; }}"
+                f" .bad {{ color: {theme.hex('status_bad')}; }}"
+                f"</style>{junction_picture(slots, d, j, width, self.box_name)}")
 
 
 # ---- the panel ---------------------------------------------------------------------------------------------
@@ -760,7 +946,9 @@ class AssemblyPanel(QWidget):
         controls.setFixedWidth(250)
         side = QVBoxLayout(controls)
         side.setContentsMargins(4, 0, 0, 0)
-        for w in (*self.site_widgets, self.by_region, self.by_primers, QLabel("Forward primer"), self.forward, QLabel("Reverse primer"), self.reverse):
+        # Choosing a stretch by PCR: not for a box that only marks a region (the genome of an edit), where they are all hidden.
+        self.primer_widgets = [self.by_region, self.by_primers, QLabel("Forward primer"), self.forward, QLabel("Reverse primer"), self.reverse]
+        for w in (*self.site_widgets, *self.primer_widgets):
             side.addWidget(w)
         side.addSpacing(8)
         side.addWidget(self.chosen)
@@ -814,6 +1002,10 @@ class AssemblyPanel(QWidget):
     def is_circular(self):
         return self.recombining() or self.circular.isChecked()   # recombineering edits a circular genome
 
+    def _target_box(self, i):
+        """Box `i` is the target of a recombineering edit: the genome (or big plasmid) a region is cut out of."""
+        return i == self.strip.target
+
     def recombining(self):
         return not self.KLD and self.method.currentIndex() == 3
 
@@ -827,8 +1019,9 @@ class AssemblyPanel(QWidget):
             return
         rec = self.recombining()
         if rec and len(self.slots) != 2:
-            self.count.setValue(2)      # the genome and the cassette
-        self.strip.titles = ["Genome", "Cassette"] if rec else None
+            self.count.setValue(2)      # the cassette and the target
+        self.strip.titles = ["Cassette", "Target"] if rec else None
+        self.strip.target = 1 if rec else None   # the target keeps a stretch: no direction, and its place is fixed
         for lab, w, only in self.options:
             lab.setVisible(only is None or m in only)
             w.setVisible(only is None or m in only)
@@ -836,14 +1029,17 @@ class AssemblyPanel(QWidget):
         for lab, w, _ in self.options[:2]:   # recombineering has one method and two boxes, always: nothing to choose
             lab.setVisible(not rec)
             w.setVisible(not rec)
-        self.circular.setEnabled(not rec)
+        self.circular.setVisible(not rec)   # recombineering always edits a circular genome: nothing to choose
+        self.buttons["save"].setText("Save Cassette…" if rec else "Save Fragments…")
+        self.buttons["save"].setToolTip("Write the cassette with its primer tails to a GenBank file" if rec else
+                                        "Write each fragment as it is after PCR to its own GenBank file")
         for w in self.site_widgets:
             w.setVisible(m == 2)
         self.buttons["homology"].setToolTip(
             "Design new primers that carry what the method needs at each junction (an overlap tail for Gibson, a site + "
             "spacer + overhang for Golden Gate)" if m < 2 else
             "Restriction / ligation uses the sites the fragments already have: there is nothing to design" if m == 2 else
-            "Give the cassette primers whose 5' tails are the genome's homologies on each side of the region to replace")
+            "Give the cassette primers whose 5' tails are the target's homologies on each side of the region to replace")
         self.analyse()
 
     def _count_changed(self, n):
@@ -899,9 +1095,11 @@ class AssemblyPanel(QWidget):
         f = self.slots[i]
         if f is not None:
             menu.addSeparator()
-            menu.addAction("Move Left", lambda: self._move_to(i, i - 1)).setEnabled(i > 0)
-            menu.addAction("Move Right", lambda: self._move_to(i, i + 1)).setEnabled(i < len(self.slots) - 1)
-            menu.addAction("Reverse Complement", lambda: self._flip_at(i))
+            if self.strip.target is None:   # the cassette goes in, the target receives it: swapping them would swap their meaning
+                menu.addAction("Move Left", lambda: self._move_to(i, i - 1)).setEnabled(i > 0)
+                menu.addAction("Move Right", lambda: self._move_to(i, i + 1)).setEnabled(i < len(self.slots) - 1)
+            if not self._target_box(i):
+                menu.addAction("Reverse Complement", lambda: self._flip_at(i))
             if self.method.currentIndex() in (1, 2):
                 vector = menu.addAction("Destination Vector (Cut at Its Two Sites)" if self.method.currentIndex() == 1
                                         else "Vector (Cut at Its One or Two Sites)")
@@ -913,7 +1111,7 @@ class AssemblyPanel(QWidget):
         return menu
 
     def _browse(self, i):
-        path, _ = QFileDialog.getOpenFileName(self, f"Source of fragment {i + 1}", "", OPEN_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, f"Source of {self.strip.box_name(i).lower()}", "", OPEN_FILTER)
         if path:
             self._open_path(i, path)
 
@@ -943,14 +1141,14 @@ class AssemblyPanel(QWidget):
         editor.primers_changed.connect(self._on_primers_changed)
         self.strip.current = i
         self._show_source(i)
-        if self.recombining() and i == 0:
+        if self._target_box(i):
             self.slots[i] = None
             self.analyse()
-            self.chosen.setText(f"{label} is the genome: select the region to replace (nothing selected inserts at the cursor), then press Use.")
+            self.chosen.setText(f"{label} is the target: select the region to replace (nothing selected inserts at the cursor), then press Use.")
         elif doc.length <= WHOLE_FILE_MAX:
             self._use(i, 0, doc.length)
-            self.chosen.setText(f"Fragment {i + 1} uses the whole file ({doc.length:,} bp). Select a stretch, or click two primers, "
-                                "below and press Use to change that.")
+            self.chosen.setText(f"{self.strip.box_name(i)} uses the whole file ({doc.length:,} bp). Select a stretch, or click two "
+                                "primers, below and press Use to change that.")
         else:
             self.slots[i] = None
             self.analyse()
@@ -1022,17 +1220,23 @@ class AssemblyPanel(QWidget):
                             "click one to see where it is. Click a junction on the map to see what its primers added.")
 
     def _show_source(self, i):
+        target = self._target_box(i)
         if self.product_shown:
             self._drop_product()
             for w in (self.by_region, self.forward, self.reverse):
                 w.setEnabled(True)
         src = self.sources[i] if 0 <= i < len(self.sources) else None
         f = self.slots[i] if 0 <= i < len(self.slots) else None
-        self.which.setText(f"<b>{self.strip.titles[i] if self.strip.titles else f'Fragment {i + 1}'}</b>" + (f" · {src.label} · {src.doc.length:,} bp" if src else " · choose a source"))
+        self.which.setText(f"<b>{self.strip.box_name(i)}</b>" + (f" · {src.label} · {src.doc.length:,} bp" if src else " · choose a source"))
         if f is not None and f.enzymes:
             for box, name in zip((self.site_a, self.site_b), f.enzymes):
                 box.setCurrentText(name)
         self._refresh_candidates()
+        self.use.setText("Use as Region to Replace" if target else f"Use as {self.strip.box_name(i)}")
+        for w in self.primer_widgets:   # the region is only marked on the target: it is never amplified
+            w.setVisible(not target)
+        if target:
+            self.by_region.setChecked(True)
         if src is None:
             self.seqstack.setCurrentWidget(self.nothing)
             self.forward.clear()
@@ -1045,7 +1249,7 @@ class AssemblyPanel(QWidget):
             self._fill_primer_lists(src)
             if f is not None:
                 ed = src.editor
-                start, end = (f.end - f.src.length, f.start) if self.recombining() and i == 0 else (f.start, f.end)   # the genome box: its region
+                start, end = region_of(f.start, f.end, f.src.length) if target else (f.start, f.end)   # the region it loses
                 ed.select(start, end)
                 ed.reveal.emit(start)
                 for box, p in ((self.forward, f.fwd), (self.reverse, f.rev)):
@@ -1071,9 +1275,10 @@ class AssemblyPanel(QWidget):
         if self.sources[self.current if self.current >= 0 else 0] is not src:
             return
         ed, n = src.editor, src.doc.length
-        site = ed.site_by_key.get(ed.current_primer)
+        target = self._target_box(self.current)   # a primer click on the target stays a region: it is never amplified
+        site = None if target else ed.site_by_key.get(ed.current_primer)
         pair = None
-        if ed.end > ed.start:
+        if not target and ed.end > ed.start:
             fw = next((s for s in self._exact_sites(src, 1) if s.start == ed.start % n), None)
             rv = next((s for s in self._exact_sites(src, -1) if s.end == ed.end or s.end == ed.end - n * (ed.end > n)), None)
             pair = (fw, rv) if fw and rv else None
@@ -1113,9 +1318,12 @@ class AssemblyPanel(QWidget):
             self._use(i, fw.start, end, (fw.label, fw.sequence, fw.end - fw.start), (rv.label, rv.sequence, rv.end - rv.start))
         else:
             a, b = src.editor.start, src.editor.end
-            if self.recombining() and i == 0:   # the genome slot holds what is kept: from the region's end round to its start
+            if self._target_box(i):   # the target slot holds what is kept: from the region's end round to its start
                 if not src.doc.circular:
-                    self.chosen.setText("Recombineering needs a circular genome.")
+                    self.chosen.setText("Recombineering needs a circular target.")
+                    return
+                if b - a >= L:   # nothing would be left to recombine into, and no homology to do it with
+                    self.chosen.setText("You cannot replace the whole target: leave at least the two homology arms.")
                     return
                 self._use(i, b, a + L)
                 return
@@ -1127,7 +1335,13 @@ class AssemblyPanel(QWidget):
     def _use(self, i, start, end, fwd=None, rev=None, vector=None):
         src, old = self.sources[i], self.slots[i]
         stem = Path(src.label).stem
-        name = self._free_name(stem if (start, end) == (0, src.doc.length) else f"{stem} {start + 1}-{end}", i)
+        if self._target_box(i):   # it holds what is kept; what the user chose is the region that goes
+            a, b = region_of(start, end, src.doc.length)
+            name = self._free_name(f"{stem} Δ{a + 1}-{b}" if b > a else f"{stem} ins {b}", i)
+            said = (f"{src.label}: replacing {a + 1:,}–{b:,} ({b - a:,} bp)" if b > a else
+                    f"{src.label}: inserting before base {b + 1:,} (nothing is replaced)")
+        else:
+            name, said = self._free_name(stem if (start, end) == (0, src.doc.length) else f"{stem} {start + 1}-{end}", i), None
         # A whole circular file is a vector in restriction / ligation: cut as a ring, not as a line.
         if vector is None:
             vector = bool(old and old.vector) or (self.method.currentIndex() == 2 and src.doc.circular and (start, end) == (0, src.doc.length))
@@ -1135,11 +1349,14 @@ class AssemblyPanel(QWidget):
         f.enzymes = (self.site_a.currentText(), self.site_b.currentText())
         self.slots[i] = f
         self.analyse()
-        self.chosen.setText(f"Fragment {i + 1} = {src.label} {start + 1:,}–{end:,} ({f.doc.length:,} bp"
+        self.chosen.setText(said if said is not None else
+                            f"{self.strip.box_name(i)} = {src.label} {start + 1:,}–{end:,} ({f.doc.length:,} bp"
                             + (", PCR with " + " + ".join(p[0] for p in (fwd, rev)) if fwd else "") + ")")
 
     # -- editing the list
     def _move_to(self, i, j):
+        if self.strip.target is not None:   # the boxes have fixed roles: swapping them would swap what they mean
+            return
         if 0 <= i < len(self.slots) and 0 <= j < len(self.slots) and i != j:
             for lst in (self.slots, self.sources):
                 lst.insert(j, lst.pop(i))
@@ -1148,6 +1365,8 @@ class AssemblyPanel(QWidget):
             self._show_source(j)
 
     def _flip_at(self, i):
+        if self._target_box(i):   # it keeps a stretch of the target as it lies: there is nothing to turn round
+            return
         if 0 <= i < len(self.slots) and self.slots[i]:
             self.slots[i].flip()
             self.analyse()
@@ -1270,17 +1489,21 @@ class AssemblyPanel(QWidget):
 
     def _status(self, empty):
         d = self.design
+        made = "edited target" if self.recombining() else "product"   # recombineering edits one molecule, it does not build a product
         notes = ""
         if self.error:
             text, color = self.error, "bad"
         elif empty:
-            text, color = (f"{plural(len(empty), 'fragment')} still empty ({', '.join(map(str, empty))}): choose a source for each gray box.",
-                           None)
+            text, color = ((f"The {' and the '.join(self.strip.box_name(i - 1) for i in empty)} "
+                            f"{'is' if len(empty) == 1 else 'are'} still empty: click the gray box to choose a source.")
+                           if self.strip.titles else
+                           (f"{plural(len(empty), 'fragment')} still empty ({', '.join(map(str, empty))}): "
+                            "choose a source for each gray box."), None)
         else:
             missing = sum(j.kind == "none" for j in d.joints)
             product = d.product()
             if d.ok:
-                text, color = (f"Every junction checks out: {len(product):,} bp {'circular' if d.circular else 'linear'} product"
+                text, color = (f"Every junction checks out: {len(product):,} bp {'circular' if d.circular else 'linear'} {made}"
                                + (f", {len(d.rows)} oligos" if d.rows else "") + f". {self.buttons['perform'].text()} is ready."), "ok"
             else:
                 bad = [c for c, level, _ in d.checks if level == "bad"]
@@ -1323,19 +1546,19 @@ class AssemblyPanel(QWidget):
             self.chosen.setText(str(e))
             return
         self.analyse()
+        self._show_source(self.current)   # it selects the fragment again, which would rewrite the line below
         self.chosen.setText(f"New primers designed for {plural(n, 'fragment')} (any primers chosen before were replaced). They are drawn in teal on "
                             "each fragment's sequence as temporary primers: hover one for its details; Save Primers to Database keeps them.")
-        self._show_source(self.current)
 
     def _region(self):
-        """(genome Document, start, end) of the region the cassette replaces: the genome slot holds what is kept, from the region's
+        """(target Document, start, end) of the region the cassette replaces: the target slot holds what is kept, from the region's
         end round to its start."""
-        f = self.slots[0]
-        return f.src, f.end - f.src.length, f.start
+        f = self.slots[self.strip.target]
+        return (f.src, *region_of(f.start, f.end, f.src.length))
 
     def _design_recombineering(self):
         genome, a, b = self._region()
-        cassette = self.slots[1]
+        cassette = self.slots[0]
         try:   # the `recombineering` command's own call: the same primers, names and warnings
             rows = R.design_primers(genome, cassette.core, a, b, self.homology[0].value(), self.homology[1].value(),
                                     tm=self.anneal_tm.value()).rows
@@ -1346,20 +1569,20 @@ class AssemblyPanel(QWidget):
             cassette.fwd, cassette.rev = [(name, seq, n) for name, seq, n, _ in rows]
             cassette.rebuild()
         self.analyse()
-        self.chosen.setText(" ".join(["Primers designed for the cassette: the genome's homologies are their 5′ tails, drawn in teal on "
+        self._show_source(self.current)   # it selects the region again, which would rewrite the line below
+        self.chosen.setText(" ".join(["Primers designed for the cassette: the target's homologies are their 5′ tails, drawn in teal on "
                                       "the cassette's sequence."] + R.region_warnings(genome, a, b)))
-        self._show_source(self.current)
 
     def _edited(self, preview):
         """The genome with the cassette in place of the region, on the genome itself so its origin and features stay where they were
         (the first base is still the genome's first base). `preview`: the cassette is also drawn as a feature. The cassette's primers are on it either way."""
         genome, a, b = self._region()
-        cassette = self.slots[1]
+        cassette = self.slots[0]
         doc = R.apply(genome, a, b, cassette.core_seq, [(f.kind, f.location, f.qualifiers) for f in cassette.core.copy_features(0, cassette.core.length)])
         if cassette.core.length:
             if preview:
                 doc.set_feature(None, "misc_feature", f"{a + 1}..{a + cassette.core.length}",
-                                [("label", "cassette"), ("ApEinfo_fwdcolor", FRAG_COLORS[1])])
+                                [("label", "cassette"), ("ApEinfo_fwdcolor", FRAG_COLORS[0])])
             R.attach_primers(doc, [cassette.fwd, cassette.rev])   # (as the command puts them on the genome it writes)
         return doc
 
@@ -1380,17 +1603,18 @@ class AssemblyPanel(QWidget):
 
     def _show_junction(self, j):
         if self.design and j < len(self.design.joints):
-            dialog = JunctionDialog(self, self.slots, self.design, j)
+            dialog = JunctionDialog(self, self.slots, self.design, j, self.strip.box_name)
             self.dialogs.append(dialog)
             dialog.show()
 
     def save_fragments(self):
-        folder = QFileDialog.getExistingDirectory(self, "Save the Fragments in")
+        rec = self.recombining()
+        folder = QFileDialog.getExistingDirectory(self, "Save the Cassette in" if rec else "Save the Fragments in")
         if not folder:
             return
         d, saved = self.design, 0
         todo = [(i, f, Path(folder) / f"{runner.safe_name(f.name)}{'_backbone' if f.vector else ''}.gb")
-                for i, f in enumerate(self.slots) if f is not None and not (f.vector and not d)]
+                for i, f in enumerate(self.slots) if f is not None and not (f.vector and not d) and not self._target_box(i)]
         there = [path.name for _, _, path in todo if path.exists()]
         if there and QMessageBox.question(   # asked once, for all of them; No by default (the files would be lost)
                 self, "Save Fragments", f"{plural(len(there), 'file')} already {'exists' if len(there) == 1 else 'exist'} in {folder}:"
@@ -1405,8 +1629,9 @@ class AssemblyPanel(QWidget):
                 QMessageBox.critical(self, "Save Fragments", f"{path}\n\n{e}")
                 break
             saved += 1
-        button_style.set_status(self.status, f"{plural(saved, 'fragment')} written to {folder} (PCR products with their tails; "
-                                              "a vector as its backbone).")
+        button_style.set_status(self.status, f"Cassette written to {folder} (with its primer tails)." if rec else
+                                f"{plural(saved, 'fragment')} written to {folder} (PCR products with their tails; "
+                                "a vector as its backbone).")
         return saved
 
     def save_primers(self):

@@ -5,6 +5,21 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Bugfixes**
+- Design Primers: the line that says what was designed, and the warnings about features the region cuts or removes, stay on screen instead of being replaced at once by the selection.
+- Recombineering no longer warns about the hairpin or the Tm of a homology arm: the arm anneals to the chromosome, not to a neighbouring fragment.
+
+**UI/UX**
+- Assembly and Recombineering: every box on the map carries its role as a header (Fragment 1, Cassette, Target) with the DNA it holds named under it, and every junction says which one it is (Junction 1, Junction 2...).
+- Recombineering: the genome is called the Target, and the whole target cannot be replaced.
+- Recombineering: the cassette is the first box and the target the second, so the panel reads the way the edit goes.
+- Recombineering: the panel says edited target, not product, and Save Cassette writes the cassette alone.
+- Recombineering: the target box is named after the region that goes (Δ1001-1600), and the always-on Circular box is gone.
+- Recombineering: the target box has no primer options at all and its button says Use as Region to Replace: a region is marked, never amplified.
+- Recombineering: the target box is drawn as a plain rectangle, not an arrow, and the two boxes cannot be dragged into another order or reverse-complemented: their roles are fixed.
+- A junction now opens as a picture of the two fragments one under the other, both strands, each with the bases it brings to the joint: its own in its colour, what a primer's tail added in orange, and the bases the two share shaded in one band across every line, with the primer that made each end drawn over them.
+- The junction inspector names the two boxes the way the map does (Cassette, Target), in its title, its sentence and the picture.
+
 ## 0.9.11 (2026-12-04)
 
 **Features**

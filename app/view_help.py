@@ -140,9 +140,9 @@ HELP = {
     ],
     "Recombineering": [
         "Replaces or deletes a region of a circular genome with a cassette (λ Red).",
-        "Genome: click its box, choose the file, select the region to replace (nothing selected inserts at the cursor), press Use.",
-        "Cassette: choose its file, select the stretch to insert, press Use.",
-        "Design Primers gives the cassette the genome's homologies (50 bp by default) as 5' tails.",
+        "Cassette: click its box, choose the file, select the stretch to insert, press Use.",
+        "Target (the genome): choose its file, select the region to replace (nothing selected inserts at the cursor), press Use.",
+        "Design Primers gives the cassette the target's homologies (50 bp by default) as 5' tails.",
         "Right-click the cassette to reverse complement it. Perform Edition saves the primers and opens the edited genome.",
         "This tool is work in progress.",
     ],
