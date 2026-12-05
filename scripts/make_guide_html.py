@@ -32,7 +32,12 @@ def main():
     conv = lambda t: markdown.markdown(t, extensions=["tables"])
     html = (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>DNAtelier guide</title>"
             f"<style>{CSS}</style><div class=wrap><nav>{conv(toc)}</nav><main>{conv(body)}</main></div>")
-    html = re.sub(r'src="(images/[^"]+)"', lambda g: 'src="data:image/png;base64,' + base64.b64encode((GUIDE / g.group(1)).read_bytes()).decode() + '"', html)
+    def embed(g):   # the pictures of the program (images/*.png) and the drawings (diagrams/*.svg) travel in the page
+        path = GUIDE / g.group(1)
+        kind = "svg+xml" if path.suffix == ".svg" else "png"
+        return f'src="data:image/{kind};base64,' + base64.b64encode(path.read_bytes()).decode() + '"'
+
+    html = re.sub(r'src="((?:images|diagrams)/[^"]+)"', embed, html)
     ids = set(re.findall(r'id="([^"]+)"', html))
     missing = sorted({t for t in re.findall(r'href="#([^"]+)"', html) if t not in ids})
     (GUIDE / "DNAtelier-guide.html").write_text(html, encoding="utf-8")

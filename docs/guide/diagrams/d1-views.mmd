@@ -1,0 +1,21 @@
+%% One file, many views: every pane reads the same open file, and the selection is shared.
+flowchart LR
+  subgraph FILE[" "]
+    direction TB
+    D["<b>The open file</b><br/>bases · features · primers · sites"]
+    SEL["<b>The selection</b><br/>and the cursor"]
+  end
+  D --- SEL
+  SEL --> S["Sequence view"]
+  SEL --> M["Map view"]
+  SEL --> A["Alignment view"]
+  SEL --> F["Features table"]
+  SEL --> P["Primers table"]
+  SEL --> R["Protein view"]
+  S -. "click or drag" .-> SEL
+  M -. "click a feature" .-> SEL
+  F -. "click a row" .-> SEL
+  classDef box fill:#f5f7fa,stroke:#d9dee7,color:#1d2330
+  classDef hub fill:#fdeaf0,stroke:#e0245e,color:#1d2330
+  class S,M,A,F,P,R box
+  class D,SEL hub
