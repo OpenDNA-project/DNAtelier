@@ -731,7 +731,8 @@ def junction_picture(frags, d, j, width, box_name):
                    f'<td class="c" width="{width(shared)}"{band}>{mid}</td>'
                    f'<td class="c" width="{width(after)}">{post}</td></tr>' for pre, mid, post in rows)
     under = (f'{shared:,} {"nt" if jt.kind == "overhang" else "bp"} {JOINED_BY.get(jt.kind, "homology")}' if shared else
-             '<span class="bad">\u2717 the two ends do not fit: they share nothing</span>')
+             f'{JOINED_BY.get(jt.kind, "blunt end")}: the two ends are flush, with nothing to share' if jt.kind != "none" else
+             '<span class="bad">\u2717 the two ends do not fit</span>')
     return (label(a)
             + f'<table cellspacing="0" cellpadding="0" border="0" '
               f'width="{width(lead) + width(shared) + width(after)}">{body}</table>'

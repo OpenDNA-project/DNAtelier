@@ -35,6 +35,16 @@ def dna(n, seed):
             return s
 
 
+SITES = {"EcoRV": "GATATC", "PstI": "CTGCAG"}   # a blunt cutter and a 3' overhang cutter
+
+
+def cut_by(enzyme, name, seed):
+    """A fragment with one site of `enzyme` near each end, so the digest leaves the ends that enzyme makes."""
+    site = SITES[enzyme]
+    seq = dna(40, seed) + site + dna(150, seed + 1) + site + dna(40, seed + 2)
+    return A.Frag(name, Document.new_sequence(name, seq, False))
+
+
 def rows_of(html):
     """The picture's rows as (before the band, inside it, after it), tags and spacing taken out."""
     plain = lambda cell: re.sub(r"<[^>]+>", "", cell).replace("&nbsp;", " ").strip()
@@ -76,3 +86,22 @@ def test_16_08_a_sticky_end_puts_the_overhang_on_the_one_strand_of_each_side_tha
         "the left fragment's top strand stops before the overhang; its bottom strand carries it")
     assert middles[-2] == over and middles[-1] == "", (
         "the right fragment's top strand carries the overhang; its bottom strand starts after it")
+    # A 3' overhang is the other way round: the left fragment's top strand reaches across, not its bottom one.
+    frags = [cut_by("PstI", "left", 21), cut_by("PstI", "right", 31)]
+    d = A.analyse(frags, 2, True, enzymes=("PstI", "PstI"))
+    over = d.joints[0].seq
+    assert d.joints[0].kind == "overhang" and over == "TGCA"
+    middles = [mid for _, mid, _ in rows_of(junction_picture(frags, d, 0, WIDTH, NAME))]
+    assert middles[:2] == [over, ""] and middles[-2:] == ["", complement(over)], (
+        "PstI leaves a 3' overhang: the left fragment's top strand carries it and the right fragment's bottom strand does")
+
+
+def test_16_09_a_blunt_junction_says_its_ends_are_flush_and_not_that_they_do_not_fit(app):
+    frags = [cut_by("EcoRV", "left", 41), cut_by("EcoRV", "right", 51)]
+    d = A.analyse(frags, 2, True, enzymes=("EcoRV", "EcoRV"))
+    assert d.joints[0].kind == "blunt end" and d.joints[0].seq == ""
+    html = junction_picture(frags, d, 0, WIDTH, NAME)
+    assert "bgcolor" not in html, "nothing is shared, so there is no band to shade"
+    assert [mid for _, mid, _ in rows_of(html)] == [""] * 4, "every strand ends at the joint"
+    assert "do not fit" not in html, "a blunt ligation shares no bases on purpose: that is not a fault"
+    assert "flush" in html and A.junction_summary(d, 0).startswith("Fragment 1 and Fragment 2 are joined blunt")

@@ -8,6 +8,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 **Bugfixes**
 - Design Primers: the line that says what was designed, and the warnings about features the region cuts or removes, stay on screen instead of being replaced at once by the selection.
 - Recombineering no longer warns about the hairpin or the Tm of a homology arm: the arm anneals to the chromosome, not to a neighbouring fragment.
+- Restriction / ligation: a blunt junction is no longer reported as two ends that do not fit. It shares no bases because a blunt ligation never does, which the junction inspector and its sentence now say.
 
 **UI/UX**
 - Assembly and Recombineering: every box on the map carries its role as a header (Fragment 1, Cassette, Target) with the DNA it holds named under it, and every junction says which one it is (Junction 1, Junction 2...).

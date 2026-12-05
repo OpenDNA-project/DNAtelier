@@ -1276,6 +1276,8 @@ def junction_summary(d, j, box_name=None):
     left, right = box_name(a), box_name(b)
     if jt.kind == "none":
         return d.problems[j] if j < len(d.problems) and d.problems[j] else f"The ends of {left} and {right} do not fit."
+    if not jt.seq:   # a blunt join shares no bases by definition: counting them would read as a fault
+        return f"{left} and {right} are joined blunt: the two ends are flush, so there is nothing for them to share."
     facts = junction_facts(d, j)
     unit, word = "bp", JOINED_BY[jt.kind]
     what = f"The {facts.length} {unit} {word} between {left} and {right}"
