@@ -98,7 +98,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/assembly_panel.py
 
-- `mono(points)` — (no description)
 - `region_of(start, end, length)` — The region a recombineering target loses, from a slot that holds what it keeps: that slot runs from the region's end round to its start, so the region is everything in between.
 - `junction_picture(frags, d, j, width, box_name)` — Junction `j` as a picture: the two fragments one under the other, both strands, each with the bases it brings to the joint (what a primer's tail added in orange, the rest in the fragment's colour), the primer that made that end drawn over them with its name beside it, and the joint itself shaded in one band across every line. `width(n)`: how wide n characters of the picture's font are in pixels, which is what the shading needs: it is a table column, and Qt sizes table columns in pixels only. `box_name(i)`: what the panel's map calls box i, so the inspector and the map never give a fragment two names.
 

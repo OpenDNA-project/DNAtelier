@@ -14,13 +14,13 @@ checks out, "Perform Assembly" makes the exact product. The references are in He
 """
 import math
 import re
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from types import SimpleNamespace
 
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import (
-    QColor, QFont, QFontDatabase, QFontMetrics, QFontMetricsF, QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPolygonF,
+    QColor, QFont, QFontMetrics, QFontMetricsF, QKeySequence, QPainter, QPainterPath, QPalette, QPen, QPolygonF,
 )
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDoubleSpinBox, QFileDialog, QFrame, QGridLayout,
@@ -35,7 +35,7 @@ from assembly import (
     end_words, joint_line, joints_html, junction_cards, junction_html, piece_verdict, junction_summary, oligo_checks, piece_doc, row_template, row_tm, simulate, snapshot,
 )
 from kld import KldPage
-from editor import STORED_KINDS, Editor, annotations, complement, feature_color, stored_primers
+from editor import STORED_KINDS, Editor, annotations, complement, feature_color, mono_font, stored_primers
 from primer_db import add_primers, db
 from primer_panel import MARKS, checks_html, score, worst
 from sequence_view import SequenceView
@@ -51,12 +51,6 @@ MAX_FRAGMENTS = 12
 DIGEST_MAX = 200_000          # bp: a source longer than this is not digested to propose fragments (select a stretch first)
 WHOLE_FILE_MAX = 200_000    # bp: a file up to this size is used whole as soon as it is chosen
 LEVEL_COLORS = theme.Live({"ok": "status_ok", "warn": "status_warn", "bad": "status_bad", "info": "status_info"})
-
-
-def mono(points):
-    font = QFontDatabase.systemFont(QFontDatabase.FixedFont)
-    font.setPointSizeF(points)
-    return font
 
 
 def region_of(start, end, length):
@@ -104,7 +98,7 @@ class AssemblyMap(QWidget):
         self.current, self.dragging, self.tracks, self.counts = -1, False, [], []
         self.boxes, self.card_rects = [], []   # card_rects: where each junction (its pill) is
         self.loop = None                       # the return arrow of a circular assembly: (leave x, y, right x, top y, left x)
-        self.mono_font, self.small = mono(8.5), QFont(self.font())
+        self.small = QFont(self.font())
         self.small.setPointSizeF(max(7.0, self.small.pointSizeF() - 1.5))
         self.bold = QFont(self.small)
         self.bold.setBold(True)
@@ -607,7 +601,7 @@ def _tail_at(frag, d, i, five):
     length = frag.tails[0 if five else 1]
     if not length:
         return None
-    whole, off, shown = len(frag.seq), d.offsets[i], len(d.seqs[i])
+    whole, off, shown = frag.doc.length, d.offsets[i], len(d.seqs[i])
     lo, hi = (0, length) if five else (whole - length, whole)
     lo, hi = max(0, lo - off), min(shown, hi - off)
     return (lo, hi) if hi > lo else None
@@ -728,7 +722,7 @@ def junction_picture(frags, d, j, width, box_name):
         rows.append((sp(lead - 3) + mark, joint_part(b, strand, top),
                      _picture_bases(b, shared if b.carries else 0, len(b.seq), top) + dots(b.more) + tip))
 
-    columns = lambda cell: len(re.sub(r"<[^>]+>", "", cell).replace(NB, " "))
+    columns = lambda cell: len(unescape(re.sub(r"<[^>]+>", "", cell)))
     after = max(columns(post) for _, _, post in rows)
     # Qt gives a table all the width it has and spreads the slack over its columns, which would widen the shaded one past the
     # bases it covers: the table and all three columns carry exact pixels. Nothing shared, no band rather than a hairline of one.
@@ -799,7 +793,7 @@ class JunctionDialog(QDialog):
     def _picture(self, slots, d, j):
         """The picture of the junction, in the dialog's own fixed-width font: it is measured here, because the band behind
         the shared bases is a table column and Qt sizes those in pixels, not in characters."""
-        font = mono(self.font().pointSizeF())
+        font = mono_font(round(self.font().pointSizeF()))
         metrics = QFontMetricsF(font)
         width = lambda n: math.ceil(metrics.horizontalAdvance("A" * n)) if n else 0
         return (f"<style>"
