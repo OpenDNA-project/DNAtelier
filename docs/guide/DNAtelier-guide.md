@@ -11,42 +11,175 @@
 
 **Part 1 — General principles**
 
-1. [The main window](#chapter-1)
-2. [Opening, creating and saving files](#chapter-2)
-3. [Editing and History](#chapter-3)
-4. [Search](#chapter-4)
-5. [Settings, and where things are kept](#chapter-5)
+1. **[The main window](#chapter-1)**
+    - [The window at a glance](#c1-s1)
+    - [What each numbered area does](#c1-s2)
+    - [Good to know](#c1-s3)
+    - [From the command line](#c1-s4)
+2. **[Opening, creating and saving files](#chapter-2)**
+    - [The empty window](#c2-s1)
+    - [The Welcome page](#c2-s2)
+    - [Open a file you already have](#c2-s3)
+    - [Make a new sequence](#c2-s4)
+    - [Never lose your work](#c2-s5)
+    - [Save, and export a copy](#c2-s6)
+    - [From the command line](#c2-s7)
+3. **[Editing and History](#chapter-3)**
+    - [The window while you edit](#c3-s1)
+    - [Change the bases](#c3-s2)
+    - [Circular or linear, and the origin](#c3-s3)
+    - [🔒 The DNA lock](#c3-s4)
+    - [Undo, redo and the History](#c3-s5)
+    - [Other ways to change a sequence](#c3-s6)
+    - [From the command line](#c3-s7)
+4. **[Search](#chapter-4)**
+    - [The search bar](#c4-s1)
+    - [What you can look for](#c4-s2)
+    - [The options](#c4-s3)
+    - [Protein motifs in the search bar](#c4-s4)
+    - [Reading the result](#c4-s5)
+    - [Big sequences and whole files](#c4-s6)
+    - [Other ways to find something](#c4-s7)
+    - [From the command line](#c4-s8)
+5. **[Settings, and where things are kept](#chapter-5)**
+    - [Where the choices are](#c5-s1)
+    - [The Settings window](#c5-s2)
+    - [The Primers page](#c5-s3)
+    - [The other pages](#c5-s4)
+    - [Outside the Settings window](#c5-s5)
+    - [Keys, logins and setup](#c5-s6)
+    - [Where it is stored](#c5-s7)
+    - [The Help menu](#c5-s8)
+    - [Good to know](#c5-s9)
+    - [From the command line](#c5-s10)
 
 **Part 2 — View by view**
 
-6. [The Sequence view](#chapter-6)
-7. [The Map view](#chapter-7)
-8. [The Alignment view](#chapter-8)
-9. [The Features view](#chapter-9)
-10. [The Primers view](#chapter-10)
-11. [The Protein view](#chapter-11)
+6. **[The Sequence view](#chapter-6)**
+    - [Place the cursor and select](#c6-s1)
+    - [The menus of the sequence view](#c6-s2)
+    - [Translation on the sequence](#c6-s3)
+    - [From the command line](#c6-s4)
+7. **[The Map view](#chapter-7)**
+    - [What the map shows](#c7-s1)
+    - [Moving around](#c7-s2)
+    - [Clicking on the map](#c7-s3)
+    - [A file with several chromosomes](#c7-s4)
+    - [From the command line](#c7-s5)
+8. **[The Alignment view](#chapter-8)**
+    - [What this chapter covers](#c8-s1)
+    - [Opening the Alignment view](#c8-s2)
+    - [Moving around](#c8-s3)
+    - [The rows that are always there](#c8-s4)
+    - [Reads (BAM files)](#c8-s5)
+    - [Other tracks](#c8-s6)
+    - [The Tracks panel and track menus](#c8-s7)
+    - [Regions, recap and images](#c8-s8)
+    - [Good to know](#c8-s9)
+    - [From the command line](#c8-s10)
+9. **[The Features view](#chapter-9)**
+    - [What a feature is](#c9-s1)
+    - [Make a feature](#c9-s2)
+    - [Edit, hide and delete a feature](#c9-s3)
+    - [The Features view](#c9-s4)
+    - [The Features Database](#c9-s5)
+    - [Keeping the protein in step](#c9-s6)
+    - [Exporting features](#c9-s7)
+    - [From the command line](#c9-s8)
+10. **[The Primers view](#chapter-10)**
+    - [Primers in DNAtelier](#c10-s1)
+    - [Make a primer](#c10-s2)
+    - [The Primers view](#c10-s3)
+    - [When a primer is said to bind](#c10-s4)
+    - [The Primer Database](#c10-s5)
+    - [Is the primer specific? The background genome](#c10-s6)
+    - [Limits worth knowing](#c10-s7)
+    - [From the command line](#c10-s8)
+11. **[The Protein view](#chapter-11)**
+    - [What this chapter covers](#c11-s1)
+    - [The Protein view](#c11-s2)
+    - [3D structure](#c11-s3)
+    - [The genetic code](#c11-s4)
+    - [Keeping `/translation` in step](#c11-s5)
+    - [From the command line](#c11-s6)
 
 **Part 3 — The tools**
 
-12. [Design primers, and PCR](#chapter-12)
-13. [Assembly](#chapter-13)
-14. [Restriction sites and digests](#chapter-14)
-15. [Cas9 and Cas12a guides](#chapter-15)
-16. [Local Align and multiple alignment](#chapter-16)
-17. [ORFs, recoding and codon usage](#chapter-17)
-18. [Detect Features and Plasmid Checkup](#chapter-18)
-19. [Synthesis](#chapter-19)
-20. [NCBI, the Terminal and mapping reads](#chapter-20)
-21. [The command line and agents](#chapter-21)
+12. **[Design primers, and PCR](#chapter-12)**
+    - [Design primers for a region](#c12-s1)
+    - [Order primers](#c12-s2)
+    - [From the command line](#c12-s3)
+13. **[Assembly](#chapter-13)**
+    - [What is here](#c13-s1)
+    - [The Assembly tab](#c13-s2)
+    - [The methods](#c13-s3)
+    - [Good to know](#c13-s4)
+    - [From the command line](#c13-s5)
+14. **[Restriction sites and digests](#chapter-14)**
+    - [Restriction sites](#c14-s1)
+    - [Restriction Digest](#c14-s2)
+    - [From the command line](#c14-s3)
+15. **[Cas9 and Cas12a guides](#chapter-15)**
+    - [What the Spacer Finder does](#c15-s1)
+    - [The nucleases](#c15-s2)
+    - [Where it looks](#c15-s3)
+    - [The guides table](#c15-s4)
+    - [Checking specificity](#c15-s5)
+    - [Use a guide](#c15-s6)
+    - [Good to know](#c15-s7)
+    - [From the command line](#c15-s8)
+16. **[Local Align and multiple alignment](#chapter-16)**
+    - [Local Align](#c16-s1)
+    - [Multiple alignment](#c16-s2)
+    - [From the command line](#c16-s3)
+17. **[ORFs, recoding and codon usage](#chapter-17)**
+    - [Detect ORFs](#c17-s1)
+    - [Recode a gene, or move it to another genetic code](#c17-s2)
+    - [Good to know](#c17-s3)
+    - [From the command line](#c17-s4)
+18. **[Detect Features and Plasmid Checkup](#chapter-18)**
+    - [Find the features a file lacks](#c18-s1)
+    - [Plasmid Checkup](#c18-s2)
+    - [From the command line](#c18-s3)
+19. **[Synthesis](#chapter-19)**
+    - [Test Synthesis](#c19-s1)
+    - [From the command line](#c19-s2)
+20. **[NCBI, the Terminal and mapping reads](#chapter-20)**
+    - [Import from NCBI](#c20-s1)
+    - [The Terminal](#c20-s2)
+    - [From the command line](#c20-s3)
+21. **[The command line and agents](#chapter-21)**
+    - [What it is](#c21-s1)
+    - [The rules, in short](#c21-s2)
+    - [The commands](#c21-s3)
 
 **Annexes**
 
-- [Annex A: Every shortcut](#annex-a)
-- [Annex B: File formats](#annex-b)
-- [Annex C: The command line, in full](#annex-c)
-- [Annex D: Every setting](#annex-d)
-- [Annex E: Glossary](#annex-e)
-- [Annex F: Every menu item](#annex-f)
+- **[Annex A: Every shortcut](#annex-a)**
+    - [Main window](#aa-s1)
+    - [Opening and saving](#aa-s2)
+    - [Editing](#aa-s3)
+    - [Search](#aa-s4)
+    - [Features](#aa-s5)
+    - [Primers](#aa-s6)
+    - [Assembly and restriction](#aa-s7)
+    - [Cas9 guides](#aa-s8)
+    - [The Alignment view](#aa-s9)
+    - [Protein and codons](#aa-s10)
+    - [Settings](#aa-s11)
+    - [The commands at a glance](#aa-s12)
+- **[Annex B: File formats](#annex-b)**
+    - [Formats](#ab-s1)
+- **[Annex C: The command line, in full](#annex-c)**
+    - [The batch commands](#ac-s1)
+    - [The read-only analyses](#ac-s2)
+    - [Files, records and the network](#ac-s3)
+    - [Positions and mutations](#ac-s4)
+    - [Reading an answer](#ac-s5)
+    - [Good to know](#ac-s6)
+- **[Annex D: Every setting](#annex-d)**
+- **[Annex E: Glossary](#annex-e)**
+- **[Annex F: Every menu item](#annex-f)**
 
 ---
 
