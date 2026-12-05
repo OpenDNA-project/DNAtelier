@@ -19,14 +19,16 @@ edit. You can design primers, Cas9 guides and assemblies on your own computer, a
 | **macOS, Intel** | macOS 14 Sonoma or later, on an Intel Mac (*About This Mac* shows **Processor**). | **[DNAtelier_<version>-macos-x86_64.dmg](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**: open it, drag DNAtelier to Applications |
 | **Linux** | 64-bit (x86-64) with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Linux Mint 21+ (`ldd --version` shows it; not RHEL / Rocky 9). A desktop (X11 or Wayland) with OpenGL and fontconfig. | **[DNAtelier_<version>-linux-x86_64.AppImage](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**: `chmod +x` |
 
-## Features
+New here? The [tutorial](docs/TUTORIAL.md) takes about twenty minutes, and the
+[guide](docs/guide/DNAtelier-guide.md) covers every view and tool.
 
-![DNAtelier 0.8: the sequence, the circular map and the feature table of pBAD30_eilR, side by side](docs/images/editor.png)
+## What it does
 
-- **Several files in one window**, each in its own tab with its own views, search and undo history. Double-click a file while
-  DNAtelier is open and it opens as a new tab.
+![DNAtelier: the sequence, the circular map and the feature table of pBAD30_eilR, side by side](docs/images/editor.png)
+
+- **Several files in one window**, each in its own tab with its own views, search and undo history.
 - **Editing that keeps annotations on the right bases**, including `join`, `complement`, fuzzy ends and features across the origin.
-  Unlimited undo with a plain-English History, *Set Origin*, From / To boxes that follow the selection, autosave and crash recovery.
+  Unlimited undo with a plain-English History, *Set Origin*, autosave and crash recovery.
 - **Search** on both strands with IUPAC codes and fuzzy matches, protein motifs in six frames, feature names and primers.
 - **Cloning**: Gibson / HiFi, Golden Gate, KLD (point mutations, insertions, deletions), restriction and ligation
   cloning, each with checked junctions and ready primers. Restriction digests with a virtual gel.
@@ -39,21 +41,9 @@ edit. You can design primers, Cas9 guides and assemblies on your own computer, a
 - **Protein and codon tools**: ORFs, translation, 3D structures from RCSB PDB, AlphaFold DB or ESMFold, codon tools and a
   construct check-up that shows transcription units.
 - **From a 5 kb plasmid to a multi-chromosome genome** in the same window, with NCBI import.
+- **A command line for agents**: `DNAtelier-cli` runs the same code as the window, with a recipe per command.
 - **Light and dark themes**, GenBank read and write, `.dna` and FASTA read, and no data sent anywhere unless you choose a feature
   that needs the network ([Privacy](#privacy)).
-
-## Editing
-
-You can insert, delete, replace, paste, rotate or reverse-complement a sequence, and every feature stays on the bases it belongs
-to. That includes `join` and `complement` features, fuzzy ends and features that cross the origin. The tests make hundreds of random
-edits and check every base against an independent model.
-
-There is also [unlimited undo with a plain-English History](docs/guide/DNAtelier-guide.md#chapter-3) ("Inserted 5 bp at 301: …") and a
-[search bar](docs/guide/DNAtelier-guide.md#chapter-4) that finds DNA on both strands, with IUPAC codes and fuzzy matches. It also finds protein motifs in
-six frames, feature names and primers. Other tools are a [protein view with 3D structures](docs/guide/DNAtelier-guide.md#chapter-10) from RCSB PDB,
-AlphaFold DB or ESMFold, a [construct check-up that shows transcription units](docs/guide/DNAtelier-guide.md#chapter-5), and
-[ORF detection](docs/guide/DNAtelier-guide.md#chapter-10). The program has light and dark themes, autosave and crash recovery. It reads and writes
-GenBank, and reads `.dna` and FASTA.
 
 ## Assembly
 
@@ -61,64 +51,17 @@ GenBank, and reads `.dna` and FASTA.
 
 Choose your fragments and DNAtelier designs the primers, then shows each junction on its own card with the exact joining bases,
 their length, Tm and GC, and whether the circle closes. In the picture, pBAD30 is rebuilt from its own backbone and its eilR insert,
-which gives two junctions and four oligos.
+which gives two junctions and four oligos. [Golden Gate](docs/guide/DNAtelier-guide.md#chapter-13) is supported too, with overhang
+sets checked against published high-fidelity data.
 
-[Golden Gate](docs/guide/DNAtelier-guide.md#chapter-7) is supported too, with overhang sets checked against published high-fidelity data.
-
-## Primers and PCR
-
-![The primer list of pBAD30 with Tm, matches and secondary structure, and the PCR product of its two verification primers](docs/images/primers_pcr.png)
-
-The primer list covers the primers in your file and in your own database, with their Tm, hairpins, self-dimers, binding sites and
-mismatches. The PCR tab has three panes: the template, the primers and the product. Pick a forward and a reverse primer, click primers
-on the template, or select a region and press Design. In the picture, the verification primers of pBAD30 give a 1,281 bp product
-with a heterodimer check.
-
-You can also [design primers for a selection](docs/guide/DNAtelier-guide.md#chapter-6), [look for other binding sites](docs/guide/DNAtelier-guide.md#chapter-6) in the sequence
-or in a background genome, and run a [restriction digest with a virtual gel](docs/guide/DNAtelier-guide.md#chapter-7).
-
-## Cas9 guides
-
-![The Spacer Finder listing 183 SpCas9 guides inside one gene of pFG051, with scores and off-target counts](docs/images/cas9_guides.png)
-
-The Spacer Finder lists the guides in a gene or a whole plasmid, with each cut site, its GC content, a checklist score (a rule of
-thumb, not a trained model) and the other sites it matches, both in this sequence and in a background genome. If you add a guide as a
-feature, it is drawn with its protospacer, PAM and cut.
-
-[SaCas9 and Cas12a](docs/guide/DNAtelier-guide.md#chapter-8) are supported as well, and any guide has its own [off-target list](docs/guide/DNAtelier-guide.md#chapter-8).
-
-## Read mapping
+## Reads and alignment
 
 ![The alignment view of pFG051: coverage, variants and the mapped reads, with a clear drop where a deletion is](docs/images/reads_coverage.png)
 
-The alignment view is similar to IGV. It shows coverage, variants, mismatches and the reads themselves, next to the features and
-primers of the same sequence. The picture uses simulated Illumina reads from a mixed colony, and the dip near 1,900 is a deletion
-carried by part of the population.
-
-Reads can be [mapped with bwa or minimap2](docs/guide/DNAtelier-guide.md#chapter-9) (through WSL on Windows), and
-[GFF / GTF / BED / VCF / BAM tracks](docs/guide/DNAtelier-guide.md#chapter-9) can be loaded.
-
-## Local alignment
-
-![Local Align finding the araC gene of pBAD30 on the E. coli chromosome at 99 % identity, drawn as a track](docs/images/local_align.png)
-
-Local Align finds one sequence inside another with a seed-and-extend search that allows gaps and covers both strands. The hits are
-drawn as a track. It is not BLAST and it needs no server. In the picture, the araC gene of pBAD30 is found on the *E. coli*
-chromosome at 99.0 % identity, inverted, and its 9 mismatches are listed.
-
-The [background genome](docs/guide/DNAtelier-guide.md#chapter-6) is shared by the primer and guide tools, and you can
-[import from NCBI](docs/guide/DNAtelier-guide.md#chapter-2) by accession or by search.
-
-## Whole genomes
-
-![The map of Vibrio cholerae N16961: both chromosomes listed, the open one drawn with its genes](docs/images/multi_genome.png)
-
-When a file has several records, DNAtelier lists them and a click opens the one you want. The picture shows both chromosomes of
-*Vibrio cholerae* N16961 (2.96 Mb and 1.07 Mb) from a single GenBank file. A 4.6 Mb genome opens in the same window as a 5 kb
-plasmid.
-
-[Multi-record GenBank and FASTA](docs/guide/DNAtelier-guide.md#chapter-2) files work this way, you can search every record at once, and
-[whole genomes can be downloaded from NCBI](docs/guide/DNAtelier-guide.md#chapter-2).
+The [Alignment view](docs/guide/DNAtelier-guide.md#chapter-8) is similar to IGV: coverage, variants, mismatches and the reads
+themselves, next to the features and primers of the same sequence. The picture uses simulated Illumina reads from a mixed colony,
+and the dip near 1,900 is a deletion carried by part of the population. Reads can be mapped with bwa or minimap2 (through WSL on
+Windows).
 
 ## Privacy
 
@@ -130,7 +73,7 @@ check, and it tells you before it does. [PRIVACY.md](PRIVACY.md) lists exactly w
 | | |
 |---|---|
 | [docs/TUTORIAL.md](docs/TUTORIAL.md) | Hands-on walk-through: edit, annotate, design primers, assemble |
-| [docs/guide/DNAtelier-guide.md](docs/guide/DNAtelier-guide.md) | The user guide: every window and tool, chapter by chapter, with pictures |
+| [docs/guide/DNAtelier-guide.md](docs/guide/DNAtelier-guide.md) | The user guide: the principles, then each view, each tool, and the annexes |
 | [PRIVACY.md](PRIVACY.md) | What is sent over the network, what is stored where, how to delete it |
 | [SECURITY.md](SECURITY.md) | Reporting a vulnerability; the unsigned exe and how to verify it |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Bugs, feature requests, running from source, building, the tests |

@@ -46,6 +46,7 @@
 - [Annex C: The command line, in full](#annex-c)
 - [Annex D: Every setting](#annex-d)
 - [Annex E: Glossary](#annex-e)
+- [Annex F: Every menu item](#annex-f)
 
 ---
 
@@ -83,113 +84,14 @@ Every pane shows the *same* open file, so a click in one is seen in the others a
 
 ### 1 · Menu bar
 
-Every function of the program is in one of ten menus. `F1` lists all the keys.
+Every function of the program is in one of ten menus: **File**, **Import**, **Export**, **Edit**, **View**,
+**Feature**, **Primers**, **Databases**, **Tools** and **Help**. [Annex F](#annex-f) lists every item of every
+one of them; the chapter that owns a function explains it. `F1` lists all the keys.
 
-- **File**:
-    - New…
-    - Open…
-    - Open Recent
-    - Save
-    - Save As…
-    - Save as Project (.dnatelier)…
-    - Remove Tracks…
-    - Close Tab
-    - Close Window
-    - Quit
-- **Edit**:
-    - Undo
-    - Redo
-    - Cut
-    - Copy
-    - Paste
-    - Select All
-    - Copy Reverse Complement
-    - Circular Sequence
-    - Set Origin to Selection Start
-- **View**:
-    - Complementary Strand
-    - Display Filter (side panel) and History (side panel)
-    - Hide Gene Arrow when its CDS is Alone
-    - Theme:
-        - System
-        - Light
-        - Dark
-    - Reset View Tabs
-    - Open Files in Tabs
-- **Import**:
-    - DNA:
-        - Sequence File (GenBank, .dna, FASTA, Project)
-        - Sequence File as New Chromosome
-        - From NCBI (Nucleotide)
-        - Background Genome from NCBI
-    - Tracks:
-        - Track File (GFF, GTF, BED, bigWig, bedGraph, VCF, BAM)
-        - Track Hub (UCSC)
-    - Proteins (work in progress):
-        - Protein FASTA (3D structure)
-        - From NCBI (Protein)
-    - Primers:
-        - Primer List (TSV, CSV, FASTA)
-- **Export**:
-    - Whole File:
-        - GenBank (.gb)
-        - DNAtelier Project (.dnatelier)
-        - NCBI Submission (.fsa + .tbl)
-    - DNA:
-        - FASTA
-        - FASTA of the Selection
-        - Plain Text (bases only)
-    - Features:
-        - GFF3
-        - BED
-        - NCBI Feature Table (.tbl)
-    - Protein:
-        - CDS Translations (FASTA)
-        - Translation of the Selection (FASTA)
-    - Alignments (SAM): one entry per loaded BAM
-    - Primers:
-        - Primer Database (TSV, CSV, FASTA)
-        - For Ordering (IDT plate, CSV)
-    - Image of the Current Tab (SVG, PNG, TIFF)
-- **Feature**:
-    - New Feature from Selection
-    - Recolor Annotations by Type
-    - Keep /translation up to Date
-    - Update /translation Now
-- **Primers**:
-    - New Primer…
-    - New Primer (Forward / Reverse) from Selection
-    - Primer Database…
-    - Options…
-- **Databases**:
-    - Features Database…
-    - Primer Database…
-- **Tools**:
-    - Assembly:
-        - Gibson / HiFi
-        - Golden Gate
-        - Restriction / ligation
-        - KLD
-    - Recombineering
-    - Align Clipboard
-    - Recode CDS…
-    - Settings…
+Two things the menus do *not* hold. The tools that open as a pane — Spacer Finder, Local Align, Digest, Detect
+Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view picker (area 10), not from
+**Tools**. And a few actions have a key but no menu entry at all; they are in [Annex A](#annex-a).
 
-    The other tools — Spacer Finder, Local Align, Restriction Digest, Detect Common Features, Detect ORFs,
-    Plasmid Checkup, Terminal — are not in this menu: they open as a **pane**, from a pane's view picker
-    (area 10). Two keep a key of their own: `Ctrl+Shift+B` for Local Align and `Ctrl+Shift+A` for Detect
-    Common Features.
-- **Help**:
-    - Keyboard Shortcuts
-    - Citations
-    - About and Licence
-    - Welcome
-    - Report a Problem
-    - Request a Feature
-    - Troubleshooting
-    - Check for Updates
-    - File Associations
-    - Run Setup Again
 
 ### 2 · 🔓 DNA lock and Circular
 
@@ -2381,7 +2283,7 @@ The full list is in `skills show index`. These are the ones that matter most.
 
 <a id="aa-s1"></a>
 
-## 1. Shortcuts (main window)
+## 1. Main window
 
 `Ctrl` is `Cmd` on macOS; a few keys differ there.
 
@@ -2398,7 +2300,7 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 
 <a id="aa-s2"></a>
 
-## 2. Shortcuts (opening and saving)
+## 2. Opening and saving
 
 | Keys | Does |
 |---|---|
@@ -2415,7 +2317,7 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 
 <a id="aa-s3"></a>
 
-## 3. Shortcuts (editing)
+## 3. Editing
 
 | Keys | Does |
 |---|---|
@@ -2439,7 +2341,7 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 
 <a id="aa-s4"></a>
 
-## 4. Shortcuts (search)
+## 4. Search
 
 | Keys | Does |
 |---|---|
@@ -2453,7 +2355,7 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 
 <a id="aa-s5"></a>
 
-## 5. Shortcuts (features)
+## 5. Features
 
 | Keys | Does |
 |---|---|
@@ -2471,7 +2373,7 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 
 <a id="aa-s6"></a>
 
-## 6. Shortcuts (primers)
+## 6. Primers
 
 | Keys | Does |
 |---|---|
@@ -2489,7 +2391,7 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 
 <a id="aa-s7"></a>
 
-## 7. Shortcuts
+## 7. Assembly and restriction
 
 Assembly and Recombineering have no shortcut; Restriction Digest has none either.
 
@@ -2503,7 +2405,7 @@ Assembly and Recombineering have no shortcut; Restriction Digest has none either
 
 <a id="aa-s8"></a>
 
-## 8. Shortcuts
+## 8. Cas9 guides
 
 The Spacer Finder has no keyboard shortcut.
 
@@ -2519,7 +2421,7 @@ The Spacer Finder has no keyboard shortcut.
 
 <a id="aa-s9"></a>
 
-## 9. Shortcuts
+## 9. The Alignment view
 
 | Keys | Does |
 |---|---|
@@ -2544,7 +2446,7 @@ The Spacer Finder has no keyboard shortcut.
 
 <a id="aa-s10"></a>
 
-## 10. Shortcuts
+## 10. Protein and codons
 
 The Protein view and Detect ORFs have no keyboard shortcuts.
 
@@ -2561,7 +2463,7 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 
 <a id="aa-s11"></a>
 
-## 11. Shortcuts
+## 11. Settings
 
 | Keys | Does |
 |---|---|
@@ -2574,7 +2476,7 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 
 <a id="aa-s12"></a>
 
-## 12. Shortcuts: the commands at a glance
+## 12. The commands at a glance
 
 | You want to | Run |
 |---|---|
@@ -2918,3 +2820,119 @@ inside DNAtelier.
 | **Transcription unit** | A promoter, what it transcribes and the terminator that stops it, as Plasmid Checkup traces them. |
 | **View** | What a pane shows: Sequence, Map, Alignment, Features, Primers, Protein, or a tool. |
 | **WIP** | A badge on a part of the program still being finished. Its answers may change. |
+
+---
+
+<a id="annex-f"></a>
+
+# Annex F: Every menu item
+
+The menu bar as it stands, item by item. Where a function lives in the guide is said in the chapter that owns it; this is only the map.
+
+Every function of the program is in one of ten menus. `F1` lists all the keys.
+
+- **File**:
+    - New…
+    - Open…
+    - Open Recent
+    - Save
+    - Save As…
+    - Save as Project (.dnatelier)…
+    - Remove Tracks…
+    - Close Tab
+    - Close Window
+    - Quit
+- **Edit**:
+    - Undo
+    - Redo
+    - Cut
+    - Copy
+    - Paste
+    - Select All
+    - Copy Reverse Complement
+    - Circular Sequence
+    - Set Origin to Selection Start
+- **View**:
+    - Complementary Strand
+    - Display Filter (side panel) and History (side panel)
+    - Hide Gene Arrow when its CDS is Alone
+    - Theme:
+        - System
+        - Light
+        - Dark
+    - Reset View Tabs
+    - Open Files in Tabs
+- **Import**:
+    - DNA:
+        - Sequence File (GenBank, .dna, FASTA, Project)
+        - Sequence File as New Chromosome
+        - From NCBI (Nucleotide)
+        - Background Genome from NCBI
+    - Tracks:
+        - Track File (GFF, GTF, BED, bigWig, bedGraph, VCF, BAM)
+        - Track Hub (UCSC)
+    - Proteins (work in progress):
+        - Protein FASTA (3D structure)
+        - From NCBI (Protein)
+    - Primers:
+        - Primer List (TSV, CSV, FASTA)
+- **Export**:
+    - Whole File:
+        - GenBank (.gb)
+        - DNAtelier Project (.dnatelier)
+        - NCBI Submission (.fsa + .tbl)
+    - DNA:
+        - FASTA
+        - FASTA of the Selection
+        - Plain Text (bases only)
+    - Features:
+        - GFF3
+        - BED
+        - NCBI Feature Table (.tbl)
+    - Protein:
+        - CDS Translations (FASTA)
+        - Translation of the Selection (FASTA)
+    - Alignments (SAM): one entry per loaded BAM
+    - Primers:
+        - Primer Database (TSV, CSV, FASTA)
+        - For Ordering (IDT plate, CSV)
+    - Image of the Current Tab (SVG, PNG, TIFF)
+- **Feature**:
+    - New Feature from Selection
+    - Recolor Annotations by Type
+    - Keep /translation up to Date
+    - Update /translation Now
+- **Primers**:
+    - New Primer…
+    - New Primer (Forward / Reverse) from Selection
+    - Primer Database…
+    - Options…
+- **Databases**:
+    - Features Database…
+    - Primer Database…
+- **Tools**:
+    - Assembly:
+        - Gibson / HiFi
+        - Golden Gate
+        - Restriction / ligation
+        - KLD
+    - Recombineering
+    - Align Clipboard
+    - Recode CDS…
+    - Settings…
+
+    The other tools — Spacer Finder, Local Align, Restriction Digest, Detect Common Features, Detect ORFs,
+    Plasmid Checkup, Terminal — are not in this menu: they open as a **pane**, from a pane's view picker
+    (area 10). Two keep a key of their own: `Ctrl+Shift+B` for Local Align and `Ctrl+Shift+A` for Detect
+    Common Features.
+- **Help**:
+    - Keyboard Shortcuts
+    - Citations
+    - About and Licence
+    - Welcome
+    - Report a Problem
+    - Request a Feature
+    - Troubleshooting
+    - Check for Updates
+    - File Associations
+    - Run Setup Again
