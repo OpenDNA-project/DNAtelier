@@ -29,8 +29,10 @@ def main(only=()):
         config.write_text(json.dumps(CONFIG), encoding="utf-8")
         for src in sources:
             out = src.with_suffix(".svg")
+            # shell=True only on Windows, where npx is a .cmd shim; on POSIX it would swallow every argument
             run = subprocess.run(["npx", "-y", "@mermaid-js/mermaid-cli@11", "-i", str(src), "-o", str(out),
-                                  "-b", "transparent", "-c", str(config)], shell=True, capture_output=True, text=True)
+                                  "-b", "transparent", "-c", str(config)],
+                                 shell=sys.platform == "win32", capture_output=True, text=True)
             if run.returncode or not out.exists():
                 sys.exit(f"{src.name}: mermaid failed\n{run.stderr[-2000:]}")
             print(f"{out.name}: {out.stat().st_size // 1024} kB")
