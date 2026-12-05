@@ -163,21 +163,20 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Features Database…
     - Primer Database…
 - **Tools**:
-    - Spacer Finder (Cas9 / Cas12a)
     - Assembly:
         - Gibson / HiFi
         - Golden Gate
         - Restriction / ligation
         - KLD
     - Recombineering
-    - Local Align
     - Align Clipboard
-    - Restriction Digest
-    - Detect Common Features
-    - Detect ORFs
-    - Plasmid Checkup
     - Recode CDS…
     - Settings…
+
+    The other tools — Spacer Finder, Local Align, Restriction Digest, Detect Common Features, Detect ORFs,
+    Plasmid Checkup, Terminal — are not in this menu: they open as a **pane**, from a pane's view picker
+    (area 10). Two keep a key of their own: `Ctrl+Shift+B` for Local Align and `Ctrl+Shift+A` for Detect
+    Common Features.
 - **Help**:
     - Keyboard Shortcuts
     - Citations
@@ -1797,7 +1796,7 @@ Open the Display panel (**Filters**, `Ctrl+Shift+F`, [chapter 9](#chapter-9)) an
 
 ## 2. Restriction Digest
 
-**Tools > Restriction Digest…** (a window), or **Digest** in a pane's view picker (a pane of its own, which is what the picture shows; its ticked enzymes are saved in a `.dnatelier` project). It never changes the sequence.
+**Digest** in a pane's view picker opens it as a pane of its own, which is what the picture shows; its ticked enzymes are saved in a `.dnatelier` project. It never changes the sequence.
 
 ![The Digest view with AatII and BamHI ticked, with 5 numbered areas](images/digest_annotated.png)
 
@@ -1830,7 +1829,7 @@ that does not cut is left out of the digest, with a warning. The enzyme list is 
 
 It lists the places in your sequence where a **CRISPR nuclease** can cut, each with its guide (the *spacer*), a simple quality score, and how many **other** places the same guide would match. You choose a guide, and DNAtelier marks it as a feature.
 
-Open it with **Tools > Spacer Finder (Cas9 / Cas12a)…** (a window), or **Spacer Finder** in a pane's view picker (a pane of its own, which is what the picture shows; it follows your edits about 0.4 s later). There is no keyboard shortcut.
+Open it with **Spacer Finder** in a pane's view picker: a pane of its own, which is what the picture shows, and it follows your edits about 0.4 s later. There is no keyboard shortcut.
 
 ![The Spacer Finder after Find guides and Check specificity, with 5 numbered areas](images/spacer_annotated.png)
 
@@ -1943,7 +1942,7 @@ Open it with **Tools > Spacer Finder (Cas9 / Cas12a)…** (a window), or **Space
 
 ## 1. Local Align
 
-Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local Align** in a pane's view picker. **Tools > Align Clipboard…** does it on the DNA you just copied.
+Open it with **Local Align** in a pane's view picker, or with **Ctrl+Shift+B**, which opens the same pane. **Tools > Align Clipboard…** does it on the DNA you just copied.
 
 ![Local Align after a query of two pieces, the second one inverted, with 5 numbered areas](images/local_align_annotated.png)
 
@@ -2004,7 +2003,7 @@ Open it with **Tools > Local Align…** (**Ctrl+Shift+B**, a window) or **Local 
 
 ## 1. Detect ORFs
 
-Open it with **Tools > Detect ORFs…** (a window) or **Detect ORFs** in a pane's view picker (a pane that follows your edits, which is what the picture shows). There is no shortcut.
+Open it with **Detect ORFs** in a pane's view picker: a pane that follows your edits, which is what the picture shows. There is no shortcut.
 
 ![Detect ORFs on the demo plasmid, 4 numbered areas](images/orfs_annotated.png)
 
@@ -2060,7 +2059,7 @@ One tool, **Tools > Recode CDS…**, works on the **selected CDS**.
 - **CDS across the origin** of a circular sequence: an ORF there is translated only up to the origin and is never shown as annotated; the Protein view treats such a CDS as linear.
 - Some messages still say **Tools > Settings > Codon usage**, which is not a page: the table is chosen under **Tools > Settings > General > Genetic code**, or in **Codon tables…**.
 - The in-app help says the properties are shown above the letters. They are below.
-- The Tools menu opens these as windows, and the pane picker as panes: they are the same tools.
+- Detect ORFs and Recode are the same code the command line runs: a result you get here is the result an agent gets.
 
 <a id="c17-s4"></a>
 
@@ -2089,7 +2088,7 @@ One tool, **Tools > Recode CDS…**, works on the **selected CDS**.
 
 ## 1. Find the features a file lacks
 
-**Tools > Detect Common Features…** (`Ctrl+Shift+A`) looks for known parts (promoters, terminators, origins, tags, resistance genes…) in your sequence and lists the ones that are not annotated yet.
+**Detect Features** in a pane's view picker, or `Ctrl+Shift+A`, looks for known parts (promoters, terminators, origins, tags, resistance genes…) in your sequence and lists the ones that are not annotated yet.
 
 ![The Detect Common Features window with 6 numbered areas](images/detect_annotated.png)
 
@@ -2127,7 +2126,7 @@ Detecting needs no network.
 
 ## 2. Plasmid Checkup
 
-**Tools > Plasmid Checkup…** traces the transcription units of a construct and says, for each CDS, whether it should be expressed. It opens a tab with the checkup beside the file's own map and sequence (it is also a view in the *Tools* group of a pane's picker; picked there, it adds a map and a sequence pane beside it when the tab has none). It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
+**Plasmid Checkup**, in the *Tools* group of a pane's view picker, traces the transcription units of a construct and says, for each CDS, whether it should be expressed. When the tab has no map or sequence pane, picking it adds one of each beside the checkup. It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
 
 - **The verdict of a CDS**, one per host:
     - *Expressed*: a promoter upstream on its strand, no terminator in between, and the signals its host needs.
@@ -2220,7 +2219,7 @@ Good to know:
 
 ## 2. The Terminal
 
-Everything external DNAtelier runs (mapping, assembly, multiple alignment) goes through the **Terminal** view, so you see, copy or change every command. Pick *Terminal* under *Tools* in a pane's view picker, or use **Import > Alignments > Map Reads**, which opens it on *Align reads*. It is marked WIP. On Windows it runs in WSL; elsewhere in bash. Each Terminal pane has its own session.
+Everything external DNAtelier runs (mapping, assembly, multiple alignment) goes through the **Terminal** view, so you see, copy or change every command. Pick *Terminal* under *Tools* in a pane's view picker, then choose the recipe you want: *Align reads* maps a set of reads onto a sequence. It is marked WIP. On Windows it runs in WSL; elsewhere in bash. Each Terminal pane has its own session.
 
 - **Layout.** The pipelines are on the left, a bash session on the right. In the session, `$REF` is this file as FASTA (all its records, as on screen, rewritten before each command) and `$DOC` is its file. `Up` / `Down` recall earlier commands; **Stop** ends the running command and every program it started; **+ file** inserts a quoted path.
 - **`open <file>`** brings a result back: a BAM, VCF, GFF or BED becomes a track of the Alignment view; an aligned FASTA fills the Multiple alignment tab of Local Align (`open --msa` forces it); a FASTA or GenBank file opens as a new file; anything else (an HTML report) opens in your browser.
