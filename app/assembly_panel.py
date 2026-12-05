@@ -629,6 +629,7 @@ def _side(frags, d, j, left):
     reach = tuple(shared if e is None else clip(e - jt.pos if left else shared - (e - jt.pos)) for e in edges[:2])
     return SimpleNamespace(
         num=i, name=d.names[i], flipped=d.flipped[i], seq=window, tail=tail, carries=carries, reach=reach,
+        cut=d.ends[i][1 if left else 0],   # what made this end, where an enzyme did
         first=dropped if left else 0, total=len(seq), more=len(window) < len(seq),
         colour=theme.hex("junction_left" if left else "junction_right"),
         primer=(frags[i].rev if left else frags[i].fwd), fwd=not left)
@@ -683,8 +684,9 @@ def junction_picture(frags, d, j, width, box_name):
         swatch = f'<span style="background-color:{side.colour}">{NB * 3}</span>'
         turn = "\u25c0 reverse-complemented" if side.flipped else "\u25b6 as given"
         end = "" if side.more else " \u25c2 the end of the fragment"
+        made = f" · {escape(side.cut)}" if side.cut else ""
         return (f'<div class="lab">{swatch} <b>{escape(box_name(side.num))}</b> \u00b7 {escape(side.name)} \u00b7 '
-                f'{side.first + 1:,}\u2025{side.first + len(side.seq):,} of {side.total:,} \u00b7 {turn}{end}</div>')
+                f'{side.first + 1:,}\u2025{side.first + len(side.seq):,} of {side.total:,} \u00b7 {turn}{made}{end}</div>')
 
     def joint_part(side, strand, top):
         """What one strand of one side shows inside the band: the bases it has there, where the band is its own, and nothing

@@ -120,6 +120,9 @@ class Design:
         # neighbour's piece carries the very same bases there (a Gibson overlap, a Golden Gate overhang). The product keeps
         # the fragment's features over them, or an ORF that starts in the overlap would start late and lose its frame.
         self.shared = [(0, 0)] * len(frags)
+        # Per fragment: what made its left end and what made its right one, in words ("cut by BamHI, 5′ GATC overhang"),
+        # where an enzyme made them. None where nothing did: a Gibson or recombineering end is whatever PCR left.
+        self.ends = [(None, None)] * len(frags)
         self.tails = [[] for _ in frags]     # per fragment: (start, end) in the product of bases a primer tail added
         self.tail_primers = [[] for _ in frags]   # ... and, in the same order, whose they are: (primer name, "start" | "end" of the fragment)
         self.circular = circular
@@ -852,6 +855,8 @@ def analyse_golden_gate(frags, circular, enzyme):
         d.cuts.append([f"…{rp}|{rov}|{rq}…", f"…{lp}|{lov}|{lq}…"] if ro and lo else None)
     # A fragment's top strand stops where the overhang starts, but the overhang is still its own bases: the next piece
     # starts with them (an ORF's last codon can lie in it).
+    overhang = lambda ov: f"cut by {ename}, 5′ {ov} overhang" if ov else None
+    d.ends = [(overhang(lo), overhang(ro)) for lo, ro, _ in info]
     d.shared = [(0, k if i < njunc and d.joints[i].kind != "none" else 0) for i in range(n)]
     tail_intervals(d, frags)
     for j, jt in enumerate(d.joints):
@@ -1008,6 +1013,8 @@ def analyse_restriction(frags, circular, enzymes):
         d.seqs[i], d.offsets[i], d.ranges[i] = kept, start, (start, start + len(kept))
         # A 3′ overhang at the left end, or a 5′ overhang at the right one, is bases of this fragment that the neighbour's top strand carries.
         d.shared[i] = (min(abs(left.top - left.bottom), start) if left.kind == "3′" else 0, abs(right.top - right.bottom) if right.kind == "5′" else 0)
+        made = lambda e: f"not cut, {end_words(e)}" if e.enzyme == AS_IS else f"cut by {e.enzyme}, {end_words(e)}"
+        d.ends[i] = (made(left), made(right))
         pairs.append((left, right))
         extras.append(extra)
         notes.append(note)

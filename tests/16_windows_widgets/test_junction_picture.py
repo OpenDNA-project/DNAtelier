@@ -91,7 +91,9 @@ def test_16_08_a_sticky_end_puts_the_overhang_on_the_one_strand_of_each_side_tha
     d = A.analyse(frags, 2, True, enzymes=("PstI", "PstI"))
     over = d.joints[0].seq
     assert d.joints[0].kind == "overhang" and over == "TGCA"
-    middles = [mid for _, mid, _ in rows_of(junction_picture(frags, d, 0, WIDTH, NAME))]
+    html = junction_picture(frags, d, 0, WIDTH, NAME)
+    middles = [mid for _, mid, _ in rows_of(html)]
+    assert html.count("cut by PstI, 3′ TGCA overhang") == 2, "each fragment says what made the end shown"
     assert middles[:2] == [over, ""] and middles[-2:] == ["", complement(over)], (
         "PstI leaves a 3' overhang: the left fragment's top strand carries it and the right fragment's bottom strand does")
 
@@ -105,3 +107,4 @@ def test_16_09_a_blunt_junction_says_its_ends_are_flush_and_not_that_they_do_not
     assert [mid for _, mid, _ in rows_of(html)] == [""] * 4, "every strand ends at the joint"
     assert "do not fit" not in html, "a blunt ligation shares no bases on purpose: that is not a fault"
     assert "flush" in html and A.junction_summary(d, 0).startswith("Fragment 1 and Fragment 2 are joined blunt")
+    assert html.count("cut by EcoRV, blunt") == 2, "a blunt end names its enzyme too"
