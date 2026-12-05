@@ -44,6 +44,8 @@
 - [Annex A: Every shortcut](#annex-a)
 - [Annex B: File formats](#annex-b)
 - [Annex C: The command line, in full](#annex-c)
+- [Annex D: Every setting](#annex-d)
+- [Annex E: Glossary](#annex-e)
 
 ---
 
@@ -284,6 +286,7 @@ Each pane has one.
 - **The layout is yours to change.** Split a pane (10), pick another view in it, or add a tab (5). View > Reset View Tabs brings the default back. Only a `.dnatelier` project saves your layout and tracks with the file.
 - **Some things belong to the file, not the program:** hidden primers and sites, the display switches and the tracks.
 - **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, update check.
+- **Every table works the same way.** Click a column title to sort. Right-click a title to keep only some of its values, and a cell for *Show only X = V* / *Hide X = V* / *Show All Rows*. Right-click anywhere in a result table for **Copy Rows**, which copies the selected rows (all of them when none are selected) as tab-separated text with a header, ready to paste into a spreadsheet.
 
 <a id="c1-s4"></a>
 
@@ -397,7 +400,38 @@ The new sequence opens as an *unsaved* file (here if the window is empty, else a
 
 <a id="c2-s6"></a>
 
-## 6. From the command line
+## 6. Save, and export a copy
+
+**Save** (`Ctrl+S`) writes the file you opened, in the format you opened it in. **Save As…** writes a new one.
+**Save as Project (.dnatelier)…** also keeps what a GenBank file cannot hold: your tracks, the primers and sites
+you hid, the display switches and the pane layout.
+
+The **Export** menu writes a copy and never touches the open file:
+
+| Export | What it writes |
+|---|---|
+| Whole File > **GenBank (.gb)** | the sequence and every feature |
+| Whole File > **DNAtelier Project** | the same, plus tracks, layout and what you hid |
+| Whole File > **NCBI Submission (.fsa + .tbl)** | the pair of files `table2asn` turns into a submission |
+| DNA > **FASTA** | the bases alone; a circular sequence carries `[topology=circular]` in its header |
+| DNA > **FASTA of the Selection** | the selected bases alone (greyed out with no selection) |
+| DNA > **Plain Text (Bases Only)** | the bases with no header at all |
+| Features > **GFF3**, **BED**, **NCBI Feature Table (.tbl)** | the features alone; BED starts are 0-based |
+| Protein > **CDS Translations**, **Translation of the Selection** | the proteins as FASTA |
+| **Alignments (SAM)** | one entry per loaded BAM, written as SAM |
+| Primers > **Primer Database**, **For Ordering** | your primers, as a list or as a supplier's order file |
+| **Image of the Current Tab (SVG, PNG, TIFF)…** | a picture of the whole tab as you see it |
+
+**Image of the Current Tab** asks for the format, the resolution (72 to 2400 DPI, 300 by default) and a size in
+per cent, and offers **Include the pane headers** and **Light background**, which draws white paper and dark text
+even when the program is dark. It warns you before making a very large picture. It is not the Alignment view's
+*Export This Region as Image…*, which draws one region and its tracks ([the Alignment view](#c8-s8)).
+
+**Quit** closes every window, and each one asks about its own unsaved work.
+
+<a id="c2-s7"></a>
+
+## 7. From the command line
 
 - `DNAtelier-cli ncbi search|get QUERY [--db nuccore|protein] [--limit N] [--out FILE] [--allow-large]`: the only
   command that uses the network. `search` lists the matches; `get` writes the record. Say which words are sent
@@ -770,10 +804,20 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 
 - **Keyboard Shortcuts…** (`F1`): a tab for the menus, then one tab for each panel.
 - **Citations…**: the papers behind the calculations (chapters [6](#chapter-10) and [8](#chapter-15) mention them).
-- **About and Licence…**, **Welcome…** (the sponsors window).
-- **Report a Problem…**, **Request a Feature…**.
-- **Troubleshooting**: **Open Log Folder**, **Copy Diagnostics**, **Self-Test…**, **Performance Timings…**.
-- **Check for Updates…**, **File Associations…**, **Run Setup Again…**.
+- **About and Licence…**: the version, the Qt version, and the licence — AGPL-3.0, with no warranty of any kind.
+- **Welcome…**: the start page again, with the recent files and the running version's changes.
+- **Report a Problem…** and **Request a Feature…** open a prefilled form in your browser. Nothing is sent until
+  you send it, and nothing of your sequences goes into it.
+- **Troubleshooting**:
+    - **Open Log Folder**: the folder of the log file.
+    - **Copy Diagnostics**: the version, the system and the last lines of the log, on the clipboard. No sequences.
+    - **Self-Test…**: a table of checks with **Run All**; each row ends ✓ or ✗ with the time it took and a message.
+    - **Performance Timings…**: the last, mean and longest time of the last 50 runs of each measured step.
+- **Check for Updates…**: the new version's notes, then **Install and Restart** (it downloads, checks and swaps
+  the program, asking about unsaved work first), **Later**, or **Skip This Version**.
+- **File Associations…**: which extensions open in DNAtelier, with **Register**, **Remove Registration** and
+  **Open Windows Settings**.
+- **Run Setup Again…**: the first-run setup, to install or repair the optional tools.
 - There is no Changelog entry: the start page shows the running version's changes, and links to the whole file.
 
 <a id="c5-s9"></a>
@@ -787,7 +831,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 
 <a id="c5-s10"></a>
 
-## 10. For agents (command line)
+## 10. From the command line
 
 - **There is no `DNAtelier-cli settings` command.** The commands read the saved settings and say so.
 - Each JSON answer has a `settings` block: `pcr_conditions`, `genetic_code_table`, `codon_usage_table`, `primer_binding` (seed, exact 3′, mismatches, minimum Tm), `primer_checks`, and for `annotate` and `checkup` their thresholds. Each value has a `source`: `default`, `saved in DNAtelier`, or `command line` (and `min` and `max` where the window has them). A batch also writes the block to `settings.json` in its output folder.
@@ -940,6 +984,9 @@ line each, and the map draws the one that is open.
   alone), and **Remove from File…**.
 
 The order you set here is the order the file is written in when you save it.
+
+A **multi-FASTA** file is different: it has no features to draw, so instead of a list the toolbar grows a
+**Sequence:** drop-down naming the record that is open. It is hidden for every other kind of file.
 <a id="c7-s5"></a>
 
 ## 5. From the command line
@@ -1100,7 +1147,9 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
         - **Draw As**: Bars, Line, Heatmap
         - **Value per Pixel**: Mean, Highest
         - **Range**: Automatic, Shared with Its Group, **Fixed…**
-        - **Regions Above Threshold…**
+        - **Regions Above Threshold…**: a **threshold**, a **minimum length** and the **largest gap** that is
+          bridged, over the selection or the whole sequence. It writes the stretches that pass as features or
+          as highlights.
         - **Overlay in One Row (N)** of several signals, and **Separate the Overlaid Tracks**
     - **Colour**: **Choose…**, **Light to Dark over These Tracks…**, **Back to Their Own Colours**
     - **Items** (annotation tracks): **Next Item**, **Previous Item**, **Export Items as BED…**, **Copy to Features…**
@@ -1267,6 +1316,8 @@ The parts that Detect looks for. It is a set of **sources**, one table each (a n
     - **Help**.
 - **Add yours**: right-click a feature in the table > **Add to Features Database** (single-part features; genes are skipped), or the tab's **Import…** (GenBank or `.dna` files: the named features they hold).
 - Only `A C G T N` are accepted in a sequence; duplicates are skipped; the tab says why a part was rejected.
+- **Remove one**: right-click it in the list for **Delete from the Features Database**. Only your own *Local*
+  entries can be deleted; a published source is switched on or off as a whole, with **Sources**.
 - The data is in `parts.tsv` in the data folder ([chapter 5](#chapter-5)).
 
 <a id="c9-s6"></a>
@@ -1375,6 +1426,7 @@ The primers that bind the open sequence, as a view you can place in any pane. He
     - **Database…**: opens the Primer Database ([section 5](#c10-s5))
     - **Options…**: Settings > Primers ([section 4](#c10-s4))
 - Right-click a primer for **Edit…**, **Delete from Primer Database**, **Import to This Sequence**, **Hide in This File**, **Hide This Site**, **Show All Sites** (the same menu as on the sequence). A title such as Match or Structure can be right-clicked to keep only some values.
+- Select several primers first and the menu acts on all of them: **Delete N from Primer Database**, **Import N to This Sequence**, **Hide All in This File** and **Show All in This File**.
 
 <a id="c10-s4"></a>
 
@@ -1908,7 +1960,7 @@ Open it with **Spacer Finder** in a pane's view picker: a pane of its own, which
 - Select one or more rows (with none selected, the current row), then **Add selected as feature**, or right-click > **Add as feature** / **Add selected as features (N)**.
 - It adds a `misc_feature` over the guide and its PAM, on the right strand. Its label is `gRNA <first 8 bases>`; its note reads `SpCas9 guide <sequence>, PAM <pam>; cuts 3 bp from the PAM, before base N; checklist score 100`. A qualifier lets DNAtelier redraw the protospacer, the PAM and the cut.
 - It is one undo step, and the first new feature is selected. It changes no base, so the DNA lock does not matter ([chapter 3](#chapter-3)).
-- The tool does **not** make primers or oligos from a guide, copy it, or export the table. To order the oligos, copy the guide from the feature's note and use the New Primer dialog ([chapter 10](#chapter-10)).
+- The tool does **not** make primers or oligos from a guide. To order them, right-click the table for **Copy Rows** and take the guide from there, or copy it from the feature's note and use the New Primer dialog ([chapter 10](#chapter-10)).
 
 <a id="c15-s7"></a>
 
@@ -1923,7 +1975,7 @@ Open it with **Spacer Finder** in a pane's view picker: a pane of its own, which
 
 <a id="c15-s8"></a>
 
-## 8. For agents (command line)
+## 8. From the command line
 
 `DNAtelier-cli guides FILE.gb [--nuclease SpCas9|SaCas9|Cas12a] [--region START..END] [--max-mm N] [--top N] [--no-genome]`
 
@@ -2028,7 +2080,8 @@ Open it with **Detect ORFs** in a pane's view picker: a pane that follows your e
 
 ## 2. Recode a gene, or move it to another genetic code
 
-One tool, **Tools > Recode CDS…**, works on the **selected CDS**.
+One tool, **Tools > Recode CDS…**, works on the **selected CDS**. Right-clicking a CDS — in the Features table,
+on the map or on the sequence — offers the same **Recode CDS…**.
 
 ### 9.1 Recode CDS
 
@@ -2214,6 +2267,12 @@ Good to know:
 - Only your search words (or accession) are sent to NCBI. Nothing else leaves your computer.
 - A record longer than 20 million bases asks first. One longer than 100 million bases is not fetched here.
 - A genome to check primers against is a different dialog: Import > DNA > Background Genome from NCBI… (see [chapter 10](#chapter-10)).
+
+> **Import > DNA > Background Genome from NCBI…** is a second, smaller dialog. Search it by organism
+> (`Escherichia coli K-12`) or by assembly accession (`GCF_000005845.2`); the table gives **Organism**,
+> **Assembly** and **Level**. The genome it downloads is kept in DNAtelier's own folder, so it is fetched once
+> and then chosen from the toolbar's **Background genome** box, where primers and guides are checked against it
+> ([the Primers view](#c10-s6)).
 
 <a id="c20-s2"></a>
 
@@ -2662,3 +2721,200 @@ Two points that apply to all: a mutation always carries what it expects to find 
 - **Not on the command line**: the Alignment view itself (use `print`), reading the Protein view, or any editing of a sequence by hand: the tools that change a file write a **new** one.
 - **When something is not covered**, say so: do not invent a flag. `DNAtelier-cli <command> --help` lists the flags of a command.
 
+---
+
+<a id="annex-d"></a>
+
+# Annex D: Every setting
+
+Every choice the Settings window holds, page by page, as **Tools > Settings…** lists them. A page with no
+settings of its own says so, and names the page its values come from. The chapter on
+[settings](#chapter-5) explains the pages you are most likely to change.
+
+Two boxes are not rows in a table, so they are not listed here: the **codon usage table**
+([the Protein view](#c11-s4)) and the **Features Database sources**
+([Detect Features](#chapter-18)). A value given on the command line is for that run only and is never saved.
+
+### Views
+
+**Alignment**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Colour reads by | `Pair orientation & insert size` | Pair orientation & insert size, Strand, None |
+| Expected insert size from the reads | `on` |  |
+| …otherwise smaller than expected below | `50` | 0 to 100000 |
+| …and larger than expected above | `1000` | 0 to 1000000 |
+| Show reads when zoomed under | `30000` | 1000 to 1000000 |
+| Colour coverage where reads differ from the reference above | `20` | 1 to 100 |
+| Flag as consensus change (SNP / indel) above | `80` | 1 to 100 |
+| Minimum depth to flag | `5` | 1 to 10000 |
+| Minimum base quality counted | `13` | 0 to 60 |
+| Minimum mapping quality counted | `0` | 0 to 60 |
+
+**Map** — no options of its own; it leads to **Display**.
+
+**Protein** — no options of its own; it leads to **Genetic code**.
+
+**Sequence** — no options of its own; it leads to **Display**.
+
+
+### Annotations
+
+**Features** — no options of its own.
+
+**Primers**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Na⁺/K⁺ (mM) | `50.0` | 1.0 to 2000 |
+| Mg²⁺ (mM) | `1.5` | 0.0 to 100 |
+| dNTPs (mM) | `0.6` | 0.0 to 100 |
+| Primer (nM) | `50.0` | 1.0 to 100000 |
+| 3′ bases compared | `15` | 8 to 30 |
+| Of which exact at the 3′ end | `3` | 1 to 30 |
+| Mismatches allowed | `2` | 0 to 29 |
+| Minimum Tm of a site | `40.0` | 0.0 to 100.0 |
+| Show only the best binding site by default | `off` |  |
+| 3′ check: bases | `12` | 6 to 20 |
+| 3′ check: mismatches | `0` | 0 to 3 |
+| Also check a genome | `on` |  |
+| Genome file | `` |  |
+| Tm ✓ from | `52.0` | 30 to 90 |
+| Tm ✓ up to | `65.0` | 30 to 90 |
+| Tm ? within this much outside (else ✗) | `7.0` | 0 to 30 |
+| Designed primers: Tm within this much of the target | `5.0` | 0.5 to 30 |
+| GC ✓ from | `40` | 0 to 100 |
+| GC ✓ up to | `60` | 0 to 100 |
+| GC ? within this much outside (else ✗) | `10` | 0 to 50 |
+| 3′ clamp ✓: at least … G/C in the last 5 bases | `1` | 0 to 5 |
+| 3′ clamp ✓: at most … G/C in the last 5 bases | `3` | 0 to 5 |
+| Run ✓: at most … identical bases in a row | `4` | 1 to 20 |
+| Hairpin ?: 3′ end below | `-2.0` | -20 to 0 |
+| Hairpin ?: anywhere below | `-3.0` | -20 to 0 |
+| Hairpin ✗ below | `-6.0` | -20 to 0 |
+| Dimer ?: 3′ end below | `-5.0` | -20 to 0 |
+| Dimer ?: anywhere below | `-9.0` | -30 to 0 |
+| Dimer ✗: 3′ end below | `-8.0` | -20 to 0 |
+| Dimer ✗: anywhere below | `-12.0` | -30 to 0 |
+
+**Detect Features**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Minimum DNA identity | `95` | 70 to 100 |
+| Minimum protein identity (CDS) | `90` | 50 to 100 |
+| Ignore parts shorter than | `15` | 6 to 100 |
+| Also search with pLannotate (when installed) | `on` |  |
+
+**Detect ORFs** — no options of its own; it leads to **Genetic code**.
+
+
+### Tools
+
+**Assembly** — no options of its own.
+
+**Digest** — no options of its own.
+
+**Local Align**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Time limit for one search (0 = none) | `0.0` | 0.0 to 3600.0 |
+
+**PCR** — no options of its own.
+
+**Plasmid Checkup**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Predict promoters, terminators and RBS from motifs | `on` |  |
+| Use library parts (Detect Features) | `on` |  |
+| Predicted promoter: minimum score | `10` | 8 to 13 |
+| Predicted terminator: minimum stem score | `18` | 12 to 40 |
+| RBS within | `20` | 5 to 50 |
+| Predict only in sequences up to | `300` | 10 to 10000 |
+
+**Recombineering** — no options of its own.
+
+**Spacer Finder** — no options of its own; it leads to **Primers**.
+
+**Synthesis** — no options of its own.
+
+**Terminal** — no options of its own.
+
+
+### General
+
+**Interface**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Show the start page at every startup | `off` |  |
+| Theme | `system` | System, Light, Dark |
+| Open files in tabs | `on` |  |
+
+**Genetic code**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Genetic code | `1 – Standard` | 27 tables, NCBI's plus Syn61 and Syn57 (see [the Protein view](#c11-s4)) |
+| Allow alternative start codons | `off` |  |
+| Show the genetic code in the toolbar | `on` |  |
+| Keep /translation up to date | `on` |  |
+
+**Display**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Show a feature's name after hovering it for | `0.3` | 0.1 to 2.0 |
+
+**Colors** — one standard colour per annotation type: **Change…** picks it, **Reset** puts it back. *Recolor Annotations by Type* paints the open file with them.
+
+**History** — no options of its own.
+
+**Updates**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Look for a new version when DNAtelier starts (once a day) | `on` |  |
+
+**Performance**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| CPU cores DNAtelier may use | `8` | 1 to 16 |
+
+---
+
+<a id="annex-e"></a>
+
+# Annex E: Glossary
+
+Words this guide uses in a particular way. The biology is not explained here, only what the word means
+inside DNAtelier.
+
+| Word | What it means here |
+|---|---|
+| **Annotation** | A feature drawn on the sequence. The Display switches call features *annotations*. |
+| **Background genome** | A genome your primers and guides are checked against, to find the other places they would bind. A file opens with none. |
+| **Between-bases site** | A feature with no width, written `340^341`: an insertion point, a cut site. |
+| **Binding site** | A place a primer anneals well enough to be drawn, by the rules of Settings > Primers > Primer binding. |
+| **CDS** | A coding sequence: the feature that carries a protein. DNAtelier keeps its `/translation` in step with the bases. |
+| **Display switches** | The five buttons that show or hide annotations, primers, restriction sites, CDS translations and transcription units in every view at once. |
+| **Feature** | A named stretch of the sequence with a type and a strand: a gene, a promoter, a tag. |
+| **Fragment** | One piece going into an assembly: a file, a region of one, or the selection. |
+| **Junction** | Where two fragments meet in an assembly, and what they share there. |
+| **Lane** | A ring of the map, or a row of the sequence view, that a feature is moved to when it does not fit beside its neighbours. |
+| **Mark** | The verdict a check gives a primer, a guide or a junction: ✓ good, ? worth a look, ✗ bad. |
+| **Origin** | Base 1 of a circular sequence. Moving it renumbers everything; a region may run through it (START > END). |
+| **Pane** | One rectangle of the window. Any view or tool can go in any pane, even twice. |
+| **Part** | An entry of the Features Database: a known promoter, terminator, origin, tag or resistance gene. |
+| **Project (`.dnatelier`)** | A file that keeps what a GenBank file cannot: tracks, hidden primers and sites, display switches, the layout. |
+| **Recipe** | A Markdown page in `app/agent/skills/` telling an agent how to run one command. |
+| **Score** | One number for a primer: how far each check falls outside its band, plus a penalty for each ✗. Lower is better. |
+| **Selection** | The stretch of bases every view shares. Picking it in one view picks it in all of them. |
+| **Track** | A row of the Alignment view fed by a file: reads, coverage, variants, annotations, a signal. |
+| **Transcription unit** | A promoter, what it transcribes and the terminator that stops it, as Plasmid Checkup traces them. |
+| **View** | What a pane shows: Sequence, Map, Alignment, Features, Primers, Protein, or a tool. |
+| **WIP** | A badge on a part of the program still being finished. Its answers may change. |
