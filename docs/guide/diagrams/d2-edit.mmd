@@ -1,0 +1,17 @@
+%% What one edit sets off: the features move with the bases, and the step is added to the History.
+flowchart TB
+  K["You type, paste or delete bases"] --> L{"Is the DNA lock on?"}
+  L -- "yes" --> X["Nothing changes<br/>(the status bar says so)"]
+  L -- "no" --> C["The bases change"]
+  C --> F["Every feature after the edit<br/>moves by the same amount"]
+  C --> P["Primer sites and cut sites<br/>are found again"]
+  C --> T["/translation of a CDS<br/>is kept in step"]
+  F --> H["One step is added to the History"]
+  P --> H
+  T --> H
+  H --> U["Ctrl+Z, or go back to<br/>any earlier step"]
+  C --> M["The new bases are marked<br/>until you save"]
+  classDef box fill:#f5f7fa,stroke:#d9dee7,color:#1d2330
+  classDef acc fill:#fdeaf0,stroke:#e0245e,color:#1d2330
+  class K,C,F,P,T,M,U box
+  class H,L acc

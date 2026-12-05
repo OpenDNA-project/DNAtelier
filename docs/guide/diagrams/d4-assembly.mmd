@@ -1,0 +1,18 @@
+%% An assembly from start to finish: pieces, the ends they are given, the junctions, the product.
+flowchart LR
+  subgraph IN["The pieces"]
+    direction TB
+    F1["Fragment 1<br/>a file, a region, a selection"]
+    F2["Fragment 2"]
+    F3["Fragment 3"]
+  end
+  IN --> E["<b>The ends</b><br/>Gibson: an overlap with the next piece<br/>Golden Gate: a 4 nt overhang from a Type IIS cut<br/>Restriction: the overhang the enzyme leaves<br/>KLD: the plasmid, cut open at the change"]
+  E --> J["<b>The junctions</b><br/>one per join: the shared bases,<br/>their Tm, and whether they are unique"]
+  J --> Q{"Every junction good?"}
+  Q -- "no" --> W["The panel says which one,<br/>and why"]
+  Q -- "yes" --> PR["<b>The product</b><br/>one sequence, features carried over"]
+  PR --> OL["The primers or oligos<br/>that make the joins"]
+  classDef box fill:#f5f7fa,stroke:#d9dee7,color:#1d2330
+  classDef acc fill:#fdeaf0,stroke:#e0245e,color:#1d2330
+  class F1,F2,F3,E,W,OL box
+  class J,PR,Q acc

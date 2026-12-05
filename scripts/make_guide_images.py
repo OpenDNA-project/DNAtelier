@@ -511,6 +511,14 @@ def spacer_finder():
 
 # ------------------------------------------------------------------------------------------------------ chapter 9
 
+def map_view():
+    """The Map view of the demo plasmid as a pane of its own: the circle, its features and their names."""
+    win = S.window(S.DEMO / "pBAD30_eilR.gb", tool="Map")
+    S.settle(1.5)
+    win.window().grab().save(str(OUT / "map_view.png"))
+    win.window().close()
+
+
 def alignment_view():
     """The Alignment view with a BAM loaded: coverage, variants and reads, the Tracks panel at the left."""
     from genome_view import GenomeView
@@ -721,7 +729,7 @@ def searching():
     win.window().close()
 
 
-PICTURES = {"main": main_window, "empty": empty_window, "welcome": welcome, "new": new_sequence, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "alignview": alignment_view, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "settings": settings_dialog}
+PICTURES = {"main": main_window, "empty": empty_window, "welcome": welcome, "new": new_sequence, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "map": map_view, "alignview": alignment_view, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "settings": settings_dialog}
 
 if __name__ == "__main__":
     import theme
