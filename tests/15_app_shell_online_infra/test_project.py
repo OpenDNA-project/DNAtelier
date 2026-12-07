@@ -279,3 +279,19 @@ def test_15_33_the_tutorial_files_and_the_guide_are_bundled_and_the_tutorial_anc
     assert url.isLocalFile() and url.fragment() == "chapter-0"
     monkeypatch.setattr(tutorial, "guide", lambda: None)
     assert tutorial.guide_url().toString() == tutorial.ONLINE and tutorial.ONLINE.endswith("#chapter-0")
+
+
+def test_15_34_the_readme_links_and_pictures_resolve_and_it_stays_short():
+    """The README is the first page a new user sees: a picture or link that points nowhere, or a page that grew back into a wall of text, defeats
+    its purpose. Every relative link and image must be a file of the repository, and a `#chapter-N` anchor must exist in the guide."""
+    text = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert len(text.splitlines()) <= 75
+    guide = (ROOT / "docs" / "guide" / "DNAtelier-guide.md").read_text(encoding="utf-8")
+    targets = re.findall(r"\]\(([^)\s]+)\)", text) + re.findall(r'(?:src|srcset)="([^"]+)"', text)
+    local = [t for t in targets if not t.startswith(("http", "#"))]
+    assert len(local) >= 12
+    for target in local:
+        path, _, anchor = target.partition("#")
+        assert (ROOT / path).is_file(), target
+        if path.endswith("DNAtelier-guide.md") and anchor.startswith("chapter-"):
+            assert re.search(rf'id="{anchor}"|\(#{anchor}\)|<a name="{anchor}"', guide), target
