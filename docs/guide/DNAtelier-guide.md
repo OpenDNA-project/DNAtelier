@@ -3126,7 +3126,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 
 | Setting | Default | Range or choices |
 |---|---|---|
-| CPU cores DNAtelier may use | `8` | 1 to 16 |
+| CPU cores DNAtelier may use | one less than this computer has, at most 8 | 1 to the cores this computer has |
 
 ---
 

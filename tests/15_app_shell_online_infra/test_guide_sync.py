@@ -25,6 +25,11 @@ def span_of(cell):
     return (float(low), float(high)) if high else None
 
 
+# Settings whose default and limits are read from the computer (the number of cores it has), so no number can be written
+# in the annex: it says what they follow instead.
+FROM_THE_MACHINE = {"CPU cores DNAtelier may use"}
+
+
 def test_15_35_annex_d_lists_every_setting_with_its_default_and_range():
     """A setting added, or a default or limit changed, without the annex following would send a reader to a value the program no longer has."""
     import main
@@ -48,6 +53,10 @@ def test_15_35_annex_d_lists_every_setting_with_its_default_and_range():
             mine = rows.get(p.label)
             if not mine:
                 problems.append(f"{tool}: '{p.label}' has no row")
+                continue
+            if p.label in FROM_THE_MACHINE:   # its default and its range are this computer's, so the annex says what they follow
+                if not any("this computer" in c[1] and "this computer" in c[2] for c in mine):
+                    problems.append(f"{tool}: '{p.label}' depends on the computer, the annex gives a fixed value")
                 continue
             if not any(c[1] in wanted for c in mine):
                 problems.append(f"{tool}: '{p.label}' default is {default}, the annex says {[c[1] for c in mine]}")
