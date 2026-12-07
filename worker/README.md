@@ -2,7 +2,7 @@
 
 DNAtelier's automatic start-up check (at most once a day) will send one anonymous ping here: `POST {"v": "0.9.12"}`.
 The Worker adds 1 to the row of today (UTC) and that version, and answers `204`. It keeps **no IP address, no ID, no log**.
-The count is "check-ins per day per version": a pulse, not an exact number (light users count less, and anyone can send a fake ping).
+Only plain `x.y.z` versions are counted (a pre-release such as `0.9.12-rc1` is answered `400`, and the app ignores that). The count is "check-ins per day per version": a pulse, not an exact number (light users count less, and anyone can send a fake ping).
 Nothing in the app sends it yet: the app change comes after this Worker is deployed and its address is known.
 
 | File | What it is |
@@ -52,7 +52,7 @@ Cloudflare's pages change now and then: if a button has moved, the name written 
    npx wrangler d1 create dnatelier-count
    ```
 
-2. Paste that id in `wrangler.toml`, in place of `PASTE-THE-ID-PRINTED-BY-wrangler-d1-create`. The id is not a secret (it is useless without your
+2. (If wrangler offers to add the database to `wrangler.toml` by itself, answer no: the file already has it.) Paste that id in `wrangler.toml`, in place of `PASTE-THE-ID-PRINTED-BY-wrangler-d1-create`. The id is not a secret (it is useless without your
    login), so it is committed with the file.
 3. Create the table in the online database (`--remote` matters: without it only a throwaway local copy is made):
 
