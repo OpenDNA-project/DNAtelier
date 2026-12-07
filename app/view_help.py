@@ -160,9 +160,8 @@ GUIDE = {
     "Sequence": "c6-s1", "Map": "c7-s1", "Alignment": "c8-s2", "Features": "c9-s4", "Primers": "c10-s3", "Protein": "c11-s2",
     "PCR": "c12-s1", "Spacer Finder": "c15-s1", "Local Align": "c16-s1", "Detect ORFs": "c17-s1", "Digest": "c14-s2",
     "Detect Features": "c18-s1", "Plasmid Checkup": "c18-s2", "Assembly": "c13-s2", "Recombineering": "c13-s3",
-    "Synthesis": "c19-s1",
+    "Synthesis": "c19-s1", "Terminal": "c20-s2",
 }
-# Terminal has no entry yet: its guide section is c20-s2.
 
 
 def help_text(view):
