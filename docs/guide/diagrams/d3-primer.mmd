@@ -1,0 +1,15 @@
+%% How a primer is judged: checks on the oligo itself, then where it binds, then one score.
+flowchart TB
+  O["A primer sequence"] --> I["<b>On its own</b><br/>Tm · GC · 3′ clamp · longest run<br/>hairpin · self-dimer"]
+  O --> B["<b>Where it binds</b>"]
+  B --> B1["On the open sequence:<br/>its own site, and any other"]
+  B --> B2["On the background genome,<br/>when one is chosen"]
+  B1 --> V["Binds once → ✓<br/>Binds elsewhere → ✗"]
+  B2 --> V
+  I --> SC["<b>Score</b> = how far each check<br/>falls outside its band,<br/>plus a penalty for every ✗"]
+  V --> SC
+  SC --> L["Lower is better.<br/>Every band is a setting<br/>(Settings → Primers)"]
+  classDef box fill:#f5f7fa,stroke:#d9dee7,color:#1d2330
+  classDef acc fill:#fdeaf0,stroke:#e0245e,color:#1d2330
+  class O,I,B,B1,B2,V,L box
+  class SC acc

@@ -86,7 +86,7 @@ def apply_variants(editor, entry, chosen):
     editor._changed()
     if shifted:
         editor.error.emit(f"Applied {plural(len(chosen), 'change')}. Indels moved the coordinates: map the reads again "
-                          "(Import → Alignments → Map Reads) to check the corrected sequence.")
+                          "(the Terminal view, Align reads) to check the corrected sequence.")
     return len(chosen)
 
 

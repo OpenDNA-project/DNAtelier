@@ -1,0 +1,14 @@
+%% The window and the command line are two front doors to the same code.
+flowchart TB
+  U["You, in the window"] --> P["A panel or a view"]
+  A["An agent, or you in a terminal"] --> C["DNAtelier-cli"]
+  C --> SK["A recipe in app/agent/skills/<br/>says how to call it"]
+  P --> M["<b>The same functions</b><br/>primer scoring · assembly · guides ·<br/>restriction sites · codon usage · checkup"]
+  C --> M
+  M --> R1["The panel draws the answer"]
+  M --> R2["The command prints JSON"]
+  M --- N["One ruleset, one set of defaults:<br/>the window and the command line<br/>cannot disagree"]
+  classDef box fill:#f5f7fa,stroke:#d9dee7,color:#1d2330
+  classDef acc fill:#fdeaf0,stroke:#e0245e,color:#1d2330
+  class U,A,P,C,SK,R1,R2 box
+  class M,N acc

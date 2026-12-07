@@ -5,6 +5,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Bugfixes**
+- After applying indel changes from reads, the message sent you to a menu that does not exist. It now names the Terminal view and its Align reads recipe.
+
 ## 0.9.12 (2026-12-04)
 
 **Bugfixes**

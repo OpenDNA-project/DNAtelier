@@ -1,0 +1,22 @@
+%% What is kept where between sessions.
+flowchart TB
+  subgraph R["Roaming folder — follows your profile"]
+    direction TB
+    S1["<b>settings.ini</b><br/>every choice you make<br/>(Settings window)"]
+    S2["<b>window.ini</b><br/>what the interface remembers:<br/>window size, column widths,<br/>a dialog's last choices"]
+    S3["<b>recent.ini</b><br/>recent files, recent background<br/>genomes, Terminal commands"]
+    S4["<b>Your own data</b><br/>primers.tsv · parts.tsv · enzymes<br/>codon tables · genetic codes · autosave"]
+  end
+  subgraph L["Local folder — stays on this computer"]
+    direction TB
+    L1["genomes · ncbi · structures<br/>(downloads, fetched again when missing)"]
+    L2["update · logs · vendor<br/>(installed tools, e.g. ViennaRNA)"]
+  end
+  subgraph K["The system keyring"]
+    K1["API keys and logins<br/>never in a file"]
+  end
+  subgraph O["The open file"]
+    O1["Hidden primers and sites, display<br/>switches, tracks: gone when it closes,<br/>unless you save a .dnatelier project"]
+  end
+  classDef box fill:#f5f7fa,stroke:#d9dee7,color:#1d2330
+  class S1,S2,S3,S4,L1,L2,K1,O1 box

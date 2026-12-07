@@ -157,9 +157,10 @@ HELP = {
 
 # The section of the guide that recaps each view (anchors of docs/guide/DNAtelier-guide.md).
 GUIDE = {
-    "Sequence": "c3-s2", "Map": "chapter-1", "Alignment": "c9-s2", "Features": "c5-s4", "Primers": "c6-s4", "Protein": "c10-s3",
-    "PCR": "c6-s3", "Spacer Finder": "c8-s1", "Local Align": "c9-s9", "Detect ORFs": "c10-s7", "Digest": "c7-s5",
-    "Detect Features": "c5-s5", "Plasmid Checkup": "chapter-5", "Assembly": "c7-s2", "Recombineering": "c7-s3", "Synthesis": "c7-s6",
+    "Sequence": "c6-s1", "Map": "c7-s1", "Alignment": "c8-s2", "Features": "c9-s4", "Primers": "c10-s3", "Protein": "c11-s2",
+    "PCR": "c12-s1", "Spacer Finder": "c15-s1", "Local Align": "c16-s1", "Detect ORFs": "c17-s1", "Digest": "c14-s2",
+    "Detect Features": "c18-s1", "Plasmid Checkup": "c18-s2", "Assembly": "c13-s2", "Recombineering": "c13-s3",
+    "Synthesis": "c19-s1", "Terminal": "c20-s2",
 }
 
 
