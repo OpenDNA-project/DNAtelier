@@ -5,104 +5,62 @@
   </picture>
 </h1>
 
-<p align="center"><strong>DNAtelier is a free, open-source DNA sequence editor that works offline.</strong></p>
-
-<p align="center">It opens a small plasmid or a whole genome in the same window, and your annotations stay on the right bases when you
-edit. You can design primers, Cas9 guides and assemblies on your own computer, and nothing leaves it.</p>
-
-## Downloads
-
-| System | Requirements | Download |
-|---|---|---|
-| **Windows** | Windows 10 or 11, 64-bit (x86-64). | **[DNAtelier_<version>-setup.exe](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**:
-| **macOS, Apple Silicon** | macOS 14 Sonoma or later, on a Mac with an M1 chip or later (Apple menu → *About This Mac* shows **Chip**). | **[DNAtelier_<version>-macos-arm64.dmg](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**: open it, drag DNAtelier to Applications |
-| **macOS, Intel** | macOS 14 Sonoma or later, on an Intel Mac (*About This Mac* shows **Processor**). | **[DNAtelier_<version>-macos-x86_64.dmg](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**: open it, drag DNAtelier to Applications |
-| **Linux** | 64-bit (x86-64) with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Linux Mint 21+ (`ldd --version` shows it; not RHEL / Rocky 9). A desktop (X11 or Wayland) with OpenGL and fontconfig. | **[DNAtelier_<version>-linux-x86_64.AppImage](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**: `chmod +x` |
-
-New here? The [tutorial](docs/guide/DNAtelier-guide.md#chapter-0) takes about twenty-five minutes (also in Help > Tutorial), and the
-[guide](docs/guide/DNAtelier-guide.md) covers every view and tool.
-
-## What it does
+<p align="center"><strong>A free, open-source DNA editor that works offline, from a 5 kb plasmid to a whole genome.</strong></p>
 
 ![DNAtelier: the sequence, the circular map and the feature table of pBAD30_eilR, side by side](docs/images/editor.png)
 
-- **Several files in one window**, each in its own tab with its own views, search and undo history.
-- **Editing that keeps annotations on the right bases**, including `join`, `complement`, fuzzy ends and features across the origin.
-  Unlimited undo with a plain-English History, *Set Origin*, autosave and crash recovery.
-- **Search** on both strands with IUPAC codes and fuzzy matches, protein motifs in six frames, feature names and primers.
-- **Cloning**: Gibson / HiFi, Golden Gate, KLD (point mutations, insertions, deletions), restriction and ligation
-  cloning, each with checked junctions and ready primers. Restriction digests with a virtual gel.
-- **Primers and PCR**: Tm, hairpins, self-dimers and binding sites, a three-pane PCR tab (template, primers, product),
-  design for a region, degenerate primers and oligo order export.
-- **Cas9, SaCas9 and Cas12a guides** with cut sites, scores and off-targets in the sequence or a background genome.
-- **Reads and alignment**: an IGV-style Alignment view (coverage, variants, breakpoints), Local Align, multiple alignment,
-  GFF / GTF / BED / VCF / BAM tracks.
-- **Terminal pipelines** (optional) to map reads, assemble with Unicycler and run MAFFT or Clustal Omega.
-- **Protein and codon tools**: ORFs, translation, 3D structures from RCSB PDB, AlphaFold DB or ESMFold, codon tools and a
-  construct check-up that shows transcription units.
-- **From a 5 kb plasmid to a multi-chromosome genome** in the same window, with NCBI import.
-- **A command line for agents**: `DNAtelier-cli` runs the same code as the window, with a recipe per command.
-- **Light and dark themes**, GenBank read and write, `.dna` and FASTA read, and no data sent anywhere unless you choose a feature
-  that needs the network ([Privacy](#privacy)).
+## Why you will like it
 
-## Assembly
+### Edit without losing your annotations
+Insert, delete or Set Origin and every feature stays on the right bases, even `join`, `complement` and features across the origin.
+Unlimited undo with a plain-English History, autosave and crash recovery.
 
-![The Assembly tab rebuilding pBAD30 from two fragments: a card per junction, each checked, and the designed primers on the sequence](docs/images/assembly_gibson.png)
+### Primers and PCR that check themselves
+Tm, hairpins, self-dimers and binding sites on one scorer, a three-pane PCR tab (template, primers, product), design for a region and oligo order export.
 
-Choose your fragments and DNAtelier designs the primers, then shows each junction on its own card with the exact joining bases,
-their length, Tm and GC, and whether the circle closes. In the picture, pBAD30 is rebuilt from its own backbone and its eilR insert,
-which gives two junctions and four oligos. [Golden Gate](docs/guide/DNAtelier-guide.md#chapter-13) is supported too, with overhang
-sets checked against published high-fidelity data.
+![The Primers tab with a PCR product](docs/images/primers_pcr.png)
 
-## Reads and alignment
+### Assembly with every junction on a card
+Gibson / HiFi, [Golden Gate](docs/guide/DNAtelier-guide.md#chapter-13), KLD, restriction and ligation cloning. Each junction shows its joining bases, Tm and GC, and whether the circle closes.
 
-![The alignment view of pFG051: coverage, variants and the mapped reads, with a clear drop where a deletion is](docs/images/reads_coverage.png)
+![The Assembly tab rebuilding pBAD30 from two fragments](docs/images/assembly_gibson.png)
 
-The [Alignment view](docs/guide/DNAtelier-guide.md#chapter-8) is similar to IGV: coverage, variants, mismatches and the reads
-themselves, next to the features and primers of the same sequence. The picture uses simulated Illumina reads from a mixed colony,
-and the dip near 1,900 is a deletion carried by part of the population. Reads can be mapped with bwa or minimap2 (through WSL on
-Windows).
+### Reads and alignment, IGV style
+Coverage, variants and the reads themselves next to the features of the same sequence, plus Local Align and multiple alignment.
+
+![The Alignment view: coverage, variants and mapped reads](docs/images/reads_coverage.png)
+
+### Cas9, SaCas9 and Cas12a guides
+Cut sites, scores and off-targets, in the sequence or in a background genome.
+
+![The guides of a sequence with their scores](docs/images/cas9_guides.png)
+
+### A command line for agents
+`DNAtelier-cli` runs the same code as the window, with a recipe per command that an agent can read.
+
+```
+DNAtelier-cli variants demo/tutorial_plasmid.gb demo/tutorial_reads.bam
+DNAtelier-cli kld check demo/tutorial_plasmid.gb ala_scan.csv
+```
+
+## Get started
+
+Download the installer for **Windows 10/11**, **macOS 14+** (Apple Silicon or Intel) or **Linux** (an AppImage, glibc 2.35+) from the
+**[Releases page](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**, which lists what each file needs.
+
+New here? The **[tutorial](docs/guide/DNAtelier-guide.md#chapter-0)** takes about twenty-five minutes (also in *Help > Tutorial*): find a
+missing promoter in sequencing reads and repair the plasmid by Gibson. The **[guide](docs/guide/DNAtelier-guide.md)** covers every view and tool.
 
 ## Privacy
 
-DNAtelier works offline. It only goes online for features you choose to use, namely NCBI import, 3D structure lookup and the update
-check, and it tells you before it does. [PRIVACY.md](PRIVACY.md) lists exactly what is sent and where settings and caches are stored.
-
-## Documentation
-
-| | |
-|---|---|
-| [The tutorial](docs/guide/DNAtelier-guide.md#chapter-0) | Hands-on: find a missing promoter in reads, repair the clone by Gibson, ask an agent for KLD designs |
-| [docs/guide/DNAtelier-guide.md](docs/guide/DNAtelier-guide.md) | The user guide: the principles, then each view, each tool, and the annexes |
-| [PRIVACY.md](PRIVACY.md) | What is sent over the network, what is stored where, how to delete it |
-| [SECURITY.md](SECURITY.md) | Reporting a vulnerability; the unsigned exe and how to verify it |
-| [CONTRIBUTING.md](CONTRIBUTING.md) | Bugs, feature requests, running from source, building, the tests |
-| [tests/report.html](tests/report.html) | Every test, by category: what it checks and how strong it is |
-| [docs/KNOWN_ISSUES.md](docs/KNOWN_ISSUES.md) | Known problems, and [docs/POTENTIAL_UPGRADES.md](docs/POTENTIAL_UPGRADES.md): improvements not built |
-| [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) | The components DNAtelier is built with and their licences |
-| Help > Citations | What each panel is based on, and the packages used |
-
-## Report a bug, ask for a feature
-
-You can **[open an issue](https://github.com/OpenDNA-project/DNAtelier/issues/new/choose)**, or use *Help > Report a Problem* in the
-program. That fills in the form with the version and the last log lines; sequences, file names and paths are blanked out first, and
-nothing is sent until you press Submit. For security problems, follow [SECURITY.md](SECURITY.md) instead of opening a public issue.
-
-If you would like to help with the code, [CONTRIBUTING.md](CONTRIBUTING.md) explains how to run it from source, build the exe and run
-the tests.
+DNAtelier only goes online for features you choose (NCBI import, 3D structures, the update check) and tells you first.
+[PRIVACY.md](PRIVACY.md) lists exactly what is sent. To report a bug use *Help > Report a Problem* or
+[open an issue](https://github.com/OpenDNA-project/DNAtelier/issues/new/choose); to help with the code see [CONTRIBUTING.md](CONTRIBUTING.md);
+for security problems see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
-Copyright (C) 2026 Antoine Champie. DNAtelier is free software under the **GNU Affero General Public License v3.0**
-([LICENSE](LICENSE)): you may use, study and change it, but anything you distribute, or run as a network service, built on it must be
-offered under the same licence with its source. Third-party components keep their own licences, including Qt under the LGPL:
-see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
-**Contributions** are accepted only with the copyright assigned to the project owner, who stays the sole copyright holder and may
-relicense the project: see [CONTRIBUTING.md](CONTRIBUTING.md#copyright-of-contributions).
-
-**Forks are welcome, under another name**: the name "DNAtelier" and the logo stay with this project
-([TRADEMARKS.md](TRADEMARKS.md)).
-
-DNAtelier builds on PySide6 / Qt, PyO3, `gb-io`, `noodles`, `quick-xml` and 3Dmol.js. The methods it implements are cited in
-**Help > Citations**: Gibson et al. 2009, Engler et al. 2008, Potapov et al. 2018, SantaLucia 1998, the Cas9 / Cas12a papers.
+Copyright (C) 2026 Antoine Champie. Free software under the **GNU Affero General Public License v3.0** ([LICENSE](LICENSE)); third-party
+components keep their own licences ([THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). Contributions are accepted only with the copyright
+assigned to the project owner ([CONTRIBUTING.md](CONTRIBUTING.md#copyright-of-contributions)). Forks are welcome under another name
+([TRADEMARKS.md](TRADEMARKS.md)). The methods implemented are cited in *Help > Citations*.
