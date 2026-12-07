@@ -117,3 +117,10 @@ def test_15_39_every_view_tool_and_database_has_a_quick_guide_whose_anchor_is_in
         assert entry.one_line.endswith("."), view
         assert entry.see and entry.do and entry.good, view
         assert all(len(keys) <= 30 for keys, _ in entry.controls), view
+    # The views that are mostly a table all say how to sort and filter it: those controls are the same everywhere (data_table.py),
+    # so they come from one list and must not be written again in the lines above it.
+    for view in ("Features", "Primers", "Spacer Finder", "Local Align", "Detect ORFs", "Digest", "Detect Features",
+                 "Plasmid Checkup", "Features Database", "Primer Database"):
+        entry = view_help.ENTRIES[view]
+        assert view_help.SORT_AND_FILTER[0] in entry.controls and view_help.SORT_AND_FILTER[1] in entry.controls, view
+        assert not [line for line in entry.see + entry.do + entry.good if "column title to sort" in line], view

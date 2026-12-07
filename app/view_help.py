@@ -25,6 +25,16 @@ def entry(one_line, see, do, good, controls, anchor):
                            anchor=anchor, section=section_of(anchor))
 
 
+
+# What every table of the program offers (data_table.py), written once and put at the end of the controls of each view that is
+# mostly a table. Value filtering is offered on the columns that hold categories, not on names, positions or measured numbers.
+TABLE = [("Click a column title", "Sort by it; click again to reverse"),
+         ("Right-click a column title", "Show only some of its values (a filtered column ends with ▼)"),
+         ("Ctrl+C, or Copy Rows", "Copy the selected rows, or all of them, with their titles")]
+# The same, without Copy Rows: the Features and Primers views and the two databases have their own right-click menu instead.
+SORT_AND_FILTER = TABLE[:2]
+
+
 ENTRIES = {
     "Sequence": entry(
         "Both strands as letters, with everything that sits on them: features, primers, cut sites and translations.",
@@ -87,12 +97,13 @@ ENTRIES = {
          "Delete removes the features you picked, as one undo step.",
          "Right-click for delete, hide, Add to Features Database, or Show only Type = X; a CDS also offers Copy Translation, "
          "Show Translation and Recode CDS.",
-         "Click a column title to sort, right-click one to keep only some values."],
+         "Type in the filter box to narrow the list to the names that match."],
         ["Hiding is a display choice: the feature stays in the file and in what you save.",
          "A feature with a fuzzy or joined location keeps it: editing the bases moves every piece."],
         [("Click, Ctrl+click, Shift+click", "Select one feature or several"),
          ("Double-click", "Edit the feature"),
-         ("Delete", "Remove the selected features")],
+         ("Delete", "Remove the selected features"),
+         *SORT_AND_FILTER],
         "c9-s4"),
     "Primers": entry(
         "The primers that bind this sequence, with their checks and every place they land.",
@@ -106,7 +117,8 @@ ENTRIES = {
          "The background genome, where specificity is checked, is picked in the Background genome box above the views."],
         [("Click", "Select the primer on the sequence"),
          ("Double-click", "Edit the primer"),
-         ("▸", "Show every site it binds")],
+         ("▸", "Show every site it binds"),
+         *SORT_AND_FILTER],
         "c10-s3"),
     "Protein": entry(
         "The protein of the selected CDS, or of the DNA you selected, in the frame you choose.",
@@ -145,7 +157,8 @@ ENTRIES = {
          "The background genome is the one picked in the Background genome box above the views; without one only this "
          "sequence is searched."],
         [("Click a row", "Select the site and show its cut"),
-         ("Find Guides", "Search again after a change")],
+         ("Find Guides", "Search again after a change"),
+         *TABLE],
         "c15-s1"),
     "Local Align": entry(
         "Where another sequence matches this one, piece by piece, on both strands.",
@@ -160,7 +173,8 @@ ENTRIES = {
          "The Multiple alignment tab lines up several sequences with a consensus row; for MAFFT or Clustal Omega use the "
          "Terminal."],
         [("Click a row", "Select that piece on the sequence"),
-         ("Click a column", "In a multiple alignment, go to that position")],
+         ("Click a column", "In a multiple alignment, go to that position"),
+         *TABLE],
         "c16-s1"),
     "Detect ORFs": entry(
         "The open reading frames of the sequence, on both strands, across the origin of a circle.",
@@ -172,7 +186,8 @@ ENTRIES = {
          "Find in translations looks for a protein motif in every CDS and ORF."],
         ["Options hold the genetic code and whether GTG or TTG may start an ORF.",
          "An ORF that runs off the end of a linear sequence is not listed."],
-        [("Click a row", "Select that ORF")],
+        [("Click a row", "Select that ORF"),
+         *TABLE],
         "c17-s1"),
     "Digest": entry(
         "Where restriction enzymes cut this sequence, the fragments they give, and the gel they would run.",
@@ -184,7 +199,8 @@ ENTRIES = {
         ["The sequence is never changed here.",
          "Blocking by Dam, Dcm or CpG methylation is not modelled."],
         [("Click a fragment", "Select it on the sequence"),
-         ("Hover a cut", "Its site and overhang")],
+         ("Hover a cut", "Its site and overhang"),
+         *TABLE],
         "c14-s2"),
     "Detect Features": entry(
         "Known parts the file does not name yet: promoters, terminators, origins, tags, resistance genes.",
@@ -196,7 +212,8 @@ ENTRIES = {
         ["pLannotate, installed once, adds its larger databases; the summary says which engine found what.",
          "The cog sets the least identity and length a hit must have; Sources chooses the libraries."],
         [("Click a row", "Select the bases of that hit"),
-         ("Tick, untick", "Choose what Add will annotate")],
+         ("Tick, untick", "Choose what Add will annotate"),
+         *TABLE],
         "c18-s1"),
     "Plasmid Checkup": entry(
         "Whether each CDS of a construct should be expressed, and what would stop it.",
@@ -206,7 +223,8 @@ ENTRIES = {
          "Add as features puts the units it found on the map."],
         ["It checks the design, not how much protein you will get; the codon adaptation index uses the usage table you chose.",
          "The features it draws are temporary until you add them. The cog tunes the motif prediction."],
-        [("Click a row", "Select that unit on the sequence")],
+        [("Click a row", "Select that unit on the sequence"),
+         *TABLE],
         "c18-s2"),
     "Assembly": entry(
         "Plans a Gibson / HiFi, Golden Gate or restriction and ligation assembly of up to twelve fragments.",
@@ -267,26 +285,28 @@ ENTRIES = {
         "Every known feature the program can look for: the published sources that ship with it, and your own.",
         ["One row per feature with its type, its source and, where a source measured it, its strength.",
          "The sequence of the feature you clicked, on the right."],
-        ["Sort by clicking a column title; filter by typing in the box, or right-click a column title to tick the values shown.",
+        ["Type in the box above the list to narrow it; Type, Strand and Source can also be filtered by value.",
          "Sources ticks the libraries Detect Features and Plasmid Checkup look in.",
          "Add your own with right-click &gt; Add to Features Database in a file, or Import the features of GenBank and .dna files.",
          "Delete removes a feature you added (only Local features can be deleted)."],
         ["Source is where a feature comes from: a publication or database, or Local for yours.",
          "The database is one file, kept with your settings; its state is below."],
         [("Click a feature", "See its sequence"),
-         ("Right-click a column title", "Keep only some values")],
+         ("Right-click a column title", "Keep only some values"),
+         *SORT_AND_FILTER],
         "c9-s5"),
     "Primer Database": entry(
         "Every primer you have made, designed or imported, the same in every file.",
         ["One row per primer with its checks; a primer that binds the open sequence is drawn there.",
          "Open a row (▸) to see where it binds the background genome, the bases that do not pair in red."],
-        ["Sort by clicking a column title; right-click a column title (Match, Structure, Added) to tick the values shown.",
+        ["Match, Structure and Added are the columns that can be filtered by value.",
          "New, Edit and Delete change the database; double-click a primer to edit it.",
          "Import and Export read and write TSV, CSV and FASTA lists."],
         ["Structure is the hairpin and self-dimer check; Options holds the PCR conditions and the limits every tool uses.",
          "The database is one file, kept with your settings; its state is below."],
         [("Click a primer", "See its sequence"),
-         ("▸", "Where it binds the background genome")],
+         ("▸", "Where it binds the background genome"),
+         *SORT_AND_FILTER],
         "c10-s5"),
 }
 
