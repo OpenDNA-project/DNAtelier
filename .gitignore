@@ -41,3 +41,6 @@ __pycache__/
 
 # Cloudflare Wrangler cache (worker/)
 .wrangler/
+
+# Slide deck: the pictures prepare.py derives from committed ones
+docs/presentation/build/
