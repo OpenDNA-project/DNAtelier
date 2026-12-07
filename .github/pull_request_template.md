@@ -6,6 +6,7 @@
 
 - [ ] `pytest -q tests`, `pyflakes app tests` and (for a change under `core/`) `cargo test` pass locally.
 - [ ] Tests added or changed are named `test_CC_NN_...` in their category folder and have their entry in `tests/report.html` (`python scripts/test_report.py --run`, see `CLAUDE.md`).
+- [ ] Guide and tutorial updated, or not relevant (a visible change edits its guide section, its tutorial step and the changelog; see `CLAUDE.md`).
 
 ## Copyright
 

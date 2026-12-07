@@ -3220,8 +3220,8 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
 - **Export**:
     - Whole File:
         - GenBank (.gb)
-        - DNAtelier Project (.dnatelier)
-        - NCBI Submission (.fsa + .tbl)
+        - DNAtelier Project (.dnatelier: Tracks, Alignments, Display)
+        - NCBI Submission (.fsa + .tbl for table2asn)
     - DNA:
         - FASTA
         - FASTA of the Selection
@@ -3245,7 +3245,8 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Update /translation Now
 - **Primers**:
     - New Primer…
-    - New Primer (Forward / Reverse) from Selection
+    - New Primer (Forward) from Selection
+    - New Primer (Reverse) from Selection
     - Primer Database…
     - Options…
 - **Databases**:
@@ -3274,7 +3275,11 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Welcome
     - Report a Problem
     - Request a Feature
-    - Troubleshooting
+    - Troubleshooting:
+        - Open Log Folder
+        - Copy Diagnostics
+        - Self-Test
+        - Performance Timings
     - Check for Updates
     - File Associations
     - Run Setup Again
