@@ -491,7 +491,7 @@ Each pane has one.
     - a *tool*: PCR, Spacer Finder, Local Align, Digest, Plasmid Checkup, Terminal
     - Assembly, Recombineering and Synthesis open as tabs instead
 - **⚙** opens the options of this view (the same as Tools > Settings > the view's page).
-- **?** shows a quick guide to this view.
+- **?** shows a quick guide to this view: what you see, what you can do, what is good to know and its controls, with a button that opens this guide at that view's chapter. The database tabs have the same window.
 - **◫** splits the pane to the right, **⬓** splits it below, **✕** closes it.
 - Any tool can go in any pane, even twice.
 

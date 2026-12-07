@@ -8,6 +8,8 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
 GUIDE = (ROOT / "docs" / "guide" / "DNAtelier-guide.md").read_text(encoding="utf-8")
+# "chapter 6", "chapter 7"...: the chapters the guide really has, for the footer of the quick-guide windows.
+GUIDE_SECTIONS = {f"chapter {n}" for n in re.findall(r"^# Chapter (\d+):", GUIDE, re.M)}
 
 
 def annex(letter):
@@ -99,3 +101,19 @@ def test_15_38_the_rule_and_the_pull_request_checkbox_are_written_down():
     claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
     assert "## The guide and the tutorial follow the code" in claude and "same commit" in claude.split("## The guide and the tutorial follow the code")[1].split("\n## ")[0]
     assert "guide and tutorial updated" in (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8").lower()
+
+def test_15_39_every_view_tool_and_database_has_a_quick_guide_whose_anchor_is_in_the_guide():
+    """The "?" of a pane reads view_help.ENTRIES: a view added without an entry would raise there, and an entry pointing at an
+    anchor the guide lost would open the guide at nothing."""
+    import view_help
+    import workspace
+    import db_tabs
+    wanted = set(workspace.VIEWS) | set(workspace.TAB_TOOLS) | set(db_tabs.TITLES.values())
+    assert wanted - set(view_help.ENTRIES) == set()
+    assert set(view_help.ENTRIES) - wanted == set()
+    for view, entry in view_help.ENTRIES.items():
+        assert f'<a id="{entry.anchor}"></a>' in GUIDE, f"{view}: no {entry.anchor} in the guide"
+        assert entry.section in GUIDE_SECTIONS, f"{view}: {entry.section} is not a chapter of the guide"
+        assert entry.one_line.endswith("."), view
+        assert entry.see and entry.do and entry.good, view
+        assert all(len(keys) <= 30 for keys, _ in entry.controls), view

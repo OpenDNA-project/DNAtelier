@@ -377,7 +377,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `part_document(part)` — A feature of the database on its own: its bases, with the feature over all of them.
 - `primer_document(row)` — A primer of the database on its own bases (the sequence view draws the primer on them).
 - `sources_menu(parent)` — A menu of the sources, each ticked when Detect Common Features and the Plasmid Checkup use it.
-- `help_dialog(parent, key)` — The tab's Help: how to use it, then where the database is kept and what is wrong in it (db_status).
+- `help_dialog(parent, key)` — The tab's "?": its quick guide (the same window as a view's), then where the database is kept and what is wrong in it (db_status).
 - `import_parts(parent, paths=None)` — Every named feature of your own files goes in the Features Database, as a Local feature (the Import of its tab).
 - `open_tab(window, key)` — Databases → Features / Primer Database: its tab in `window` (made the first time, shown again after).
 
@@ -1277,9 +1277,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/tutorial.py
 
+- `online(anchor=ANCHOR)` — The guide's page on GitHub, at one of its anchors.
 - `plasmid()` — The tutorial plasmid, or None when the files are not there.
 - `guide()` — The local HTML guide, or None.
-- `guide_url()` — Where the tutorial is read: the local guide at its chapter, else the page on GitHub.
+- `guide_url(anchor=ANCHOR)` — Where a section of the guide is read: the local guide at that anchor, else the page on GitHub.
 - `open_tutorial(window)` — Open the plasmid as an unsaved file in `window` and the tutorial in the browser.
 
 ## app/twobit.py
@@ -1382,11 +1383,19 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/view_help.py
 
-- `help_text(view)` — The guide of `view` as plain text, one bullet per line, then where to find more.
-- `help_html(view)` — The same as a list, with a link to the view's section of the guide.
+- `section_of(anchor)` — "chapter 6" from the anchor "c6-s1": what the footer button of the window says it opens.
+- `entry(one_line, see, do, good, controls, anchor)` — One view's quick guide. `one_line`: what the view is, in a sentence. `see` / `do` / `good`: the lines of the three sections. `controls`: [(keys, what they do)]. `anchor`: that view's section of the guide.
 - `options_tip(view)` — Tooltip of the cog: what it opens.
 - `open_options(window, view)` — Open the Settings page of `view` (it says so when the view has no options).
-- `show_view_help(parent, view)` — The "?" popup: the view's guide and a Close button (Enter / Esc close it).
+- `show_view_help(parent, view)` — The "?" window: the quick guide of `view`, laid out by view_help_window.
+
+## app/view_help_window.py
+
+- `tag(text, role)` — A small rounded pill naming something the view deals with, in that thing's own colour; its letters black or white, whichever reads on that colour (the dark theme's roles are pale, the light theme's deep).
+- `heading(text)` — (no description)
+- `bullets(lines)` — One paragraph per line, each with its own bullet, so a long line wraps under itself and not under the bullet.
+- `controls_table(controls)` — The keys and what they do, keys on the left in a pill, in the order they are written.
+- `line()` — (no description)
 
 ## app/view_picker.py
 

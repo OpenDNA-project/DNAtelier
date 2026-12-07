@@ -17,7 +17,7 @@ from pathlib import Path
 from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
-    QCheckBox, QDialog, QDialogButtonBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton,
+    QCheckBox, QFileDialog, QFrame, QGroupBox, QHBoxLayout, QLabel, QMenu, QMessageBox, QPushButton,
     QSplitter, QVBoxLayout, QWidget,
 )
 
@@ -25,6 +25,7 @@ from dnatelier_core import Document
 
 import button_style
 import db_status
+import view_help
 import parts_library
 import primer_db
 import runner
@@ -201,55 +202,21 @@ class PrimersDatabase:
 
 # ---- the tab ---------------------------------------------------------------------------------------------------------------
 
-HELP = {
-    FEATURES: """<p>Every known feature the program can look for: the published <b>sources</b> that ship with it, and your own
-features, the source <b>Local</b>.</p>
-<ul>
-<li><b>Click a feature</b> to see its sequence on the right.</li>
-<li><b>Sort</b>: click a column header. <b>Filter</b>: type in the box above the list (name, type, source...), or <b>right-click a
-column header</b> (Type, Strand, Source) to tick the values shown; a filtered column ends with ▼.</li>
-<li><b>Source</b> is where a feature comes from (a publication or database, or Local), then the record or file it was taken
-from. <b>Measured</b>, when a source measured something, is its strength in that source's units and host.</li>
-<li><b>Sources</b> ticks the sources that Detect Common Features and the Plasmid Checkup look for.</li>
-<li><b>Add</b> your own: right-click features in a file → Add to Features Database, or <b>Import</b> the features of GenBank or
-.dna files. <b>Delete</b> them: right-click here (only Local features can be deleted).</li>
-</ul>""",
-    PRIMERS: """<p>Every primer you have made, designed or imported, the same in every file: a primer that binds the open sequence is
-drawn there.</p>
-<ul>
-<li><b>Click a primer</b> to see it on the right.</li>
-<li><b>Sort</b>: click a column header. <b>Filter</b>: <b>right-click a column header</b> (Match, Structure, Added) to tick the
-values shown; a filtered column ends with ▼.</li>
-<li><b>Open a primer</b> (its ▸) to see where it binds in the background genome (the toolbar's genome box): the whole primer, or
-only its 3′ end. In each site the primer's bases that do not pair with the genome are <b style="color:#d32f2f">red</b>.</li>
-<li><b>Structure</b> is the hairpin and self-dimer check.</li>
-<li><b>New / Edit / Delete</b> change the database (double-click a primer to edit it). <b>Import / Export</b> read and write TSV,
-CSV or FASTA lists. <b>Options</b> are the PCR conditions and the checks.</li>
-</ul>""",
-}
-
-
 def help_dialog(parent, key):
-    """The tab's Help: how to use it, then where the database is kept and what is wrong in it (db_status)."""
-    check = db_status.features_library if key == FEATURES else db_status.primers
-    st = check()
-    dialog = QDialog(parent)
-    dialog.setWindowTitle(f"{TITLES[key]} Help")
-    layout = QVBoxLayout(dialog)
-    layout.addWidget(QLabel("<h3>How to use it</h3>", textFormat=Qt.RichText))
-    layout.addWidget(QLabel(HELP[key], wordWrap=True, textFormat=Qt.RichText))
-    layout.addWidget(QFrame(frameShape=QFrame.HLine, frameShadow=QFrame.Sunken))
-    layout.addWidget(QLabel("<h3>Where it is kept, and its state</h3>", textFormat=Qt.RichText))
+    """The tab's "?": its quick guide (the same window as a view's), then where the database is kept and what is wrong
+    in it (db_status)."""
+    from view_help_window import HelpWindow
+    st = (db_status.features_library if key == FEATURES else db_status.primers)()
+    state = QWidget()
+    rows = QVBoxLayout(state)
+    rows.setContentsMargins(0, 0, 0, 0)
+    rows.setSpacing(4)
+    rows.addWidget(QLabel("<b>Where it is kept, and its state</b>", textFormat=Qt.RichText))
     head, facts = db_status.status_widgets(st)
-    layout.addWidget(head)
-    layout.addWidget(facts)
-    layout.addStretch(1)
-    buttons = QDialogButtonBox(QDialogButtonBox.Close)
-    buttons.rejected.connect(dialog.reject)
-    if st.path is not None:
-        buttons.addButton(QPushButton("Open Folder", clicked=lambda: db_status.open_folder(st)), QDialogButtonBox.ActionRole)
-    layout.addWidget(buttons)
-    dialog.resize(680, dialog.sizeHint().height())
+    rows.addWidget(head)
+    rows.addWidget(facts)
+    buttons = [QPushButton("Open Folder", clicked=lambda: db_status.open_folder(st))] if st.path is not None else []
+    dialog = HelpWindow(parent, TITLES[key], view_help.ENTRIES[TITLES[key]], extra=state, extra_buttons=buttons)
     dialog.status = st   # for the tests
     return dialog
 
