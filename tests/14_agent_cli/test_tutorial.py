@@ -40,7 +40,9 @@ def test_14_40_tutorial_files_are_rebuilt_exactly(tmp_path):
     names = sorted(p.name for p in tmp_path.iterdir())
     assert names == ["tutorial_clone.gb", "tutorial_plasmid.gb", "tutorial_reads.bam", "tutorial_reads.bam.bai"]
     for name in names[:2]:   # the committed files are what the script writes: nobody edited one by hand
-        assert (tmp_path / name).read_bytes() == (DEMO / name).read_bytes(), name
+        assert (tmp_path / name).read_bytes() == (DEMO / name).read_bytes().replace(b"
+", b"
+"), name   # (a Windows checkout turns line ends into CRLF)
     # (the BAM is compared by its content: another zlib compresses the same bytes to other blocks, and the .bai follows those blocks)
     assert gzip.decompress((tmp_path / names[2]).read_bytes()) == gzip.decompress((DEMO / names[2]).read_bytes())
 
