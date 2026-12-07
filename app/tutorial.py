@@ -10,7 +10,12 @@ import project
 PLASMID = "tutorial_plasmid.gb"
 ANCHOR = "chapter-0"
 GUIDE_HTML = "DNAtelier-guide.html"
-ONLINE = f"{project.REPO_URL}/blob/main/docs/guide/DNAtelier-guide.md#{ANCHOR}"
+def online(anchor=ANCHOR):
+    """The guide's page on GitHub, at one of its anchors."""
+    return f"{project.REPO_URL}/blob/main/docs/guide/DNAtelier-guide.md#{anchor}"
+
+
+ONLINE = online()
 
 
 def _first(*paths):
@@ -29,14 +34,14 @@ def guide():
     return _first(here.with_name("guide") / GUIDE_HTML, here.parent.parent / "docs" / "guide" / GUIDE_HTML)
 
 
-def guide_url():
-    """Where the tutorial is read: the local guide at its chapter, else the page on GitHub."""
+def guide_url(anchor=ANCHOR):
+    """Where a section of the guide is read: the local guide at that anchor, else the page on GitHub."""
     from PySide6.QtCore import QUrl
     path = guide()
     if path is None:
-        return QUrl(ONLINE)
+        return QUrl(online(anchor))
     url = QUrl.fromLocalFile(str(path))
-    url.setFragment(ANCHOR)
+    url.setFragment(anchor)
     return url
 
 
