@@ -1,106 +1,140 @@
-# First-time user experience: plan
+# First-time user experience: spec
 
-Status: **for validation**. Four PRs, shipped in order. `/simplify` and `/code-review` run before every push.
-English only. Developer docs (TRACKS_PLAN, PUBLISHING, RUST_PRIMER, FUNCTIONS, ...) are out of scope.
-Side task, already done: `EULA.md` on branch `claude/eula-55ca86` (not merged, a lawyer should review it).
+Status: **for validation**. Replaces the earlier four-PR plan. One tracking issue, six slices, each a GitHub issue
+(`ready-for-agent`, see `docs/agents/issue-tracker.md`) on its own branch from `main`. `/simplify` and `/code-review`
+run before every push. English only. Developer docs (TRACKS_PLAN, PUBLISHING, RUST_PRIMER, FUNCTIONS...) are out of scope.
+Terms (Guide, Tutorial, Tutorial files) are in `GLOSSARY.md`.
 
-## PR 1: the guide
+## Goal
 
-One file, `docs/guide/DNAtelier-guide.md`, plus its generated HTML. Written for biologists using the tool for the first time.
+A biologist who has never seen DNAtelier installs it, follows one story for about 25 minutes, and has used the editor,
+Detect Features, the Alignment view, Gibson and the command line on real tasks. The README makes the tool's best features
+clear in a short, punchy page. The documentation cannot silently drift from the program.
 
-1. **Coverage audit first.** Compare the menus, `VIEWS`, `TAB_TOOLS`, the dialogs and every command of `app/cli.py` /
-   `app/cli_tools.py` against the guide's headings. The output is a checklist (feature → section) in the PR description,
-   with every gap filled.
-2. **Restructure into four parts.**
-   - **Part 1: General principles.** Window and panes · one sequence seen by many views (they share the selection) ·
-     files and formats · editing, the DNA lock and History · the Filters and History side panels · search ·
-     display switches · the databases (Features, Primers, Parts) · the background genome · settings.
-   - **Part 2: View by view.** Sequence · Map · Alignment · Features (with the Features Database) ·
-     Primers (with the Primer Database) · Protein.
-   - **Part 3: The tools.** PCR · KLD · Spacer Finder · Local Align and MSA · Detect ORFs · Recode · Digest and
-     restriction sites · Detect Features · Plasmid Checkup · each Assembly method · Recombineering · Synthesis ·
-     NCBI import · Map Reads · **Command line and agents** (1–2 pages: what it is, installing `DNAtelier-cli`, one
-     worked example run by an agent, the list of commands).
-   - **Annexes.** All shortcuts in one place · file formats · every setting · the full command-line reference ·
-     where data is stored · glossary · known limits.
-3. **Every chapter ends with "From the command line"**: the commands that run the functions that chapter describes,
-   each with one example. When a chapter has none, it says so.
-4. **Write fully, then condense.** Fill every gap first, then trim toward about 1,500 lines (now 2,354).
-   Covering every feature comes before length.
-5. **Screenshots** all come from `scripts/make_guide_images.py`, extended to the views and tools that have no
-   picture yet. No hand-made screenshots.
-6. **Six Mermaid diagrams** in the Markdown, turned into committed SVG files for the HTML copy (`mmdc` is used only
-   when the docs are built, never at runtime):
-   1. One file, many views: the shared selection and how a change reaches every view.
-   2. Edit → features follow → History and undo.
-   3. How a primer is scored and when it is said to bind, including the background genome.
-   4. An assembly from start to finish: fragments → ends → junctions → product.
-   5. What lives where: settings, window state, history, projects, keyring.
-   6. The window and the command line both call the same code.
-7. **README** shrinks to a pitch, three screenshots, installing, and links to the guide and the tutorial.
-8. **Changelog**: none (docs only).
+## Decisions made
 
-## PR 2: the "?" popups
+- **One story, demo files only.** A clone was sequenced; its reads show a stretch missing, and that stretch carries no
+  annotation. Detect Features says it is the `araBAD` promoter. The user deletes it from a copy of the plasmid to match the
+  clone, then repairs the clone by Gibson. The tutorial is Part 0 of the guide, not a separate document.
+- **Gibson** is the assembly taught. KLD is named in one sentence as the shortcut for a one-base error, and has its own step
+  with an agent (below). Golden Gate stays in the guide.
+- **Offline.** The installer bundles the HTML guide, its pictures and the Tutorial files. **Help > Tutorial** opens it and
+  loads the files. "Read the full section" links of the popups use the local copy, falling back to GitHub in a source checkout.
+- **Docs follow code by tests where a test can say so, and by a rule where it cannot** (slice 4). No git hook: a hook cannot
+  tell what a user sees.
+- **Old tutorial content** (edit and History, primers, Golden Gate) moves into the matching guide chapter only when the guide
+  lacks it. The aim is a shorter documentation set, not a bigger one.
+- **No GIF** in the README: it cannot be regenerated in CI and would go stale. Pictures come from `scripts/make_guide_images.py`.
 
-1. **A new popup window** replaces the `QMessageBox` in `view_help.show_view_help`:
-   - a header with the view's name and a one-line summary;
-   - short sections: "What you see", "What you can do", "Good to know";
-   - a two-column table of controls (gesture → effect);
-   - small coloured tags for key terms (a CDS tag, a primer tag, ...);
-   - follows the light/dark theme;
-   - footer: "Read the full section →", which opens the **local** guide (see PR 3).
-2. **Mock-up first.** I build the Sequence popup alone and send you screenshots in light and dark. Nothing else
-   until you approve the look.
-3. **Then all the others**: 16 views/tools plus the 2 databases (`db_tabs.help_dialog` moves to the same window).
-   The text stays in `app/view_help.py` as structured entries, each a short summary of its guide section.
-4. **Tests**:
-   - category 15: every view of `VIEWS`/`TAB_TOOLS` and every database has an entry, and every anchor exists in the guide;
-   - category 16: the popup opens for one view.
-   Update `report.html` and `docs/FUNCTIONS.md`.
-5. **Changelog**: `UI/UX`: the "?" of every view and tool shows a condensed, easy-to-read guide.
+## Out of scope
 
-## PR 3: the tutorial
+Translations; video; a hosted docs site; documentation of the developer tooling; a git hook.
 
-1. **Rewrite `docs/TUTORIAL.md` as Part 0 of the guide.** About 20 minutes, screenshots at every step, on the demo
-   files only:
-   1. **Look around**: open the demo plasmid, the window and its panes, switch a pane between views.
-   2. **Filters and History**: hide features by type in the Filters panel, change a base, undo it through History.
-   3. **The main views**: Sequence, Map, Features and Primers on the same selection, so the shared selection is
-      seen rather than explained.
-   4. **The databases**: save a feature to the Features Database and a primer to the Primer Database, then reuse
-      each one on a second sequence.
-   5. **A Gibson assembly**: `demo_vector.gb` + `demo_insert.gb` → the junctions → the product. Golden Gate stays
-      in the guide.
-   6. **Let an agent do it**: a short closing section. One real task — "make 20 mutations in gene X of this plasmid
-      with KLD" — shown as the command line an agent runs (`DNAtelier-cli kld check` then `run` on a table of rows),
-      with a pointer to `app/agent/skills/kld.md` and the command-line chapter.
-   7. **Where next**: the four parts of the guide.
-2. **Ship it offline.** The installer bundles the HTML guide with its pictures and the two Gibson demo files
-   (`packaging/DNAtelier.spec`, as `demo/pBAD30_eilR.gb` already is). A few MB more.
-3. **Open it from the app**: a **Help > Tutorial** entry that opens the local HTML guide at the tutorial, and loads
-   the demo files. The "Read more →" links of the popups open the local copy too, falling back to GitHub when the
-   file is missing (a source checkout).
-4. **Tests**: category 15 checks that the bundled paths exist and that the tutorial's anchor resolves.
-   Update `report.html` and `docs/FUNCTIONS.md`.
-5. **Changelog**: `Added:` a tutorial that opens from the Help menu with its demo files, and works without internet.
+## Slice 1: the guide (PR 1)
 
-## PR 4: the presentation
+The branch `claude/guide-restructure`: the guide in four parts (principles, the views, the tools, the annexes), a contents list
+of every section, six diagrams, screenshots from `make_guide_images.py`, "From the command line" at the end of every chapter.
+Remaining: the coverage checklist in the PR description (feature -> section), then review and merge.
 
-1. **`docs/presentation/DNAtelier.pptx`**, 10–12 slides, for you to present the tool and what it can do.
-   Built with the `pptx` skill, from material already written in PRs 1–3 — no new screenshots, no new diagrams.
-2. **Slides**: the problem · what DNAtelier is · the window (one screenshot) · views and the shared selection
-   (diagram 1) · features and annotation · primers and PCR, with specificity against a background genome
-   (diagram 3) · assembly, from fragments to product (diagram 4) · reads and tracks · the command line and agents
-   (diagram 6) · a mini Gibson demo in three pictures · install it: GitHub, Windows installer, free and open
-   source (AGPL).
-3. **Also committed**: `docs/presentation/notes.md`, one paragraph of speaker notes per slide.
-4. **Changelog**: none (docs only).
+**Done when:** the PR is merged to `main`; every menu entry, `VIEWS`, `TAB_TOOLS` and `cli` command has a guide section.
+Blocks everything below.
 
-## Order and risks
+## Slice 2: the Tutorial
 
-PR 1 → PR 2 → PR 3 → PR 4. Each depends on the one before: the popups quote the restructured guide, the tutorial
-links into it, the slides reuse all of it.
+Blocked by 1.
 
-- The screenshot scripts open real windows; pictures must be taken on this machine, not in CI.
-- `mmdc` (Node) is needed to rebuild the diagram SVGs. It is a build-time tool: the committed SVGs are what ships.
-- The popup rewrite is the only real code in the four PRs. Everything else is content.
+### The Tutorial files
+
+A seeded script in `scripts/` (like `make_demo_files.py`) writes, in `demo/`:
+
+- `tutorial_plasmid.gb`: `pBAD30_eilR` with the `araBAD` promoter annotation removed;
+- `tutorial_reads.bam` (+ `.bai`): reads of a clone in which that promoter is deleted, so coverage drops to zero over it and reads
+  are clipped at both ends;
+- `tutorial_clone.gb`: the checkpoint, the plasmid without the promoter, for a user who is lost after the edit step.
+
+The existing `pBAD30_eilR_clone_reads.bam` and the `variants` agent recipe are untouched.
+
+### The steps (about 25 minutes, a screenshot per step)
+
+1. **Open** `tutorial_plasmid.gb`: the window, the panes, switching a pane between views.
+2. **Find features**: Detect Features, Plasmid Checkup, a search. Spacer Finder only if its result is clean on this plasmid.
+3. **Align the reads**: load the BAM in the Alignment view; see the coverage drop and the clipped reads over an unannotated stretch.
+4. **Name the stretch**: Detect Features again on that stretch: a promoter, `araBAD`.
+5. **Edit to match the clone**: delete the stretch from a copy; read the History entry; undo and redo. (DNA editing taught here.)
+6. **Repair by Gibson**: the edited copy (or the checkpoint) as backbone, the promoter fragment PCR'd from the reference with its
+   primers; read the junction cards; then compare the product with `tutorial_plasmid.gb` and see they are the same.
+7. **Let an agent do it**: ten KLD designs through the command line. Show the prompt for an agent and, beside it, the plain
+   `DNAtelier-cli kld check` then `run` on a ten-row table, so it works without an agent. Pointer to `app/agent/skills/kld.md`.
+8. **Where next**: the four parts of the guide.
+
+`docs/TUTORIAL.md` becomes a three-line pointer to the guide.
+
+### Done when
+
+- the steps above are in the guide as Part 0, with pictures from `make_guide_images.py`;
+- **Help > Tutorial** opens the local HTML at the tutorial and loads the Tutorial files; the installer bundles the guide, its
+  pictures and the files (`packaging/DNAtelier.spec`);
+- tests: the generator is deterministic; the BAM shows zero coverage over the promoter; Detect Features finds `araBAD` there;
+  the step-7 commands run (category 14 style) on a temporary folder; the bundled paths and the tutorial anchor exist (category 15);
+  one widget test for Help > Tutorial (category 16);
+- `report.html` and `docs/FUNCTIONS.md` refreshed; changelog `Added:` a tutorial that opens from the Help menu, offline.
+
+## Slice 3: the README
+
+Blocked by 1. May run in parallel with 2 (it links to the tutorial by anchor).
+
+A page a little longer than 60 lines: the wordmark, a one-line pitch, one hero screenshot, six feature blocks (a punchy claim
+and one picture each: editing that keeps annotations, primers and PCR, assembly, reads and alignment, Cas9 guides, the command
+line for agents), a short install section (Windows, macOS, Linux; the long table moves to the Releases page), links to the
+tutorial and the guide, privacy and licence.
+
+**Done when:** the README is at the length above; every picture comes from `make_guide_images.py`; every link resolves
+(a test in category 15 checks the relative ones); the features it names exist in the guide.
+
+## Slice 4: the sync system
+
+Blocked by 2 (it checks the tutorial) and 3.
+
+1. **Generated annexes**: shortcuts, settings and the command-line reference are written into the guide from the code by
+   a script (like `scripts/function_index.py`); a test fails when they are stale.
+2. **Coverage tests**: every view, tool and menu entry, every `cli` command and every registered setting has a guide anchor.
+3. **The tutorial runs**: every command block of the tutorial is executed against the Tutorial files. Screenshots stay manual.
+4. **The rule**, in `CLAUDE.md` next to the changelog rule: a session that changes something a user can see edits the guide
+   section it touches, the tutorial step it touches, and the changelog line, in the same commit. `/code-review` reads it.
+5. **PR template**: a checkbox "guide and tutorial updated, or not relevant".
+6. **Changelog test**: an `Added:` or `Changed:` line in `## Unreleased` that names a view or a tool needs a matching guide edit
+   in the same branch.
+
+**Done when:** each check above fails on a deliberate break (a renamed menu entry, an edited setting default, a broken tutorial
+command) and passes on the clean tree; `report.html` refreshed; no changelog line (docs and tests only).
+
+## Slice 5: the "?" popups
+
+Blocked by 1 (they quote it) and 2 (the "Read the full section" link opens the local copy).
+
+1. A popup window replaces the `QMessageBox` in `view_help.show_view_help`: header with the view's name and one line; "What you
+   see", "What you can do", "Good to know"; a two-column table of controls; small coloured tags for key terms; light and dark
+   theme; footer "Read the full section".
+2. **Mock-up first**: the Sequence popup alone, screenshots in light and dark, for approval. Nothing else until then.
+3. Then the 16 views and tools and the 2 databases (`db_tabs.help_dialog` moves to the same window). Text stays in
+   `app/view_help.py` as structured entries, each a short summary of its guide section.
+4. Tests: every view of `VIEWS` / `TAB_TOOLS` and every database has an entry and its anchor exists (category 15); the popup opens
+   for one view (category 16). `report.html` and `docs/FUNCTIONS.md` refreshed.
+5. Changelog `UI/UX`: the "?" of every view and tool shows a condensed, easy-to-read guide.
+
+## Slice 6: the slide deck
+
+Blocked by 1 to 3.
+
+`docs/presentation/DNAtelier.pptx`, 10 to 12 slides, built with the `pptx` skill from material that already exists (no new
+screenshots or diagrams), and `docs/presentation/notes.md` with one paragraph of speaker notes per slide. Slides: the problem; what
+DNAtelier is; the window; views and the shared selection; features; primers and PCR against a background genome; assembly; reads
+and tracks; the command line and agents; the Tutorial story in three pictures; install and licence. No changelog.
+
+## Risks
+
+- The screenshot scripts open real windows: pictures are taken on this machine, not in CI.
+- `mmdc` (Node) rebuilds the diagram SVGs; it is a build-time tool only.
+- Slice 2 depends on Detect Features recognising `araBAD` in the generated plasmid; the test says so early. If it does not, the
+  fix belongs to Detect Features' parts list, not to the tutorial.
+- The popup rewrite (slice 5) is the only real program code in the set; the rest is content, scripts and tests.
