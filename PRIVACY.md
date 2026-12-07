@@ -4,7 +4,7 @@ DNAtelier is an offline program. **Nothing leaves your computer unless you use o
 what is listed.** There is no telemetry, no analytics, no crash reporting that sends anything by itself, no account and no advertising network.
 The one thing that runs by itself is an optional once-a-day check for a new version (see the table; you can turn it off). Your sequence files are never uploaded.
 
-This page describes version 0.1.0 (an early test version), including the Help-menu feedback items, the update check and the file-association question that go with it. If you find the program doing something that is not on this page, please
+This page describes version 0.9.12 (an early test version), including the Help-menu feedback items, the update check and the file-association question that go with it. If you find the program doing something that is not on this page, please
 report it as a bug (see [CONTRIBUTING.md](CONTRIBUTING.md)); if it is a security matter, see [SECURITY.md](SECURITY.md).
 
 ## What contacts the internet, and what is sent
@@ -25,7 +25,7 @@ report it as a bug (see [CONTRIBUTING.md](CONTRIBUTING.md)); if it is a security
 | Click a link in Help > About, Help > Citations or the welcome window | Your web browser opens it | Nothing from DNAtelier. |
 | **Help > Report a Problem / Request a Feature** | Your web browser opens a GitHub "new issue" page | A link that pre-fills the form with the DNAtelier version, your Windows / Python / Qt versions and the last lines of the program's log. **Nothing is sent until you press "Submit" on GitHub**, and you can edit or delete the text first. Before it goes into the link or into the log file, DNA and protein sequences, file names, folder paths and your Windows user name are replaced by placeholders (`<sequence>`, `<file>`, `<path>`, `<user>`). GitHub then knows your account and IP address, as for any issue. |
 | **Help > Copy Diagnostics**, **Open Log Folder** | Nothing | The same text goes to your clipboard; the log folder opens in Explorer. |
-| **Check for Updates** (Tools menu), and once a day at start-up when *Tools > Settings > Updates* is ticked | `api.github.com` (GitHub) | A request for "the latest release of this repository" with the User-Agent `DNAtelier/<version>`. Your IP address is visible to GitHub; nothing about you or your files is sent. **Off in test versions while the repository is private** (the program then says "updates are not available yet"). A new exe is downloaded only if you press the button in the update window; it is fetched over HTTPS from GitHub only, checked against the SHA-256 published with the release, and refused if it does not match. |
+| **Check for Updates** (Tools menu), and once a day at start-up when *Tools > Settings > Updates* is ticked | `api.github.com` (GitHub) | A request for "the latest release of this repository" with the User-Agent `DNAtelier/<version>`. Your IP address is visible to GitHub; nothing about you or your files is sent. A new exe is downloaded only if you press the button in the update window; it is fetched over HTTPS from GitHub only, checked against the SHA-256 published with the release, and refused if it does not match. |
 | The question "Open .gb / .dna / FASTA files with DNAtelier?" (Windows exe only) | Nothing | Only if you answer Yes, it writes the registry entries listed below. |
 
 The 3D structure window tells you, before you press *Get structure*, which service your sequence will go to. A sequence is sent only after you press the
