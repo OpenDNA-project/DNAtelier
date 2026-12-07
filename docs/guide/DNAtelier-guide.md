@@ -13,13 +13,12 @@
 
 0. **[Tutorial: repair a broken clone](#chapter-0)**
     - [Open the plasmid](#c0-s1)
-    - [Look around: Plasmid Checkup and a search](#c0-s2)
-    - [Load the reads and find the error](#c0-s3)
-    - [Name the missing stretch](#c0-s4)
-    - [Edit a copy to match the clone](#c0-s5)
-    - [Repair the clone by Gibson assembly](#c0-s6)
-    - [Let an agent do the next job](#c0-s7)
-    - [Where next](#c0-s8)
+    - [Load the reads and find what differs](#c0-s2)
+    - [Name the missing piece](#c0-s3)
+    - [Edit a copy to match the clone](#c0-s4)
+    - [Repair the clone by Gibson assembly](#c0-s5)
+    - [Let an agent do the next job](#c0-s6)
+    - [Where next](#c0-s7)
 
 **Part 1 — General principles**
 
@@ -205,17 +204,16 @@
 
 About 25 minutes, on files that come with the program, so nothing here touches your own data.
 
-You designed the plasmid `tutorial_plasmid.gb` (it is `pBAD30_eilR`, a 5,936 bp plasmid). You built it, sequenced the clone, and mapped the reads to your design. Something is wrong with the clone. You will:
+You designed the plasmid `tutorial_plasmid.gb` (it is `pBAD30_eilR`, a 5,936 bp plasmid). You built it, sequenced the clone and mapped the reads to your design. Something is wrong with the clone. You will:
 
 1. open the plasmid,
-2. look around it with Plasmid Checkup and a search,
-3. load the reads and find what is missing,
-4. let Detect Features say what the missing stretch is,
-5. edit a copy of the plasmid to match the clone,
-6. repair the clone by Gibson assembly,
-7. ask an agent for ten KLD designs on the command line.
+2. load the reads and find what differs,
+3. let Detect Features say what the missing piece is,
+4. edit a copy of the plasmid to match the clone,
+5. repair the clone by Gibson assembly,
+6. ask an agent for ten KLD designs on the command line.
 
-**What you need.** DNAtelier, and three files in its `demo` folder: `tutorial_plasmid.gb` (the design), `tutorial_reads.bam` (reads of the clone, mapped to the design) and `tutorial_clone.gb` (the clone's sequence, a checkpoint you can open if you get lost in step 5). **Help > Tutorial** opens this chapter and the plasmid, as a new unsaved file, so the program's own copy is never overwritten. The files are made by `scripts/make_tutorial_files.py`, which is how they are rebuilt.
+**What you need.** DNAtelier, and these files in its `demo` folder: `tutorial_plasmid.gb` (the design), `tutorial_reads.bam` (reads of the clone, mapped to the design, with its index beside it) and `tutorial_clone.gb` (the clone as sequenced, a checkpoint you can open if you get lost in step 4). **Help > Tutorial** opens this chapter and the plasmid, as a new unsaved file, so the program's own copy is never overwritten. The files are made by `scripts/make_tutorial_files.py`, which is how they are rebuilt.
 
 Commands in grey boxes run on the command line, from a folder you can write to that holds a copy of `demo` (the installed one may be read-only). They are the same functions as the windows (see [chapter 21](#chapter-21)); the tutorial runs without them, and you can skip them.
 
@@ -236,38 +234,20 @@ DNAtelier reads GenBank (`.gb`), SnapGene (`.dna`) and FASTA the same way; the o
 
 <a id="c0-s2"></a>
 
-## 2. Look around: Plasmid Checkup and a search
-
-**Plasmid Checkup** (a pane's view picker, Tools) asks of each gene: should it be expressed, in which host, and why?
-
-- It lists `Ampicilin`, `eilR` and `araC`, each with a verdict (*Expressed* or *Likely* here) and the reasons: the promoter upstream on its strand, the ribosome binding site, the terminators ([chapter 18, section 2](#c18-s2)).
-- It works from the parts named in the file and from the parts library, so a part nobody named can go unseen. Keep that in mind for step 4.
-
-Now **search**. Click the search bar (or `Ctrl+F`) and type `GGATCC`, a BamHI site: one hit, at 4,798–4,803, is selected and shown in every view. The bar finds bases on both strands, with IUPAC codes, and also feature names and primers ([chapter 4](#chapter-4)). Remember where this site is.
-
-From the command line:
-
-```console
-DNAtelier-cli checkup demo/tutorial_plasmid.gb
-DNAtelier-cli search demo/tutorial_plasmid.gb GGATCC
-```
-
-<a id="c0-s3"></a>
-
-## 3. Load the reads and find the error
+## 2. Load the reads and find what differs
 
 In a pane's view picker, choose **Alignment**. Then **Import > Tracks > Track File…** and choose `demo/tutorial_reads.bam`. DNAtelier builds the index beside it if there is none.
 
-![The reads of the clone: coverage drops to nothing over 285 bases, reads break at both ends, and no feature is drawn over the gap](images/tutorial_reads.png)
+![The reads of the clone: a change in araC that every read has, and a deletion of 28 bases at 4,809 that no feature explains](images/tutorial_reads.png)
 
-Type `4,300-5,100` in the locus box (top of the view) and press `Enter`. You see:
+Type `4,000-5,000` in the locus box (top of the view) and press `Enter`. You see:
 
-- **Coverage** is about 30× on the left, then stops. It starts again further right.
-- The **reads** pile up against a wall at the left end of the gap and start again at its right end.
-- The **variants** row says `13 reads break here` at both ends, and a red hatched bar says `no reads, 285 bp`.
-- The **Features** row above has nothing over the gap. The nearest names are `araC` on its left and `Probably eilR promoter` on its right.
+- **Coverage** of about 30× all along.
+- A few small coloured marks in single reads. They are **sequencing errors**: each is in one read only, so the reads do not agree with each other there, and DNAtelier does not call them.
+- In the **variants** row, two boxes: **`A>G`** at **4,132**, which all 30 reads have, and **`−28 bp`** at **4,809**, which all the reads that cross it have. Where more than 80 % of the reads disagree with your sequence, it is a change in the clone ([chapter 8, section 5](#c8-s5)).
+- The **Features** row above has nothing over the deletion. The nearest names are `araC` on its left, in which the `A>G` falls, and `Probably eilR promoter` on its right.
 
-So the clone lacks 285 bases that your design has, from 4,560 to 4,844, and your annotation does not say what they are. (The BamHI site of step 2 is in there: the clone has lost it.) Click the red bar: the status bar gives the range. The right-click menu offers **Change the Sequence to Match** for a change of bases, but it is greyed for a stretch no read covers, so the edit in step 5 is yours to make ([chapter 8, section 5](#c8-s5)).
+So the clone differs from your design in two places. The `A>G` is inside `araC`; the 28 missing bases are in a stretch your file does not name. Click each box: the status bar says what it is. The `araC` change is *silent*: it turns a codon into another one for the same amino acid (the optional part of step 4 shows which). The deletion is the problem.
 
 From the command line:
 
@@ -275,11 +255,11 @@ From the command line:
 DNAtelier-cli variants demo/tutorial_plasmid.gb demo/tutorial_reads.bam
 ```
 
-The answer lists the same two breaks and the gap, each with its position and the number of reads.
+The answer lists the same two changes, each with its position, the number of reads and `can_apply`: true, which means DNAtelier can write it into a sequence.
 
-<a id="c0-s4"></a>
+<a id="c0-s3"></a>
 
-## 4. Name the missing stretch
+## 3. Name the missing piece
 
 **Detect Features** (a pane's view picker, or `Ctrl+Shift+A`) looks for known parts that your file does not name yet.
 
@@ -287,55 +267,60 @@ The answer lists the same two breaks and the gap, each with its position and the
 
 Among the rows:
 
-- **araBAD promoter**, promoter, **4,809–4,836**, 100 %, *In the file: new*.
-- **Pc promoter**, 4,684–4,712 on the other strand: the promoter of `araC`, next to it.
+- **araBAD promoter**, promoter, **4,809–4,836**, 100 %, *In the file: new*. These are exactly the 28 bases the clone lacks.
+- **Pc promoter**, 4,684–4,712 on the other strand: the promoter of `araC`, next to it, which the clone still has.
 
-Click the `araBAD promoter` row: its bases are selected, inside the gap of step 3. The clone lost the promoter that makes the gene after it inducible by arabinose. Your design had it (the plasmid is a *pBAD* vector), but nobody had named it in the file, so nothing in the window said so.
+The clone lost the promoter that makes the gene after it inducible by arabinose. Your design had it (the plasmid is a *pBAD* vector), but nobody had named it in the file, so nothing in the window said so.
 
-Do not press **Add ticked features** yet: you want the design as it is. The rest of the list (the terminator, the origin, the resistance promoter) is the kind of thing Detect Features finds on a sequence you got from somewhere else ([chapter 18](#chapter-18)).
+Now put the name in your design: **untick every row except `araBAD promoter`** and press **Add ticked features**. The feature appears in the Map, the Sequence and the Features table, with a note saying where it came from. Then **File > Save As…** and save the plasmid as `design.gb` in a folder you can write to: this is your design from now on, with its promoter named.
 
-From the command line:
+The rest of the list (the terminator, the origin, the resistance promoter) is the kind of thing Detect Features finds on a sequence you got from somewhere else ([chapter 18](#chapter-18)).
+
+From the command line (this lists the hits; the window adds them):
 
 ```console
 DNAtelier-cli annotate demo/tutorial_plasmid.gb --no-plannotate
 ```
 
-<a id="c0-s5"></a>
+<a id="c0-s4"></a>
 
-## 5. Edit a copy to match the clone
+## 4. Edit a copy to match the clone
 
 You will make the clone's sequence in the window, so that the next step has a backbone to repair.
 
-1. **File > Save As…** and save `tutorial_plasmid.gb` as `my_clone.gb` in a folder you can write to. From now on the original stays as it is.
-2. In the **From** and **To** boxes of the toolbar, type `4560` and `4844`. The 285 bases are selected in every view.
+1. **File > Save As…** and save `design.gb` as `my_clone.gb`. The window now holds the copy, and `design.gb` stays on disk as it was.
+2. Click the **`araBAD promoter`** feature in the Map (or its row in the Features table). Its 28 bases are selected in every view: you did not have to type a position.
 3. Press `Backspace`. The bases go, and the features after them move with their bases.
-4. Open **History** (`Ctrl+H`). The last row reads `Deleted 285 bp at 4,560–4,844` with the bases it removed. The sequence is now 5,651 bp.
-5. Try **Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Y`): the 285 bases come back and go again. Click **▶ Current sequence** in the History to return to the latest state.
-6. Put the cursor on base 4,560, the first base after the cut, and choose **Edit > Set Origin to Selection Start**. The clone is now written starting where the promoter belongs; you need that in the next step ([chapter 3, section 3](#c3-s3)).
+4. Open **History** (`Ctrl+H`). The last row reads `Deleted 28 bp at 4,809–4,836` with the bases it removed. The sequence is now 5,908 bp.
+5. Try **Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Y`): the 28 bases come back and go again. Click **▶ Current sequence** in the History to return to the latest state.
 
-Lost? Open `demo/tutorial_clone.gb`: it is the clone as written after item 5 of this list, without the change of origin.
+**Optional: the silent change.** The reads also say `A>G` at 4,132. To make your copy the clone exactly, go to the Alignment view, right-click that box and choose **Change the Sequence to Match**. It is one more History row, `A > G at 4,132`, and it leaves `araC`'s protein as it was (the codon is `TTT` before and `TTC` after: both are phenylalanine). Skip it and your repair will have the design's `A` there; the checkpoint file `demo/tutorial_clone.gb` has it.
+
+6. Put the cursor on base 4,809, the first base after the cut, and choose **Edit > Set Origin to Selection Start**. The clone is now written starting where the promoter belongs; you need that in the next step ([chapter 3, section 3](#c3-s3)).
+
+Lost? Open `demo/tutorial_clone.gb`: it is the clone as sequenced, with the change in `araC` and without the promoter, and with its origin unchanged.
 
 Everything you did is in [chapter 3](#chapter-3): the changes are in words, the history has no limit, and the **🔒 DNA lock** stops any edit when you want it to.
 
-<a id="c0-s6"></a>
+<a id="c0-s5"></a>
 
-## 6. Repair the clone by Gibson assembly
+## 5. Repair the clone by Gibson assembly
 
 The repair joins two pieces: the clone as a backbone, and the promoter, cut from your design.
 
-1. Open `demo/tutorial_plasmid.gb` again (**File > Open…**, or **Help > Tutorial**): it opens in a tab of its own, with the promoter.
+1. Open `design.gb` again (**File > Open…**): it opens in a tab of its own, with the promoter named.
 2. **Tools > Assembly > Gibson / HiFi**. Set **Fragments** to 2.
 3. Click the first grey box and choose `my_clone.gb` under *Currently open files*: the whole clone, starting at the cut, is fragment 1.
-4. Click the second grey box and choose `tutorial_plasmid.gb`. In the sequence shown at the bottom, select bases 4,560 to 4,844 (type them in the toolbar's From and To) and press **Use as Fragment 2**.
+4. Click the second grey box and choose `design.gb`. In the sequence shown at the bottom, click the **`araBAD promoter`** feature and press **Use as Fragment 2**.
 5. Press **Design Primers**. DNAtelier gives each junction a 20 bp overlap, shared between the two primers.
 
 ![The Gibson design: the clone, the promoter, two junctions, four oligos, a circle that closes](images/tutorial_gibson.png)
 
 - A **junction pill** between two fragments shows the overlap, its Tm and GC, with ✓ when it is fine. Click one for the exact bases ([chapter 13, section 2](#c13-s2)).
-- The status line says `Every junction checks out: 5,936 bp circular product, 4 oligos`: the product has the length of your design.
+- The status line gives the product: 5,936 bp circular, 4 oligos, the length of your design. A **warning** says that a fragment under 200 bp is hard to handle: it is the panel's rule for a PCR product, and 28 bases are easy to order as two oligos, so you can go on.
 - **Save Primers to Database** keeps the four oligos; **Full Report…** lists them with their Tms.
 
-Press **Perform Assembly**. The product opens in a new, unsaved window, *Assembly product*. Pick **Detect Features** in one of its panes: the `araBAD promoter` is a hit again (the product starts at the cut, so the hit runs across its origin). The promoter is back.
+Press **Perform Assembly**. The product opens in a new, unsaved window, *Assembly product*. It starts at the cut, so the `araBAD promoter` comes along with its fragment, at the end of the sequence. The promoter is back.
 
 From the command line, the same repair from the files and no window. Save the table as `repair.csv` next to `demo`:
 
@@ -343,22 +328,22 @@ Save as `repair.csv`:
 
 ```csv
 id,source,region,orientation
-backbone,demo/tutorial_clone.gb,4560..4559,forward
-promoter,demo/tutorial_plasmid.gb,4560..4844,forward
+backbone,demo/tutorial_clone.gb,4809..4808,forward
+promoter,demo/tutorial_plasmid.gb,4809..4836,forward
 ```
 
-On the clone, `4560..4559` is the whole plasmid starting at base 4,560, round the origin. Then:
+On the clone, `4809..4808` is the whole plasmid starting at base 4,809, round the origin. Then:
 
 ```console
 DNAtelier-cli gibson check repair.csv
 DNAtelier-cli gibson run repair.csv --out repaired --name repaired
 ```
 
-`repaired/repaired.gb` is your design again, with another base 1; `repaired/primers.csv` holds the four oligos to order. Gibson assembly has a recipe for agents too (`skills show gibson`).
+`repaired/repaired.gb` is your design again, with another base 1 and the clone's silent change; `repaired/primers.csv` holds the four oligos to order. Gibson assembly has a recipe for agents too (`skills show gibson`).
 
-<a id="c0-s7"></a>
+<a id="c0-s6"></a>
 
-## 7. Let an agent do the next job
+## 6. Let an agent do the next job
 
 You want to see which residues of AraC matter: replace ten of them, one at a time, by alanine. Each needs a pair of primers and an edited plasmid, by **KLD** (kinase, ligase, DpnI: PCR around the whole plasmid with primers that carry the change, then close the circle). In the window that is one row at a time in the Assembly tab ([chapter 13](#c13-s3)). For ten, hand it to an agent.
 
@@ -391,9 +376,9 @@ DNAtelier-cli kld run demo/tutorial_plasmid.gb ala_scan.csv --out ala_scan
 
 `check` writes nothing: it tells you if every row fits the protein and shows the settings (Tm, codon usage table). `run` writes, in `ala_scan/`, one edited plasmid per row with its primers drawn on it, and `primers.csv`. A lowercase letter in a primer is a new base. Open one of the `.gb` files in DNAtelier to see the primers on the sequence.
 
-<a id="c0-s8"></a>
+<a id="c0-s7"></a>
 
-## 8. Where next
+## 7. Where next
 
 - Every view and tool has a section: the views in [Part 2](#part-2), the tools in [Part 3](#part-3).
 - Gibson was one of four assembly methods; Golden Gate, restriction and ligation and KLD are in [chapter 13](#chapter-13).
