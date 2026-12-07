@@ -534,7 +534,7 @@ def tutorial_reads():
     win.load_track(str(S.DEMO / "tutorial_reads.bam"), quiet=True)
     S.settle(3.0)
     gv = win.findChild(GenomeView)
-    gv.vstart, gv.vend = 4300.0, 5100.0
+    gv.vstart, gv.vend = 4000.0, 5000.0
     gv.refresh()
     S.settle(2.5)
     win.window().grab().save(str(OUT / "tutorial_reads.png"))
@@ -543,7 +543,7 @@ def tutorial_reads():
 
 
 def tutorial_gibson():
-    """Step 6: the clone and the promoter joined by Gibson, two junctions, four oligos."""
+    """Step 5: the clone and the promoter joined by Gibson, two junctions, four oligos."""
     import assembly as A
     from dnatelier_core import Document
     win = S.window(S.DEMO / "tutorial_clone.gb")
@@ -552,10 +552,10 @@ def tutorial_gibson():
     panel.method.setCurrentIndex(0)
     panel.count.setValue(2)
     clone, plasmid = win.editor.doc, Document(str(S.DEMO / "tutorial_plasmid.gb"))
-    panel._set_source(0, A.snapshot(clone), "tutorial_clone.gb", None)
-    panel._use(0, 4559, 4559 + clone.length)   # the clone, cut where the promoter belongs: it passes the origin
-    panel._set_source(1, A.snapshot(plasmid), "tutorial_plasmid.gb", None)
-    panel._use(1, 4559, 4844)
+    panel._set_source(0, A.snapshot(clone), "my_clone.gb", None)
+    panel._use(0, 4808, 4808 + clone.length)   # the clone written from the cut (the origin set there): it passes the origin
+    panel._set_source(1, A.snapshot(plasmid), "design.gb", None)
+    panel._use(1, 4808, 4836)                  # the araBAD promoter
     panel.circular.setChecked(True)
     panel.add_homology()
     S.settle(1.5)

@@ -1,4 +1,4 @@
-LOCUS       pBAD30_eilR             5651 bp    DNA     circular UNK 01-JAN-1970
+LOCUS       pBAD30_eilR             5908 bp    DNA     circular UNK 01-JAN-1970
 FEATURES             Location/Qualifiers
      rep_origin      1440..1739
                      /label="f1_origin"
@@ -38,13 +38,13 @@ FEATURES             Location/Qualifiers
                      /organism="pBAD30"
                      /ApEinfo_fwdcolor="#ffffff"
                      /ApEinfo_revcolor="#ffffff"
-     source          3560..4577
+     source          3560..4834
                      /label="source"
                      /mol_type="other DNA"
                      /organism="pBAD30"
                      /ApEinfo_fwdcolor="#ffffff"
                      /ApEinfo_revcolor="#ffffff"
-     CDS             4834..5412
+     CDS             5091..5669
                      /codon_start=1
                      /label="eilR"
                      /locus_tag="eilR"
@@ -55,12 +55,12 @@ FEATURES             Location/Qualifiers
                      GLDGIYVLGMPEVDDAAFTRHLQHVIQLELFS"
                      /ApEinfo_fwdcolor="#66ccff"
                      /ApEinfo_revcolor="#66ccff"
-     RBS             4819..4833
+     RBS             5076..5090
                      /label="GSG_RBS"
                      /locus_tag="GSG_RBS"
                      /ApEinfo_fwdcolor="#66ffcc"
                      /ApEinfo_revcolor="#66ffcc"
-     misc_feature    4586..4833
+     misc_feature    4843..5090
                      /label="Probably eilR promoter"
                      /ApEinfo_fwdcolor="#3366ff"
                      /ApEinfo_revcolor="#3366ff"
@@ -97,20 +97,23 @@ FEATURES             Location/Qualifiers
      primer_bind     complement(3533..3559)
                      /label="oAC1345"
                      /note="sequence: GATAAGCTGTCAAACATGAGCAGATCC"
-     primer_bind     complement(5385..5414)
+     primer_bind     complement(5642..5671)
                      /label="oAC1346"
                      /note="sequence:
                      GTAGAGGATCTGCTCATGTTTGACAGCTTATCttacgaaaataactcaagctgaataacg"
+     primer_bind     4750..4769
+                     /label="Verif pBAD30_F"
+                     /note="sequence: CGGCGTCACACTTTGCTATG"
      primer_bind     complement(75..94)
                      /label="Verif pBAD30_R"
                      /note="sequence: CCGCCAGGCAAATTCTGTTT"
-     primer_bind     complement(4560..4587)
+     primer_bind     complement(4814..4844)
                      /label="oAC735"
                      /note="sequence: tacgcggccgcTAGCCCAAAAAAACGGGTATG"
-     primer_bind     join(5646..5651,1..23)
+     primer_bind     join(5903..5908,1..23)
                      /label="oAC736"
                      /note="sequence: catctcgagTTGGCTGTTTTGGCGGATGAGAG"
-     primer_bind     4638..4654
+     primer_bind     4895..4911
                      /label="primer1"
                      /note="sequence: gtttgctgtgcgttgga"
 ORIGIN      
@@ -182,7 +185,7 @@ ORIGIN
      3901 CAGACGCGAC GGCGACAAGC AAACATGCTG TGCGACGCTG GCGATATCAA AATTGCTGTC
      3961 TGCCAGGTGA TCGCTGATGT ACTGACAAGC CTCGCGTACC CGATTATCCA TCGGTGGATG
      4021 GAGCGACTCG TTAATCGCTT CCATGCGCCG CAGTAACAAT TGCTCAAGCA GATTTATCGC
-     4081 CAGCAGCTCC GAATAGCGCC CTTCCCCTTG CCCGGCGTTA ATGATTTGCC CAAACAGGTC
+     4081 CAGCAGCTCC GAATAGCGCC CTTCCCCTTG CCCGGCGTTA ATGATTTGCC CGAACAGGTC
      4141 GCTGAAATGC GGCTGGTGCG CTTCATCCGG GCGAAAGAAC CCCGTATTGG CAAATATTGA
      4201 CGGCCAGTTA AGCCATTCAT GCCAGTAGGC GCGCGGACGA AAGTAAACCC ACTGGTGATA
      4261 CCATTCGCGA GCCTCCGGAT GACGACCGTA GTGATGAATC TCTCCTGGCG GGAACAGCAA
@@ -190,23 +193,27 @@ ORIGIN
      4381 AATGGTGAGA TTGAGAATAT AACCTTTCAT TCCCAGCGGT CGGTCGATAA AAAAATCGAG
      4441 ATAACCGTTG GCCTCAATCG GCGTTAAACC CGCCACCAGA TGGGCATTAA ACGAGTATCC
      4501 CGGCAGCAGG GGATCATTTT GCGCTTCAGC CATACTTTTC ATACTCCCGC CATTCAGAGA
-     4561 CCCGTTTTTT TGGGCTAgcg gccgcgttat gcagcaacga ctcatagaaa gcacgcagct
-     4621 gatagggtcg acgtggtgtt tgctgtgcgt tggacgtgtg gattgggatg aaaatacccc
-     4681 cataaaaaaa ggcgccgaag cgccttaata cgttattagc cgatatacgt atactcttac
-     4741 ttacttaaga ggaattgcca gctggggcgc cctctggtaa ggttccccat taatcatccg
-     4801 gctcgtataa tgtgtggata aggaggtgac aatatgggct atctgaatcg cgaagaacgt
-     4861 cgggaaacca tcatgcaggc cgccatgcgc gtcgcgctgg atcaagggtt taccggtatg
-     4921 acggtccgca acatcgccac cgccgcgggc gtcgccgcag gccaggtcca ccaccatttc
-     4981 acctcctccg gcgagctaaa atcccaggcg tttatccgcg tgatccgcga gatgatggat
-     5041 ctgcagcgcc tttcgcgcac cgccggctgg cgtgaacagc tgttttccgc cctcggcagc
-     5101 gaggacggac ggctggagcc ctatatccgc ctgtggcgcc aggcgcagct gctggccgac
-     5161 agcgatccgg aaatcaaaag cgcgtacctg ctgaccatga acctgtggca tgacgaagcg
-     5221 gtcaggatca ttcgcgcggg ccatgccgct ggcgaattta ccctgcgcga tagcgccgaa
-     5281 aatatcgcct ggcggctgat ttcgctggtc tgtggactgg acgggattta cgtgctggga
-     5341 atgccggagg tagacgatgc cgcattcacc cgccacctgc agcacgttat tcagcttgag
-     5401 ttattttcgt aagacgtcgg aattgccagc tggggcgccc tctggtaagg ttgggaagcc
-     5461 ctgcaaagta aactggatgg ctttcttgcc gccaaggatc tgatggcgca ggggatcatg
-     5521 atctgatcaa gagacaggat gaggatcgtt tcgcgggaac tgccagacat caaataaaac
-     5581 aaaaggctca gtcggaagac tgggcctttt gttttatctg ttgtttgtcg gtgaacactc
-     5641 tcccgctcga g
+     4561 AGAAACCAAT TGTCCATATT GCATCAGACA TTGCCGTCAC TGCGTCTTTT ACTGGCTCTT
+     4621 CTCGCTAACC AAACCGGTAA CCCCGCTTAT TAAAAGCATT CTGTAACAAA GCGGGACCAA
+     4681 AGCCATGACA AAAACGCGTA ACAAAAGTGT CTATAATCAC GGCAGAAAAG TCCACATTGA
+     4741 TTATTTGCAC GGCGTCACAC TTTGCTATGC CATAGCATTT TTATCCATAA GATTAGCGGA
+     4801 TCCTACCTTT CTCCATACCC GTTTTTTTGG GCTAgcggcc gcgttatgca gcaacgactc
+     4861 atagaaagca cgcagctgat agggtcgacg tggtgtttgc tgtgcgttgg acgtgtggat
+     4921 tgggatgaaa atacccccat aaaaaaaggc gccgaagcgc cttaatacgt tattagccga
+     4981 tatacgtata ctcttactta cttaagagga attgccagct ggggcgccct ctggtaaggt
+     5041 tccccattaa tcatccggct cgtataatgt gtggataagg aggtgacaat atgggctatc
+     5101 tgaatcgcga agaacgtcgg gaaaccatca tgcaggccgc catgcgcgtc gcgctggatc
+     5161 aagggtttac cggtatgacg gtccgcaaca tcgccaccgc cgcgggcgtc gccgcaggcc
+     5221 aggtccacca ccatttcacc tcctccggcg agctaaaatc ccaggcgttt atccgcgtga
+     5281 tccgcgagat gatggatctg cagcgccttt cgcgcaccgc cggctggcgt gaacagctgt
+     5341 tttccgccct cggcagcgag gacggacggc tggagcccta tatccgcctg tggcgccagg
+     5401 cgcagctgct ggccgacagc gatccggaaa tcaaaagcgc gtacctgctg accatgaacc
+     5461 tgtggcatga cgaagcggtc aggatcattc gcgcgggcca tgccgctggc gaatttaccc
+     5521 tgcgcgatag cgccgaaaat atcgcctggc ggctgatttc gctggtctgt ggactggacg
+     5581 ggatttacgt gctgggaatg ccggaggtag acgatgccgc attcacccgc cacctgcagc
+     5641 acgttattca gcttgagtta ttttcgtaag acgtcggaat tgccagctgg ggcgccctct
+     5701 ggtaaggttg ggaagccctg caaagtaaac tggatggctt tcttgccgcc aaggatctga
+     5761 tggcgcaggg gatcatgatc tgatcaagag acaggatgag gatcgtttcg cgggaactgc
+     5821 cagacatcaa ataaaacaaa aggctcagtc ggaagactgg gccttttgtt ttatctgttg
+     5881 tttgtcggtg aacactctcc cgctcgag
 //

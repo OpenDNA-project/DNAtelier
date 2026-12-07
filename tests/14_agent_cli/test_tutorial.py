@@ -12,7 +12,8 @@ from dnatelier_core import Document  # noqa: E402
 import make_tutorial_files  # noqa: E402
 
 DEMO = ROOT / "demo"
-FIRST, LAST = 4560, 4844   # the araBAD promoter of pBAD30_eilR, 1-based inclusive: the stretch the clone lacks
+FIRST, LAST = 4809, 4836   # the araBAD promoter Detect Features finds, 1-based inclusive: the stretch the clone lacks
+SILENT = 4132               # the base of araC that is G in the clone and A in the design
 
 
 @pytest.fixture(autouse=True)
@@ -45,31 +46,32 @@ def test_14_40_tutorial_files_are_rebuilt_exactly(tmp_path):
     assert gzip.decompress((tmp_path / names[2]).read_bytes()) == gzip.decompress((DEMO / names[2]).read_bytes())
 
 
-def test_14_41_the_clone_is_the_plasmid_without_the_promoter_and_its_annotation():
+def test_14_41_the_clone_lacks_the_promoter_and_has_one_silent_change_in_araC(capsys):
     plasmid, clone = Document(str(DEMO / "tutorial_plasmid.gb")), Document(str(DEMO / "tutorial_clone.gb"))
     bases = plasmid.sequence()
-    assert clone.sequence() == bases[:FIRST - 1] + bases[LAST:]
+    assert clone.sequence() == bases[:SILENT - 1] + "G" + bases[SILENT:FIRST - 1] + bases[LAST:] and bases[SILENT - 1] == "A"
     assert not [f for f in plasmid.features() if f.label == "araBAD promoter"]
     assert plasmid.circular and clone.circular
+    protein = lambda path: answer(capsys, "feature", path, "araC")["protein"]
+    assert protein(DEMO / "tutorial_clone.gb") == protein(DEMO / "tutorial_plasmid.gb")   # silent: the protein is the same
 
 
-def test_14_42_the_reads_show_the_deleted_stretch_where_nothing_is_annotated(capsys):
+def test_14_42_the_reads_show_the_deletion_and_the_silent_change_and_nothing_else(capsys):
     got = answer(capsys, "variants", DEMO / "tutorial_plasmid.gb", DEMO / "tutorial_reads.bam")
-    gaps = [v for v in got["variants"] if v["kind"] == "gap"]
-    assert len(gaps) == 1 and gaps[0]["position"] == FIRST and gaps[0]["reads"] == 0
-    clips = {v["position"] for v in got["variants"] if v["kind"] == "clip" and v["level"] == "consensus"}
-    assert {FIRST, LAST + 1} <= clips   # the reads break at the first base of the gap and just after its last
+    shown = [(v["position"], v["kind"], v["level"], v["can_apply"]) for v in got["variants"]]
+    assert shown == [(SILENT, "snp", "consensus", True), (FIRST, "del", "consensus", True)]   # the sequencing errors stay below the 20 % bar
+    assert got["variants"][0]["alternative"] == "G" and got["variants"][1]["change"] == f"deletion of {LAST - FIRST + 1} bp"
 
 
 def test_14_43_detect_features_names_the_missing_stretch_a_promoter(capsys):
     hits = answer(capsys, "annotate", DEMO / "tutorial_plasmid.gb", "--no-plannotate")["hits"]
     ara = [h for h in hits if h["name"] == "araBAD promoter"]
-    assert len(ara) == 1 and not ara[0]["already_annotated"] and FIRST <= ara[0]["start"] <= ara[0]["end"] <= LAST
+    assert len(ara) == 1 and not ara[0]["already_annotated"] and (ara[0]["start"], ara[0]["end"]) == (FIRST, LAST)
 
 
 def test_14_44_every_command_of_the_tutorial_runs_and_the_repair_gives_the_design_back(capsys, tmp_path, monkeypatch):
     """The command blocks and tables of chapter 0 of the guide are run as written, in a folder that holds `demo/`: a renamed command or a
-    changed file breaks this test, not the reader. The Gibson repair must be the designed plasmid again (the same circle, another base 1)."""
+    changed file breaks this test, not the reader. The Gibson repair must be the design again, with the clone's silent change (the same circle, another base 1)."""
     import re
     import shutil
     from cli import main
@@ -80,14 +82,15 @@ def test_14_44_every_command_of_the_tutorial_runs_and_the_repair_gives_the_desig
     for name, body in re.findall(r"Save as `([^`]+)`:\n\n```csv\n(.*?)```", chapter, re.S):
         Path(name).write_text(body, encoding="utf-8")
     lines = [l for block in re.findall(r"```console\n(.*?)```", chapter, re.S) for l in block.splitlines()]
-    assert len(lines) >= 8
+    assert len(lines) >= 6
     import shlex
     for line in lines:
         assert line.startswith("DNAtelier-cli "), line
         code = main(shlex.split(line)[1:])
         assert code in (0, None), line
         capsys.readouterr()
-    plasmid = Document(str(DEMO / "tutorial_plasmid.gb")).sequence().upper()
+    design = Document(str(DEMO / "tutorial_plasmid.gb")).sequence().upper()
+    clone_as_sequenced = design[:SILENT - 1] + "G" + design[SILENT:]   # (the backbone is the clone, so it keeps its silent change)
     repaired = Document("repaired/repaired.gb").sequence().upper()
-    assert len(repaired) == len(plasmid) and repaired in plasmid + plasmid   # (the same circle read from another base)
+    assert len(repaired) == len(design) and repaired in clone_as_sequenced + clone_as_sequenced   # (the same circle read from another base)
     assert len(list(Path("ala_scan").glob("araC_*.gb"))) == 10   # one edited plasmid per row of the ten-row table
