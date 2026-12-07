@@ -19,7 +19,7 @@ edit. You can design primers, Cas9 guides and assemblies on your own computer, a
 | **macOS, Intel** | macOS 14 Sonoma or later, on an Intel Mac (*About This Mac* shows **Processor**). | **[DNAtelier_<version>-macos-x86_64.dmg](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**: open it, drag DNAtelier to Applications |
 | **Linux** | 64-bit (x86-64) with glibc 2.35 or newer: Ubuntu 22.04+, Debian 12+, Fedora 36+, Linux Mint 21+ (`ldd --version` shows it; not RHEL / Rocky 9). A desktop (X11 or Wayland) with OpenGL and fontconfig. | **[DNAtelier_<version>-linux-x86_64.AppImage](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**: `chmod +x` |
 
-New here? The [tutorial](docs/TUTORIAL.md) takes about twenty minutes, and the
+New here? The [tutorial](docs/guide/DNAtelier-guide.md#chapter-0) takes about twenty-five minutes (also in Help > Tutorial), and the
 [guide](docs/guide/DNAtelier-guide.md) covers every view and tool.
 
 ## What it does
@@ -72,7 +72,7 @@ check, and it tells you before it does. [PRIVACY.md](PRIVACY.md) lists exactly w
 
 | | |
 |---|---|
-| [docs/TUTORIAL.md](docs/TUTORIAL.md) | Hands-on walk-through: edit, annotate, design primers, assemble |
+| [The tutorial](docs/guide/DNAtelier-guide.md#chapter-0) | Hands-on: find a missing promoter in reads, repair the clone by Gibson, ask an agent for KLD designs |
 | [docs/guide/DNAtelier-guide.md](docs/guide/DNAtelier-guide.md) | The user guide: the principles, then each view, each tool, and the annexes |
 | [PRIVACY.md](PRIVACY.md) | What is sent over the network, what is stored where, how to delete it |
 | [SECURITY.md](SECURITY.md) | Reporting a vulnerability; the unsigned exe and how to verify it |

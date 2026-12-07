@@ -29,7 +29,7 @@ def main():
     md = (GUIDE / "DNAtelier-guide.md").read_text(encoding="utf-8").replace("\r\n", "\n")
     m = re.search(r"## Contents\n\n(.*?)\n(?=\n---)", md, re.S)
     toc, body = m.group(0), md.replace(m.group(0), "")
-    conv = lambda t: markdown.markdown(t, extensions=["tables"])
+    conv = lambda t: markdown.markdown(t, extensions=["tables", "fenced_code"])
     html = (f"<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'><title>DNAtelier guide</title>"
             f"<style>{CSS}</style><div class=wrap><nav>{conv(toc)}</nav><main>{conv(body)}</main></div>")
     def embed(g):   # the pictures of the program (images/*.png) and the drawings (diagrams/*.svg) travel in the page

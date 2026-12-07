@@ -1,4 +1,4 @@
-"""Write the demo fragments used by docs/TUTORIAL.md into demo/ (random but seeded, so the same
+"""Write the demo fragments used by the Golden Gate example of the guide (chapter 13) into demo/ (random but seeded, so the same
 files every time): a destination vector with a dropout between two outward-facing BsaI sites, a
 promoter + reporter insert and a terminator. They are made-up sequences, not real parts.
 

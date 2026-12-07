@@ -50,6 +50,7 @@ from file_tabs import FileHost, FileStrip, all_pages, find_open, last_host, mode
 from genome_view import GenomeView, InfoLabel
 import feedback
 import file_assoc
+import tutorial
 import setup_again
 import project
 import runner
@@ -511,6 +512,7 @@ class MainWindow(QMainWindow):
                                     triggered=lambda: ShortcutsDialog(self).exec()))
         help_menu.addAction(QAction("&Citations…", self, triggered=lambda: CitationsDialog(self).exec()))
         help_menu.addAction(QAction("&About and Licence…", self, triggered=self.about))
+        help_menu.addAction(QAction("&Tutorial", self, triggered=lambda: tutorial.open_tutorial(self)))
         help_menu.addAction(QAction("&Welcome…", self, triggered=lambda: SponsorsDialog(self).exec()))
         help_menu.addSeparator()
         help_menu.addAction(QAction("&Report a Problem…", self, triggered=lambda: feedback.open_report("bug")))

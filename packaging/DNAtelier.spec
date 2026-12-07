@@ -38,6 +38,11 @@ DATA = [
     (APP / "salis_forest.json.gz", "."),       # synthesis_salis.py: the Synthesis Success Calculator's trained forest
     (APP / "codon_tables.json", "."),          # codon_usage.py: the built-in codon usage tables, counted from RefSeq genomes
     (ROOT / "demo" / "pBAD30_eilR.gb", "demo"),   # sponsors.py: DEMO, "Open the Demo Plasmid" on the startup page
+    (ROOT / "demo" / "tutorial_plasmid.gb", "demo"),   # tutorial.py: Help > Tutorial opens the plasmid; the guide's tutorial chapter uses all four
+    (ROOT / "demo" / "tutorial_clone.gb", "demo"),
+    (ROOT / "demo" / "tutorial_reads.bam", "demo"),
+    (ROOT / "demo" / "tutorial_reads.bam.bai", "demo"),
+    (ROOT / "docs" / "guide" / "DNAtelier-guide.html", "guide"),   # tutorial.py: the guide, pictures inside, read offline
     (APP / "vendor" / "3Dmol-min.js", "vendor"),   # structure.py: VENDOR, the protein viewer's library
     (APP / "vendor" / "3Dmol.LICENSE", "vendor"),  # BSD-3-Clause: must travel with the library
     (APP / "agent", "agent"),                  # cli.py: the recipes for agents (skills show)
