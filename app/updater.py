@@ -8,6 +8,7 @@ The steps, each usable without Qt (the dialog at the end only wires them togethe
   download_update()  fetch the release file, verify its SHA-256 against its line of SHA256SUMS, refuse otherwise.
   install_update()   Windows: start the installer. Elsewhere: rename the running copy to .old, move the new one in, relaunch.
   cleanup_old()      at the next start-up, delete what an update left behind.
+  send_ping()        the one anonymous daily count sent to the project's counter (worker/README.md); silent when it fails.
 
 What the checksum does and does not give (be honest with the user about it): the SHA256SUMS file comes from the same release as the
 download, so it catches a corrupted or truncated download and a bad mirror or proxy, but NOT a release an attacker has taken over (they
@@ -68,9 +69,11 @@ MAX_EXE = 1_000_000_000            # bytes: stops a wrong URL from filling the d
 CHECK_EVERY = 24 * 3600            # seconds between two automatic checks
 TOOL = "Updates"                   # its tab in Tools > Settings
 tool_settings.register(TOOL, [
-    tool_settings.Param("check", "Look for a new version when DNAtelier starts (once a day)", True,
-                        tip="Asks GitHub for the latest release, nothing else is sent. Tools > Check for Updates always works."),
+    tool_settings.Param("check", "Look for a new version when DNAtelier starts (once a day), and send one anonymous count", True,
+                        tip="Asks GitHub for the latest release and sends the project's counter one anonymous ping: the version number, nothing else. "
+                            "Tools > Check for Updates always works and sends no count."),
 ])
+PING_TIMEOUT = 10                  # seconds
 RETRIES = 5                        # antivirus scanners often hold a freshly written file for a second or two
 RETRY_DELAY = 0.6                  # seconds (tests set it to 0)
 CHUNK = 256 * 1024
@@ -527,6 +530,21 @@ def auto_check_due(now=None):
     return last > now or now - last >= CHECK_EVERY      # last in the future: the clock was changed, check anyway
 
 
+def send_ping():
+    """One anonymous ping to the project's counter (project.PING_URL, see worker/README.md): the version number, nothing else.
+    True when it was sent. Silent when there is no address, it is not https, or the counter cannot be reached. The answer is never read
+    (a counter that streams data cannot fill the memory)."""
+    if not project.PING_URL.startswith("https://"):
+        return False
+    request = urllib.request.Request(project.PING_URL, data=json.dumps({"v": project.VERSION}).encode(), method="POST",
+                                     headers={"User-Agent": USER_AGENT, "Content-Type": "application/json"})
+    try:
+        with urllib.request.urlopen(request, timeout=PING_TIMEOUT):
+            return True
+    except Exception:    # offline, refused, a bad answer: a count is never worth a message or a stopped check
+        return False
+
+
 # ---- threads and the window ----------------------------------------------------------------------------------------------------------
 
 _alive = set()   # running jobs and open message boxes must not be garbage collected
@@ -594,6 +612,12 @@ def check_in_background(callback, current_version=None, fetch=None):
     return _Job(lambda progress: check(current_version, fetch), callback)
 
 
+def ping_in_background():
+    """send_ping() in a thread of its own (not a _Job: it touches no Qt object, so the garbage collector need not be paused for up to
+    PING_TIMEOUT seconds at start-up); nothing is shown, whatever happens."""
+    threading.Thread(target=send_ping, daemon=True).start()
+
+
 def show_message(parent, title, text):
     """A non-blocking message box (rich text allowed). Tests replace this function."""
     box = QMessageBox(QMessageBox.Information, title, text, QMessageBox.Ok, parent)
@@ -622,11 +646,13 @@ def open_dialog(window, update, **kwargs):
 
 def startup_check(window, fetch=None, now=None, **dialog_kwargs):
     """Call once when the main window is shown. Silent: does nothing unless an automatic check is due (updates available, setting on,
-    not in the last 24 hours); then looks in a thread and opens the dialog only for a new version not skipped. True if it looked."""
+    not in the last 24 hours); then sends the counter its one anonymous ping, looks in a thread and opens the dialog only for a new
+    version not skipped. The ping does not wait for GitHub. True if it looked."""
     cleanup_old_in_background()
     if not auto_check_due(now):
         return False
     mark_checked(now)
+    ping_in_background()
 
     def got(result):
         if result.update is not None and result.update.version != skipped_version():

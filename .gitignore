@@ -38,3 +38,6 @@ __pycache__/
 !app/agent/examples/*.bai
 !demo/*.bam
 !demo/*.bai
+
+# Cloudflare Wrangler cache (worker/)
+.wrangler/
