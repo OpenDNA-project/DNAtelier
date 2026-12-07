@@ -20,6 +20,8 @@ LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 # The program looks for newer versions and offers to install them only when this is True. On since 0.7.0, when the repository became
 # public (a private repository's releases cannot be read without a login).
 UPDATES_ENABLED = True
+# The daily counter (worker/README.md): the automatic start-up check sends it one anonymous ping, the version number only. Empty: no ping.
+PING_URL = "https://dnatelier-count.dnatelier.workers.dev"
 # File extensions the program opens (File > Open, "Open with", the file-type association).
 FILE_TYPES = {
     ".gb": "GenBank file", ".gbk": "GenBank file", ".gbff": "GenBank file", ".genbank": "GenBank file", ".ape": "GenBank file", ".embl": "EMBL file",

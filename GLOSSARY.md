@@ -81,6 +81,18 @@ Design builds the cassette's primers and the recombinant genome from a region an
 check takes a fragment or a primer pair that already exists and reports where each homology lands,
 what it would replace and which other places it matches.
 
+### Usage count
+
+**Ping**:
+The one anonymous request the automatic start-up check sends once a day: the version number, nothing
+else. The manual "Check for Updates" and the command line never send it.
+_Avoid_: telemetry, analytics, tracking, heartbeat
+
+**Counter**:
+The small Cloudflare Worker (`worker/`) that receives Pings and adds 1 to a number per day and version.
+It keeps no IP address and no ID, and only the project's owner can read the numbers.
+_Avoid_: server, backend, stats
+
 ### Documentation
 
 **Guide**:
