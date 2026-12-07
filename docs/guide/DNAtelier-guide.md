@@ -540,7 +540,7 @@ Each pane has one.
 - **Everything is undoable** ([chapter 3, section 5](#c3-s5)). Autosave keeps a recovery copy if the program stops ([chapter 2, section 5](#c2-s5)).
 - **The layout is yours to change.** Split a pane (10), pick another view in it, or add a tab (5). View > Reset View Tabs brings the default back. Only a `.dnatelier` project saves your layout and tracks with the file.
 - **Some things belong to the file, not the program:** hidden primers and sites, the display switches and the tracks.
-- **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, update check.
+- **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, update check (which also sends one anonymous count: the version number only).
 - **Every table works the same way.** Click a column title to sort. Right-click a title to keep only some of its values, and a cell for *Show only X = V* / *Hide X = V* / *Show All Rows*. Right-click anywhere in a result table for **Copy Rows**, which copies the selected rows (all of them when none are selected) as tab-separated text with a header, ready to paste into a spreadsheet.
 
 <a id="c1-s4"></a>
@@ -1015,7 +1015,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 - **Interface**: **Theme** (System, Light, Dark; also View > Theme), **Open files in tabs** (on; also View > Open Files in Tabs), **Show the start page at every startup** (off: once a day; also the box on the start page).
 - **Genetic code**: the table, **Allow alternative start codons**, **Show the genetic code in the toolbar** and the **Codon usage table** ([chapter 11, section 4](#c11-s4)); under **Saving GenBank files**, **Keep /translation up to date** (on; also the Feature menu).
 - **Display**: **Show a feature's name after hovering it for** 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.
-- **Updates**: ☑ **Look for a new version when DNAtelier starts (once a day)**. It asks GitHub for the latest release and sends nothing else. **Help > Check for Updates…** always works.
+- **Updates**: ☑ **Look for a new version when DNAtelier starts (once a day), and send one anonymous count**. It asks GitHub for the latest release and sends the project's counter the version number, nothing else (no sequence, name or ID; see PRIVACY.md). **Help > Check for Updates…** always works.
 - **Performance**: **CPU cores DNAtelier may use**, for the analyses that use several cores (Local Align, Folder Search). The default is one less than your processor has, at most 8.
 - **No options** (nothing to set): Features, Map, Sequence, Protein, Detect ORFs, Assembly, Digest, PCR, Recombineering, Spacer Finder, Synthesis, Terminal, History.
 
@@ -3135,7 +3135,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 
 | Setting | Default | Range or choices |
 |---|---|---|
-| Look for a new version when DNAtelier starts (once a day) | `on` |  |
+| Look for a new version when DNAtelier starts (once a day), and send one anonymous count | `on` |  |
 
 **Performance**
 

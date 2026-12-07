@@ -80,6 +80,7 @@ def sandbox(monkeypatch):
     """No waiting between retries; the remembered state and the setting empty before and after; updates switched on."""
     monkeypatch.setattr(updater, "RETRY_DELAY", 0)
     monkeypatch.setattr(project, "UPDATES_ENABLED", True)
+    monkeypatch.setattr(project, "PING_URL", "")   # never the real counter: a test that pings sets a fake address and a fake sender
     forget_state()
     yield
     forget_state()
@@ -611,3 +612,71 @@ def test_15_28_a_macos_update_zip_is_unpacked_and_swapped_in(tmp_path, monkeypat
         mac.setattr(sys, "executable", str(app / "Contents" / "MacOS" / "DNAtelier"))
         updater.install_update(archive, relaunch=lambda p: None)
     assert (app / "Contents" / "version").read_bytes() == b"ZIPPED" and not archive.exists()
+
+
+def test_15_32_the_daily_ping_sends_the_version_only_with_the_automatic_check_and_never_breaks_it(monkeypatch):
+    """The start-up check sends the counter one anonymous ping, the version number and nothing else, at most once a day, only while the
+    Updates setting is on, also when GitHub cannot be reached; a manual check sends none; a missing, non-HTTPS or unreachable counter
+    is silent and never stops the update check."""
+    url = "https://counter.example/ping"
+    sent, down = [], []
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self, *a):
+            raise AssertionError("the answer of the counter must not be read")
+
+    def fake_urlopen(request, timeout=0):
+        if down:
+            raise OSError("offline")
+        sent.append((request.full_url, request.data, request.get_method(), request.get_header("Content-type")))
+        return Reply()
+    monkeypatch.setattr(updater.urllib.request, "urlopen", fake_urlopen)
+
+    # --- what one ping is
+    monkeypatch.setattr(project, "PING_URL", url)
+    assert updater.send_ping() is True
+    assert sent == [(url, json.dumps({"v": project.VERSION}).encode(), "POST", "application/json")], "the version number and nothing else"
+
+    # --- no address or a plain-http one: nothing is sent; a counter that cannot be reached: silent
+    sent.clear()
+    for bad in ("", "http://counter.example/ping", "ftp://counter.example/"):
+        monkeypatch.setattr(project, "PING_URL", bad)
+        assert updater.send_ping() is False
+    assert sent == []
+    monkeypatch.setattr(project, "PING_URL", url)
+    down.append(1)
+    assert updater.send_ping() is False
+    down.clear()
+
+    # --- the start-up check: one ping a day, none when the setting is off, one even when GitHub fails
+    sent.clear()
+    monkeypatch.setattr(updater, "cleanup_old_in_background", lambda: None)
+    monkeypatch.setattr(updater, "check_in_background", lambda got, fetch=None, **kw: got(updater.check("0.1.0", fetch)))
+    monkeypatch.setattr(updater, "open_dialog", lambda window, update, **kw: None)
+    monkeypatch.setattr(updater, "ping_in_background", updater.send_ping)
+    now = 3_000_000.0
+    assert updater.startup_check(None, fetch=Fake(release()), now=now) is True and len(sent) == 1
+    assert updater.startup_check(None, fetch=Fake(release()), now=now + 60) is False and len(sent) == 1, "once a day"
+    assert updater.startup_check(None, fetch=Fake(release()), now=now + 25 * 3600) is True and len(sent) == 2
+    tool_settings.set_value(updater.TOOL, "check", False)
+    assert updater.startup_check(None, fetch=Fake(release()), now=now + 60 * 3600) is False and len(sent) == 2, "setting off"
+    tool_settings.set_value(updater.TOOL, "check", True)
+    forget_state()
+    failing = Fake(error=UpdateError("Could not reach api.github.com: offline"))
+    assert updater.startup_check(None, fetch=failing, now=now) is True and len(sent) == 3, "GitHub down: still counted"
+    forget_state()
+    down.append(1)
+    assert updater.startup_check(None, fetch=Fake(release()), now=now) is True and len(sent) == 3, "the counter down: the check goes on"
+
+    # --- the manual menu check sends no ping
+    calls = []
+    monkeypatch.setattr(updater, "send_ping", lambda: calls.append("ping"))
+    monkeypatch.setattr(updater, "show_message", lambda *a, **k: None)
+    assert updater.check_now(None, fetch=Fake(release())) is True
+    assert calls == []

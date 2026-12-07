@@ -18,7 +18,7 @@ expect (see [PRIVACY.md](PRIVACY.md)). Ordinary bugs (wrong result, crash with a
 
 ## Supported versions
 
-This is an early test version (0.1.x). Only the **latest release** is supported; fixes are not back-ported. Please update before reporting.
+This is an early test version (0.9.x). Only the **latest release** is supported; fixes are not back-ported. Please update before reporting.
 
 ## What the project does and does not promise
 
@@ -27,7 +27,7 @@ This is an early test version (0.1.x). Only the **latest release** is supported;
 - **Updates.** The exe can look for a newer release on GitHub and, when you press the button, replace itself with it. It only talks HTTPS to GitHub hosts,
   and refuses a download whose SHA-256 differs from the checksum file published with the release. That checksum comes from the same release page as the
   exe, so it catches a corrupted or truncated download or a tampering proxy, but **not a hijacked release** (an attacker would replace both files); only
-  code signing fixes that, and the exe is not signed (next section). The check is off while the repository is private, and you can turn it off in Tools > Settings > Updates.
+  code signing fixes that, and the exe is not signed (next section). You can turn the check off in Tools > Settings > Updates.
 - File readers are written in Rust (GenBank via the `gb-io` crate, BAM / VCF via `noodles`, `.dna` with an XML reader) and are tested to give an
   error rather than crash on truncated and corrupt files, but they have **not been fuzzed or independently audited**. Treat files from untrusted sources
   with the care you would give any document.

@@ -519,7 +519,7 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 <li><strong>Everything is undoable</strong> (<a href="#c3-s5">chapter 3, section 5</a>). Autosave keeps a recovery copy if the program stops (<a href="#c2-s5">chapter 2, section 5</a>).</li>
 <li><strong>The layout is yours to change.</strong> Split a pane (10), pick another view in it, or add a tab (5). View &gt; Reset View Tabs brings the default back. Only a <code>.dnatelier</code> project saves your layout and tracks with the file.</li>
 <li><strong>Some things belong to the file, not the program:</strong> hidden primers and sites, the display switches and the tracks.</li>
-<li><strong>Nothing leaves your computer</strong> unless you use a feature that needs the network: NCBI import, structure download, update check.</li>
+<li><strong>Nothing leaves your computer</strong> unless you use a feature that needs the network: NCBI import, structure download, update check (which also sends one anonymous count: the version number only).</li>
 <li><strong>Every table works the same way.</strong> Click a column title to sort. Right-click a title to keep only some of its values, and a cell for <em>Show only X = V</em> / <em>Hide X = V</em> / <em>Show All Rows</em>. Right-click anywhere in a result table for <strong>Copy Rows</strong>, which copies the selected rows (all of them when none are selected) as tab-separated text with a header, ready to paste into a spreadsheet.</li>
 </ul>
 <p><a id="c1-s4"></a></p>
@@ -1094,7 +1094,7 @@ sequences through the batches, each of which writes a new file and never touches
 <li><strong>Interface</strong>: <strong>Theme</strong> (System, Light, Dark; also View &gt; Theme), <strong>Open files in tabs</strong> (on; also View &gt; Open Files in Tabs), <strong>Show the start page at every startup</strong> (off: once a day; also the box on the start page).</li>
 <li><strong>Genetic code</strong>: the table, <strong>Allow alternative start codons</strong>, <strong>Show the genetic code in the toolbar</strong> and the <strong>Codon usage table</strong> (<a href="#c11-s4">chapter 11, section 4</a>); under <strong>Saving GenBank files</strong>, <strong>Keep /translation up to date</strong> (on; also the Feature menu).</li>
 <li><strong>Display</strong>: <strong>Show a feature's name after hovering it for</strong> 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.</li>
-<li><strong>Updates</strong>: ☑ <strong>Look for a new version when DNAtelier starts (once a day)</strong>. It asks GitHub for the latest release and sends nothing else. <strong>Help &gt; Check for Updates…</strong> always works.</li>
+<li><strong>Updates</strong>: ☑ <strong>Look for a new version when DNAtelier starts (once a day), and send one anonymous count</strong>. It asks GitHub for the latest release and sends the project's counter the version number, nothing else (no sequence, name or ID; see PRIVACY.md). <strong>Help &gt; Check for Updates…</strong> always works.</li>
 <li><strong>Performance</strong>: <strong>CPU cores DNAtelier may use</strong>, for the analyses that use several cores (Local Align, Folder Search). The default is one less than your processor has, at most 8.</li>
 <li><strong>No options</strong> (nothing to set): Features, Map, Sequence, Protein, Detect ORFs, Assembly, Digest, PCR, Recombineering, Spacer Finder, Synthesis, Terminal, History.</li>
 </ul>
@@ -4014,7 +4014,7 @@ settings of its own says so, and names the page its values come from. The chapte
 </thead>
 <tbody>
 <tr>
-<td>Look for a new version when DNAtelier starts (once a day)</td>
+<td>Look for a new version when DNAtelier starts (once a day), and send one anonymous count</td>
 <td><code>on</code></td>
 <td></td>
 </tr>

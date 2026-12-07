@@ -263,7 +263,7 @@ def test_15_27_every_test_is_numbered_in_its_category_and_described_in_the_repor
 
 
 
-def test_15_32_the_tutorial_files_and_the_guide_are_bundled_and_the_tutorial_anchor_resolves(monkeypatch):
+def test_15_33_the_tutorial_files_and_the_guide_are_bundled_and_the_tutorial_anchor_resolves(monkeypatch):
     """Help > Tutorial needs five bundled files (the plasmid it opens, the clone and the reads the chapter uses, and the HTML guide) and a
     guide with a chapter-0 anchor to open at: without them the exe would send a new user to a page that is not there. A build with no local
     guide falls back to the page on GitHub."""

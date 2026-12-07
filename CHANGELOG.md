@@ -7,9 +7,14 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Added: a tutorial for new users that opens from Help > Tutorial with its demo files and works without internet: open a plasmid, find a missing promoter in sequencing reads, repair the clone by Gibson, and ask an agent for ten KLD designs.
+- Added: the start-up check, once a day, also sends the project one anonymous count (the version number only: no sequence, name, ID or IP address
+  kept), so the project can see which versions are still in use. The Updates setting turns it off, and the manual check never sends it.
 
 **Bugfixes**
 - After applying indel changes from reads, the message sent you to a menu that does not exist. It now names the Terminal view and its Align reads recipe.
+
+**UI/UX**
+- Settings > Updates: the checkbox now says that the daily check also sends one anonymous count.
 
 ## 0.9.12 (2026-12-04)
 

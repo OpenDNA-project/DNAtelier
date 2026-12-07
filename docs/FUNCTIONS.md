@@ -1345,10 +1345,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `skip_version(version)` — (no description)
 - `mark_checked(now=None)` — (no description)
 - `auto_check_due(now=None)` — True when the start-up check should run: updates available, the setting on, and none in the last 24 hours.
+- `send_ping()` — One anonymous ping to the project's counter (project.PING_URL, see worker/README.md): the version number, nothing else. True when it was sent. Silent when there is no address, it is not https, or the counter cannot be reached. The answer is never read (a counter that streams data cannot fill the memory).
 - `check_in_background(callback, current_version=None, fetch=None)` — check() in a thread; callback(Check) runs in the GUI thread. Returns the job (keeps itself alive).
+- `ping_in_background()` — send_ping() in a thread of its own (not a _Job: it touches no Qt object, so the garbage collector need not be paused for up to PING_TIMEOUT seconds at start-up); nothing is shown, whatever happens.
 - `show_message(parent, title, text)` — A non-blocking message box (rich text allowed). Tests replace this function.
 - `open_dialog(window, update, **kwargs)` — Show the UpdateDialog for `update` without blocking (window-modal); kept on window._update_dialog.
-- `startup_check(window, fetch=None, now=None, **dialog_kwargs)` — Call once when the main window is shown. Silent: does nothing unless an automatic check is due (updates available, setting on, not in the last 24 hours); then looks in a thread and opens the dialog only for a new version not skipped. True if it looked.
+- `startup_check(window, fetch=None, now=None, **dialog_kwargs)` — Call once when the main window is shown. Silent: does nothing unless an automatic check is due (updates available, setting on, not in the last 24 hours); then sends the counter its one anonymous ping, looks in a thread and opens the dialog only for a new version not skipped. The ping does not wait for GitHub. True if it looked.
 - `check_now(window, fetch=None, **dialog_kwargs)` — The menu action "Check for Updates...". Says "not available yet" while project.UPDATES_ENABLED is False (no network access then); else looks, and reports "up to date", an error, or opens the dialog (even for a version that was skipped). True if it looked.
 
 ## app/validate.py

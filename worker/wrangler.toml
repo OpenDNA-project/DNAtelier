@@ -1,0 +1,13 @@
+name = "dnatelier-count"
+main = "index.js"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+# Request logging stays off: the Worker keeps no IP address and no log of who pinged.
+[observability]
+enabled = false
+
+[[d1_databases]]
+binding = "DB"
+database_name = "dnatelier-count"
+database_id = "187f3ecc-5f41-4ed2-afad-c82ca8755c7f"
