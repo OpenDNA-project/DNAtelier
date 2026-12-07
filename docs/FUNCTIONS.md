@@ -1275,6 +1275,13 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `rows(recaps)` — The recap as a table: one row per region and track, the sequence's features first, and after each group's tracks a row "<group> (mean of N)" with the mean of their numbers (a group of signals: the mean of their means, lowest, highest, sums). A group of tracks of several kinds averages its signals only (an item count and a number of bases do not add up). Each row is a dict of COLUMNS.
 - `tsv(table, sep='\t')` — The rows as text with a header line (tab-separated, or `sep`: "," for a CSV file).
 
+## app/tutorial.py
+
+- `plasmid()` — The tutorial plasmid, or None when the files are not there.
+- `guide()` — The local HTML guide, or None.
+- `guide_url()` — Where the tutorial is read: the local guide at its chapter, else the page on GitHub.
+- `open_tutorial(window)` — Open the plasmid as an unsaved file in `window` and the tutorial in the browser.
+
 ## app/twobit.py
 
 - `sequences(path)` — [(name, length)] of the file, in its order.

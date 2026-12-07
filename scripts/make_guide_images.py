@@ -509,6 +509,61 @@ def spacer_finder():
     win.window().close()
 
 
+# ------------------------------------------------------------------------------------------------------ the tutorial (chapter 0)
+
+def tutorial_open():
+    """Step 1: the plasmid of the tutorial in the default layout."""
+    win = S.window(S.DEMO / "tutorial_plasmid.gb")
+    S.settle(1.5)
+    win.window().grab().save(str(OUT / "tutorial_open.png"))
+    win.window().close()
+
+
+def tutorial_detect():
+    """Step 2: Detect Features on the tutorial plasmid, in a pane of its own."""
+    win = S.window(S.DEMO / "tutorial_plasmid.gb", tool="Detect Features")
+    S.settle(4.0)
+    win.window().grab().save(str(OUT / "tutorial_detect.png"))
+    win.window().close()
+
+
+def tutorial_reads():
+    """Step 3: the reads of the clone in the Alignment view, round the stretch nothing covers."""
+    from genome_view import GenomeView
+    win = S.window(S.DEMO / "tutorial_plasmid.gb", tool="Alignment")
+    win.load_track(str(S.DEMO / "tutorial_reads.bam"), quiet=True)
+    S.settle(3.0)
+    gv = win.findChild(GenomeView)
+    gv.vstart, gv.vend = 4300.0, 5100.0
+    gv.refresh()
+    S.settle(2.5)
+    win.window().grab().save(str(OUT / "tutorial_reads.png"))
+    win.editor.doc.modified = False
+    win.window().close()
+
+
+def tutorial_gibson():
+    """Step 6: the clone and the promoter joined by Gibson, two junctions, four oligos."""
+    import assembly as A
+    from dnatelier_core import Document
+    win = S.window(S.DEMO / "tutorial_clone.gb")
+    win.show_assembly()
+    panel = win.assembly
+    panel.method.setCurrentIndex(0)
+    panel.count.setValue(2)
+    clone, plasmid = win.editor.doc, Document(str(S.DEMO / "tutorial_plasmid.gb"))
+    panel._set_source(0, A.snapshot(clone), "tutorial_clone.gb", None)
+    panel._use(0, 4559, 4559 + clone.length)   # the clone, cut where the promoter belongs: it passes the origin
+    panel._set_source(1, A.snapshot(plasmid), "tutorial_plasmid.gb", None)
+    panel._use(1, 4559, 4844)
+    panel.circular.setChecked(True)
+    panel.add_homology()
+    S.settle(1.5)
+    win.window().grab().save(str(OUT / "tutorial_gibson.png"))
+    win.editor.doc.modified = False
+    win.window().close()
+
+
 # ------------------------------------------------------------------------------------------------------ chapter 9
 
 def map_view():
@@ -729,7 +784,7 @@ def searching():
     win.window().close()
 
 
-PICTURES = {"main": main_window, "empty": empty_window, "welcome": welcome, "new": new_sequence, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "map": map_view, "alignview": alignment_view, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "settings": settings_dialog}
+PICTURES = {"main": main_window, "empty": empty_window, "welcome": welcome, "new": new_sequence, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "map": map_view, "tutorial_open": tutorial_open, "tutorial_detect": tutorial_detect, "tutorial_reads": tutorial_reads, "tutorial_gibson": tutorial_gibson, "alignview": alignment_view, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "settings": settings_dialog}
 
 if __name__ == "__main__":
     import theme

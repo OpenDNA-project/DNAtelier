@@ -1,13 +1,25 @@
 # DNAtelier guide
 
-> Written from the running program and its source. Four parts: the principles that hold everywhere, then each
-> view, then each tool, then the annexes to look things up in.
+> Written from the running program and its source. **New here? Start with the [tutorial](#chapter-0)**, 25 minutes.
+> Then four parts: the principles that hold everywhere, then each view, then each tool, then the annexes to look things up in.
 > **Reading this as an agent?** Everything the window does can also be done with no window through
 > `DNAtelier-cli`. Every chapter ends with *From the command line*, and
 > [the command-line chapter](#chapter-21) is the map. See also
 > [Using DNAtelier through an AI agent](../AGENT_GUIDE.md).
 
 ## Contents
+
+**Part 0 — Start here**
+
+0. **[Tutorial: repair a broken clone](#chapter-0)**
+    - [Open the plasmid](#c0-s1)
+    - [Look around: Plasmid Checkup and a search](#c0-s2)
+    - [Load the reads and find the error](#c0-s3)
+    - [Name the missing stretch](#c0-s4)
+    - [Edit a copy to match the clone](#c0-s5)
+    - [Repair the clone by Gibson assembly](#c0-s6)
+    - [Let an agent do the next job](#c0-s7)
+    - [Where next](#c0-s8)
 
 **Part 1 — General principles**
 
@@ -180,6 +192,214 @@
 - **[Annex D: Every setting](#annex-d)**
 - **[Annex E: Glossary](#annex-e)**
 - **[Annex F: Every menu item](#annex-f)**
+
+---
+
+<a id="part-0"></a>
+
+# Part 0 — Start here
+
+<a id="chapter-0"></a>
+
+# Chapter 0: Tutorial: repair a broken clone
+
+About 25 minutes, on files that come with the program, so nothing here touches your own data.
+
+You designed the plasmid `tutorial_plasmid.gb` (it is `pBAD30_eilR`, a 5,936 bp plasmid). You built it, sequenced the clone, and mapped the reads to your design. Something is wrong with the clone. You will:
+
+1. open the plasmid,
+2. look around it with Plasmid Checkup and a search,
+3. load the reads and find what is missing,
+4. let Detect Features say what the missing stretch is,
+5. edit a copy of the plasmid to match the clone,
+6. repair the clone by Gibson assembly,
+7. ask an agent for ten KLD designs on the command line.
+
+**What you need.** DNAtelier, and three files in its `demo` folder: `tutorial_plasmid.gb` (the design), `tutorial_reads.bam` (reads of the clone, mapped to the design) and `tutorial_clone.gb` (the clone's sequence, a checkpoint you can open if you get lost in step 5). **Help > Tutorial** opens this chapter and the plasmid, as a new unsaved file, so the program's own copy is never overwritten. The files are made by `scripts/make_tutorial_files.py`, which is how they are rebuilt.
+
+Commands in grey boxes run on the command line, from a folder you can write to that holds a copy of `demo` (the installed one may be read-only). They are the same functions as the windows (see [chapter 21](#chapter-21)); the tutorial runs without them, and you can skip them.
+
+<a id="c0-s1"></a>
+
+## 1. Open the plasmid
+
+**Help > Tutorial** does this for you, or choose **File > Open…** and `demo/tutorial_plasmid.gb`.
+
+![The tutorial plasmid in the default layout: the sequence on the left, the Map and the Features on the right](images/tutorial_open.png)
+
+- The file opens in a **file tab**. Its **view tabs** hold panes: the *Sequence* on the left, the *Map* and the *Features* on the right ([chapter 1](#chapter-1)).
+- Click a feature in the Map: the Sequence view scrolls to it and selects its bases. The three views share one selection ([chapter 1, section 2](#c1-s2)).
+- Each pane has a view picker (its title bar). Choose another view in it and the pane changes: try *Protein* in the Features pane, then put *Features* back.
+- It is a **circular** 5,936 bp sequence. The padlock at the top left is open: the bases can be edited.
+
+DNAtelier reads GenBank (`.gb`), SnapGene (`.dna`) and FASTA the same way; the others are listed in [Annex B](#annex-b).
+
+<a id="c0-s2"></a>
+
+## 2. Look around: Plasmid Checkup and a search
+
+**Plasmid Checkup** (a pane's view picker, Tools) asks of each gene: should it be expressed, in which host, and why?
+
+- It lists `Ampicilin`, `eilR` and `araC`, each with a verdict (*Expressed* or *Likely* here) and the reasons: the promoter upstream on its strand, the ribosome binding site, the terminators ([chapter 18, section 2](#c18-s2)).
+- It works from the parts named in the file and from the parts library, so a part nobody named can go unseen. Keep that in mind for step 4.
+
+Now **search**. Click the search bar (or `Ctrl+F`) and type `GGATCC`, a BamHI site: one hit, at 4,798–4,803, is selected and shown in every view. The bar finds bases on both strands, with IUPAC codes, and also feature names and primers ([chapter 4](#chapter-4)). Remember where this site is.
+
+From the command line:
+
+```console
+DNAtelier-cli checkup demo/tutorial_plasmid.gb
+DNAtelier-cli search demo/tutorial_plasmid.gb GGATCC
+```
+
+<a id="c0-s3"></a>
+
+## 3. Load the reads and find the error
+
+In a pane's view picker, choose **Alignment**. Then **Import > Tracks > Track File…** and choose `demo/tutorial_reads.bam`. DNAtelier builds the index beside it if there is none.
+
+![The reads of the clone: coverage drops to nothing over 285 bases, reads break at both ends, and no feature is drawn over the gap](images/tutorial_reads.png)
+
+Type `4,300-5,100` in the locus box (top of the view) and press `Enter`. You see:
+
+- **Coverage** is about 30× on the left, then stops. It starts again further right.
+- The **reads** pile up against a wall at the left end of the gap and start again at its right end.
+- The **variants** row says `13 reads break here` at both ends, and a red hatched bar says `no reads, 285 bp`.
+- The **Features** row above has nothing over the gap. The nearest names are `araC` on its left and `Probably eilR promoter` on its right.
+
+So the clone lacks 285 bases that your design has, from 4,560 to 4,844, and your annotation does not say what they are. (The BamHI site of step 2 is in there: the clone has lost it.) Click the red bar: the status bar gives the range. The right-click menu offers **Change the Sequence to Match** for a change of bases, but it is greyed for a stretch no read covers, so the edit in step 5 is yours to make ([chapter 8, section 5](#c8-s5)).
+
+From the command line:
+
+```console
+DNAtelier-cli variants demo/tutorial_plasmid.gb demo/tutorial_reads.bam
+```
+
+The answer lists the same two breaks and the gap, each with its position and the number of reads.
+
+<a id="c0-s4"></a>
+
+## 4. Name the missing stretch
+
+**Detect Features** (a pane's view picker, or `Ctrl+Shift+A`) looks for known parts that your file does not name yet.
+
+![Detect Features on the tutorial plasmid: seven parts found, five not annotated, among them the araBAD promoter](images/tutorial_detect.png)
+
+Among the rows:
+
+- **araBAD promoter**, promoter, **4,809–4,836**, 100 %, *In the file: new*.
+- **Pc promoter**, 4,684–4,712 on the other strand: the promoter of `araC`, next to it.
+
+Click the `araBAD promoter` row: its bases are selected, inside the gap of step 3. The clone lost the promoter that makes the gene after it inducible by arabinose. Your design had it (the plasmid is a *pBAD* vector), but nobody had named it in the file, so nothing in the window said so.
+
+Do not press **Add ticked features** yet: you want the design as it is. The rest of the list (the terminator, the origin, the resistance promoter) is the kind of thing Detect Features finds on a sequence you got from somewhere else ([chapter 18](#chapter-18)).
+
+From the command line:
+
+```console
+DNAtelier-cli annotate demo/tutorial_plasmid.gb --no-plannotate
+```
+
+<a id="c0-s5"></a>
+
+## 5. Edit a copy to match the clone
+
+You will make the clone's sequence in the window, so that the next step has a backbone to repair.
+
+1. **File > Save As…** and save `tutorial_plasmid.gb` as `my_clone.gb` in a folder you can write to. From now on the original stays as it is.
+2. In the **From** and **To** boxes of the toolbar, type `4560` and `4844`. The 285 bases are selected in every view.
+3. Press `Backspace`. The bases go, and the features after them move with their bases.
+4. Open **History** (`Ctrl+H`). The last row reads `Deleted 285 bp at 4,560–4,844` with the bases it removed. The sequence is now 5,651 bp.
+5. Try **Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Y`): the 285 bases come back and go again. Click **▶ Current sequence** in the History to return to the latest state.
+6. Put the cursor on base 4,560, the first base after the cut, and choose **Edit > Set Origin to Selection Start**. The clone is now written starting where the promoter belongs; you need that in the next step ([chapter 3, section 3](#c3-s3)).
+
+Lost? Open `demo/tutorial_clone.gb`: it is the clone as written after item 5 of this list, without the change of origin.
+
+Everything you did is in [chapter 3](#chapter-3): the changes are in words, the history has no limit, and the **🔒 DNA lock** stops any edit when you want it to.
+
+<a id="c0-s6"></a>
+
+## 6. Repair the clone by Gibson assembly
+
+The repair joins two pieces: the clone as a backbone, and the promoter, cut from your design.
+
+1. Open `demo/tutorial_plasmid.gb` again (**File > Open…**, or **Help > Tutorial**): it opens in a tab of its own, with the promoter.
+2. **Tools > Assembly > Gibson / HiFi**. Set **Fragments** to 2.
+3. Click the first grey box and choose `my_clone.gb` under *Currently open files*: the whole clone, starting at the cut, is fragment 1.
+4. Click the second grey box and choose `tutorial_plasmid.gb`. In the sequence shown at the bottom, select bases 4,560 to 4,844 (type them in the toolbar's From and To) and press **Use as Fragment 2**.
+5. Press **Design Primers**. DNAtelier gives each junction a 20 bp overlap, shared between the two primers.
+
+![The Gibson design: the clone, the promoter, two junctions, four oligos, a circle that closes](images/tutorial_gibson.png)
+
+- A **junction pill** between two fragments shows the overlap, its Tm and GC, with ✓ when it is fine. Click one for the exact bases ([chapter 13, section 2](#c13-s2)).
+- The status line says `Every junction checks out: 5,936 bp circular product, 4 oligos`: the product has the length of your design.
+- **Save Primers to Database** keeps the four oligos; **Full Report…** lists them with their Tms.
+
+Press **Perform Assembly**. The product opens in a new, unsaved window, *Assembly product*. Pick **Detect Features** in one of its panes: the `araBAD promoter` is a hit again (the product starts at the cut, so the hit runs across its origin). The promoter is back.
+
+From the command line, the same repair from the files and no window. Save the table as `repair.csv` next to `demo`:
+
+Save as `repair.csv`:
+
+```csv
+id,source,region,orientation
+backbone,demo/tutorial_clone.gb,4560..4559,forward
+promoter,demo/tutorial_plasmid.gb,4560..4844,forward
+```
+
+On the clone, `4560..4559` is the whole plasmid starting at base 4,560, round the origin. Then:
+
+```console
+DNAtelier-cli gibson check repair.csv
+DNAtelier-cli gibson run repair.csv --out repaired --name repaired
+```
+
+`repaired/repaired.gb` is your design again, with another base 1; `repaired/primers.csv` holds the four oligos to order. Gibson assembly has a recipe for agents too (`skills show gibson`).
+
+<a id="c0-s7"></a>
+
+## 7. Let an agent do the next job
+
+You want to see which residues of AraC matter: replace ten of them, one at a time, by alanine. Each needs a pair of primers and an edited plasmid, by **KLD** (kinase, ligase, DpnI: PCR around the whole plasmid with primers that carry the change, then close the circle). In the window that is one row at a time in the Assembly tab ([chapter 13](#c13-s3)). For ten, hand it to an agent.
+
+**With an agent** (Claude Code or any other that can run commands), give it this:
+
+> The program `DNAtelier-cli` is installed. Run `DNAtelier-cli skills show index` first. In `demo/tutorial_plasmid.gb`, make an alanine scan of the residues Glu3, Gln5, Asn6, Asp7, Pro8, Leu9, Leu10, Pro11, Gly12 and Tyr13 of the protein `araC`: ten KLD designs. Check first, show me the settings, and run after I say yes. Then tell me the warnings.
+
+**Without an agent**, the same two commands. Save the table as `ala_scan.csv`:
+
+Save as `ala_scan.csv`:
+
+```csv
+id,mutation
+araC_E3A,araC:p.Glu3Ala
+araC_Q5A,araC:p.Gln5Ala
+araC_N6A,araC:p.Asn6Ala
+araC_D7A,araC:p.Asp7Ala
+araC_P8A,araC:p.Pro8Ala
+araC_L9A,araC:p.Leu9Ala
+araC_L10A,araC:p.Leu10Ala
+araC_P11A,araC:p.Pro11Ala
+araC_G12A,araC:p.Gly12Ala
+araC_Y13A,araC:p.Tyr13Ala
+```
+
+```console
+DNAtelier-cli kld check demo/tutorial_plasmid.gb ala_scan.csv
+DNAtelier-cli kld run demo/tutorial_plasmid.gb ala_scan.csv --out ala_scan
+```
+
+`check` writes nothing: it tells you if every row fits the protein and shows the settings (Tm, codon usage table). `run` writes, in `ala_scan/`, one edited plasmid per row with its primers drawn on it, and `primers.csv`. A lowercase letter in a primer is a new base. Open one of the `.gb` files in DNAtelier to see the primers on the sequence.
+
+<a id="c0-s8"></a>
+
+## 8. Where next
+
+- Every view and tool has a section: the views in [Part 2](#part-2), the tools in [Part 3](#part-3).
+- Gibson was one of four assembly methods; Golden Gate, restriction and ligation and KLD are in [chapter 13](#chapter-13).
+- To design primers for a PCR of your own, [chapter 12](#chapter-12). To check Cas9 guides, [chapter 15](#chapter-15).
+- Anything you can do in a window can be done by an agent: [chapter 21](#chapter-21).
+- The **?** in each view's title bar gives a short reminder of that view.
 
 ---
 
@@ -840,6 +1060,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 - **Keyboard Shortcuts…** (`F1`): a tab for the menus, then one tab for each panel.
 - **Citations…**: the papers behind the calculations (chapters [6](#chapter-10) and [8](#chapter-15) mention them).
 - **About and Licence…**: the version, the Qt version, and the licence — AGPL-3.0, with no warranty of any kind.
+- **Tutorial**: opens the [tutorial](#chapter-0) in your browser (the guide that came with the program, so it works offline) and the tutorial plasmid as a new unsaved file.
 - **Welcome…**: the start page again, with the recent files and the running version's changes.
 - **Report a Problem…** and **Request a Feature…** open a prefilled form in your browser. Nothing is sent until
   you send it, and nothing of your sequences goes into it.
@@ -1779,6 +2000,8 @@ The panel checks the fragments **as they are**. **Design primers** then adds wha
 - Each fragment is cut at its sites; a junction fits when the right overhang of one equals the left overhang of the next. A **destination vector** is cut at exactly two sites facing away from each other.
 - **Design primers** adds a tail to each primer: a `ttt` pad, the enzyme site, a spacer and the overhang. Overhangs are chosen from a validated set of 25 four-base overhangs (Potapov 2018), avoiding palindromes, weak GC / AT, and overhangs equal or one base apart.
 - Checks: **enzyme sites in a fragment** (red: *domesticate*, mutate them), sites left in the product, and per junction **unique**, **not palindromic**, **orthogonal**, **GC mix**, **validated**.
+
+**Try it** with the made-up files `demo/demo_vector.gb`, `demo_insert.gb` and `demo_terminator.gb` (made by `scripts/make_demo_files.py`; the vector has two BsaI sites facing away from the backbone). Set **Method** to *Golden Gate* and **Enzyme** to *BsaI*, choose the three files as fragments 1 to 3, right-click Fragment 1 and tick **Destination vector**, then press **Design Primers**. Expect `✓ 2,620 bp circular` and 4 oligos (the vector is cut, not amplified). Each junction card shows the two ends with the site and cut marked. To see the checks go red, reverse-complement the insert (its sites now face the wrong way) or choose *BsmBI* (the vector has no BsmBI sites, and the panel says so).
 
 ### Restriction / ligation
 
@@ -3062,6 +3285,7 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Keyboard Shortcuts
     - Citations
     - About and Licence
+    - Tutorial
     - Welcome
     - Report a Problem
     - Request a Feature

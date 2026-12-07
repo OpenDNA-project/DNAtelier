@@ -5,6 +5,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Features**
+- Added: a tutorial for new users that opens from Help > Tutorial with its demo files and works without internet: open a plasmid, find a missing promoter in sequencing reads, repair the clone by Gibson, and ask an agent for ten KLD designs.
+
 **Bugfixes**
 - After applying indel changes from reads, the message sent you to a menu that does not exist. It now names the Terminal view and its Align reads recipe.
 

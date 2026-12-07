@@ -261,3 +261,21 @@ def test_15_27_every_test_is_numbered_in_its_category_and_described_in_the_repor
     assert sorted(ids - described) == [], "tests with no entry in the report"
     assert sorted({t["id"] for t in data["tests"]} - ids) == [], "report entries of tests that no longer exist"
 
+
+
+def test_15_32_the_tutorial_files_and_the_guide_are_bundled_and_the_tutorial_anchor_resolves(monkeypatch):
+    """Help > Tutorial needs five bundled files (the plasmid it opens, the clone and the reads the chapter uses, and the HTML guide) and a
+    guide with a chapter-0 anchor to open at: without them the exe would send a new user to a page that is not there. A build with no local
+    guide falls back to the page on GitHub."""
+    import tutorial
+    for name in ("tutorial_plasmid.gb", "tutorial_clone.gb", "tutorial_reads.bam", "tutorial_reads.bam.bai"):
+        assert f'"demo" / "{name}", "demo"' in SPEC, name
+        assert (ROOT / "demo" / name).is_file(), name
+    assert '"docs" / "guide" / "DNAtelier-guide.html", "guide"' in SPEC
+    assert tutorial.plasmid() == ROOT / "demo" / "tutorial_plasmid.gb"
+    html = tutorial.guide().read_text(encoding="utf-8")
+    assert f'id="{tutorial.ANCHOR}"' in html and "tutorial_reads.bam" in html
+    url = tutorial.guide_url()
+    assert url.isLocalFile() and url.fragment() == "chapter-0"
+    monkeypatch.setattr(tutorial, "guide", lambda: None)
+    assert tutorial.guide_url().toString() == tutorial.ONLINE and tutorial.ONLINE.endswith("#chapter-0")
