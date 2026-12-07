@@ -91,6 +91,14 @@ Succinct, in the user's words, no file or function names. Not for refactors, tes
 At release, rename `## Unreleased` to `## x.y.z (YYYY-MM-DD)`, drop its empty labels, add a fresh empty `## Unreleased`, and paste the
 version's section (without the `##` line) into the GitHub draft above **Downloads.**. `tests/15_app_shell_online_infra/test_project.py` checks the shape.
 
+## The guide and the tutorial follow the code
+
+A change a user can see (a view, a tool, a menu entry, a shortcut, a setting, a command of `DNAtelier-cli`) edits, in the same commit:
+the section of `docs/guide/DNAtelier-guide.md` it touches (then `scripts/make_guide_toc.py` and `scripts/make_guide_html.py`), the step of
+chapter 0 (the tutorial) it touches, and its changelog line. Annexes A, C, D and F are checked against the code by
+`tests/15_app_shell_online_infra/test_guide_sync.py`: a failure there names the row to fix. A pull request says in its checklist
+whether the guide and tutorial were updated or the change is not relevant; `/code-review` reads this rule.
+
 ## The test report: keep it in step with the tests
 
 `tests/report.html` is the owner's way of checking that every test is relevant, and it is the only record of what each test
