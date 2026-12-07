@@ -3,7 +3,7 @@
 DNAtelier's automatic start-up check (at most once a day) will send one anonymous ping here: `POST {"v": "0.9.12"}`.
 The Worker adds 1 to the row of today (UTC) and that version, and answers `204`. It keeps **no IP address, no ID, no log**.
 Only plain `x.y.z` versions are counted (a pre-release such as `0.9.12-rc1` is answered `400`, and the app ignores that). The count is "check-ins per day per version": a pulse, not an exact number (light users count less, and anyone can send a fake ping).
-Nothing in the app sends it yet: the app change comes after this Worker is deployed and its address is known.
+It is deployed at `https://dnatelier-count.dnatelier.workers.dev` (December 2026). Nothing in the app sends it yet: that is the next change.
 
 | File | What it is |
 |---|---|
