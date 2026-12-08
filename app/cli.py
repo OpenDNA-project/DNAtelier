@@ -125,8 +125,40 @@ def feature_span(doc, f):
     return span_fields(doc, *arc(f, doc.length, doc.circular))
 
 
+INSPECT_FULL = 30   # records of a multi-record file answered with their features; the rest only by name and length (`FILE#NAME` gives one in full)
+
+
+def inspect_records(path):
+    """The answer of `inspect` for a file of several records: {file, records: [the answer for each record + placed, order]}. A FASTA
+    record's length comes from the index, its bases are not read. Listed as the window lists them (records_list.arranged, file order)."""
+    from dnatelier_core import Fasta
+    import multigb
+    import records_list
+    from reference import is_fasta_file
+    fasta = is_fasta_file(path)
+    lengths = dict(Fasta(str(path)).sequences()) if fasta else None
+    names = file_records(path)
+    lines = records_list.arranged([(n, lengths[n] if fasta else 0) for n in names], "file", other_open=True, collapse_above=len(names))
+    out = []
+    for line in (x for x in lines if x[0] == "rec"):
+        name, placed = line[1], line[3]
+        if fasta or len(out) >= INSPECT_FULL:
+            doc_length = lengths[name] if fasta else multigb.read_record(path, name).length
+            item = {"name": name, "length": doc_length, "circular": False, "features": []} if fasta else {"name": name, "length": doc_length}
+        else:
+            item = cmd_inspect(argparse.Namespace(file=f"{path}#{name}"))
+            del item["file"]
+        out.append({**item, "placed": placed, "order": len(out) + 1})
+    answer = {"file": str(path), "records": out}
+    if len(out) > INSPECT_FULL and not fasta:
+        answer["note"] = f"{len(out)} records: the first {INSPECT_FULL} are given with their features, the others by name and length; `inspect FILE#NAME` gives one in full."
+    return answer
+
+
 def cmd_inspect(args):
     from editor import STORED_KINDS, annotations
+    if "#" not in str(args.file) and Path(args.file).is_file() and len(file_records(args.file) or []) > 1:
+        return inspect_records(args.file)
     doc = load(args.file)
     out = {"file": str(args.file), "name": doc.name, "length": doc.length, "circular": doc.circular, "features": []}
     for f in annotations(doc.features(), STORED_KINDS):   # (everything the file holds but the highlighted regions)
@@ -527,7 +559,7 @@ def parser():
     s.add_argument("action", choices=["list", "show"])
     s.add_argument("name", nargs="?", default="index")
     s.set_defaults(run=cmd_skills, text=True)
-    s = sub.add_parser("inspect", help="features of a GenBank file with positions, strand and the protein of each CDS")
+    s = sub.add_parser("inspect", help="features of a GenBank file with positions, strand and the protein of each CDS; a file of several records: each record in turn (FILE#NAME for one)")
     s.add_argument("file")
     s.set_defaults(run=cmd_inspect)
     s = sub.add_parser("feature", help="the sequence (and protein) of one feature, by label or #index")

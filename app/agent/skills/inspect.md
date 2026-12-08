@@ -7,6 +7,8 @@
 ```
 inspect FILE.gb          # length, circular, every feature: index, kind, label, start, end, strand, location; CDS: protein
 feature FILE.gb NAME     # NAME = feature label (case ignored) or #INDEX: its bases in its own direction, and the protein of a CDS
+inspect GENOME.fa        # a file of SEVERAL records (multi-FASTA, multi-record GenBank): the answer of each record in turn, under "records"
+inspect GENOME.fa#chr2   # ONE record of such a file, in the usual flat answer: write FILE#NAME wherever a command takes a file
 region  FILE.gb START END   # bases START..END, 1-based inclusive; on a circular plasmid START > END reads through the origin (880 20: 880..end, then 1..20)
 ```
 
@@ -16,6 +18,8 @@ region  FILE.gb START END   # bases START..END, 1-based inclusive; on a circular
 - `protein.sequence` is what the window's Copy Translation gives: it starts at the codon given by `/codon_start`, the final stop is removed, an internal `*` is a stop. Amino-acid number N of a mutation such as `lacZ:D120A` is the Nth letter of this sequence: check that the letter is the one the user expects (here `D`).
 - `protein.warning` means DNAtelier cannot follow that CDS's annotation in full (a `/transl_except` it cannot reproduce): the sequence is read plainly from `/codon_start` and the table. Tell the user. `protein.note` instead of a sequence: a part lies outside the sequence, nothing translated.
 - A gene and its CDS often share a label. `feature` picks the CDS; if there are several candidates it fails and lists them, and you pass `#INDEX`.
+
+- On a file of several records `inspect` gives `{file, records: [...]}`: per record `name`, `length`, `circular`, `features`, and `placed` (true for a chromosome such as chr1..22, X, Y, M; false for an unplaced, alt or decoy contig) and `order` (the file's order). A FASTA record has no features (`[]`) and its bases are not read. Above 30 records of a GenBank file only the first 30 carry features and a `note` says so: use `FILE#NAME` for the others. To read one chromosome, never cut the file: write `genome.fa#chr2`.
 
 ## Errors you may see
 
@@ -33,4 +37,5 @@ region  FILE.gb START END   # bases START..END, 1-based inclusive; on a circular
 inspect demo/pBAD30_eilR.gb
 feature demo/pBAD30_eilR.gb araC
 region demo/pBAD30_eilR.gb 1 60
+inspect demo/vibrio_cholerae_N16961.gb
 ```

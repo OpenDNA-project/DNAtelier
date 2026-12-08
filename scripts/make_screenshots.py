@@ -30,6 +30,7 @@ app.setApplicationName("DNAtelier")
 import main as M  # noqa: E402
 import structure  # noqa: E402
 import theme  # noqa: E402
+from map_view import MapView  # noqa: E402
 from workspace import pane, split  # noqa: E402
 
 SIZE = (1600, 940)
@@ -77,6 +78,20 @@ def multi_genome():
     """Vibrio cholerae: two chromosomes in one GenBank file; the Map lists them, a click switches."""
     win = window(DEMO / "vibrio_cholerae_N16961.gb", tool="Map")
     save(win, "multi_genome")
+
+
+def human_genome():
+    """The Map list of a human-genome-sized file: the 24 chromosomes and the mitochondrion at their real lengths, a group of other
+    sequences under them. The window is tall so that the list (40 % of the pane) shows every chromosome without scrolling. The file is
+    written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed)."""
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import make_demo_genome
+    win = window(make_demo_genome.ensure(), tool="Map", size=(1100, 1560))
+    view = win.workspace.views(MapView)[0]
+    bottom = view.mapTo(win.window(), view.rect().topLeft()).y() + view._top()   # the list and what is above it, not the empty map
+    win.window().grab().copy(0, 0, 1100, bottom + 4).save(str(OUT / "view_chromosomes.png"))
+    win.window().close()
+    print("docs/images/view_chromosomes.png")
 
 
 def gibson():
@@ -420,7 +435,7 @@ def local_files():
 PICTURES = {"hero": hero, "agent": agent, "local_files": local_files, "quality": quality,
             "view_main": view_main, "view_reads": view_reads, "view_protein": view_protein, "power_tools": power_tools,
             "editor": editor, "map": multi_genome, "gibson": gibson, "primers": primers, "cas9": cas9,
-            "align": local_align, "tracks": genome_tracks}
+            "align": local_align, "tracks": genome_tracks, "chromosomes": human_genome}
 
 
 if __name__ == "__main__":

@@ -1145,7 +1145,7 @@ def test_14_26_split_command_writes_one_file_per_record_and_file_hash_name_reads
     multi = tmp_path / "multi.gb"
     multi.write_text("".join((tmp_path / f"{n}.gb").read_text(encoding="utf-8").rstrip("\n") + "\n" for n in ("one", "two")), encoding="utf-8")
     assert [n for n, *_ in multigb.records(multi)] == ["p_one", "p_two"]
-    err = run(capsys, "inspect", multi)[2]   # a bare name is refused with the names, and the way out
+    err = run(capsys, "region", multi, 1, 10)[2]   # a bare name is refused with the names, and the way out
     assert err.startswith("ERROR: ") and "p_one, p_two" in err and "split" in err
     assert answer(capsys, "region", f"{multi}#p_two", 1, 10)["sequence"] == b[:10]
     assert "no record called" in run(capsys, "region", f"{multi}#nope", 1, 10)[2]
@@ -1323,3 +1323,20 @@ def test_14_30_variants_command_sees_changes_on_both_sides_of_the_origin_and_app
     assert [(v["position"], v["kind"]) for v in notes] == [(1, "clip")] and "could not be checked" in notes[0]["change"]
 
 
+def test_14_45_inspect_on_a_file_of_several_records_answers_each_in_turn_as_the_map_list_orders_them(tmp_path, capsys):
+    import records_list
+    fa = tmp_path / "genome.fa"
+    fa.write_text(">chr10\nACGTACGTAC\n>chr2\nACGTAC\n>chrUn_KI270302v1\nAC\n", encoding="utf-8")
+    got = answer(capsys, "inspect", fa)
+    rows = [("chr10", 10), ("chr2", 6), ("chrUn_KI270302v1", 2)]
+    lines = [x for x in records_list.arranged(rows, "file", other_open=True, collapse_above=3) if x[0] == "rec"]
+    assert [(r["name"], r["length"], r["placed"], r["order"]) for r in got["records"]] == [(x[1], x[2], x[3], i + 1) for i, x in enumerate(lines)]
+    assert got["records"][0]["features"] == [] and [r["placed"] for r in got["records"]] == [True, True, False], "the window's grouping, features empty for a FASTA"
+    one = answer(capsys, "inspect", f"{fa}#chr2")   # FILE#NAME: the usual flat answer for one record
+    assert one["name"] == "chr2" and one["length"] == 6 and "records" not in one
+    gb = tmp_path / "two.gb"   # a multi-record GenBank: each record in the shape of a single `inspect`
+    Document.new_sequence("p_one", dna(60, 3), True).write_genbank(str(tmp_path / "one.gb"), None)
+    Document.new_sequence("p_two", dna(40, 4), False).write_genbank(str(tmp_path / "two1.gb"), None)
+    gb.write_text("".join((tmp_path / n).read_text(encoding="utf-8").rstrip("\n") + "\n" for n in ("one.gb", "two1.gb")), encoding="utf-8")
+    both = answer(capsys, "inspect", gb)["records"]
+    assert [(r["name"], r["length"], r["circular"]) for r in both] == [("p_one", 60, True), ("p_two", 40, False)] and "features" in both[0]

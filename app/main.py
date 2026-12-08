@@ -13,7 +13,7 @@ from PySide6 import __version__ as pyside_version
 from PySide6.QtCore import QEvent, Qt, QTimer, qVersion
 from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
-    QApplication, QCheckBox, QComboBox, QDialogButtonBox, QDockWidget, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel,
+    QApplication, QCheckBox, QDialogButtonBox, QDockWidget, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel,
     QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QDialog, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
@@ -59,7 +59,9 @@ import annotation
 import color_dialog
 import colors
 import db_tabs
+import go_to_sequence
 import reference_picker
+import records_list
 from reference import is_fasta_file
 import theme
 import track_files
@@ -204,6 +206,7 @@ class MainWindow(QMainWindow):
         self.workspace = None
         self.file_history = FileHistory()   # the order of the edits across the records of a multi-record file
         self.record_docs = {}        # records of the open multi-record file that are not shown, kept in memory with their edits
+        self.record_views = {}       # and where each was: record name -> (selection start, end, the map's zoom), put back on returning to it
         self.autosave_file = None    # recovery copy we wrote (deleted after save/close)
         self.autosaved_version = None
         self._autosaving = None      # the thread writing a recovery copy, if one is
@@ -470,6 +473,9 @@ class MainWindow(QMainWindow):
         self.translation_action = action(None, "3-Frame Translation", "Ctrl+Shift+T",
                                          lambda on: self.editor.set_display(translation=on), True)
         self.genome_action = action(None, "Alignment View", "Ctrl+Shift+G", self.set_genome_visible, True)
+        action(None, "Next Sequence of the File", "Alt+Down", lambda: self.step_sequence(1))
+        action(None, "Previous Sequence of the File", "Alt+Up", lambda: self.step_sequence(-1))
+        action(None, "Go to Sequence…", "Ctrl+K", self.go_to_sequence)
         self.complement_action = action(view, "&Complementary Strand", None,
                                         lambda on: self.editor.set_display(complement=on), True, True)   # off: the top strand alone
         filter_action = self.display_dock.toggleViewAction()  # checked while the panel is shown
@@ -611,14 +617,6 @@ class MainWindow(QMainWindow):
         # (Light / Dark / System is View > Theme: chosen once, it does not need room in the toolbar)
         self.panel_actions = (filters, history)
         self._paint_panel_icons()
-        # Multi-sequence FASTA: which sequence is open.
-        self.picker = QComboBox(minimumContentsLength=16)
-        self.picker.setToolTip("Sequence (chromosome) of this FASTA file")
-        self.picker.activated.connect(lambda i: self.switch_sequence(self.picker.itemText(i)))
-        self.picker_box = labelled("Sequence:", self.picker)
-        self.picker_box.layout().insertWidget(0, line())   # (shown with the list only: no line left dangling)
-        row2.addWidget(self.picker_box)
-        self.picker_box.hide()
         for a in self.doc_actions:
             a.setEnabled(False)
 
@@ -843,6 +841,7 @@ class MainWindow(QMainWindow):
                 return False
             self.record_docs.clear()
             self.file_history.reset()
+            self.record_views.clear()
         self._drop_autosave()
         cached = self.record_docs.get(record) if same_file else None
         names, lengths, meta, gb_record = [], [], None, False
@@ -900,6 +899,8 @@ class MainWindow(QMainWindow):
             self.record_docs[old.fasta_record] = old.doc
             self.record_docs.pop(record, None)
         # Another record of the same file: nothing is painted until the new record is ready, so the old one stays on screen
+            maps = self.workspace.views(MapView)
+            self.record_views[old.fasta_record] = (old.start, old.end, maps[0].view if maps else None)
         # and then the new one replaces it in one go (the tabs are built again: painted as they were made, a window showed
         # half-built or black panes for a moment on a big record).
         frozen = same_file and self.updatesEnabled()
@@ -913,6 +914,7 @@ class MainWindow(QMainWindow):
             if same_file:
                 self._carry_settings(old, letters)
             if frozen:
+                self._restore_view(record)
                 self._settle_layout()
         finally:
             if frozen:
@@ -944,6 +946,17 @@ class MainWindow(QMainWindow):
             QApplication.sendPostedEvents()
 
     def _carry_settings(self, old, letters):
+    def _restore_view(self, record):
+        """Back on a record of the file: its selection and the map's zoom as they were left."""
+        start, end, zoom = self.record_views.get(record, (0, 0, None))
+        ed = self.editor
+        if end > start or start:
+            ed.select(start, end)
+            ed.reveal.emit(start)
+        for view in self.workspace.views(MapView):
+            if zoom is not None:
+                view._set_view(*zoom)
+
         """Switching to another record of the file: the display settings, the lock and the letter size are the file's, not the
         record's, so they stay as they were."""
         ed = self.editor
@@ -1015,8 +1028,21 @@ class MainWindow(QMainWindow):
     def switch_sequence(self, name):
         """Picker: open another sequence of the same FASTA file."""
         ed = self.editor
-        if name != ed.fasta_record and not self.load(ed.path, name):
-            self.picker.setCurrentText(ed.fasta_record)  # cancelled: show what is open
+        if name != ed.fasta_record:
+            self.load(ed.path, name)
+
+    def step_sequence(self, step):
+        """Alt+Down / Alt+Up: the next / previous record of the file in the Map list's order (wrapping round)."""
+        ed = self.editor
+        name = records_list.neighbour(ed.fasta_records, ed.fasta_record, step)
+        if name:
+            self.switch_sequence(name)
+
+    def go_to_sequence(self):
+        """Ctrl+K: choose a record of the file from a filtered list with sizes."""
+        ed = self.editor
+        if len(ed.fasta_records) > 1 and (name := go_to_sequence.choose(self, list(ed.fasta_records), ed.fasta_record)):
+            self.switch_sequence(name)
 
     # ---- the records of a file of several (the map's chromosome list) ------------------------------------------------------------
     def _set_record_list(self, lengths):
@@ -1024,10 +1050,6 @@ class MainWindow(QMainWindow):
         ed = self.editor
         ed.fasta_records = list(lengths)
         multigb.forget_siblings(ed)
-        self.picker.clear()
-        self.picker.addItems([n for n, _ in lengths])
-        self.picker.setCurrentText(ed.fasta_record)
-        self.picker_box.setVisible(len(lengths) > 1)
         ed.match_elsewhere()
         ed.display_changed.emit()
 
@@ -1140,11 +1162,6 @@ class MainWindow(QMainWindow):
         ed.record_remove_requested.connect(self.remove_record)
         ed.record_export_requested.connect(self.export_record)
         ed.record_hit_requested.connect(self.go_to_hit)
-        self.picker.clear()
-        self.picker.addItems(list(sequences))
-        if record:
-            self.picker.setCurrentText(record)
-        self.picker_box.setVisible(len(sequences) > 1)
         self.autosaved_version = ed.version
         ed.match_elsewhere()   # a multi-record file: where the primers bind on the other records
         ed.changed.connect(self._update_title)
@@ -1371,7 +1388,7 @@ class MainWindow(QMainWindow):
             if ed.features:
                 QMessageBox.information(self, "Save as GenBank",
                                         "FASTA files cannot store features: save as GenBank to keep them."
-                                        + other_records_note(ed, self.picker.count()))
+                                        + other_records_note(ed, len(ed.fasta_records)))
                 return self.save_as()
             return self._write_fasta()
         return self._write(ed.path)
@@ -1484,11 +1501,10 @@ class MainWindow(QMainWindow):
             return False
         self._drop_autosave()
         add_recent(path)
-        note = other_records_note(self.editor, self.picker.count())
+        note = other_records_note(self.editor, len(self.editor.fasta_records))
         if self.editor.fasta_record:  # now a GenBank document
             self.record_docs.clear()
             self.editor.fasta_record, self.editor.multi_genbank, self.editor.fasta_records = None, False, []
-            self.picker_box.setVisible(False)
             self.editor.display_changed.emit()
         self.statusBar().showMessage(f"Saved {path}{note}" + (f" · {refreshed}" if refreshed else ""), 8000 if note or refreshed else 3000)
         return True

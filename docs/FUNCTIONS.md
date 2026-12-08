@@ -201,6 +201,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `outside(doc, f)` — A part of `f` lies outside the sequence (on a circle only the tail of a feature may pass its length, by less than a turn).
 - `protein(doc, f)` — {frame, table, length, sequence} of a CDS: the protein Copy Translation gives (exports.protein_of: /transl_except and a start codon read as Met included, no final stop), with a `warning` when the annotation cannot be followed in full (then it is read plainly from /codon_start and the table, as the sequence view draws it), or {"note": why none} for a part outside the sequence.
 - `feature_span(doc, f)` — The `start`, `end` of a feature in an answer. A site between two bases (`340^341`) covers no base: start = end = its boundary (the base before the gap; `n` at the origin of a circle), and `between_bases` is true.
+- `inspect_records(path)` — The answer of `inspect` for a file of several records: {file, records: [the answer for each record + placed, order]}. A FASTA record's length comes from the index, its bases are not read. Listed as the window lists them (records_list.arranged, file order).
 - `cmd_inspect(args)` — (no description)
 - `cmd_feature(args)` — (no description)
 - `cmd_region(args)` — (no description)
@@ -597,6 +598,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `legend_html()` — What each colour and mark means (the "?" of the header), with the current thresholds.
 - `write_region(editor, start, end, path, width=REGION_WIDTH)` — The Alignment view of `editor` over bases start..end (0-based, end excluded) as an image file (SVG, or PNG / TIFF by the extension), `width` px wide and as tall as its tracks: drawn by a view of its own, never shown, so it holds what the file's track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be written, ValueError for a width outside REGION_WIDTHS.
 
+## app/go_to_sequence.py
+
+- `choose(parent, records, current)` — The name picked in the popup, or None.
+
 ## app/history_panel.py
 
 - `side_panel_width()` — The width of the side panels (History and the Display filter share it, fixed: they cannot be dragged wider). It is the History panel's own width, the one set by its heading (its longest line), whatever the panel shows; a panel whose content once needed more pushed the side panel to half the window.
@@ -931,6 +936,13 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `attach_primers(doc, rows)` — The cassette's two primers placed on the recombinant `doc` where they bind, the way the panel puts a fragment's primers on the product it opens.
 - `design(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — The cassette (a Document) replaces genome[start:end]. `flip`: it goes in reverse-complemented. An empty cassette is a deletion (no primers: nothing to amplify), start == end an insertion. Returns SimpleNamespace(left, right: the homologies; rows: [(name, 5'->3' sequence, annealing length, "recombineering")]; product: the recombinant Document).
 - `design_primers(genome, cassette, start, end, left=HOMOLOGY, right=HOMOLOGY, flip=False, tm=DEFAULT_TM)` — `design` without the recombinant genome (a bacterial genome is megabytes to copy): SimpleNamespace(left, right, rows) only.
+
+## app/records_list.py
+
+- `natural_key(name)` — Sort key putting chr2 before chr10 (digits compare as numbers).
+- `is_placed(name, pattern=None)` — True when `name` is a placed chromosome (matches the pattern of Settings, or `pattern`). A bad pattern places nothing.
+- `arranged(records, sort=None, pattern=None, query='', other_open=False, collapse_above=None)` — The lines of the list for `records` [(name, length)]: [("rec", name, length, placed)] and, when the other sequences are collapsed, one ("group", count, False) in their place; ("group", count, True) heads them when they are open. `query` keeps the records whose name has it (any case) and opens the group. Without a placed record in the file the list is flat.
+- `neighbour(records, current, step, **how)` — Name of the record `step` (+1 / -1) after `current` in the order of `arranged` with every group open, wrapping round; None for one record.
 
 ## app/reference.py
 

@@ -1309,17 +1309,28 @@ show different stretches of the same file.</p>
 <p>Nothing on the map changes the bases. To edit, work in the Sequence view.
 <a id="c7-s4"></a></p>
 <h2>4. A file with several chromosomes</h2>
-<p>A file holding more than one record (a genome of several replicons, a multi-FASTA) lists them above the map, one
-line each, and the map draws the one that is open.</p>
+<p>A file holding more than one record (a genome of several replicons or chromosomes, a multi-FASTA, a multi-record
+GenBank) lists them above the map, one line each with a bar as long as the record and its size, and the map draws the
+one that is open. This list is the one way to choose a record: the toolbar has no Sequence drop-down.</p>
 <ul>
 <li><strong>Click a line</strong> to open that record. The whole window follows: every view, the search bar and the tools.</li>
-<li><strong>Drag a line</strong> to reorder the records. Dragging past the edge of the list scrolls it.</li>
+<li><strong>Filter</strong> with the box above the list: the records whose name has your text (any case) stay. Typing anywhere over the
+  list goes to the box. <code>Up</code> / <code>Down</code> move a highlight, <code>Enter</code> opens it (the first match when none is highlighted), <code>Esc</code> clears.</li>
+<li><strong>Sort</strong> (the button beside the box): <strong>File order</strong> (the default), <strong>Natural</strong> (chr2 before chr10) or <strong>Size</strong>
+  (largest first). It only changes how the list is shown, never the file. Also Settings &gt; Sequence list.</li>
+<li><strong>Placed chromosomes and other sequences.</strong> Names such as <code>chr1</code>…<code>chr22</code>, <code>chrX</code>, <code>chrY</code>, <code>chrM</code> (or <code>1</code>…<code>22</code>, <code>X</code>, <code>Y</code>, <code>MT</code>)
+  are listed first. The others (unplaced, alt, random and decoy contigs: a human genome file has about 700) are under one line,
+  <strong>Other sequences (N)</strong>, which a click opens or closes. They start closed when the file has more than 30 records,
+  and are never hidden: a filter that matches one opens the line. Which names count as placed is a setting (Settings &gt; Sequence list).</li>
+<li><strong>Drag a line</strong> to reorder the records, in a list that is the file's own order (File order, no filter, no
+  group). Dragging past the edge of the list scrolls it.</li>
+<li><strong>From any view</strong>: <code>Alt+Down</code> / <code>Alt+Up</code> open the next / previous record in the list's order (wrapping round), and
+  <code>Ctrl+K</code> (<strong>Go to Sequence…</strong>) opens a small filtered list with the sizes. Coming back to a record puts back its selection
+  and the map's zoom.</li>
 <li><strong>Right-click a line</strong> for: <strong>Open</strong>, <strong>Move Up</strong>, <strong>Move Down</strong>, <strong>Export as GenBank (.gb)…</strong> (that record
   alone), and <strong>Remove from File…</strong>.</li>
 </ul>
-<p>The order you set here is the order the file is written in when you save it.</p>
-<p>A <strong>multi-FASTA</strong> file is different: it has no features to draw, so instead of a list the toolbar grows a
-<strong>Sequence:</strong> drop-down naming the record that is open. It is hidden for every other kind of file.
+<p>The order you set by dragging is the order the file is written in when you save it.
 <a id="c7-s5"></a></p>
 <h2>5. From the command line</h2>
 <p>The map has no command. For what it draws, <code>DNAtelier-cli inspect</code> lists every feature, and
@@ -1710,7 +1721,9 @@ for tracks that are not in one.
 <ul>
 <li><code>DNAtelier-cli inspect FILE.gb</code>: length, circular, and every feature (<code>index</code>, <code>kind</code>, <code>label</code>, <code>start</code>, <code>end</code>
   1-based, <code>strand</code>, <code>location</code>; a CDS also carries its <code>protein</code>; a site between two bases such as <code>340^341</code> has
-  <code>start</code> = <code>end</code> = 340 and <code>between_bases</code> true). <strong>Run it before acting on a plasmid.</strong></li>
+  <code>start</code> = <code>end</code> = 340 and <code>between_bases</code> true). <strong>Run it before acting on a plasmid.</strong> On a file of several records it
+  answers each record in turn (<code>records</code>: <code>name</code>, <code>length</code>, <code>circular</code>, <code>features</code>, <code>placed</code>, <code>order</code>; a FASTA record's bases are not read, and past 30
+  records of a GenBank file only the first 30 carry features): <code>inspect genome.fa#chr2</code> gives one in full.</li>
 <li><code>DNAtelier-cli feature FILE.gb NAME</code>: one feature (a label, case ignored, or <code>#INDEX</code>), its bases in its own
   direction and the protein of a CDS.</li>
 <li><code>DNAtelier-cli export FILE gff3|bed|tbl OUT</code>: the features alone, in the format a submission or a browser wants.</li>
@@ -2897,6 +2910,14 @@ shell, and <code>DNAtelier-cli variants</code> reads the BAM they produce.
 <td><code>Ctrl+1</code> … <code>Ctrl+9</code></td>
 <td>Go to that file tab (9: the last)</td>
 </tr>
+<tr>
+<td><code>Alt+Down</code>, <code>Alt+Up</code></td>
+<td>Next / previous record of a file of several records</td>
+</tr>
+<tr>
+<td><code>Ctrl+K</code></td>
+<td>Go to Sequence…: a filtered list of the file's records</td>
+</tr>
 </tbody>
 </table>
 <hr />
@@ -3500,7 +3521,7 @@ shell, and <code>DNAtelier-cli variants</code> reads the BAM they produce.
 <li><strong><code>inspect</code>, <code>feature</code>, <code>region</code></strong>: <a href="#c9-s8">chapter 9, section 8</a>.</li>
 <li><strong><code>export FILE FORMAT NEW_FILE</code></strong>: <code>genbank</code> (a .dna file's primers kept as <code>primer_bind</code> features), <code>fasta</code> (<code>[topology=circular]</code> in the header for a circle), <code>gff3</code>, <code>bed</code> (0-based starts), <code>tbl</code>, <code>proteins</code> (final stop removed, each CDS's own table). The new file must not exist.</li>
 <li><strong><code>order</code></strong>: <a href="#c12-s3">chapter 12, section 3</a>. Ask the user for the scale and purification; do not assume.</li>
-<li><strong>Files of several records</strong>: write <strong><code>FILE#NAME</code></strong> wherever a command takes a file (<code>inspect "genome.gb#NC_002506"</code>). A bare name is refused with the list of names. <code>msa</code> takes such a file whole. <strong><code>split FILE [--out NEW_FOLDER]</code></strong> writes one file per record; <strong><code>merge A B … --out NEW_FILE [--names X,Y,Z]</code></strong> joins. Never cut a file by hand with <code>sed</code>.</li>
+<li><strong>Files of several records</strong>: write <strong><code>FILE#NAME</code></strong> wherever a command takes a file (<code>inspect "genome.gb#NC_002506"</code>). A bare name is refused with the list of names (<code>inspect</code> alone answers every record). <code>msa</code> takes such a file whole. <strong><code>split FILE [--out NEW_FOLDER]</code></strong> writes one file per record; <strong><code>merge A B … --out NEW_FILE [--names X,Y,Z]</code></strong> joins. Never cut a file by hand with <code>sed</code>.</li>
 <li><strong><code>ncbi search WORDS [--db nuccore|protein] [--limit N]</code></strong> and <strong><code>ncbi get ACCESSION --out NEW_FILE [--db …] [--allow-large]</code></strong>. Tell the user which words <code>ncbi</code> sends before the first call (what leaves the computer, and the size limits: <a href="#c20-s1">chapter 20, section 1</a>). A gene name often lists whole genomes first, so show the list and ask which record. <code>--allow-large</code> is needed over 20 million bases: ask first.</li>
 <li><strong><code>hub list|get SOURCE</code></strong>: <a href="#c8-s10">chapter 8, section 10</a>. <code>hub list</code> first says how many files; <code>hub get</code> downloads a remote hub's files.</li>
 <li><strong><code>wsltools status</code></strong> and <strong><code>wsltools install [--only plannotate|terminal]</code></strong>: <code>install</code> downloads several hundred MB into the user's WSL home and never installs WSL itself. <strong>Only when the user asks.</strong></li>
@@ -3939,6 +3960,33 @@ settings of its own says so, and names the page its values come from. The chapte
 <td>Open files in tabs</td>
 <td><code>on</code></td>
 <td></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Sequence list</strong></p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Range or choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Placed chromosome name pattern</td>
+<td><code>^(chr)?(\d+\|X\|Y\|M\|MT)$</code></td>
+<td></td>
+</tr>
+<tr>
+<td>Collapse the other sequences above</td>
+<td><code>30</code></td>
+<td>2 to 10000</td>
+</tr>
+<tr>
+<td>Order of the list</td>
+<td><code>file</code></td>
+<td>File order, Natural (chr2 before chr10), Size, largest first</td>
 </tr>
 </tbody>
 </table>

@@ -1216,18 +1216,28 @@ Nothing on the map changes the bases. To edit, work in the Sequence view.
 
 ## 4. A file with several chromosomes
 
-A file holding more than one record (a genome of several replicons, a multi-FASTA) lists them above the map, one
-line each, and the map draws the one that is open.
+A file holding more than one record (a genome of several replicons or chromosomes, a multi-FASTA, a multi-record
+GenBank) lists them above the map, one line each with a bar as long as the record and its size, and the map draws the
+one that is open. This list is the one way to choose a record: the toolbar has no Sequence drop-down.
 
 - **Click a line** to open that record. The whole window follows: every view, the search bar and the tools.
-- **Drag a line** to reorder the records. Dragging past the edge of the list scrolls it.
+- **Filter** with the box above the list: the records whose name has your text (any case) stay. Typing anywhere over the
+  list goes to the box. `Up` / `Down` move a highlight, `Enter` opens it (the first match when none is highlighted), `Esc` clears.
+- **Sort** (the button beside the box): **File order** (the default), **Natural** (chr2 before chr10) or **Size**
+  (largest first). It only changes how the list is shown, never the file. Also Settings > Sequence list.
+- **Placed chromosomes and other sequences.** Names such as `chr1`…`chr22`, `chrX`, `chrY`, `chrM` (or `1`…`22`, `X`, `Y`, `MT`)
+  are listed first. The others (unplaced, alt, random and decoy contigs: a human genome file has about 700) are under one line,
+  **Other sequences (N)**, which a click opens or closes. They start closed when the file has more than 30 records,
+  and are never hidden: a filter that matches one opens the line. Which names count as placed is a setting (Settings > Sequence list).
+- **Drag a line** to reorder the records, in a list that is the file's own order (File order, no filter, no
+  group). Dragging past the edge of the list scrolls it.
+- **From any view**: `Alt+Down` / `Alt+Up` open the next / previous record in the list's order (wrapping round), and
+  `Ctrl+K` (**Go to Sequence…**) opens a small filtered list with the sizes. Coming back to a record puts back its selection
+  and the map's zoom.
 - **Right-click a line** for: **Open**, **Move Up**, **Move Down**, **Export as GenBank (.gb)…** (that record
   alone), and **Remove from File…**.
 
-The order you set here is the order the file is written in when you save it.
-
-A **multi-FASTA** file is different: it has no features to draw, so instead of a list the toolbar grows a
-**Sequence:** drop-down naming the record that is open. It is hidden for every other kind of file.
+The order you set by dragging is the order the file is written in when you save it.
 <a id="c7-s5"></a>
 
 ## 5. From the command line
@@ -1581,7 +1591,9 @@ A feature that sits between two bases (an insertion site, `340^341`) covers no b
 
 - `DNAtelier-cli inspect FILE.gb`: length, circular, and every feature (`index`, `kind`, `label`, `start`, `end`
   1-based, `strand`, `location`; a CDS also carries its `protein`; a site between two bases such as `340^341` has
-  `start` = `end` = 340 and `between_bases` true). **Run it before acting on a plasmid.**
+  `start` = `end` = 340 and `between_bases` true). **Run it before acting on a plasmid.** On a file of several records it
+  answers each record in turn (`records`: `name`, `length`, `circular`, `features`, `placed`, `order`; a FASTA record's bases are not read, and past 30
+  records of a GenBank file only the first 30 carry features): `inspect genome.fa#chr2` gives one in full.
 - `DNAtelier-cli feature FILE.gb NAME`: one feature (a label, case ignored, or `#INDEX`), its bases in its own
   direction and the protein of a CDS.
 - `DNAtelier-cli export FILE gff3|bed|tbl OUT`: the features alone, in the format a submission or a browser wants.
@@ -2635,6 +2647,8 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 | `F1` | Keyboard shortcuts (the menus, then one tab per panel) |
 | `Ctrl+Tab`, `Ctrl+Shift+Tab` | Next / previous file tab |
 | `Ctrl+1` … `Ctrl+9` | Go to that file tab (9: the last) |
+| `Alt+Down`, `Alt+Up` | Next / previous record of a file of several records |
+| `Ctrl+K` | Go to Sequence…: a filtered list of the file's records |
 
 
 ---
@@ -2921,7 +2935,7 @@ Two points that apply to all: a mutation always carries what it expects to find 
 - **`inspect`, `feature`, `region`**: [chapter 9, section 8](#c9-s8).
 - **`export FILE FORMAT NEW_FILE`**: `genbank` (a .dna file's primers kept as `primer_bind` features), `fasta` (`[topology=circular]` in the header for a circle), `gff3`, `bed` (0-based starts), `tbl`, `proteins` (final stop removed, each CDS's own table). The new file must not exist.
 - **`order`**: [chapter 12, section 3](#c12-s3). Ask the user for the scale and purification; do not assume.
-- **Files of several records**: write **`FILE#NAME`** wherever a command takes a file (`inspect "genome.gb#NC_002506"`). A bare name is refused with the list of names. `msa` takes such a file whole. **`split FILE [--out NEW_FOLDER]`** writes one file per record; **`merge A B … --out NEW_FILE [--names X,Y,Z]`** joins. Never cut a file by hand with `sed`.
+- **Files of several records**: write **`FILE#NAME`** wherever a command takes a file (`inspect "genome.gb#NC_002506"`). A bare name is refused with the list of names (`inspect` alone answers every record). `msa` takes such a file whole. **`split FILE [--out NEW_FOLDER]`** writes one file per record; **`merge A B … --out NEW_FILE [--names X,Y,Z]`** joins. Never cut a file by hand with `sed`.
 - **`ncbi search WORDS [--db nuccore|protein] [--limit N]`** and **`ncbi get ACCESSION --out NEW_FILE [--db …] [--allow-large]`**. Tell the user which words `ncbi` sends before the first call (what leaves the computer, and the size limits: [chapter 20, section 1](#c20-s1)). A gene name often lists whole genomes first, so show the list and ask which record. `--allow-large` is needed over 20 million bases: ask first.
 - **`hub list|get SOURCE`**: [chapter 8, section 10](#c8-s10). `hub list` first says how many files; `hub get` downloads a remote hub's files.
 - **`wsltools status`** and **`wsltools install [--only plannotate|terminal]`**: `install` downloads several hundred MB into the user's WSL home and never installs WSL itself. **Only when the user asks.**
@@ -3096,6 +3110,14 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 | Show the start page at every startup | `off` |  |
 | Theme | `system` | System, Light, Dark |
 | Open files in tabs | `on` |  |
+
+**Sequence list**
+
+| Setting | Default | Range or choices |
+|---|---|---|
+| Placed chromosome name pattern | `^(chr)?(\d+\|X\|Y\|M\|MT)$` |  |
+| Collapse the other sequences above | `30` | 2 to 10000 |
+| Order of the list | `file` | File order, Natural (chr2 before chr10), Size, largest first |
 
 **Genetic code**
 

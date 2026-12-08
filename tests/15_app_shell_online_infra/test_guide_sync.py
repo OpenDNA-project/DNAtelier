@@ -38,7 +38,7 @@ def test_15_35_annex_d_lists_every_setting_with_its_default_and_range():
     rows = {}
     for line in annex("D").splitlines():
         if line.startswith("| ") and line.count("|") >= 4:
-            cells = [c.strip() for c in line.strip("|").split("|")]
+            cells = [c.strip().replace("\\|", "|") for c in re.split(r"(?<!\\)\|", line.strip("|"))]   # (a pipe inside a cell is written \|)
             rows.setdefault(cells[0], []).append(cells)
     problems, seen = [], 0
     for tool, params in tool_settings.TOOLS.items():
