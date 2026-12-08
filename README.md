@@ -44,7 +44,7 @@ undo history, so a change in the bases is already in the map, the reads and the 
 
 ![The Alignment view: the reads mapped over that gene, their coverage and the variants they carry](docs/images/view_reads.png)
 
-![The Protein view: the protein that gene codes for, with its hydrophobicity and charge under each residue](docs/images/view_protein.png)
+![The Protein view, split: the protein that gene codes for, with its structure, hydrophobicity and charge under each residue, beside its 3D model from the PDB](docs/images/view_protein.png)
 
 ## The same functions, with or without a window
 
@@ -65,7 +65,7 @@ in plain English with undo and redo, NCBI import, autosave and crash recovery, l
 Terminal pipelines (map reads with bwa or minimap2, assemble with Unicycler, align with MAFFT), Plasmid Checkup, Local Align against a
 genome, a primer database that says where each primer binds, ORFs, 3D structures, recoding and codon usage.
 
-| Group | Function | What it does |
+| Type | Function | What it does |
 |---|---|---|
 | **Main views** | **Sequence** | Bases on both strands, translation, features, restriction sites; edit with undo |
 | | **Map** | Circular or linear map; several chromosomes in one file |

@@ -28,6 +28,7 @@ app = QApplication.instance() or QApplication(sys.argv[:1])
 app.setApplicationName("DNAtelier")
 
 import main as M  # noqa: E402
+import structure  # noqa: E402
 import theme  # noqa: E402
 from workspace import pane, split  # noqa: E402
 
@@ -265,9 +266,13 @@ def view_reads():
 
 
 def view_protein():
-    """The same gene in the Protein view: the protein it codes for, residue by residue."""
+    """The same gene in the Protein view: the protein it codes for, residue by residue, beside the 3D model of it."""
     win = window(DEMO / "pFG051_Chlor.gb", pane("Protein"), size=READABLE)
     _gene_of(win)
+    settle(2.0)
+    view = view_of(win, "Protein")
+    chain = view._chain()
+    view._got_structure(chain, structure.get(chain, source="PDB"))   # the PDB's model of this protein (needs the network): the 3D view opens beside the letters
     settle(3.0)
     save(win, "view_protein")
 
