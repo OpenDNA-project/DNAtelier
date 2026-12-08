@@ -1,6 +1,20 @@
 # First-time user experience: spec
 
-Status: **for validation**. Replaces the earlier four-PR plan. One tracking issue, six slices, each a GitHub issue
+Status: **delivered** on 2026-12-08. All six slices are merged and every issue is closed (#40 to #47). What follows is the
+plan as it was written, kept as the record of why the documentation is shaped the way it is; the guide, the tutorial, the
+README and `docs/presentation/` are the current text, and a change to any of them follows the rules in `CLAUDE.md`, not
+this file.
+
+| Slice | Issue | Pull request |
+|---|---|---|
+| 1 · the guide | #41 | #39 |
+| 2 · the Tutorial | #42 | #48, #50 |
+| 3 · the README | #43 | #51, #53 |
+| 4 · the sync system | #44 | #52 |
+| 5 · the "?" popups | #45 | #54 |
+| 6 · the slide deck | #46 | #55 |
+
+Replaces the earlier four-PR plan. One tracking issue, six slices, each a GitHub issue
 (`ready-for-agent`, see `docs/agents/issue-tracker.md`) on its own branch from `main`. `/simplify` and `/code-review`
 run before every push. English only. Developer docs (TRACKS_PLAN, PUBLISHING, RUST_PRIMER, FUNCTIONS...) are out of scope.
 Terms (Guide, Tutorial, Tutorial files) are in `GLOSSARY.md`.
