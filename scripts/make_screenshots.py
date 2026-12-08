@@ -79,20 +79,20 @@ def multi_genome():
     save(win, "multi_genome")
 
 
-# Made-up features of chr1 for the picture, with names that say so (the bases of the demo file are invented too): (kind, name, start, end, strand)
+# Made-up features of chr1 for the picture, named DEMOn or synX (the bases of the demo file are invented too): (kind, name, start, end, strand)
 FAKE_FEATURES = [
-    ("promoter", "FAKE-promoter1", 923401, 923923, 1), ("gene", "BOGUS1", 923924, 944575, 1), ("mRNA", "BOGUS1-mRNA", 923924, 944575, 1),
-    ("exon", "BOGUS1-exon1", 923924, 924422, 1), ("CDS", "BOGUS1-protein", 924001, 924399, 1), ("polyA_signal", "FAKE-polyA1", 944500, 944575, 1),
-    ("gene", "NOTAGENE2", 944204, 959309, -1), ("repeat_region", "DEMO-LINE-repeat", 960000, 966000, 1),
-    ("regulatory", "FAKE-enhancer", 1011000, 1011900, 1), ("gene", "DEMO3", 11785724, 11806455, -1), ("tRNA", "tRNA-Bogus", 25272394, 25272466, -1),
-    ("rep_origin", "FAKE-ori", 60120000, 60125000, 1), ("gene", "NOTREAL4", 114704465, 114716894, -1), ("misc_feature", "DEMO-marker", 155234453, 155236000, 1),
-    ("gene", "BOGUS5", 156082574, 156140081, 1), ("repeat_region", "FAKE-satellite", 125000000, 143000000, 1),
-    ("gene", "NOTAGENE6", 196652044, 196747504, 1), ("misc_feature", "DEMO-landmark", 241497000, 241519000, 1)]
+    ("promoter", "synPromoter1", 923401, 923923, 1), ("gene", "DEMO1", 923924, 944575, 1), ("mRNA", "DEMO1-mRNA", 923924, 944575, 1),
+    ("exon", "DEMO1-exon1", 923924, 924422, 1), ("CDS", "DEMO1-cds", 924001, 924399, 1), ("polyA_signal", "synPolyA1", 944500, 944575, 1),
+    ("gene", "DEMO2", 944204, 959309, -1), ("repeat_region", "synLINE1", 960000, 966000, 1),
+    ("regulatory", "synEnhancer1", 1011000, 1011900, 1), ("gene", "DEMO3", 11785724, 11806455, -1), ("tRNA", "tRNA-syn1", 25272394, 25272466, -1),
+    ("rep_origin", "synOri1", 60120000, 60125000, 1), ("gene", "DEMO4", 114704465, 114716894, -1), ("misc_feature", "synMarker1", 155234453, 155236000, 1),
+    ("gene", "DEMO5", 156082574, 156140081, 1), ("repeat_region", "synSatellite1", 125000000, 143000000, 1),
+    ("gene", "DEMO6", 196652044, 196747504, 1), ("misc_feature", "synLandmark1", 241497000, 241519000, 1)]
 
 
 def human_genome():
     """The standard window (Sequence, Map, Features) on a human-genome-sized file: the Map's list of the chromosomes at their real lengths and
-    the map of chr1 with made-up features of several types (every name says it is fake). The file is written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed);
+    the map of chr1 with made-up features of several types (every name is DEMOn or synX: demo data). The file is written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed);
     the features are added in memory, never saved."""
     sys.path.insert(0, str(ROOT / "scripts"))
     import make_demo_genome
