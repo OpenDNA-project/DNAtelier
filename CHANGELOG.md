@@ -5,6 +5,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.13 (2026-12-08)
+
 **Features**
 - Added: a file of several sequences (a genome) lists them in the Map with a filter box, Sort (file order, natural chr2 before chr10, size), the
   chromosomes first and the unplaced and decoy contigs under one line that opens; Alt+Down / Alt+Up go to the next / previous sequence and Ctrl+K opens a filtered "Go to Sequence" list.

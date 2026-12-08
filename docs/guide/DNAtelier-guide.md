@@ -247,9 +247,9 @@ Move to the region of the change with the mouse: **hold `Ctrl` and scroll the wh
 - In the **variants** row, two boxes: **`A>G`** (6) at **4,132**, which all 30 reads have, and **`−28 bp`** (7) at **4,809**, which all the reads that cross it have. Where more than 80 % of the reads disagree with your sequence, it is a change in the clone ([chapter 8, section 5](#c8-s5)).
 - The **Features** row (8) above has nothing over the deletion. The nearest names are `araC` on its left, in which the `A>G` falls, and `Probably eilR promoter` on its right.
 
-The file also holds what real data holds (clipped read ends, a base a few reads have wrong, a short insertion, reads of low quality), and DNAtelier calls none of it. Click the **?** at the right end of the locus row (9, not the pane's own ?) to open the **alignment legend**: it draws every colour and mark of this view, with the thresholds in use. Keep it open while you look at the reads.
+Click the **?** at the right end of the locus row (9) to open the **alignment legend**.
 
-So the clone differs from your design in two places. The `A>G` is inside `araC`; the 28 missing bases are in a stretch your file does not name. Click each box: the status bar says what it is. The `araC` change is *silent*: it turns a codon into another one for the same amino acid (the optional part of step 4 shows which). The deletion is the problem.
+The clone differs from your design in two places. The `A>G` is inside `araC`; the 28 missing bases are in a part of your file that is not annotated: we must find out whether this deletion is a problem.
 
 From the command line:
 
@@ -274,7 +274,7 @@ Among the rows:
 - **araBAD promoter** (3), promoter, **4,809–4,836**, 100 %, *In the file: new*. These are exactly the 28 bases the clone lacks.
 - **Pc promoter** (4), 4,684–4,712 on the other strand: the promoter of `araC`, next to it, which the clone still has.
 
-The clone lost the promoter that makes the gene after it inducible by arabinose. Your design had it (the plasmid is a *pBAD* vector), but nobody had named it in the file, so nothing in the window said so. You now know what the deletion affects.
+The clone lost the araBAD promoter, which makes the gene after it inducible by arabinose. Your design had it, but the annotation was missing. You now know what the deletion affects.
 
 Now put the name in your design: **untick every row except `araBAD promoter`** (tick boxes, 5) and press **Add Ticked Features** (6). The feature appears in the Map, the Sequence and the Features table, with a note saying where it came from. Then **File > Save As…** and save the plasmid as `design.gb` in a folder you can write to: this is your design from now on, with its promoter named.
 
@@ -293,12 +293,12 @@ DNAtelier-cli annotate demo/tutorial_plasmid.gb --no-plannotate
 You will make the clone's sequence in the window, so that the next step has a backbone to repair.
 
 1. **File > Save As…** and save `design.gb` as `my_clone.gb`. The window now holds the copy, and `design.gb` stays on disk as it was.
-2. Click the **`araBAD promoter`** feature in the Map (or its row in the Features table). Its 28 bases are selected in every view: you did not have to type a position.
-3. Press `Backspace`. The bases go, and the features after them move with their bases.
+2. Click the **`araBAD promoter`** feature in the Map, or the missing 28 bp in the aligned reads. The 28 bases are selected in every view.
+3. Press `Backspace` or `Delete`. The bases go.
 4. Open **History** (`Ctrl+H`). The last row reads `Deleted 28 bp at 4,809–4,836` with the bases it removed. The sequence is now 5,908 bp.
 5. Try **Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Y`): the 28 bases come back and go again. Click **▶ Current sequence** in the History to return to the latest state.
 
-**Optional: the silent change.** The reads also say `A>G` at 4,132. To make your copy the clone exactly, go to the Alignment view, right-click that box and choose **Change the Sequence to Match**. It is one more History row, `A > G at 4,132`, and it leaves `araC`'s protein as it was (the codon is `TTT` before and `TTC` after: both are phenylalanine). Skip it and your repair will have the design's `A` there; the checkpoint file `demo/tutorial_clone.gb` has it.
+**Optional: the silent change.** The reads also say `A>G` at 4,132. To make your copy the clone exactly, go to the Alignment view, right-click that box and choose **Change the Sequence to Match**. It is one more History row, `A > G at 4,132`, and it leaves `araC`'s protein as it was (the codon is `TTT` before and `TTC` after: both are phenylalanine).
 
 6. **File > Save** (`Ctrl+S`). `my_clone.gb` on disk is now the clone: the next step compares your edits with this saved sequence.
 
@@ -310,10 +310,10 @@ Everything you did is in [chapter 3](#chapter-3): the changes are in words, the 
 
 ## 5. Repair the clone by KLD
 
-The repair puts the 28 missing bases back into the clone. That is a small insertion in a plasmid, the job of **KLD** (kinase, ligase, DpnI): PCR around the whole plasmid with two primers back to back, the new bases riding on the 5′ end of one of them, then one mix closes the circle again. There is no fragment to cut out and no overlap to design (a Gibson assembly would need the 28 bases as a second fragment, too short to handle). The method compares your edits with the sequence as last saved, which is why you saved the clone at the end of step 4.
+We need to put the 28 missing bases back. That is a small insertion in a plasmid, the job of **KLD** (kinase, ligase, DpnI): PCR around the whole plasmid with two primers back to back, the new bases riding on the 5′ end of one of them, then one mix closes the plasmid. The DNAtelier KLD tool compares your edits with the sequence as last saved, which is why you saved the clone at the end of step 4.
 
 1. Open `design.gb` again (**File > Open…**): it opens in a tab of its own, with the promoter named. Click the **`araBAD promoter`** feature in the Map: its 28 bases are selected. Press `Ctrl+C`.
-2. Go back to the `my_clone.gb` tab. Press `Ctrl+G`, type `4808` and press `Enter`: the cursor sits after base 4,808, where the promoter was. Press `Ctrl+V`. The History reads `Pasted 28 bp at 4,809`, and the promoter's feature comes with its bases.
+2. Go back to the `my_clone.gb` tab. Press `Ctrl+G`, type `4808` and press `Enter`: the cursor sits after base 4,808, where the promoter was. Press `Ctrl+V`.
 3. **Tools > Assembly > KLD**. The tab shows your sequence (1), the **changes KLD can make** (2) with the insertion ticked, the primers and what they do (3), and the sequence **After KLD** (4) with the primers drawn on it.
 
 ![The KLD design, numbered: your sequence (1), the changes (2), the primers (3), the sequence after KLD (4), Copy Primers (5), Save as New File (6)](images/tutorial_kld.png)
