@@ -452,7 +452,8 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 - The tabs of this file. The first, *Sequence · Map · Features*, is the default layout.
 - **＋** adds a tab, for example a PCR or an Assembly workspace. **✕** closes one.
 - Double-click a tab to rename it. Right-click it to rename, duplicate or close. Middle-click duplicates. Drag to reorder.
-- With two or more files open, a row of **file tabs** appears above these.
+- With two or more files open, a row of **file tabs** appears above these. When they do not fit, they go on two rows, then scroll (the mouse wheel scrolls them).
+- **▾** at the end of the file tabs lists every open file under a filter box: type part of a name or folder, then Enter or click.
 - Keys: [section 1](#aa-s1).
 
 ### 6 · Genetic code
@@ -2669,6 +2670,7 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 | Drag a file onto the window | Open it |
 | Drag a file tab | Change the order of the files |
 | Right-click a file tab | Close, Close Others, Copy Path, Reveal in Folder, Move to New Window |
+| **▾** after the file tabs | Every open file, with a filter box |
 
 
 ---

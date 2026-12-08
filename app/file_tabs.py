@@ -12,7 +12,8 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QMenu, QSizePolicy, QStackedLayout, QTabBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QSizePolicy, QStackedLayout,
+                               QTabBar, QToolButton, QVBoxLayout, QWidget)
 
 from storage import window_state
 import tool_settings
@@ -147,6 +148,73 @@ class _Row(QTabBar):
     def contextMenuEvent(self, event):
         self.strip.context(self, event)
 
+    def wheelEvent(self, event):
+        # The wheel scrolls the row, as its arrows do: it does not switch files (Qt's way, which showed each file in passing)
+        delta = event.angleDelta().y() or event.angleDelta().x()
+        arrow = Qt.LeftArrow if delta > 0 else Qt.RightArrow
+        for button in self.findChildren(QToolButton):
+            if button.arrowType() == arrow and button.isVisible() and button.isEnabled():
+                button.click()
+        event.accept()
+
+
+class FileList(QFrame):
+    """The ▾ at the end of the file tabs: every open file of the window in a list under a filter box (name or folder); Enter or a
+    click shows it. With many files the tabs shrink to a few letters, alike: this finds one by any part of its name."""
+
+    def __init__(self, strip):
+        super().__init__(strip, Qt.Popup)
+        self.setFrameShape(QFrame.StyledPanel)
+        self.pages = strip.page.host.files.pages
+        self.host = strip.page.host
+        column = QVBoxLayout(self)
+        self.box = QLineEdit(placeholderText="Filter open files…", clearButtonEnabled=True)
+        self.box.textChanged.connect(self._fill)
+        self.box.installEventFilter(self)
+        self.list = QListWidget()
+        self.list.itemActivated.connect(self._pick)
+        self.list.itemClicked.connect(self._pick)
+        column.addWidget(self.box)
+        column.addWidget(self.list)
+        self._fill()
+        self.resize(420, min(480, 70 + 22 * len(self.pages)))
+
+    def _fill(self):
+        self.list.clear()
+        words = self.box.text().lower().split()
+        for page in self.pages:
+            path = page.file_path()
+            where = str(path.parent) if path is not None else ""
+            if all(w in (page.tab_title() + " " + where).lower() for w in words):
+                item = QListWidgetItem(page.tab_title())
+                item.setToolTip(str(path or page.tab_title()))
+                item.setData(Qt.UserRole, page)
+                self.list.addItem(item)
+                if page is self.host.files.current:
+                    self.list.setCurrentItem(item)
+        if self.list.currentRow() < 0:
+            self.list.setCurrentRow(0)
+
+    def eventFilter(self, obj, event):
+        if obj is self.box and event.type() == QEvent.KeyPress:
+            if event.key() in (Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown):
+                self.list.keyPressEvent(event)   # the arrows move the list while the box keeps the focus
+                return True
+            if event.key() in (Qt.Key_Return, Qt.Key_Enter):
+                self._pick()
+                return True
+        return super().eventFilter(obj, event)
+
+    def _pick(self, item=None):
+        item = item or self.list.currentItem()
+        if item is not None:
+            self.close()
+            self.host.select(item.data(Qt.UserRole))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.box.setFocus()
+
 
 class FileStrip(QWidget):
     """The file tabs as one page shows them. It takes the room the toolbar has left (never more than the tabs need), so the search
@@ -158,11 +226,17 @@ class FileStrip(QWidget):
         self.page = page
         self.rows = [_Row(self), _Row(self)]
         self.split = 0   # tabs in the first row
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        self.list_button = QToolButton(text="▾", autoRaise=True, toolTip="Every open file, with a filter box")
+        self.list_button.clicked.connect(self.show_list)
+        line = QHBoxLayout(self)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(0)
+        layout = QVBoxLayout()
         layout.setSpacing(0)
         for row in self.rows:
             layout.addWidget(row)
+        line.addLayout(layout, 1)
+        line.addWidget(self.list_button, 0, Qt.AlignTop)
         self.rows[1].hide()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
@@ -177,8 +251,14 @@ class FileStrip(QWidget):
 
     def _split(self, titles):
         """How many tabs go in the first row: all of them when they fit at MIN_CHARS letters, else half (or what fits, if less)."""
-        row, room, used, fits = self.rows[0], self.width() - 70, 0, 0   # (70: the scroll arrows)
+        row, room, used, fits = self.rows[0], self.width() - self.list_button.sizeHint().width() - 70, 0, 0   # (70: the scroll arrows)
         if row.count() == 0:
+            return len(titles)
+        # A second row only if the screen has the height for it: else the window's minimum height passes the screen's (a tall
+        # tool tab, Assembly, on a laptop) and the window runs under the Dock with both rows squeezed into one
+        window = self.window()
+        screen = (window.screen() or QGuiApplication.primaryScreen()).availableGeometry().height()
+        if window.minimumSizeHint().height() + (0 if self.rows[1].isVisible() else row.sizeHint().height()) > screen:
             return len(titles)
         for t in titles:
             used += row.min_width(t)
@@ -186,6 +266,12 @@ class FileStrip(QWidget):
                 break
             fits += 1
         return len(titles) if fits >= len(titles) else max(1, min(fits, (len(titles) + 1) // 2))
+
+    def show_list(self):
+        popup = FileList(self)
+        corner = self.list_button.mapToGlobal(self.list_button.rect().bottomRight())
+        popup.move(corner.x() - popup.width(), corner.y())
+        popup.show()
 
     def _shown(self):
         return [r.tabText(i) for r in self.rows for i in range(r.count())]
@@ -209,6 +295,7 @@ class FileStrip(QWidget):
         two = split < len(pages)
         if self.rows[1].isVisible() != two:
             self.rows[1].setVisible(two)
+        if self.height() != self.sizeHint().height():   # (a page not shown when its rows changed keeps the old height until told)
             self.updateGeometry()
         now = pages.index(host.files.current)
         self.rows[0].setCurrentIndex(now if now < split else -1)
@@ -218,6 +305,10 @@ class FileStrip(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self.refit()
+
+    def refit(self):
+        """Rows again if the room for them changed (the strip's width, or the window's height a tool tab raised)."""
         host = getattr(self.page, "host", None)   # (not yet set while the page is being built)
         if host is not None and host.files.pages and self._split(self._titles()) != self.split:
             self.sync()
@@ -378,6 +469,24 @@ class FileHost(QWidget):
             w, h = min(1400, int(screen.width() * 0.85)), min(850, int(screen.height() * 0.85))
             self.resize(w, h)
             self.move(screen.center().x() - w // 2, screen.center().y() - h // 2)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.files.current is None:
+            return
+        self.files.current.file_strip.refit()   # (a tool tab that raised the minimum height may leave no room for a second row)
+        room = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry().height()
+        room -= self.frameGeometry().height() - self.height()   # (the title bar)
+        if self.height() > room and not self.isMaximized() and not self.isFullScreen():   # (grown for a row it no longer has)
+            QTimer.singleShot(0, lambda: self._fit_height(room))
+
+    def _fit_height(self, room):
+        """Back within the screen's height (never under the minimum)."""
+        if self.files.current is None:
+            return
+        for layout in (self.files.current.layout(), self.layout()):   # (else the minimum still counts the row just dropped)
+            layout.activate()
+        self.resize(self.width(), max(room, self.minimumSizeHint().height()))
 
     def changeEvent(self, event):
         if event.type() == QEvent.ActivationChange and self.isActiveWindow():

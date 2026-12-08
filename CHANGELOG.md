@@ -5,6 +5,16 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Features**
+- Added: a ▾ at the end of the file tabs lists every open file under a filter box (part of a name or folder); Enter or a click shows the file.
+
+**Bugfixes**
+- With many files open, opening a tall tool tab (Assembly) or a pop-up, or resizing the window, no longer squeezes the two rows of file tabs into one or pushes the window under the Dock or taskbar: the tabs stay on one row and scroll when the screen has no height for a second.
+
+**UI/UX**
+- The mouse wheel over the file tabs scrolls them instead of switching files, so the tabs no longer jump while you scroll.
+- The search box is narrower, its left edge in line with the Genetic code box, leaving more room for the file tabs.
+
 ## 0.9.14 (2026-12-08)
 
 **Bugfixes**
