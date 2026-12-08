@@ -94,7 +94,7 @@ def human_genome():
     import make_demo_genome
     # The standard tabs, with the Map given more room (about twice the width and the height of the default) for the list and the genes.
     layout = split("h", [4800, 5200], pane("Sequence"), split("v", [6000, 4000], pane("Map"), pane("Features")))
-    win = window(make_demo_genome.ensure(), layout=layout, size=(READABLE[0], 1000))
+    win = window(make_demo_genome.ensure(), layout=layout, size=(READABLE[0], 840))
     ed = win.editor
     ed.add_features([("gene", f"complement({a}..{b})" if strand < 0 else f"{a}..{b}", [("label", name), ("gene", name)])
                      for name, a, b, strand in CHR1_GENES])
