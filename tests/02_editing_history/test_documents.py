@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 from dnatelier_core import Document
 import primer_db
 import selftest
-from editor import MAX_SITES, Editor, reverse_complement
+from editor import MAX_SITES, Editor, feature_color, reverse_complement
 from file_history import FileHistory
 from history_panel import group
 from primer_db import add_primers, db, remove_primers, update_primer
@@ -325,7 +325,8 @@ def test_02_03_undo_history_steps(monkeypatch, tmp_path):
 
 def test_02_04_copy_reverse_complement_keeps_annotations_flipped():
     """Copy Reverse Complement keeps the annotations of the selection flipped (a join keeps both parts), a plain copy keeps them
-    unflipped; it works across the origin, and the reverse complement of the reverse complement is the plain copy."""
+    unflipped (pasted over a selected feature, the new features get lanes and colours of their own); it works across the origin, and
+    the reverse complement of the reverse complement is the plain copy."""
     rng = random.Random(9)        # one generator for all bases: the text can tell an offset or a reversal
     seq = "".join(rng.choice("ACGT") for _ in range(300))
     feats = [("gene", "61..100", [("label", "top")]), ("gene", "complement(111..140)", [("label", "bottom")]),
@@ -359,6 +360,25 @@ def test_02_04_copy_reverse_complement_keeps_annotations_flipped():
     assert target.paste_mime(ed.copy_mime())
     pasted = features_by_label(target)
     assert pasted["top"].strand == 1 and pasted["bottom"].strand == -1
+
+    # --- pasted over a selected feature: one feature goes, one comes (same count, same indices, now naming other features); the lanes
+    # and colours are made again, so the pasted gene is drawn in the gene colour, not in that of the misc_feature it replaced
+    ed = editor(seq, features=[("gene", "61..100", [("label", "top")])])
+    ed.select(60, 100)
+    target = editor("A" * 200, features=[("misc_feature", "21..30", [("label", "old")]), ("CDS", "101..150", [("label", "keep")])])
+    target.select_feature(next(i for i, f in target.by_index.items() if f.label == "old"))
+    assert target.paste_mime(ed.copy_mime())
+    assert set(features_by_label(target)) == {"top", "keep"}
+    for f in target.shown:
+        assert f.index in target.lanes and target.colors[f.index] == feature_color(f), f.label
+    # a pasted feature of a hidden type is not drawn, but the Feature Table lists it with its colour
+    target.set_display(hidden_kinds={"misc_feature"})
+    source = editor(seq, features=[("misc_feature", "11..20", [("label", "hid")])])
+    source.select(10, 20)
+    target.set_cursor(0)
+    assert target.paste_mime(source.copy_mime())
+    for f in target.features:
+        assert target.colors[f.index] == feature_color(f), f.label
 
     # --- across the origin, and twice is the original
     ed = editor(seq, circular=True, features=feats)

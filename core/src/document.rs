@@ -1150,6 +1150,14 @@ impl Document {
             }
         }
         flipped.features = rewrap(std::mem::take(&mut flipped.features), n);
+        // gb-io keeps U as U; it pairs with A (as `primers::revcomp` and the app's own complement have it)
+        for b in flipped.seq.iter_mut() {
+            match *b {
+                b'U' => *b = b'A',
+                b'u' => *b = b'a',
+                _ => {}
+            }
+        }
         self.push(Edit {
             removed: self.record.seq.clone(),
             inserted: flipped.seq,
@@ -2024,6 +2032,10 @@ ORIGIN
         assert_eq!(locations(&fuzzy), vec!["complement(13..(16.18))", "complement(11..19)"]);
         fuzzy.reverse_complement();
         assert_eq!(locations(&fuzzy), vec!["(3.5)..8", "2..10"]);
+        // U pairs with A (gb-io alone kept it as U); the case is kept
+        let mut rna = doc_with(b"AUGCuu", false, vec![]);
+        rna.reverse_complement();
+        assert_eq!(rna.record.seq, b"aaGCAT");
         }
         // --- reverse complement flips every feature onto the same bases ---
         {

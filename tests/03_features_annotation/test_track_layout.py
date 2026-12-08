@@ -131,8 +131,12 @@ def test_03_07_track_layout_moves_groups_reloads_and_bulk_helpers(tmp_path):
     assert bed == "t\t10\t20\tfirst\t0\t.\t10\t20\t255,179,0\nt\t50\t60\tb\t0\t.\t50\t60\t38,166,154\n"
     read, unread = track_layout.read_regions_bed("track name=x\n" + bed + "t 5 8\nt\t90\t200\nnot a line\n", 100)
     assert read == L.regions + [track_layout.Region(5, 8)] and unread == ["line 5: 90-200 is not within 0-100", "line 6: not sequence, start, end"]
+    ed.set_feature(None, "misc_feature", "81..90", [("label", "late")])   # selected; after the highlights in the file's list
+    late = ed.current_feature
     L.remove_regions(L.regions[:1])
     assert [r.name for r in L.regions] == ["b"]
+    assert late not in ed.by_index or ed.by_index[late].label != "late"   # (the deletion shifted it)
+    assert ed.current_feature is None, "removing a highlight shifts the later indices: no feature stays selected by a stale one"
     # a project saved before they were features: its regions become features, which does not make the file modified and is not a
     # step Undo could take back
     old_project = Editor(Document.new_sequence("p", "ACGT" * 25, False), "p.dnatelier")

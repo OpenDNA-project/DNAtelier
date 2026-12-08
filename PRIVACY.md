@@ -5,7 +5,7 @@ what is listed.** There is no analytics, no crash reporting that sends anything 
 The one thing that runs by itself is an optional once-a-day check for a new version, which also sends the project one anonymous count: the version
 number, nothing else (see the table; one setting turns both off). Your sequence files are never uploaded.
 
-This page describes version 0.9.13 (an early test version), including the Help-menu feedback items, the update check and the file-association question that go with it. If you find the program doing something that is not on this page, please
+This page describes version 0.9.14 (an early test version), including the Help-menu feedback items, the update check and the file-association question that go with it. If you find the program doing something that is not on this page, please
 report it as a bug (see [CONTRIBUTING.md](.github/CONTRIBUTING.md)); if it is a security matter, see [SECURITY.md](.github/SECURITY.md).
 
 ## What contacts the internet, and what is sent

@@ -476,6 +476,7 @@ class RegionsTab(QWidget):
         layout.addWidget(self.tree, 1)
         self.shown = None   # the regions the list was built for (a change to tracks alone leaves it as it is)
         self.editor.tracks_changed.connect(self.refresh)
+        self.editor.changed.connect(self.refresh)   # the regions are features of the file: undo, redo or a base edit changes them too
         self.refresh()
 
     def refresh(self):
