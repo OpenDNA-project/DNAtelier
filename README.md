@@ -54,8 +54,6 @@ command has a recipe written for agents.
 
 ![An agent asked to alanine-scan a gene: it checks the residues, reports that one is already alanine, shows the settings it will use, and lists the primer pair of each mutation](docs/images/agent_chat.png)
 
-![The command line running ten KLD designs, and the plasmid before and after one of them: the changed codon and the two primers](docs/images/agent.png)
-
 ## Built with the day-to-day in mind, by people who use it
 
 Several files in tabs, each with its own views and undo. The *E. coli* genome opens in about a second, a 3.3 GB human genome FASTA
