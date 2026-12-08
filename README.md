@@ -101,8 +101,8 @@ Download it for **Windows 10/11**, **macOS 14+** (Apple Silicon or Intel) or **L
 **[Releases page](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**, which says what each file needs.
 
 New here? The **[tutorial](docs/guide/DNAtelier-guide.md#chapter-0)** takes about twenty-five minutes, offline, on files that ship with
-the program (also in *Help > Tutorial*): sequencing reads show a stretch missing from a clone, Detect Features names it, and a Gibson
-assembly puts it back. The **[guide](docs/guide/DNAtelier-guide.md)** covers every view and every tool.
+the program (also in *Help > Tutorial*): sequencing reads show a stretch missing from a clone, Detect Features names it, and a KLD
+insertion puts it back. The **[guide](docs/guide/DNAtelier-guide.md)** covers every view and every tool.
 
 ## Privacy, bugs, licence
 

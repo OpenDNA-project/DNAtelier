@@ -71,7 +71,7 @@ def test_14_43_detect_features_names_the_missing_stretch_a_promoter(capsys):
 
 def test_14_44_every_command_of_the_tutorial_runs_and_the_repair_gives_the_design_back(capsys, tmp_path, monkeypatch):
     """The command blocks and tables of chapter 0 of the guide are run as written, in a folder that holds `demo/`: a renamed command or a
-    changed file breaks this test, not the reader. The Gibson repair must be the design again, with the clone's silent change (the same circle, another base 1)."""
+    changed file breaks this test, not the reader. The KLD repair must be the design again, with the clone's silent change (the same circle, from the same base 1)."""
     import re
     import shutil
     from cli import main
@@ -91,6 +91,6 @@ def test_14_44_every_command_of_the_tutorial_runs_and_the_repair_gives_the_desig
         capsys.readouterr()
     design = Document(str(DEMO / "tutorial_plasmid.gb")).sequence().upper()
     clone_as_sequenced = design[:SILENT - 1] + "G" + design[SILENT:]   # (the backbone is the clone, so it keeps its silent change)
-    repaired = Document("repaired/repaired.gb").sequence().upper()
-    assert len(repaired) == len(design) and repaired in clone_as_sequenced + clone_as_sequenced   # (the same circle read from another base)
+    repaired = Document("repaired/promoter.gb").sequence().upper()
+    assert repaired == clone_as_sequenced   # (the promoter put back at its place: no other base 1)
     assert len(list(Path("ala_scan").glob("araC_*.gb"))) == 10   # one edited plasmid per row of the ten-row table

@@ -15,7 +15,7 @@ import make_screenshots as S  # noqa: E402  (sets up the app and the temporary d
 
 from PySide6.QtCore import QRectF, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPixmap  # noqa: E402
-from PySide6.QtWidgets import QApplication, QToolBar, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton, QToolBar, QWidget  # noqa: E402
 
 OUT = S.ROOT / "docs" / "guide" / "images"
 COLOURS = ["#e0245e", "#1d6fe0", "#16a34a", "#ea580c", "#8b5cf6", "#0891b2", "#374151"]   # one after the other: neighbours differ
@@ -554,12 +554,7 @@ def tutorial_reads():
     gv.vstart, gv.vend = 4000.0, 5000.0
     gv.refresh()
     S.settle(2.5)
-    top, canvas = win.window(), gv.canvas
-    origin = canvas.mapTo(top, canvas.rect().topLeft())
-    read = {info.split()[0]: rect for rect, (kind, *rest, info) in canvas.hits if kind == "read"}   # a read's box, by name
-    box = lambda name: tuple(int(v) for v in (origin.x() + read[name].x(), origin.y() + read[name].y(), read[name].width(), read[name].height()))
-    stripe = lambda pos: (int(canvas.x(pos)) + origin.x() - 4, 362, 8, 145)   # a column of the reads, over base `pos`
-    clipped, faded, outlined = box("tutorial_04260"), box("tutorial_04350"), box("tutorial_04230")
+    top = win.window()
     marks = [
         (1, (4, 96, 176, 24), (-22, 108)),             # view picker
         (2, (167, 5, 62, 24), (198, -22)),             # Import menu
@@ -569,52 +564,39 @@ def tutorial_reads():
         (6, (515, 323, 40, 18), (580, 336)),           # A>G
         (7, (1352, 323, 82, 18), (1470, 336)),         # -28 bp
         (8, (357, 223, 1236, 18), "C"),                # Features row
-        (9, clipped, (clipped[0] + 6, 540)),           # a clipped end
-        (10, stripe(4419), (stripe(4419)[0] + 4, 540)),   # a base that a few reads have
-        (11, stripe(4570), (stripe(4570)[0] + 4, 540)),   # a short insertion
-        (12, faded, (faded[0] + 6, 540)),              # mapping quality 0
-        (13, outlined, (outlined[0] + 6, 540)),        # mate unmapped
-        (14, rect_of(gv.legend, top), (rect_of(gv.legend, top)[0] + 11, 168)),   # the "?" of the legend
+        (9, rect_of(gv.legend, top), (rect_of(gv.legend, top)[0] + 11, 168)),   # the "?" of the legend
     ]
     annotate(top, "tutorial_reads", marks, pad=40, ring=1)
     win.editor.doc.modified = False
     win.window().close()
 
 
-def tutorial_gibson():
-    """Step 5: the clone and the promoter joined by Gibson, two junctions, four oligos."""
-    import assembly as A
-    from dnatelier_core import Document
+def tutorial_kld():
+    """Step 5: the clone with the promoter pasted back at 4,809, in the KLD method: one insertion, two primers."""
+    from editor import Editor
+    design = S.window(S.DEMO / "tutorial_plasmid.gb")
+    design.editor.select(4808, 4836)   # the araBAD promoter
+    design.editor.copy()
     win = S.window(S.DEMO / "tutorial_clone.gb")
+    win.editor.set_cursor(4808)
+    win.editor.paste_mime(Editor._clip_mime())
     win.show_assembly()
-    panel = win.assembly
-    panel.method.setCurrentIndex(0)
-    panel.count.setValue(2)
-    clone, plasmid = win.editor.doc, Document(str(S.DEMO / "tutorial_plasmid.gb"))
-    panel._set_source(0, A.snapshot(clone), "my_clone.gb", None)
-    panel._use(0, 4808, 4808 + clone.length)   # the clone written from the cut (the origin set there): it passes the origin
-    panel._set_source(1, A.snapshot(plasmid), "design.gb", None)
-    panel._use(1, 4808, 4836)                  # the araBAD promoter
-    panel.circular.setChecked(True)
-    panel.add_homology()
+    p = win.assembly
+    names = [p.method.itemText(k) for k in range(p.method.count())]
+    p.method.setCurrentIndex(names.index("KLD"))
     S.settle(1.5)
-    annotate(win.window(), "tutorial_gibson", [
-        (1, (202, 119, 76, 28), (240, 162)),           # Fragments
-        (2, (40, 198, 128, 82), (30, 196)),                  # fragment 1: the clone
-        (3, (264, 198, 128, 82), (250, 190)),                 # fragment 2: the promoter
-        (4, (6, 386, 1330, 526), (-22, 640)),          # the sequence of the source
-        (5, (1476, 889, 117, 24), (1534, 868)),             # Use as Fragment 2
-        (6, (1233, 317, 90, 24), (1278, 296)),               # Design Primers
-        (7, (170, 212, 92, 60), (216, 292)),           # junction 1
-        (8, (398, 212, 94, 60), (445, 292)),           # junction 2
-        (9, (5, 321, 600, 16), (630, 329)),            # the product line
-        (10, (5, 348, 500, 16), (530, 356)),           # the warning
-        (11, (1447, 317, 146, 24), (1520, 296)),               # Save Primers to Database
-        (12, (1143, 317, 80, 24), (1183, 296)),                # Full Report
-        (13, (1475, 119, 118, 26), "L"),               # Perform Assembly
+    win.editor.reveal.emit(4808)   # the left view at the pasted bases
+    S.settle(1.5)
+    top, k = win.window(), p.kld_page
+    copy_button = next(b for b in k.findChildren(QPushButton) if b.text() == "Copy Primers")
+    annotate(top, "tutorial_kld", [
+        (1, k.left, (-22, 340)), (2, union(top, k.changes), (900, 181)), (3, k.info, (900, 640)), (4, k.right, "C"),
+        (5, copy_button, (1462, 872)), (6, union(top, k.save), (1555, 872)),
     ], pad=40, ring=1)
     win.editor.doc.modified = False
+    design.editor.doc.modified = False
     win.window().close()
+    design.window().close()
 
 
 # ------------------------------------------------------------------------------------------------------ chapter 9
@@ -837,7 +819,7 @@ def searching():
     win.window().close()
 
 
-PICTURES = {"main": main_window, "empty": empty_window, "welcome": welcome, "new": new_sequence, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "map": map_view, "tutorial_open": tutorial_open, "tutorial_detect": tutorial_detect, "tutorial_reads": tutorial_reads, "tutorial_gibson": tutorial_gibson, "alignview": alignment_view, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "settings": settings_dialog}
+PICTURES = {"main": main_window, "empty": empty_window, "welcome": welcome, "new": new_sequence, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "map": map_view, "tutorial_open": tutorial_open, "tutorial_detect": tutorial_detect, "tutorial_reads": tutorial_reads, "tutorial_kld": tutorial_kld, "alignview": alignment_view, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "settings": settings_dialog}
 
 if __name__ == "__main__":
     import theme
