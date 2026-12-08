@@ -472,7 +472,8 @@ class Editor(QObject):
         self.fasta_records = []      # [(name, length)] of every sequence of that file (the map lists them, one line each)
         self.start = self.end = 0
         self.current_feature = None  # index of the feature last selected as a whole
-        self.version = 0             # bumped on every change (autosave compares it)
+        self._laid_out = None        # what each index of `shown` held when the lanes were packed (_lay_out)
+        self.version = 0            # bumped on every change (autosave compares it)
         self.externals, self._external_count = {}, 0   # token -> (undo, redo) of the history's external steps (record_external)
         self.show_enzymes = False    # restriction sites on map + sequence (View → Restriction Enzymes)
         self.enzyme_filter = EnzymeFilter()   # which of them (Display filter): the unique cutters until the criteria are changed
@@ -567,11 +568,15 @@ class Editor(QObject):
         # What the views draw: all features but the types filtered out in the side panel, then the tools' temporary
         # ones (set_overlay) under the same filter.
         self.shown = [f for f in self.features if self.visible(f)] + [o for o in self.overlay_features if self.visible(o)]
-        # Typing/deleting bases never makes two features overlap that did not before, so
-        # the packing stays valid while the features are the same ones (same count).
-        if not (keep_lanes and len(self.lanes) == len(self.shown)):
+        # Typing/deleting bases never makes two features overlap that did not before, so the packing stays valid while each
+        # index holds the same feature. An index is a place in the list, not an identity: a paste over a selected feature
+        # removes one and adds another, same count and the same indices, which then name other features.
+        held = [(f.index, f.kind, f.qualifiers) for f in self.shown]
+        if not (keep_lanes and held == self._laid_out):
             self.lanes, self.lane_count = pack_lanes(self.shown, self.length if self.circular else 0)
-            self.colors = {f.index: feature_color(f) for f in self.features + self.overlay_features}
+        self._laid_out = held
+        # every feature, hidden ones too (the Feature Table lists them all); cheap, so never kept
+        self.colors = {f.index: feature_color(f) for f in self.features + self.overlay_features}
 
     # ---- primers (from the database, matched on the current sequence) -----------------
     extra = ()   # [(name, sequence)] matched in addition to the database's (see set_extra)
@@ -1141,7 +1146,8 @@ class Editor(QObject):
         before = set(self.hidden_features)
         self.hidden_features = before | keys if hidden else before - keys
         if self.hidden_features != before:
-            if self.current_feature is not None and hidden and feature_key(self.by_index[self.current_feature]) in keys:
+            current = self.by_index.get(self.current_feature)
+            if current is not None and hidden and feature_key(current) in keys:
                 self.current_feature = None
             self._lay_out()
             self.display_changed.emit()
@@ -1523,6 +1529,8 @@ class Editor(QObject):
             self.doc.add_features(list(add))
         elif changes:
             self.doc.edit_features(list(changes))
+            if any(new is None for _, new in changes):   # a deletion shifts the later indices: the selected feature's is no longer its own
+                self.current_feature = None
         else:
             return
         self._changed()
