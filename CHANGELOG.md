@@ -17,6 +17,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Bugfixes**
 - A white patch no longer shows behind the Filters button in the toolbar.
+- `DNAtelier-cli align` with a long sequence written on the command line no longer stops with "File name too long" on macOS.
 - After applying indel changes from reads, the message sent you to a menu that does not exist. It now names the Terminal view and its Align reads recipe.
 - Alignment view: coverage, signal, GC % and dense-track bars no longer drift up to a base off the sequence when the view starts partway through a base; they now line up with the reads and the bases.
 

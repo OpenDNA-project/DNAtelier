@@ -183,8 +183,12 @@ def cmd_search(args):
 def query_bases(text):
     """The DNA of a QUERY argument: a file (GenBank or FASTA: its first record) when one is named, else the bases written there."""
     import local_align
+    try:
+        named = Path(text).is_file()
+    except OSError:   # bases written out are too long to be a file name on macOS: they are not a file
+        named = False
     try:   # (a file's sequence is checked as the window checks a pasted one: U to T, length limits)
-        return local_align.checked_query(C.load(text).sequence(0, None) if Path(text).is_file() else text)
+        return local_align.checked_query(C.load(text).sequence(0, None) if named else text)
     except local_align.QueryError as e:
         raise UserError(str(e))
 
