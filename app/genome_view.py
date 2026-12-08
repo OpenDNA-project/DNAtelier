@@ -199,6 +199,11 @@ class GenomeCanvas(QWidget):
         p = self.panel
         return p.vstart + (x - self.left) / self.width_px() * (p.vend - p.vstart)
 
+    def bin_edges(self, n, start, end):
+        """The x of the n + 1 edges of n equal bins over positions start..end: a bar of values read for whole bases is drawn over
+        those bases, wherever in a base the view begins."""
+        return [self.x(start + i * (end - start) / n) for i in range(n + 1)]
+
     def view_top(self):
         """How far the tracks are scrolled down (the canvas sits in a scroll area): the overview and the ruler are drawn at
         this y, so they stay in view."""
@@ -635,6 +640,7 @@ class GenomeCanvas(QWidget):
             top, h = row
             bins = max(1, int(min(W // 2, (ve - vs) // 50)))  # >= 50 bp per bin: no single-base noise
             values = ed.doc.gc_bins(int(vs), int(math.ceil(ve)), bins)
+            edges = self.bin_edges(bins, int(vs), int(math.ceil(ve)))
             p.setPen(QPen(dim, 1, Qt.DotLine))
             p.drawLine(QPointF(left, top + h / 2), QPointF(left + W, top + h / 2))
             p.setPen(Qt.NoPen)
@@ -643,7 +649,7 @@ class GenomeCanvas(QWidget):
                 if v == v:  # not NaN
                     # whole px: a fractional top made the bottom land on a half device pixel at 125 % scaling, column by column
                     y = round(top + h * (1 - min(1.0, max(0.0, (v - 0.2) / 0.6))))
-                    p.drawRect(QRectF(left + i * W / bins, y, W / bins + 0.5, top + h - y))
+                    p.drawRect(QRectF(edges[i], y, edges[i + 1] - edges[i] + 0.5, top + h - y))
         lap("GC %")
 
         # Bases at deep zoom.
@@ -718,7 +724,7 @@ class GenomeCanvas(QWidget):
             if more:
                 self.need.pop(t.name, None)   # (a plot: the row's own height)
                 counts = t.track.density(t.seqid, a, b, max(1, int(W // 2)))
-                self._bars(p, counts, top, h, color, self.style(t.name).scale)
+                self._bars(p, counts, (a, b), top, h, color, self.style(t.name).scale)
                 continue
             # On a circle an item across the origin ends past the length: its part after the origin is one turn on.
             shifted = t.track.query(t.seqid, a + ed.length, b + ed.length, DENSE)[0] if t.wraps and ed.circular else []
@@ -903,7 +909,7 @@ class GenomeCanvas(QWidget):
             for i in range(a, max(a + 1, b)):
                 if i < bins:
                     counts[i] += 1
-        self._bars(p, counts, top, h, color)
+        self._bars(p, counts, (vs, ve), top, h, color)
 
     def _coverage(self, p, a, row, dim):
         """Depth bars. Narrow windows: counted per base from the reads, and where enough reads
@@ -934,7 +940,7 @@ class GenomeCanvas(QWidget):
             except OSError as e:
                 a.error = str(e)
                 return
-            self._bars(p, values, top, h, QColor(self.row_color(a.name)), scale)
+            self._bars(p, values, (int(vs), int(math.ceil(ve))), top, h, QColor(self.row_color(a.name)), scale)
             peak = max(values, default=0)
         p.setPen(dim)
         baseline = top + max(10, math.ceil(QFontMetricsF(self.font()).ascent()) - 2)
@@ -955,7 +961,7 @@ class GenomeCanvas(QWidget):
         means = [sum(depths[int(i * per):max(int(i * per) + 1, int((i + 1) * per))]) /
                  max(1, int((i + 1) * per) - int(i * per)) for i in range(bins)] if depths else []
         peak = f(max(means, default=0)) or 1
-        self._bars(p, means, top, h, QColor(self.row_color(a.name)), scale)
+        self._bars(p, means, (vs, vs + len(depths)), top, h, QColor(self.row_color(a.name)), scale)
         # Positions where reads disagree: the bar split by base, height to scale.
         cw = W / max(1, ve - vs)
         for i, c in enumerate(counts):
@@ -1283,7 +1289,8 @@ class GenomeCanvas(QWidget):
         for k in [key] + self.overlays.get(key, []):
             cache = self.editor.track_of(k).cache
             if cache.get("bins"):
-                i = min(len(cache["bins"]) - 1, max(0, int((x - self.left) / self.width_px() * len(cache["bins"]))))
+                (s, e, _), n = cache["key"], len(cache["bins"])
+                i = min(n - 1, max(0, int((self.pos(x) - s) / (e - s) * n)))
                 v = cache["bins"][i][1 if self.style(k).summary == "max" else 0]
                 parts.append(f"{self.editor.track_layout.label(k)}: {'no value' if v != v else short_number(v)}")
         return f"{pos + 1:,}  " + "  ·  ".join(parts)
@@ -1333,41 +1340,41 @@ class GenomeCanvas(QWidget):
             def level(v):   # 0..1 up the row
                 return min(1.0, max(0.0, f(max(0.0, v - lo)) / span))
 
-            color = QColor(self.row_color(name))
+            color, bases = QColor(self.row_color(name)), view[:2]
             if st.render == "heatmap":
-                self._heatmap(p, values[name], top, h, color, level)
+                self._heatmap(p, values[name], bases, top, h, color, level)
             elif st.render == "line":
-                self._line(p, values[name], top, h, color, level)
+                self._line(p, values[name], bases, top, h, color, level)
             else:
-                self._signal_bars(p, values[name], top, h, color, level)
+                self._signal_bars(p, values[name], bases, top, h, color, level)
             for k in members:   # overlaid signals: lines over it
                 if values[k] is not None:
-                    self._line(p, values[k], top, h, QColor(self.row_color(k)), level)
+                    self._line(p, values[k], bases, top, h, QColor(self.row_color(k)), level)
             if h >= 12:   # its range, at the left (the scale too when it is not linear)
                 p.setPen(dim)
                 p.drawText(QRectF(self.left + 2, top, W, h), Qt.AlignLeft | Qt.AlignTop,
                            f"{short_number(lo)}–{short_number(hi)}" + ("" if st.scale == "linear" else f" ({st.scale})"))
 
-    def _signal_bars(self, p, values, top, h, color, level):
-        W, n = self.width_px(), len(values)
+    def _signal_bars(self, p, values, span, top, h, color, level):
+        edges = self.bin_edges(len(values), *span)
         p.setPen(Qt.NoPen)
         p.setBrush(color)
         for i, v in enumerate(values):
             if v == v and (t := level(v)) > 0:
-                p.drawRect(QRectF(self.left + i * W / n, top + h * (1 - t), W / n + 0.5, h * t))
+                p.drawRect(QRectF(edges[i], top + h * (1 - t), edges[i + 1] - edges[i] + 0.5, h * t))
 
-    def _line(self, p, values, top, h, color, level):
-        W, n = self.width_px(), len(values)
+    def _line(self, p, values, span, top, h, color, level):
+        edges = self.bin_edges(len(values), *span)
         p.setPen(QPen(color, 1.5))
         run = []
         for i, v in enumerate(values + [float("nan")]):   # (a gap in the values breaks the line)
             if v == v:
-                run.append(QPointF(self.left + (i + 0.5) * W / n, top + h * (1 - level(v))))
+                run.append(QPointF((edges[i] + edges[i + 1]) / 2, top + h * (1 - level(v))))
             elif run:
                 p.drawPolyline(QPolygonF(run)) if len(run) > 1 else p.drawPoint(run[0])
                 run = []
 
-    def _heatmap(self, p, values, top, h, color, level):
+    def _heatmap(self, p, values, span, top, h, color, level):
         """One line of colour, light (low) to dark (high) in the track's colour (track_layout.gradient, as the panel's "Light to
         Dark"), none where there is no value: one image of a pixel per bin, drawn stretched to the row."""
         name = color.name()
@@ -1379,18 +1386,20 @@ class GenomeCanvas(QWidget):
         for i, v in enumerate(values):
             if v == v:
                 image.setPixel(i, 0, round(level(v) * 31))
-        p.drawImage(QRectF(self.left, top, self.width_px(), h), image)
+        x0, x1 = self.x(span[0]), self.x(span[1])
+        p.drawImage(QRectF(x0, top, x1 - x0, h), image)
 
-    def _bars(self, p, counts, top, h, color, scale="linear"):
+    def _bars(self, p, counts, span, top, h, color, scale="linear"):
+        """Bars of `counts`, equal bins over positions span = (start, end)."""
         f = SCALES[scale]
         peak = f(max(counts, default=0)) or 1
-        W = self.width_px()
+        edges = self.bin_edges(len(counts), *span)
         p.setPen(Qt.NoPen)
         p.setBrush(color)
         for i, c in enumerate(counts):
             if c:
                 bh = max(1.0, h * f(c) / peak)
-                p.drawRect(QRectF(self.left + i * W / len(counts), top + h - bh, W / len(counts) + 0.5, bh))
+                p.drawRect(QRectF(edges[i], top + h - bh, edges[i + 1] - edges[i] + 0.5, bh))
 
     # ---- mouse -----------------------------------------------------------------------
     def name_at(self, x, y):

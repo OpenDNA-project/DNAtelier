@@ -19,6 +19,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 **Bugfixes**
 - A white patch no longer shows behind the Filters button in the toolbar.
 - After applying indel changes from reads, the message sent you to a menu that does not exist. It now names the Terminal view and its Align reads recipe.
+- Alignment view: coverage, signal, GC % and dense-track bars no longer drift up to a base off the sequence when the view starts partway through a base; they now line up with the reads and the bases.
 
 **UI/UX**
 - The toolbar's Sequence drop-down is gone: the Map's list is where a sequence of a multi-record file is chosen (Alt+Down / Alt+Up and Ctrl+K from any view).
