@@ -14,7 +14,7 @@ give a reasonable time to fix a problem before you publish it; you will be credi
 
 Examples of what is in scope: a crafted GenBank, FASTA, `.dna`, GFF / BED / VCF or BAM file that crashes the program or makes it run code or read
 files it should not; the 3D structure page or the NCBI import doing something unsafe with data from a server; DNAtelier sending data you did not
-expect (see [PRIVACY.md](PRIVACY.md)). Ordinary bugs (wrong result, crash with a normal file) are not vulnerabilities: use the issue templates.
+expect (see [PRIVACY.md](../PRIVACY.md)). Ordinary bugs (wrong result, crash with a normal file) are not vulnerabilities: use the issue templates.
 
 ## Supported versions
 
@@ -23,7 +23,7 @@ This is an early test version (0.9.x). Only the **latest release** is supported;
 ## What the project does and does not promise
 
 - The program is offline by default and has no telemetry and no installer. It contacts the internet only for the features
-  listed in [PRIVACY.md](PRIVACY.md).
+  listed in [PRIVACY.md](../PRIVACY.md).
 - **Updates.** The exe can look for a newer release on GitHub and, when you press the button, replace itself with it. It only talks HTTPS to GitHub hosts,
   and refuses a download whose SHA-256 differs from the checksum file published with the release. That checksum comes from the same release page as the
   exe, so it catches a corrupted or truncated download or a tampering proxy, but **not a hijacked release** (an attacker would replace both files); only
@@ -33,7 +33,7 @@ This is an early test version (0.9.x). Only the **latest release** is supported;
   with the care you would give any document.
 - The *Local command* option of the 3D structure window runs whatever command you type, with your user rights. Do not paste commands you do not understand.
 - The NCBI API key and email you may enter are stored in plain text in your data folder (see PRIVACY.md).
-- Dependencies are not scanned automatically yet. The versions are in `core/Cargo.lock`, `requirements.txt` and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Dependencies are not scanned automatically yet. The versions are in `core/Cargo.lock`, `requirements.txt` and [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
 ## The Windows exe is not code-signed
 

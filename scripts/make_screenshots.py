@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMO, OUT = ROOT / "demo", ROOT / "docs" / "images"
 sys.path.insert(0, str(ROOT / "app"))
 os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_screens_"))   # before the app reads any setting
+os.environ.setdefault("QT_ENABLE_HIGHDPI_SCALING", "0")   # the pictures as on a 100 % screen, whatever this one is:
+os.environ.setdefault("QT_FONT_DPI", "96")                # the sizes and crops below are in pixels
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
@@ -26,6 +28,7 @@ app = QApplication.instance() or QApplication(sys.argv[:1])
 app.setApplicationName("DNAtelier")
 
 import main as M  # noqa: E402
+import structure  # noqa: E402
 import theme  # noqa: E402
 from workspace import pane, split  # noqa: E402
 
@@ -40,10 +43,11 @@ def settle(seconds=0.6):
         time.sleep(0.02)
 
 
-def window(path, layout=None, tool=None):
-    """`tool`: a view that gets a view tab of its own, shown full size (the first tab keeps `layout`, or the defaults)."""
+def window(path, layout=None, tool=None, size=None):
+    """`tool`: a view that gets a view tab of its own, shown full size (the first tab keeps `layout`, or the defaults).
+    `size`: a smaller window, for a picture the README shows wide: its letters then survive being scaled down."""
     win = M.new_window()
-    win.window().resize(*SIZE)
+    win.window().resize(*(size or SIZE))
     assert win.load(str(path)), path
     if tool is not None:
         tabs = [{"layout": layout if layout is not None else M.DEFAULT_LAYOUT[0]["layout"]}, {"layout": pane(tool)}]
@@ -181,27 +185,26 @@ def piece(widget, width, height, at=(0, 0)):
     return widget.grab().copy(at[0], at[1], width, height)
 
 
-def collage(name, rows, gap=10):
-    """`rows`: [[(pixmap, caption)]] laid out in order, same height per row, on the window background."""
+def collage(name, rows, gap=12):
+    """`rows`: [[(pixmap, caption)]] laid out in order, same height per row, each piece framed by dark grey bands with its
+    caption in large white letters above it (the README shows the picture at about half size: the caption must survive that)."""
     from PySide6.QtCore import QRect, Qt
     from PySide6.QtGui import QColor, QFont, QImage, QPainter
-    label = 26
-    width = max(sum(p.width() for p, _ in row) + gap * (len(row) - 1) for row in rows)
-    height = sum(max(p.height() for p, _ in row) + label for row in rows) + gap * (len(rows) - 1)
+    label = 44
+    width = max(sum(p.width() for p, _ in row) + gap * (len(row) + 1) for row in rows)
+    height = sum(max(p.height() for p, _ in row) + label for row in rows) + gap * (len(rows) + 1)
     canvas = QImage(width, height, QImage.Format_RGB32)
-    canvas.fill(QColor("#ffffff"))
+    canvas.fill(QColor("#3c4048"))
     paint = QPainter(canvas)
-    paint.setFont(QFont(paint.font().family(), 10, QFont.Bold))
-    y = 0
+    paint.setFont(QFont(paint.font().family(), 15, QFont.Bold))
+    paint.setPen(QColor("#ffffff"))
+    y = gap
     for row in rows:
         tall = max(p.height() for p, _ in row)
-        x = 0
+        x = gap
         for pix, caption in row:
-            paint.setPen(QColor("#555555"))
-            paint.drawText(QRect(x, y, pix.width(), label), Qt.AlignVCenter | Qt.AlignLeft, caption)
+            paint.drawText(QRect(x + 4, y, pix.width() - 4, label), Qt.AlignVCenter | Qt.AlignLeft, caption)
             paint.drawPixmap(x, y + label, pix)
-            paint.setPen(QColor("#d0d0d0"))
-            paint.drawRect(x, y + label, pix.width() - 1, pix.height() - 1)
             x += pix.width() + gap
         y += tall + label + gap
     paint.end()
@@ -226,90 +229,92 @@ def clone_bam():
 CELL = (760, 330)
 
 
+READABLE = (1180, 720)   # a picture the README shows about 900 px wide: a smaller window keeps the letters legible
+
+
 def hero():
-    """The collage at the top of the README: four of the program's own views at their real size, side by side."""
-    win = window(DEMO / "pBAD30_eilR.gb")
-    sequence = piece(view_of(win, "Sequence"), *CELL)
-    win.window().close()
-
-    win = window(DEMO / "pBAD30_eilR.gb")
-    gibson_design(win)
-    junctions = piece(win.assembly, *CELL, at=(0, 55))
-    win.window().close()
-
-    win = window(DEMO / "pFG051_Chlor.gb", pane("Alignment"))
-    win.load_track(str(clone_bam()), quiet=True)
-    settle(4.0)
-    reads = piece(view_of(win, "Alignment"), *CELL, at=(245, 40))
-    win.window().close()
-
-    win = cas9_window()
-    guides = piece(view_of(win, "Spacer Finder"), *CELL, at=(0, 60))
-    win.window().close()
-    collage("hero", [[(sequence, "Sequence, map and features"), (junctions, "Assembly: every junction checked")],
-                     [(reads, "Reads, coverage and variants"), (guides, "Cas9 guides, checked against a genome")]])
+    """The picture at the top of the README: the main window on pBAD30-eilR, a plasmid small enough to read."""
+    save(window(DEMO / "pBAD30_eilR.gb", size=READABLE), "hero")
 
 
-def gibson_design(win):
-    """The Gibson design of `gibson()`, on the window's own file: pBAD30 rebuilt from its backbone and its eilR insert."""
-    import assembly as A
-    win.show_assembly()
-    panel = win.assembly
-    panel.method.setCurrentIndex(0)
-    panel.count.setValue(2)
-    doc = win.editor.doc
-    for i, (start, end) in enumerate([(0, 5118), (5118, doc.length)]):
-        panel._set_source(i, A.snapshot(doc), "pBAD30_eilR.gb", None)
-        panel._use(i, start, end)
-    panel.circular.setChecked(True)
-    panel.add_homology()
-    settle(1.2)
-    return panel
-
-
-def cas9_window():
-    """A window on pFG051 with the Spacer Finder loaded on the transposase gene, every guide also checked against the
-    E. coli genome (the Background genome box)."""
-    import reference_picker
-    win = window(DEMO / "pFG051_Chlor.gb", tool="Spacer Finder")
-    reference_picker.use(DEMO / "BW25113_2026.gb")   # after the file is open: opening one clears the box
-    view_of(win, "Spacer Finder").update_genome_label()
-    gene = next(f for f in win.editor.features if "Transposase" in (f.label or ""))
-    start, end = min(a for a, _ in gene.spans), max(b for _, b in gene.spans)
-    finder = view_of(win, "Spacer Finder")
-    win.editor.select(start, end)
-    finder.reload()
-    settle(12.0)
-    finder.table.setCurrentCell(0, 0)
-    finder.add()
-    win.editor.select(start, end)
-    finder.reload()
-    settle(12.0)
-    return win
-
-
-def one_window():
-    """Block 2: the same sequence seen at once as bases, as mapped reads and as primers with their checks."""
-    win = window(DEMO / "pFG051_Chlor.gb",
-                 split("v", [5200, 3800], pane("Alignment"), split("h", [5000, 5000], pane("Sequence"), pane("Primers"))))
-    win.load_track(str(clone_bam()), quiet=True)
-    settle(4.0)
-    save(win, "one_window")
-
-
-def data_kinds():
-    """Block 3: one CDS, selected once, shown as reads, as bases and as its protein."""
-    win = window(DEMO / "pFG051_Chlor.gb",
-                 split("v", [4200, 5800], pane("Alignment"), split("h", [5200, 4800], pane("Sequence"), pane("Protein"))))
-    win.load_track(str(clone_bam()), quiet=True)
-    gene = next(f for f in win.editor.features if "Transposase" in (f.label or ""))
+def _gene_of(win, name="Transposase"):
+    """The window's own CDS of that name, selected: every view then follows it."""
+    gene = next(f for f in win.editor.features if name in (f.label or ""))
     start, end = min(a for a, _ in gene.spans), max(b for _, b in gene.spans)
     win.editor.select(start, end, feature=gene)
+    return start, end
+
+
+def view_main():
+    """One gene selected, in the three views a file opens with: its bases, its place on the map, and the features table."""
+    win = window(DEMO / "pFG051_Chlor.gb", size=READABLE)
+    start, end = _gene_of(win)
     sequence = view_of(win, "Sequence")
     sequence.ensure_visible(end)      # past the selection, then back to its start: it lands at the top of the view, not the bottom
     sequence.ensure_visible(start)
+    settle(2.0)
+    save(win, "view_main")
+
+
+def view_reads():
+    """The same gene in the Alignment view: the reads mapped over it, their coverage and the variants they carry."""
+    win = window(DEMO / "pFG051_Chlor.gb", pane("Alignment"), size=READABLE)
+    win.load_track(str(clone_bam()), quiet=True)
+    _gene_of(win)
     settle(4.0)
-    save(win, "data_kinds")
+    save(win, "view_reads")
+
+
+def view_protein():
+    """The same gene in the Protein view: the protein it codes for, residue by residue, beside the 3D model of it."""
+    win = window(DEMO / "pFG051_Chlor.gb", pane("Protein"), size=READABLE)
+    _gene_of(win)
+    settle(2.0)
+    view = view_of(win, "Protein")
+    chain = view._chain()
+    view._got_structure(chain, structure.get(chain, source="PDB"))   # the PDB's model of this protein (needs the network): the 3D view opens beside the letters
+    settle(3.0)
+    save(win, "view_protein")
+
+
+def themes():
+    """The same window twice, light on the upper left and dark on the lower right, blending along a 45-degree diagonal."""
+    from PySide6.QtCore import QPointF, QRect, Qt
+    from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPen
+    win = window(DEMO / "pBAD30_eilR.gb", size=READABLE)
+    settle(2.0)
+    light = win.window().grab()
+    M.show_theme(theme.apply("dark", remember=False))
+    settle(2.5)
+    dark = win.window().grab()
+    w, h = light.width(), light.height()
+    # The dark window fades in along the diagonal: transparent up on the left, opaque down on the right, over about 35 px, with a thin line on the cut
+    centre, reach = QPointF(w / 2, h / 2), 12
+    fade = QLinearGradient(centre - QPointF(reach, reach), centre + QPointF(reach, reach))
+    fade.setColorAt(0, QColor(0, 0, 0, 0))
+    fade.setColorAt(1, QColor(0, 0, 0, 255))
+    layer = dark.toImage().convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    mask = QPainter(layer)
+    mask.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+    mask.fillRect(layer.rect(), fade)
+    mask.end()
+    out = light.copy()
+    paint = QPainter(out)
+    paint.drawImage(0, 0, layer)
+    paint.setRenderHint(QPainter.Antialiasing)
+    paint.setPen(QPen(QColor(232, 163, 61, 230), 2))
+    paint.drawLine(QPointF((w + h) // 2, 0), QPointF((w + h) // 2 - h, h))
+    paint.setFont(QFont(paint.font().family(), 14, QFont.Bold))
+    for text, x in (("Light", 20), ("Dark", w - 90)):
+        box = QRect(x, h - 46, 70, 30)
+        paint.fillRect(box, QColor("#2a2e35"))
+        paint.setPen(QColor("#ffffff"))
+        paint.drawText(box, Qt.AlignCenter, text)
+    paint.end()
+    out.save(str(OUT / "themes.png"))
+    print("docs/images/themes.png")
+    win.window().close()
+    M.show_theme(theme.apply("light", remember=False))
 
 
 def quality():
@@ -410,20 +415,29 @@ def agent():
              ("out", ""),
              ("out", "  " + "  ".join(sorted(p.name for p in folder.glob("*.gb"))[:5])),
              ("out", "  " + "  ".join(sorted(p.name for p in folder.glob("*.gb"))[5:]) + "   primers.csv  report.jsonl")]
-    panel = console(lines, *CELL)
-    win = window(folder / f'{first["id"]}.gb')
-    kld = [f for f in win.editor.doc.features() if (f.label or "").startswith("KLD-")]
-    start = min(a for f in kld for a, _ in f.spans)
-    end = max(b for f in kld for _, b in f.spans)
-    win.editor.select(start, end)
-    settle(0.5)
-    view_of(win, "Sequence").ensure_visible(min(end + 160, win.editor.length - 1))
-    settle(1.5)
-    sequence = view_of(win, "Sequence")   # ensure_visible brings the primers to the bottom of the view: that is the piece to take
-    opened = piece(sequence, *CELL, at=(0, max(sequence.height() - CELL[1], 0)))
-    win.window().close()
-    collage("agent", [[(panel, "The command line, as an agent uses it"),
-                       (opened, "One of the ten designs, opened in the window")]])
+    panel = console(lines, CELL[0] * 2 + 12, 250)
+
+    def at_the_mutation(path, label, a, b, mark):
+        """The bases the design changes, both files scrolled to the same base so the two pictures line up."""
+        win = window(path)
+        if mark:
+            win.editor.select(a, b)
+        settle(0.5)
+        sequence = view_of(win, "Sequence")
+        sequence.ensure_visible(min(a + 2500, win.editor.length - 1))   # well past the region, then back to just above it,
+        settle(0.3)                                                    # so it lands at the top of the view in both files
+        sequence.ensure_visible(max(a - 60, 0))
+        settle(1.5)
+        shot = piece(sequence, *CELL)
+        win.window().close()
+        return (shot, label)
+
+    design = Document(str(folder / f'{first["id"]}.gb'))
+    spans = [s for f in design.features() if (f.label or "").startswith("KLD-") for s in f.spans]
+    a, b = min(x for x, _ in spans), max(y for _, y in spans)
+    before = at_the_mutation(DEMO / "tutorial_plasmid.gb", "Before: the plasmid as it was", a, b, False)
+    after = at_the_mutation(folder / f'{first["id"]}.gb', f'After: {first["id"]}, the changed codon and the two primers', a, b, True)
+    collage("agent", [[(panel, "What the agent runs: the recipe, a check, then the designs")], [before, after]])
 
 
 def local_files():
@@ -443,8 +457,8 @@ def local_files():
     collage("local_files", [[(files, "Your folder, read where it is"), (opened, "The same file, open in the window")]])
 
 
-PICTURES = {"hero": hero, "agent": agent, "local_files": local_files, "one_window": one_window,
-            "data_kinds": data_kinds, "quality": quality, "power_tools": power_tools,
+PICTURES = {"hero": hero, "agent": agent, "local_files": local_files, "quality": quality,
+            "view_main": view_main, "view_reads": view_reads, "view_protein": view_protein, "themes": themes, "power_tools": power_tools,
             "editor": editor, "map": multi_genome, "gibson": gibson, "primers": primers, "cas9": cas9,
             "align": local_align, "tracks": genome_tracks}
 

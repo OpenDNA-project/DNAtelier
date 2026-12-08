@@ -23,9 +23,11 @@ from PySide6.QtCore import QPoint, QPointF, QRectF, Qt, QTimer
 from PySide6.QtGui import (
     QColor, QContextMenuEvent, QFont, QFontMetricsF, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF,
 )
-from PySide6.QtWidgets import QApplication, QMenu, QSlider, QToolButton, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QApplication, QLineEdit, QMenu, QSlider, QToolButton, QVBoxLayout, QWidget
 
 import image_export
+import records_list
+import tool_settings
 import units
 import theme
 from editor import arrow, pack_lanes, text_color_on
@@ -122,6 +124,9 @@ class MapView(QWidget):
         self.press = None    # where the left button went down on the backbone; a selection starts once it moves far enough
         self.list_press = None   # (name, point): the left button went down on a line of the chromosome list
         self.list_drop = None    # while a line of the list is dragged: where it would go (index between lines, 0 = first)
+        self.hot = None          # the line the Up / Down keys of the filter box are on (a name)
+        self.other_open = False  # the group of the sequences that are not placed chromosomes is open
+        self._lines_cache = None
         self._zoom_wheel, self._list_wheel = WheelSteps(), WheelSteps()
         self.setMinimumSize(250, 200)
         # Big sequences: re-render the (many-feature) map once typing pauses, not per key.
@@ -133,7 +138,9 @@ class MapView(QWidget):
         editor.search_changed.connect(self.update)
         editor.reveal.connect(self._reveal)
         editor.navigate.connect(self._reveal)
+        self._build_list_header()
         self._build_zoom_bar()
+        self.setFocusPolicy(Qt.ClickFocus)
         self.hover = HoverTips(self, editor, lambda pt: self._site_at(QPointF(pt)) or self._hit(QPointF(pt))[1])
 
     # ---- zoom (linear maps) ----------------------------------------------------------
@@ -167,6 +174,7 @@ class MapView(QWidget):
     def _place_zoom_bar(self):
         self.zoom_bar.setVisible(not self.editor.doc.circular and self.editor.length > MIN_VIEW and not image_export.ACTIVE)
         self.zoom_bar.move(self.width() - ZOOM_BAR_W, self._top() + 4)
+        self._place_list_header()
 
     def export_hidden(self):
         """What an exported image leaves out (image_export): the zoom bar."""
@@ -294,31 +302,131 @@ class MapView(QWidget):
         self.layout_cache = (key, ed.shown, layout)
         return layout
 
-    # ---- the chromosome list (a FASTA file of several sequences) --------------------
+    # ---- the chromosome list (a file of several records) --------------------------------
     def _records(self):
         return self.editor.fasta_records if len(self.editor.fasta_records) > 1 else []
+
+    def _build_list_header(self):
+        """The line above the list: a filter box (typing anywhere in the list goes to it) and the Sort menu."""
+        self.filter_box = QLineEdit(self, clearButtonEnabled=True)
+        self.filter_box.setPlaceholderText("Filter sequences…  (Ctrl+K: go to)")
+        self.filter_box.setToolTip("Show the sequences whose name has this text. Up / Down and Enter open one.\n"
+                                   "Alt+Down / Alt+Up: next / previous sequence from any view. Ctrl+K: Go to Sequence.")
+        self.filter_box.textChanged.connect(self._filtered)
+        self.filter_box.installEventFilter(self)
+        self.sort_button = QToolButton(self, popupMode=QToolButton.InstantPopup)
+        menu = QMenu(self.sort_button)
+        for key, label in records_list.SORTS.items():
+            menu.addAction(label, lambda key=key: self._set_sort(key)).setCheckable(True)
+        self.sort_button.setMenu(menu)
+        self.sort_button.setToolTip("Order of the list (also Settings > Sequence list). It never changes the file.")
+        tool_settings.notifier.changed.connect(self._list_settings_changed)
+        self._list_settings_changed(records_list.TOOL)
+
+    def _set_sort(self, key):
+        tool_settings.set_value(records_list.TOOL, "sort", key)
+        tool_settings.notifier.changed.emit(records_list.TOOL)
+
+    def _list_settings_changed(self, tool):
+        if tool == records_list.TOOL:
+            sort = tool_settings.value(records_list.TOOL, "sort")
+            self.sort_button.setText("Sort: " + records_list.SORTS[sort].split(" (")[0].split(",")[0])
+            for action, key in zip(self.sort_button.menu().actions(), records_list.SORTS):
+                action.setChecked(key == sort)
+            self.update()
+
+    def _filtered(self):
+        self.scroll, self.hot = 0, None
+        self._invalidate()
+
+    def _place_list_header(self):
+        shown = bool(self._records()) and not image_export.ACTIVE
+        self.filter_box.setVisible(shown)
+        self.sort_button.setVisible(shown)
+        if shown:
+            h = self._head() - 6
+            self.sort_button.setGeometry(self.width() - 110, 3, 104, h)
+            self.filter_box.setGeometry(6, 3, max(60, self.width() - 124), h)
+
+    def eventFilter(self, obj, event):
+        """The filter box: Up / Down move the highlight over the lines, Enter opens it (the first match by default), Esc clears."""
+        if obj is self.filter_box and event.type() == event.Type.KeyPress:
+            names = [x[1] for x in self._lines() if x[0] == "rec"]
+            key = event.key()
+            if key in (Qt.Key_Up, Qt.Key_Down) and names:
+                i = names.index(self.hot) if self.hot in names else (-1 if key == Qt.Key_Down else 0)
+                self.hot = names[max(0, min(len(names) - 1, i + (1 if key == Qt.Key_Down else -1)))]
+                self._scroll_to(self.hot)
+                self.update()
+                return True
+            if key in (Qt.Key_Return, Qt.Key_Enter) and names:
+                self._open(self.hot if self.hot in names else names[0])
+                return True
+            if key == Qt.Key_Escape and self.filter_box.text():
+                self.filter_box.clear()
+                return True
+        return super().eventFilter(obj, event)
+
+    def keyPressEvent(self, event):
+        """A letter typed over the map goes to the filter of the list."""
+        if self._rows() and event.text().isprintable() and event.text().strip() and not event.modifiers() & (Qt.ControlModifier | Qt.AltModifier):
+            self.filter_box.setFocus()
+            self.filter_box.setText(self.filter_box.text() + event.text())
+        else:
+            super().keyPressEvent(event)
+
+    def _open(self, name):
+        if name != self.editor.fasta_record:
+            QTimer.singleShot(0, lambda: self.editor.record_requested.emit(name))   # (the pane is replaced: sent after this event)
+
+    def _lines(self):
+        """The lines of the list as records_list.arranged gives them (a group heading is ("group", count, open))."""
+        key = (tuple(self._records()), self.filter_box.text(), self.other_open, tuple(sorted(tool_settings.values(records_list.TOOL).items())))
+        if self._lines_cache is None or self._lines_cache[0] != key:
+            self._lines_cache = (key, records_list.arranged(self._records(), query=self.filter_box.text(), other_open=self.other_open))
+        return self._lines_cache[1]
+
+    def _line_names(self):
+        """The record of each line of the list (None for a group heading)."""
+        return [x[1] if x[0] == "rec" else None for x in self._lines()]
+
+    def _plain(self):
+        """The list is the file's own order, nothing filtered or grouped: a line can be dragged (the file is then rewritten)."""
+        return (tool_settings.value(records_list.TOOL, "sort") == "file" and not self.filter_box.text()
+                and all(x[0] == "rec" for x in self._lines()))
 
     def row_h(self):
         """px per line of the chromosome list: its font's height and a little room (a fixed 17 px clipped larger fonts)."""
         return round(QFontMetricsF(fm_font(self)).height()) + 4
 
+    def _head(self):
+        """Height of the filter line above the list (0 with one sequence, and in an exported image)."""
+        return self.row_h() + 12 if self._records() and not image_export.ACTIVE else 0
+
     def _rows(self):
-        """How many lines of the list are shown: all of them, up to 40 % of the pane (at least two)."""
-        n = len(self._records())
-        return min(n, max(2, int(self.height() * 0.4 // self.row_h()))) if n and not image_export.ACTIVE else 0
+        """How many lines of the list are shown: all of them, up to 40 % of the pane under the filter line (at least two)."""
+        if not self._head():
+            return 0
+        return max(1, min(len(self._lines()), max(2, int((self.height() * 0.4 - self._head()) // self.row_h()))))
 
     def _top(self):
-        """Height of the list, 0 when the file holds one sequence (and in an exported image)."""
-        return self._rows() * self.row_h() + 6 if self._rows() else 0
+        """Height of the list with its filter line, 0 when the file holds one sequence (and in an exported image)."""
+        return self._head() + self._rows() * self.row_h() + 6 if self._rows() else 0
 
     def _room(self):
         """Height left for the map itself under the list."""
         return max(1, self.height() - self._top())
 
+    def _scroll_to(self, name):
+        names = self._line_names()
+        if name in names:
+            i, rows = names.index(name), self._rows()
+            self.scroll = min(max(self._first_row(), i - rows + 1), i) if rows else 0
+
     def _first_row(self):
-        rows, n = self._rows(), len(self._records())
+        rows, n = self._rows(), len(self._lines())
         if self.scroll is None:
-            names = [name for name, _ in self._records()]
+            names = self._line_names()
             cur = names.index(self.editor.fasta_record) if self.editor.fasta_record in names else 0
             self.scroll = cur - rows // 2
         self.scroll = max(0, min(self.scroll, n - rows))
@@ -329,29 +437,45 @@ class MapView(QWidget):
         rows = self._rows()
         if not rows:
             return
+        lines = self._lines()
         first = self._first_row()
         font = fm_font(self)
         bold = QFont(font)
         bold.setBold(True)
         fm = QFontMetricsF(bold)
-        name_w = min(150.0, max(fm.horizontalAdvance(n) for n, _ in recs) + 8)
+        name_w = min(150.0, max(fm.horizontalAdvance(n) for n, _ in recs[:2000]) + 8)
         size_w = fm.horizontalAdvance(f"{max(l for _, l in recs):,} bp") + 8
         x0, x1 = 12 + name_w, self.width() - 22 - size_w
         longest = max(1, max(l for _, l in recs))
         dim = self.palette().color(QPalette.PlaceholderText)
         text = self.palette().color(QPalette.Text)
         hl = QColor(theme.selection_color())
-        row_h = self.row_h()
+        row_h, y0 = self.row_h(), self._head() + 2
         p.setClipRect(QRectF(0, 0, self.width(), self._top() - 2))
         p.fillRect(QRectF(0, 0, self.width(), self._top() - 2), self.palette().color(QPalette.Base))
-        for i in range(rows):
-            name, length = recs[first + i]
-            y = 2 + i * row_h
+        if not lines:
+            p.setFont(font)
+            p.setPen(dim)
+            p.drawText(QRectF(8, y0, self.width() - 16, row_h), Qt.AlignVCenter | Qt.AlignLeft, "No sequence has this text in its name")
+        for i in range(min(rows, len(lines) - first)):
+            line = lines[first + i]
+            y = y0 + i * row_h
+            if line[0] == "group":   # the heading of the sequences that are not placed chromosomes: a click opens / closes them
+                p.setFont(font)
+                p.setPen(dim)
+                p.drawText(QRectF(8, y, self.width() - 16, row_h), Qt.AlignVCenter | Qt.AlignLeft,
+                           f"{'▾' if line[2] else '▸'}  Other sequences ({line[1]:,}): unplaced, alternate, decoy…")
+                continue
+            _, name, length, _ = line
             current = name == self.editor.fasta_record
             if current:
                 shade = QColor(hl)
                 shade.setAlpha(50)
                 p.fillRect(QRectF(0, y, self.width(), row_h), shade)
+            if name == self.hot:
+                p.setPen(QPen(dim, 1, Qt.DotLine))
+                p.setBrush(Qt.NoBrush)
+                p.drawRect(QRectF(1, y, self.width() - 3, row_h - 1))
             p.setFont(bold if current else font)
             p.setPen(text)
             p.drawText(QRectF(8, y, name_w, row_h), Qt.AlignVCenter | Qt.AlignLeft,
@@ -362,20 +486,20 @@ class MapView(QWidget):
             p.setFont(font)
             p.setPen(dim)
             p.drawText(QRectF(x1 + 6, y, size_w, row_h), Qt.AlignVCenter | Qt.AlignRight, f"{length:,} bp")
-        if len(recs) > rows:   # a thin scroll bar at the right edge
+        if len(lines) > rows:   # a thin scroll bar at the right edge
             h = rows * row_h
             p.setPen(Qt.NoPen)
             p.setBrush(dim)
-            p.drawRect(QRectF(self.width() - 5, 2 + h * first / len(recs), 3, max(8.0, h * rows / len(recs))))
-        if self.list_drop is not None:   # a line is dragged: where it would go
+            p.drawRect(QRectF(self.width() - 5, y0 + h * first / len(lines), 3, max(8.0, h * rows / len(lines))))
+        if self.list_drop is not None:   # a line is dragged: where it would go (only a plain list can be: its lines are the records)
             names = [n for n, _ in recs]
             row = names.index(self.list_press[0]) - first
             p.setBrush(Qt.NoBrush)
             if 0 <= row < rows:
                 p.setPen(QPen(dim, 1, Qt.DashLine))
-                p.drawRect(QRectF(1, 2 + row * row_h, self.width() - 3, row_h - 1))
+                p.drawRect(QRectF(1, y0 + row * row_h, self.width() - 3, row_h - 1))
             p.setPen(QPen(text, 2))
-            y = 2 + (self.list_drop - first) * row_h
+            y = y0 + (self.list_drop - first) * row_h
             p.drawLine(QPointF(4, y), QPointF(self.width() - 8, y))
         p.setClipping(False)
         p.setPen(QPen(dim, 1))
@@ -383,7 +507,7 @@ class MapView(QWidget):
 
     def _drop_index(self, pt):
         """Where a dragged line of the list would go: the gap between lines nearest the pointer (0 = before the first)."""
-        k = int(round((pt.y() - 2) / self.row_h()))
+        k = int(round((pt.y() - self._head() - 2) / self.row_h()))
         return self._first_row() + max(0, min(self._rows(), k))
 
     def _moved_order(self, name, index):
@@ -399,27 +523,29 @@ class MapView(QWidget):
         record replaces this pane)."""
         ed = self.editor
         names = [n for n, _ in self._records()]
-        i = names.index(name)
+        i, plain = names.index(name), self._plain()   # (a line moves only in a list that is the file's own order)
         menu = QMenu(self)
 
         def later(send):
             return lambda: QTimer.singleShot(0, send)
         menu.addAction(f"&Open {name}", later(lambda: ed.record_requested.emit(name))).setEnabled(name != ed.fasta_record)
         menu.addSeparator()
-        menu.addAction("Move &Up", later(lambda: ed.records_order_requested.emit(self._moved_order(name, i - 1)))).setEnabled(i > 0)
+        menu.addAction("Move &Up", later(lambda: ed.records_order_requested.emit(self._moved_order(name, i - 1)))).setEnabled(plain and i > 0)
         menu.addAction("Move &Down", later(lambda: ed.records_order_requested.emit(self._moved_order(name, i + 2)))).setEnabled(
-            i < len(names) - 1)
+            plain and i < len(names) - 1)
         menu.addSeparator()
         menu.addAction("&Export as GenBank (.gb)…", later(lambda: ed.record_export_requested.emit(name)))
         menu.addAction("&Remove from File…", later(lambda: ed.record_remove_requested.emit(name)))
         return menu
 
-    def _record_at(self, pt):
-        """Name of the sequence whose line of the list is under a widget point, else None."""
-        rows, row_h = self._rows(), self.row_h()
-        if not rows or pt.y() < 2 or pt.y() >= 2 + rows * row_h:
+    def _line_at(self, pt):
+        """The line of the list under a widget point ("rec", name, ...) or ("group", ...), else None."""
+        rows, row_h, y0 = self._rows(), self.row_h(), self._head() + 2
+        lines = self._lines()
+        k = self._first_row() + int((pt.y() - y0) // row_h)
+        if not rows or pt.y() < y0 or pt.y() >= y0 + rows * row_h or k >= len(lines):
             return None
-        return self._records()[self._first_row() + int((pt.y() - 2) // row_h)][0]
+        return lines[k]
 
     # ---- geometry (circular) -------------------------------------------------------
     def _radius(self):
@@ -937,8 +1063,12 @@ class MapView(QWidget):
 
     def mousePressEvent(self, event):
         if event.position().y() < self._top():   # the chromosome list: a click opens a line, a drag moves it, a right click its menu
-            name = self._record_at(event.position())
-            if name is not None and event.button() == Qt.RightButton:
+            line = self._line_at(event.position())
+            name = line[1] if line is not None and line[0] == "rec" else None
+            if line is not None and line[0] == "group" and event.button() == Qt.LeftButton:
+                self.other_open = not self.other_open
+                self.update()
+            elif name is not None and event.button() == Qt.RightButton:
                 self.record_menu(name).exec(event.globalPosition().toPoint())
             elif name is not None and event.button() == Qt.LeftButton:
                 self.list_press = (name, event.position())   # opened when the button comes up without a drag (mouseReleaseEvent)
@@ -976,11 +1106,11 @@ class MapView(QWidget):
 
     def mouseMoveEvent(self, event):
         if self.list_press is not None and event.buttons() & Qt.LeftButton:   # a line of the chromosome list is dragged
-            if self.list_drop is None and (event.position() - self.list_press[1]).manhattanLength() < QApplication.startDragDistance():
+            if self.list_drop is None and (not self._plain() or (event.position() - self.list_press[1]).manhattanLength() < QApplication.startDragDistance()):
                 return
-            y = event.position().y()
-            if self.scroll is not None and (y < 2 or y > 2 + self._rows() * self.row_h()):   # past the list's edge: it scrolls
-                self.scroll += -1 if y < 2 else 1
+            y, y0 = event.position().y(), self._head() + 2
+            if self.scroll is not None and (y < y0 or y > y0 + self._rows() * self.row_h()):   # past the list's edge: it scrolls
+                self.scroll += -1 if y < y0 else 1
             self.list_drop = self._drop_index(event.position())
             self.setCursor(Qt.ClosedHandCursor)
             self.update()

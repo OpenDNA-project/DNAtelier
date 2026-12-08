@@ -13,7 +13,7 @@ you cannot share). Security problems go through [SECURITY.md](SECURITY.md), not 
 
 Small pull requests are welcome; for a big change, open an issue first so we agree on it. Read **Copyright of contributions** below
 first: sending a change means you accept it. Do not add files you do not have the right to share (real sequence files, other
-people's data, a library without a compatible licence: add new third-party pieces to [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)). If a new panel is
+people's data, a library without a compatible licence: add new third-party pieces to [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md)). If a new panel is
 based on a paper or a dataset, add it to Help > Citations (`app/citations.py`).
 
 ### Copyright of contributions
@@ -30,9 +30,9 @@ in any other way), you:
    including a licence other than the AGPL, without asking you or telling you first;
 4. confirm that the contribution is your own work and that you have the right to make this assignment. If an employer or a
    university may own what you write, get its written permission first. Code or data by others may be included only under a
-   licence compatible with the project's, named in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+   licence compatible with the project's, named in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
-Your contribution is still released under the project's licence, the **GNU AGPL v3** ([LICENSE](LICENSE)), so you keep, like
+Your contribution is still released under the project's licence, the **GNU AGPL v3** ([LICENSE](../LICENSE)), so you keep, like
 everyone, the rights that licence gives. If you do not agree with these terms, do not send the contribution. The pull-request
 template asks you to confirm them.
 
@@ -41,7 +41,7 @@ is a work in progress. Tag each place the feature shows with the helpers of that
 `wip.mark_action(action, "key")` on a menu item, `wip.Delegate` on a list); when the feature is done, set its line to `False` and
 every tag of it goes. `SHOW_TAGS = False` hides them all.
 
-**Your own fork** is welcome too, under the same licence; give it a name and an icon of its own, as [TRADEMARKS.md](TRADEMARKS.md)
+**Your own fork** is welcome too, under the same licence; give it a name and an icon of its own, as [TRADEMARKS.md](../TRADEMARKS.md)
 explains (the name "DNAtelier" stays with this project).
 
 ### Run from source
@@ -77,7 +77,7 @@ It builds from the committed recipe `packaging/DNAtelier.spec`, prints the size 
 opens a demo file and checks that it stays alive (`-NoSmoke` skips that). It also builds the installer `dist\DNAtelier-setup.exe` and tests it
 (`-NoInstaller` skips that). Releases are built from a `v*` tag by
 `.github/workflows/release.yml` into a draft GitHub release, under the name in `app/project.py` (`EXE_NAME`); see
-[docs/PUBLISHING.md](docs/PUBLISHING.md).
+[docs/PUBLISHING.md](../docs/PUBLISHING.md).
 
 ### The README pictures
 
@@ -122,17 +122,17 @@ cd core; cargo test; cd ..
 ```
 
 Some tests use your own `.dna` / `.gb` files in the repository root (not in git) and skip themselves when the files are absent, so a clean clone should be
-green. [tests/report.html](tests/report.html) lists every test, by category, and what it checks; a fix should come with a test in the folder of its category (`tests/CC_category/`, named `test_CC_NN_what_it_does`) and its entry in that report (see CLAUDE.md).
+green. [tests/report.html](../tests/report.html) lists every test, by category, and what it checks; a fix should come with a test in the folder of its category (`tests/CC_category/`, named `test_CC_NN_what_it_does`) and its entry in that report (see [.claude/CLAUDE.md](../.claude/CLAUDE.md)).
 CI runs `cargo test`, `pyflakes app tests` and `pytest` on every pull request.
 
 ### Style (what the code around it does)
 
 - Comments explain **why**, not what the next line does. Look at a neighbouring file and match it.
 - **Rust is commented heavily**, on purpose: the author does not write Rust, so each non-obvious construct is explained in plain words (see
-  [docs/RUST_PRIMER.md](docs/RUST_PRIMER.md)). Keep that when you change `core/`. Keep the logic in plain Rust modules; `core/src/lib.rs` is the only
+  [docs/RUST_PRIMER.md](../docs/RUST_PRIMER.md)). Keep that when you change `core/`. Keep the logic in plain Rust modules; `core/src/lib.rs` is the only
   file that knows about Python.
 - Python: PySide6, no extra dependencies without a reason. Reuse what exists: new tools embed the existing sequence view and open as workspace tabs,
   they do not get a copy of it.
-- Anything that talks to the internet must be listed in [PRIVACY.md](PRIVACY.md) and tell the user what is sent before it is sent.
+- Anything that talks to the internet must be listed in [PRIVACY.md](../PRIVACY.md) and tell the user what is sent before it is sent.
 - `core/vendor/gb-io` is a patched copy of a third-party crate: mark changes "DNAtelier patch".
 - No emojis in code, docs or messages.

@@ -4,7 +4,7 @@ State when this was written (2026-11-20, `main`, not pushed; updated after your 
 test report rebuilt (230 tests, all described). **No window was opened for any change below**: every GUI line was checked by reading the code only (no widget tests exist).
 Open problems are in `docs/KNOWN_ISSUES.md`.
 
-What changed is in `CHANGELOG.md` (rename `## Unreleased` to the version at release, see CLAUDE.md); this file is only what to try by hand.
+What changed is in `CHANGELOG.md` (rename `## Unreleased` to the version at release, see .claude/CLAUDE.md); this file is only what to try by hand.
 
 ## Try by hand before publishing
 

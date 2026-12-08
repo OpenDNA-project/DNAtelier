@@ -282,8 +282,7 @@ class SearchBar(QWidget):
 
     def _run_file(self, query, opts, direction):
         ed = self.editor
-        picker = self.window.picker
-        names = [picker.itemText(i) for i in range(picker.count())] or [ed.fasta_record]
+        names = [n for n, _ in ed.fasta_records] or [ed.fasta_record]
         self.rank = {n: i for i, n in enumerate(names)}
         self.file_path, self.hits, self.index = str(ed.path), [], -1
         self.key = (query, self.options().key())

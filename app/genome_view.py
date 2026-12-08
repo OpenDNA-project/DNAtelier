@@ -29,10 +29,12 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QThreadPool, QTimer, Signal
-from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QPainter, QPalette, QPen, QPixmap, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPalette, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget,
 )
+
+from dnatelier_core import MIN_CLIP
 
 import icons
 import image_export
@@ -48,11 +50,11 @@ from hover import HoverTips, Text
 from storage import window_state
 from perf import Laps, timed
 from uikit import run_busy
-from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, TOOL as ALIGNMENTS, classify, flag_level, insert_limits,
+from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, TOOL as ALIGNMENTS, classify, clip_text, flag_level, insert_limits,
                         relay as scan_relay, setting, start_scan)
 from editor import arrow, text_color_on
 from variants import annotate_variants, apply_variants, can_apply, change_text, consensus_changes, short_text
-from sequence_view import TEMP_COLOR, primer_color
+from sequence_view import primer_color
 
 LEFT = 74         # px for track names, at least (longer names widen the column: see GenomeCanvas.left)
 MAX_LEFT = 160    # px: the widest the names column gets before NAMES_SHARE (longer names wrap onto more lines)
@@ -73,6 +75,20 @@ FLAG_COLOR = "#d32f2f"
 # orange, a stretch no read covers hatched in the flag red.
 DELETION_COLOR, JUNCTION_COLOR = "#8a8a8a", "#ff6d00"
 KIND_COLORS = {"del": DELETION_COLOR, "clip": JUNCTION_COLOR, "gap": FLAG_COLOR, "ins": INSERTION_COLOR}   # a SNP: its base
+CLIP_FADE = 10   # px: the width of the soft edge of a clipped read end
+
+
+def paint_clip_fade(p, r, left, right):
+    """The soft edge of a clipped read end in the break colour, on the `left` and/or `right` end of the read drawn at `r`
+    (the view and its legend both paint it here)."""
+    colour = QColor(JUNCTION_COLOR)
+    fade = min(CLIP_FADE, r.width() / 2)
+    for on, edge, inner in ((left, r.left(), r.left() + fade), (right, r.right(), r.right() - fade)):
+        if on:
+            grad = QLinearGradient(inner, 0, edge, 0)
+            grad.setColorAt(0, QColor(colour.red(), colour.green(), colour.blue(), 0))
+            grad.setColorAt(1, colour)
+            p.fillRect(QRectF(min(edge, inner), r.top(), fade, r.height()), QBrush(grad))
 BIG_INSERTION = 10   # bp: an insertion this long is drawn wider in a read, outlined, with its length
 GAP = 6                      # px between tracks
 HITS_HEAD = 14               # px above the Local Align rows: the track's name (click: hide / show)
@@ -197,6 +213,11 @@ class GenomeCanvas(QWidget):
     def pos(self, x):
         p = self.panel
         return p.vstart + (x - self.left) / self.width_px() * (p.vend - p.vstart)
+
+    def bin_edges(self, n, start, end):
+        """The x of the n + 1 edges of n equal bins over positions start..end: a bar of values read for whole bases is drawn over
+        those bases, wherever in a base the view begins."""
+        return [self.x(start + i * (end - start) / n) for i in range(n + 1)]
 
     def view_top(self):
         """How far the tracks are scrolled down (the canvas sits in a scroll area): the overview and the ruler are drawn at
@@ -634,6 +655,7 @@ class GenomeCanvas(QWidget):
             top, h = row
             bins = max(1, int(min(W // 2, (ve - vs) // 50)))  # >= 50 bp per bin: no single-base noise
             values = ed.doc.gc_bins(int(vs), int(math.ceil(ve)), bins)
+            edges = self.bin_edges(bins, int(vs), int(math.ceil(ve)))
             p.setPen(QPen(dim, 1, Qt.DotLine))
             p.drawLine(QPointF(left, top + h / 2), QPointF(left + W, top + h / 2))
             p.setPen(Qt.NoPen)
@@ -642,7 +664,7 @@ class GenomeCanvas(QWidget):
                 if v == v:  # not NaN
                     # whole px: a fractional top made the bottom land on a half device pixel at 125 % scaling, column by column
                     y = round(top + h * (1 - min(1.0, max(0.0, (v - 0.2) / 0.6))))
-                    p.drawRect(QRectF(left + i * W / bins, y, W / bins + 0.5, top + h - y))
+                    p.drawRect(QRectF(edges[i], y, edges[i + 1] - edges[i] + 0.5, top + h - y))
         lap("GC %")
 
         # Bases at deep zoom.
@@ -717,7 +739,7 @@ class GenomeCanvas(QWidget):
             if more:
                 self.need.pop(t.name, None)   # (a plot: the row's own height)
                 counts = t.track.density(t.seqid, a, b, max(1, int(W // 2)))
-                self._bars(p, counts, top, h, color, self.style(t.name).scale)
+                self._bars(p, counts, (a, b), top, h, color, self.style(t.name).scale)
                 continue
             # On a circle an item across the origin ends past the length: its part after the origin is one turn on.
             shifted = t.track.query(t.seqid, a + ed.length, b + ed.length, DENSE)[0] if t.wraps and ed.circular else []
@@ -902,7 +924,7 @@ class GenomeCanvas(QWidget):
             for i in range(a, max(a + 1, b)):
                 if i < bins:
                     counts[i] += 1
-        self._bars(p, counts, top, h, color)
+        self._bars(p, counts, (vs, ve), top, h, color)
 
     def _coverage(self, p, a, row, dim):
         """Depth bars. Narrow windows: counted per base from the reads, and where enough reads
@@ -933,7 +955,7 @@ class GenomeCanvas(QWidget):
             except OSError as e:
                 a.error = str(e)
                 return
-            self._bars(p, values, top, h, QColor(self.row_color(a.name)), scale)
+            self._bars(p, values, (int(vs), int(math.ceil(ve))), top, h, QColor(self.row_color(a.name)), scale)
             peak = max(values, default=0)
         p.setPen(dim)
         baseline = top + max(10, math.ceil(QFontMetricsF(self.font()).ascent()) - 2)
@@ -954,7 +976,7 @@ class GenomeCanvas(QWidget):
         means = [sum(depths[int(i * per):max(int(i * per) + 1, int((i + 1) * per))]) /
                  max(1, int((i + 1) * per) - int(i * per)) for i in range(bins)] if depths else []
         peak = f(max(means, default=0)) or 1
-        self._bars(p, means, top, h, QColor(self.row_color(a.name)), scale)
+        self._bars(p, means, (vs, vs + len(depths)), top, h, QColor(self.row_color(a.name)), scale)
         # Positions where reads disagree: the bar split by base, height to scale.
         cw = W / max(1, ve - vs)
         for i, c in enumerate(counts):
@@ -1098,9 +1120,10 @@ class GenomeCanvas(QWidget):
         fm, right = p.fontMetrics(), self.left + self.width_px()
         x0 = self.left - vs * cw  # x of position p = x0 + p * cw (self.x inlined: called per mismatch)
         mark_w = max(1.0, cw)
+        show_clips = setting("show_clips")
         self.read_kinds = {}  # category -> count drawn (for the info line and tests)
         for lane, read in laid:
-            s, e, strand, mapq, name, mism, ins, dels, flags, _, _, insert = read
+            s, e, strand, mapq, name, mism, ins, dels, flags, _, _, insert, clips = read
             if e <= vs or s >= ve:
                 continue
             kind = classify(read, limits, mode)
@@ -1112,6 +1135,8 @@ class GenomeCanvas(QWidget):
                 p.setPen(unmapped_mate)
                 p.setBrush(Qt.NoBrush)
                 p.drawRect(r)
+            if show_clips:   # a clipped end fades to the break colour, as the variants row marks a break (the read is not made longer)
+                paint_clip_fade(p, r, clips[0] >= MIN_CLIP, clips[1] >= MIN_CLIP)
             p.setPen(dim)
             for ds, de in dels:
                 if de > vs and ds < ve:
@@ -1148,6 +1173,8 @@ class GenomeCanvas(QWidget):
                 info += f"  {len(mism)} mismatch, {len(ins)} ins, {len(dels)} del"
             if insert:
                 info += f"  insert {abs(insert):,} bp"
+            if clipped := clip_text(clips):
+                info += f"  ({clipped})"
             if LABELS.get(kind):
                 info += f"  ({LABELS[kind]})"
             if flags & 0x1 and flags & 0x8:
@@ -1270,7 +1297,8 @@ class GenomeCanvas(QWidget):
         for k in [key] + self.overlays.get(key, []):
             cache = self.editor.track_of(k).cache
             if cache.get("bins"):
-                i = min(len(cache["bins"]) - 1, max(0, int((x - self.left) / self.width_px() * len(cache["bins"]))))
+                (s, e, _), n = cache["key"], len(cache["bins"])
+                i = min(n - 1, max(0, int((self.pos(x) - s) / (e - s) * n)))
                 v = cache["bins"][i][1 if self.style(k).summary == "max" else 0]
                 parts.append(f"{self.editor.track_layout.label(k)}: {'no value' if v != v else short_number(v)}")
         return f"{pos + 1:,}  " + "  ·  ".join(parts)
@@ -1320,41 +1348,41 @@ class GenomeCanvas(QWidget):
             def level(v):   # 0..1 up the row
                 return min(1.0, max(0.0, f(max(0.0, v - lo)) / span))
 
-            color = QColor(self.row_color(name))
+            color, bases = QColor(self.row_color(name)), view[:2]
             if st.render == "heatmap":
-                self._heatmap(p, values[name], top, h, color, level)
+                self._heatmap(p, values[name], bases, top, h, color, level)
             elif st.render == "line":
-                self._line(p, values[name], top, h, color, level)
+                self._line(p, values[name], bases, top, h, color, level)
             else:
-                self._signal_bars(p, values[name], top, h, color, level)
+                self._signal_bars(p, values[name], bases, top, h, color, level)
             for k in members:   # overlaid signals: lines over it
                 if values[k] is not None:
-                    self._line(p, values[k], top, h, QColor(self.row_color(k)), level)
+                    self._line(p, values[k], bases, top, h, QColor(self.row_color(k)), level)
             if h >= 12:   # its range, at the left (the scale too when it is not linear)
                 p.setPen(dim)
                 p.drawText(QRectF(self.left + 2, top, W, h), Qt.AlignLeft | Qt.AlignTop,
                            f"{short_number(lo)}–{short_number(hi)}" + ("" if st.scale == "linear" else f" ({st.scale})"))
 
-    def _signal_bars(self, p, values, top, h, color, level):
-        W, n = self.width_px(), len(values)
+    def _signal_bars(self, p, values, span, top, h, color, level):
+        edges = self.bin_edges(len(values), *span)
         p.setPen(Qt.NoPen)
         p.setBrush(color)
         for i, v in enumerate(values):
             if v == v and (t := level(v)) > 0:
-                p.drawRect(QRectF(self.left + i * W / n, top + h * (1 - t), W / n + 0.5, h * t))
+                p.drawRect(QRectF(edges[i], top + h * (1 - t), edges[i + 1] - edges[i] + 0.5, h * t))
 
-    def _line(self, p, values, top, h, color, level):
-        W, n = self.width_px(), len(values)
+    def _line(self, p, values, span, top, h, color, level):
+        edges = self.bin_edges(len(values), *span)
         p.setPen(QPen(color, 1.5))
         run = []
         for i, v in enumerate(values + [float("nan")]):   # (a gap in the values breaks the line)
             if v == v:
-                run.append(QPointF(self.left + (i + 0.5) * W / n, top + h * (1 - level(v))))
+                run.append(QPointF((edges[i] + edges[i + 1]) / 2, top + h * (1 - level(v))))
             elif run:
                 p.drawPolyline(QPolygonF(run)) if len(run) > 1 else p.drawPoint(run[0])
                 run = []
 
-    def _heatmap(self, p, values, top, h, color, level):
+    def _heatmap(self, p, values, span, top, h, color, level):
         """One line of colour, light (low) to dark (high) in the track's colour (track_layout.gradient, as the panel's "Light to
         Dark"), none where there is no value: one image of a pixel per bin, drawn stretched to the row."""
         name = color.name()
@@ -1366,18 +1394,20 @@ class GenomeCanvas(QWidget):
         for i, v in enumerate(values):
             if v == v:
                 image.setPixel(i, 0, round(level(v) * 31))
-        p.drawImage(QRectF(self.left, top, self.width_px(), h), image)
+        x0, x1 = self.x(span[0]), self.x(span[1])
+        p.drawImage(QRectF(x0, top, x1 - x0, h), image)
 
-    def _bars(self, p, counts, top, h, color, scale="linear"):
+    def _bars(self, p, counts, span, top, h, color, scale="linear"):
+        """Bars of `counts`, equal bins over positions span = (start, end)."""
         f = SCALES[scale]
         peak = f(max(counts, default=0)) or 1
-        W = self.width_px()
+        edges = self.bin_edges(len(counts), *span)
         p.setPen(Qt.NoPen)
         p.setBrush(color)
         for i, c in enumerate(counts):
             if c:
                 bh = max(1.0, h * f(c) / peak)
-                p.drawRect(QRectF(self.left + i * W / len(counts), top + h - bh, W / len(counts) + 0.5, bh))
+                p.drawRect(QRectF(edges[i], top + h - bh, edges[i + 1] - edges[i] + 0.5, bh))
 
     # ---- mouse -----------------------------------------------------------------------
     def name_at(self, x, y):
@@ -1401,7 +1431,13 @@ class GenomeCanvas(QWidget):
             label = self.editor.track_layout.label(name)
             return Text(f"<b>{escape(label)}</b>" + (f" ({escape(name)})" if label != name else "") +
                         "<br>Right-click: display, colour, group, pin" + (", scale" if self.kinds[name] in SCALED else "") + ".")
-        return next((a[1] for r, a in reversed(self.hits) if a[0] == "feature" and r.contains(self.lpt(QPointF(pt)))), None)
+        lp = self.lpt(QPointF(pt))
+        under = [a for r, a in reversed(self.hits) if r.adjusted(-1, -2, 1, 2).contains(lp)]
+        # a read's details (its clipped ends among them); a track item's note (GFF Note / product), when a track was imported with it
+        if tip := next((a[3] for a in under if a[0] == "read"), None) or (
+                next((a[3] for a in under if a[0] == "range" and a[3]), None) if any(t.show_notes for t in self.editor.tracks) else None):
+            return Text(escape(tip))
+        return next((a[1] for r, a in reversed(self.hits) if a[0] == "feature" and r.contains(lp)), None)
 
     def mousePressEvent(self, event):
         x, y = event.position().x(), event.position().y()
@@ -1505,10 +1541,6 @@ class GenomeCanvas(QWidget):
                 any(r.adjusted(-1, -2, 1, 2).contains(self.lpt(pt)) for r, _ in self.hits)
                 or (x < self.left - 4 and self.hit_row_at(y) >= 0)))
             self.setCursor(Qt.SplitVCursor if self.edge_at(y) else Qt.PointingHandCursor if clickable else Qt.ArrowCursor)
-            # a track item's note (GFF Note / product), when a track was imported with it
-            if any(t.show_notes for t in self.editor.tracks):
-                self.setToolTip(next((act[3] for r, act in reversed(self.hits) if act[0] == "range" and act[3]
-                                      and r.adjusted(-1, -2, 1, 2).contains(self.lpt(pt))), ""))
             return
         mode, x0, vs, ve, _ = self.drag
         x = event.position().x()
@@ -1587,71 +1619,6 @@ class GenomeCanvas(QWidget):
         event.accept()
 
 
-def legend_html():
-    """What each colour and mark means (the "?" of the header), with the current thresholds."""
-    def swatch(color, text, cell=None):
-        cell = cell or f'<td bgcolor="{color}" width="22">&nbsp;</td>'
-        return f"<tr>{cell}<td>&nbsp;{text}</td></tr>"
-
-    def mark(char, color, text):
-        return swatch("", text, f'<td width="22" align="center"><b><font color="{color}">{char}</font></b></td>')
-
-    def section(title, *items):  # one table each: a title across both columns would widen the swatches
-        return f"<p><b>{title}</b></p><table cellspacing='2' cellpadding='0'>{''.join(items)}</table>"
-
-    faint = QColor(COLORS["larger"]).lighter(160).name()
-    reads = [swatch(COLORS[k], LABELS[k] or "normal pair, or unpaired read")
-             for k in ("normal", "larger", "smaller", "LL", "RR", "RL", "elsewhere")]
-    return section(
-        "Reads, coloured by pair orientation &amp; insert size", *reads,
-        mark("□", MATE_UNMAPPED_COLOR, "purple outline: mate unmapped"),
-        swatch(faint, "faded colour: mapping quality 0 (could map elsewhere)"),
-    ) + section(
-        "Reads, coloured by strand (Settings → Alignments)",
-        swatch(COLORS["forward"], "forward"), swatch(COLORS["reverse"], "reverse"),
-    ) + section(
-        "Inside reads",
-        *[swatch(c, f"mismatch: {b}") for b, c in BASE_COLORS.items()],
-        swatch(INSERTION_COLOR, "insertion (thin bar)"),
-        swatch(INSERTION_COLOR, "large insertion (10 bp or more): wide outlined bar, its length beside it"),
-        mark("—", "#757575", "deletion (gap with a line)"),
-    ) + section(
-        "Coverage",
-        swatch(COVERAGE_COLOR, "depth (peak written at the left; right-click for a log scale)"),
-        swatch(BASE_COLORS["G"], f"split by base: over {setting('variant_pct')} % of reads differ"),
-        mark("▼", FLAG_COLOR, f"consensus change: over {setting('consensus_pct')} % of reads, "
-                              f"depth ≥ {setting('min_depth')}"),
-    ) + section(
-        "Variants track (under each BAM's coverage)",
-        *[swatch(c, f"substitution to {b}") for b, c in BASE_COLORS.items()],
-        swatch(DELETION_COLOR, "deletion"), swatch(INSERTION_COLOR, "insertion"),
-        swatch(JUNCTION_COLOR, "N reads break here: they stop matching the sequence at this spot (likely the edge of an insertion, an inversion or a rearrangement)"),
-        swatch(FLAG_COLOR, "hatched: no reads over a stretch between covered ones (a deletion longer than the reads)"),
-        swatch("#bdbdbd", "faded: a minority of the reads, its share written beside it (solid: consensus change)"),
-        mark("☰", "#757575", "right-click a variant: change the sequence to match, or annotate it"),
-    ) + section(
-        "Other tracks",
-        swatch(GC_COLOR, "GC % (20–80 %, dotted line = 50 %)"),
-        swatch("#5e35b1", "primer site (in this file)"), swatch("#ef6c00", "primer site with mismatches"),
-        swatch(TEMP_COLOR, "primer not in this file: designed, or only in the primer database"),
-    ) + section(
-        "Tracks",
-        mark("☰", "#757575", "Tracks (header button): show, hide, reorder, group and restyle many tracks at once"),
-        mark("▾", "#757575", "click a group's header line to collapse / expand it"),
-        mark("✕", "#757575", "to hide a track: its eye in the Tracks panel, or right-click > Hide"),
-        mark("☰", "#757575", "right-click a track: expanded / condensed / dense, colour, group, scale"),
-        mark("↕", "#757575", "drag the thin line under a track to resize it"),
-    ) + section(
-        "Signal tracks (bigWig, bedGraph, wig)",
-        swatch(SIGNAL_COLOR, "bars, a line or a heatmap (light: low, dark: high); the range is written at the left"),
-        mark("≈", "#757575", "right-click > Signal: draw as, mean or highest value per pixel, range, overlay several in one row"),
-    ) + section(
-        "Regions",
-        swatch("#ffe082", "highlighted region (right-click a selection or the ruler: highlight, recap the tracks, export as image)"),
-        mark("☰", "#757575", "right-click an item of a track: add it as a feature; a track: copy its items to features, next item"),
-    )
-
-
 REGION_WIDTH, REGION_WIDTHS = 1600, (200, 20_000)   # px: an image of a region (Export This Region as Image, `print`)
 
 
@@ -1709,29 +1676,6 @@ class InfoLabel(QLabel):
         p.setPen(self.palette().color(QPalette.WindowText))
         p.drawText(r, Qt.AlignLeft | Qt.AlignVCenter, self.fontMetrics().elidedText(self.text(), Qt.ElideRight, r.width()))
         p.end()
-
-
-class LegendWindow(QScrollArea):
-    """The legend in its own small window (stays on top of the app), until closed or its
-    button is clicked again."""
-    closed = Signal()
-
-    def __init__(self, parent):
-        super().__init__(parent)
-        self.setWindowFlags(Qt.Tool)  # its own small window, kept above the app
-        self.setWindowTitle("Alignment View Legend")
-        self.label = QLabel(legend_html(), margin=10)
-        self.label.setTextFormat(Qt.RichText)
-        self.setWidget(self.label)
-        self.setWidgetResizable(True)
-        self.resize(self.label.sizeHint().width() + 30, min(720, self.label.sizeHint().height() + 20))
-
-    def refresh(self):
-        self.label.setText(legend_html())  # the thresholds are in it
-
-    def closeEvent(self, event):
-        self.closed.emit()
-        super().closeEvent(event)
 
 
 class GenomeView(QWidget):
@@ -1886,6 +1830,7 @@ class GenomeView(QWidget):
 
     def show_legend(self, on):
         if on and self.legend_window is None:
+            from alignment_legend import LegendWindow
             self.legend_window = LegendWindow(self)
             self.legend_window.closed.connect(lambda: self.legend.setChecked(False))
         if self.legend_window is not None:
