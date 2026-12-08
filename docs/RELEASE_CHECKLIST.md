@@ -8,7 +8,7 @@ What changed is in `CHANGELOG.md` (rename `## Unreleased` to the version at rele
 
 ## Try by hand before publishing
 
-Setup: rebuild the core and start from source (`D:\GitHub_Projects\DNAtelier-test.bat` does both, on `demo/BW25113_2026.gb`). Also have a plasmid with a
+Setup: rebuild the core and start from source (`DNAtelier-test.bat`, one folder above the repo, does both, on `demo/BW25113_2026.gb`). Also have a plasmid with a
 feature across base 1 (`demo/pFG051_Chlor.gb`, then Edit > Set Origin to Selection Start in the middle of a feature).
 
 ### The window never freezes (genome open)

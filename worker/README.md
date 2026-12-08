@@ -35,7 +35,7 @@ Cloudflare's pages change now and then: if a button has moved, the name written 
 2. Go to this folder. Every command below runs here:
 
    ```powershell
-   cd D:\GitHub_Projects\DNAtelier\worker
+   cd <the repo>\worker
    ```
 
 3. Sign in to Cloudflare from the command line. A browser tab opens: press *Allow*.

@@ -3,13 +3,13 @@
 ## Python: use the repo-local `.venv`
 
 The tests need PySide6 **and** `dnatelier_core`, the compiled Rust core. Only the `.venv` at the repo
-root has both (Python 3.12, created with `uv`). On this machine it is:
+root has both (Python 3.12, created with `uv`):
 
 ```
-D:\GitHub_Projects\DNAtelier\.venv\Scripts\python.exe
+.venv\Scripts\python.exe
 ```
 
-Call that interpreter by its full path (from the repo root: `.venv\Scripts\python.exe`). A bare
+Call that interpreter by its path (from the repo root). A bare
 `python` on PATH is the plain uv-managed 3.12 with none of the project's packages, so imports fail
 in ways that look like broken code rather than a missing environment.
 
@@ -24,8 +24,8 @@ in ways that look like broken code rather than a missing environment.
 # lint (also in CI)
 .venv\Scripts\python.exe -m pyflakes app tests
 
-# the Rust side (from core/, as CI does); PYO3_PYTHON must name the venv's interpreter
-cd core && PYO3_PYTHON="D:\GitHub_Projects\DNAtelier\.venv\Scripts\python.exe" cargo test
+# the Rust side (from core/, as CI does); PYO3_PYTHON must name the venv's interpreter by its absolute path
+cd core && PYO3_PYTHON="$(cd .. && pwd -W)/.venv/Scripts/python.exe" cargo test
 ```
 
 The suite is about 300 tests (Python and Rust). Only the tests of category 16 (`tests/16_windows_widgets/`) build a window or widget, offscreen
@@ -72,7 +72,7 @@ rebuilt or Python keeps importing the old module and the change appears to do no
 `DNAtelier-test.bat` does before calling it). CI builds a wheel instead — see
 `.github/workflows/ci.yml`.
 
-`D:\GitHub_Projects\DNAtelier-test.bat` — one directory **above** the repo, so not version-controlled —
+`DNAtelier-test.bat` — one directory **above** the repo, so not version-controlled —
 is the dev launcher: it rebuilds the core and opens the app on `demo/BW25113_2026.gb`. It locates the
 repo and `.venv` relative to itself; keep it and this file in agreement.
 
