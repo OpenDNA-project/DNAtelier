@@ -11,6 +11,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Pasting a sequence over a selected feature no longer stops with "KeyError", and the pasted features no longer take the lanes and colours of the ones they replaced.
 - After a highlighted region is deleted, Edit Feature, Hide and the CDS tools no longer act on another feature than the one selected.
 - The Regions list follows Undo, Redo and base edits: renaming or deleting a region there no longer fails or picks the wrong one.
+- Reverse Complement of a sequence that holds U now pairs it with A instead of leaving it as U.
 
 **UI/UX**
 
