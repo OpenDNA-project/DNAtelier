@@ -87,12 +87,14 @@ CHR1_GENES = [("SAMD11", 923924, 944575, 1), ("NOC2L", 944204, 959309, -1), ("IS
 
 
 def human_genome():
-    """The whole window on a human-genome-sized file, at the usual size: the Map's list of the chromosomes at their real lengths and the
-    map of chr1 with a dozen of its genes. The file is written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed);
+    """The standard window (Sequence, Map, Features) on a human-genome-sized file: the Map's list of the chromosomes at their real lengths and
+    the map of chr1 with a dozen of its genes. The file is written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed);
     the genes are added in memory, never saved."""
     sys.path.insert(0, str(ROOT / "scripts"))
     import make_demo_genome
-    win = window(make_demo_genome.ensure(), tool="Map")
+    # The standard tabs, with the Map given more room (about twice the width and the height of the default) for the list and the genes.
+    layout = split("h", [3500, 6500], pane("Sequence"), split("v", [7500, 2500], pane("Map"), pane("Features")))
+    win = window(make_demo_genome.ensure(), layout=layout, size=(READABLE[0], 1000))
     ed = win.editor
     ed.add_features([("gene", f"complement({a}..{b})" if strand < 0 else f"{a}..{b}", [("label", name), ("gene", name)])
                      for name, a, b, strand in CHR1_GENES])
