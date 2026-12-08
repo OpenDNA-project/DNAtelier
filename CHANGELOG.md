@@ -15,11 +15,12 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
   kept), so the project can see which versions are still in use. The Updates setting turns it off, and the manual check never sends it.
 
 **Bugfixes**
+- A white patch no longer shows behind the Filters button in the toolbar.
 - After applying indel changes from reads, the message sent you to a menu that does not exist. It now names the Terminal view and its Align reads recipe.
 
 **UI/UX**
-- The **?** of every view, tool and database now opens a laid-out quick guide (what you see, what you can do, what is good to know, the controls) with a button that opens the full guide at that chapter, instead of a plain message box.
 - The toolbar's Sequence drop-down is gone: the Map's list is where a sequence of a multi-record file is chosen (Alt+Down / Alt+Up and Ctrl+K from any view).
+- The **?** of every view, tool and database now opens a laid-out quick guide (what you see, what you can do, what is good to know, the controls) with a button that opens the full guide at that chapter, instead of a plain message box.
 - Settings > Updates: the checkbox now says that the daily check also sends one anonymous count.
 
 ## 0.9.12 (2026-12-04)

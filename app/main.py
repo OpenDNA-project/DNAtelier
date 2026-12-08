@@ -574,6 +574,7 @@ class MainWindow(QMainWindow):
         # filters): the genetic code in use, the background genome the primers (and spacers) are checked against, the side panels
         # (Filters, History: flat one-colour icons, icons.py) and, for a multi-sequence FASTA, which sequence is open.
         self.row2 = QWidget()
+        self.row2.setAutoFillBackground(True)   # else a white patch (a stale paint behind the transparent Filters button) shows on screen
         row2 = QHBoxLayout(self.row2)
         row2.setContentsMargins(0, 0, 0, 0)
         row2.setSpacing(6)
@@ -840,8 +841,8 @@ class MainWindow(QMainWindow):
             if not self.confirm_discard():
                 return False
             self.record_docs.clear()
-            self.file_history.reset()
             self.record_views.clear()
+            self.file_history.reset()
         self._drop_autosave()
         cached = self.record_docs.get(record) if same_file else None
         names, lengths, meta, gb_record = [], [], None, False
@@ -898,9 +899,9 @@ class MainWindow(QMainWindow):
         if same_file:
             self.record_docs[old.fasta_record] = old.doc
             self.record_docs.pop(record, None)
-        # Another record of the same file: nothing is painted until the new record is ready, so the old one stays on screen
             maps = self.workspace.views(MapView)
             self.record_views[old.fasta_record] = (old.start, old.end, maps[0].view if maps else None)
+        # Another record of the same file: nothing is painted until the new record is ready, so the old one stays on screen
         # and then the new one replaces it in one go (the tabs are built again: painted as they were made, a window showed
         # half-built or black panes for a moment on a big record).
         frozen = same_file and self.updatesEnabled()
@@ -913,8 +914,8 @@ class MainWindow(QMainWindow):
                                display=not same_file)   # (the record switched to takes the file's display settings: below)
             if same_file:
                 self._carry_settings(old, letters)
-            if frozen:
                 self._restore_view(record)
+            if frozen:
                 self._settle_layout()
         finally:
             if frozen:
@@ -945,7 +946,6 @@ class MainWindow(QMainWindow):
         for _ in range(3):   # the new tabs are shown by a posted call (Qt's own), then laid out; a size change can ask for one more pass
             QApplication.sendPostedEvents()
 
-    def _carry_settings(self, old, letters):
     def _restore_view(self, record):
         """Back on a record of the file: its selection and the map's zoom as they were left."""
         start, end, zoom = self.record_views.get(record, (0, 0, None))
@@ -957,6 +957,7 @@ class MainWindow(QMainWindow):
             if zoom is not None:
                 view._set_view(*zoom)
 
+    def _carry_settings(self, old, letters):
         """Switching to another record of the file: the display settings, the lock and the letter size are the file's, not the
         record's, so they stay as they were."""
         ed = self.editor

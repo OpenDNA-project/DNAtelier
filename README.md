@@ -5,9 +5,9 @@
   </picture>
 </h1>
 
-<p align="center"><strong>A free DNA editor that works offline: read your files, design and assemble, align reads, and run the same functions from a command line.</strong></p>
+<p align="center"><strong>A free and offline DNA editor: read your files, plan assemblies and align reads, all in one window, with your data staying on your computer at all times. A complete command-line version lets AI agents run the same functions efficiently.</strong></p>
 
-<p align="center">Open files · Every tool in one window · DNA, proteins, reads and tracks · A command line that runs the same code · Genomes in seconds</p>
+<p align="center">Open files · Every tool in one window · DNA, proteins, reads and tracks · Open genomes in seconds</p>
 
 <p align="center">
   <a href="https://github.com/OpenDNA-project/DNAtelier/releases/latest"><img src="https://img.shields.io/github/v/release/OpenDNA-project/DNAtelier?label=latest&color=2b7a3d" alt="Latest release"></a><br>
@@ -22,10 +22,10 @@
 
 ## Open and local
 
-Your files stay where they are, in the formats the rest of your lab already uses. DNAtelier goes online only for what you ask of it
-(NCBI import, 3D structures, the update check) and says so first. Free software under the AGPL, no account, no upload.
+Your files stay where they are, in the formats you and other programs already use. DNAtelier goes online only for what you ask of it
+(NCBI import, 3D structures, the auto updater) and says so first. No account, no lag, data secured, works offline.
 
-| Category | Formats |
+| File types | Extensions |
 |---|---|
 | **Sequences it opens** | GenBank (`.gb`, `.gbk`, `.gbff`) from NCBI, Benchling or Addgene · SnapGene `.dna` · ApE `.ape` · EMBL · FASTA (`.fa`, `.fasta`, `.fna`) |
 | **Sequences it writes** | GenBank · FASTA (`.dna` and EMBL are read, then saved as GenBank) |
@@ -35,10 +35,9 @@ Your files stay where they are, in the formats the rest of your lab already uses
 | **It exports** | GFF3 · BED · NCBI feature table (`.tbl`) and submission (`.fsa`) · SAM · protein FASTA · primer order files · pictures (SVG, PNG, TIFF) |
 | **Its own project file** | `.dnatelier`: the sequence plus the tracks, the primers and sites you hid, the display switches and your pane layout |
 
-## Every kind of data, on one sequence
+## One file, multiple views
 
-Select a gene once and every view follows it. Each view opens in a pane of its own, and they share one file, one selection and one
-undo history, so a change in the bases is already in the map, the reads and the protein.
+When a sequence is opened it is shared with all views. Select a gene in the Sequence view and every view follows it: you can see what aligns on it, or its protein, with one click. Edits and undo history are shared too, so a change you make in the bases is already in the map, the alignment and the protein sequence.
 
 ![The sequence, the circular map and the features table, with one gene selected in all three](docs/images/view_main.png)
 
@@ -46,44 +45,53 @@ undo history, so a change in the bases is already in the map, the reads and the 
 
 ![The Protein view, split: the protein that gene codes for, with its structure, hydrophobicity and charge under each residue, beside its 3D model from the PDB](docs/images/view_protein.png)
 
-## The same functions, with or without a window
+## The same functions, manually or through an agent
 
-Ask in plain words. `DNAtelier-cli` runs the program's own code, and an agent does none of the biology itself: it calls the same
-designer as the panel, with the same defaults, the same limits and the same checks, and writes files you open in the window. Every
-command has a recipe written for agents.
+Want to run a batch of designs? Ask in plain words. `DNAtelier-cli` (command line interface) is a version of the program that gives access to its functions through a terminal, so the AI agents you already use (Claude Code, Codex, etc.) can call them. It uses the same code as the panels, so the AI agent plans the task and DNAtelier does the biology. Every command has a recipe written for agents to ensure they are used properly.
 
 ![An agent asked to alanine-scan a gene: it checks the residues, reports that one is already alanine, shows the settings it will use, and lists the primer pair of each mutation](docs/images/agent_chat.png)
 
-## Built with the day-to-day in mind, by people who use it
+## Built by a biologist for biologists
 
-Several files in tabs, each with its own views and undo. The *E. coli* genome opens in about a second, a 3.3 GB human genome FASTA
-(705 records) in about five. Panes you split as you like, each showing any view or tool, a Display filter to choose what is drawn, a History
-in plain English with undo and redo, NCBI import, autosave and crash recovery, light and dark themes.
+After ten years of using the existing software, DNAtelier is built to solve the issues I encountered with those tools:
 
-## Tools for when you need them
+- **Fast.** The *E. coli* genome opens in about a second; a 3.3 GB human genome FASTA (705 records) in under five. 100% local files and computing eliminate lag.
+- **Highly customisable.** Several files in tabs, each with its own views and undo. Split panes freely, each showing any view or tool.
+- **Control what you see.** A Display filter chooses what is drawn, and a History panel gives undo and redo.
+- **A powerful search.** Customise the search to find exactly what you need, in the categories you need (sequence, protein, annotations, descriptions, etc.).
+- **Safe.** Autosave and crash recovery.
+- **Easy on the eyes.** Light and dark themes.
 
-Terminal pipelines (map reads with bwa or minimap2, assemble with Unicycler, align with MAFFT), Plasmid Checkup, Local Align against a
-genome, a primer database that says where each primer binds, ORFs, 3D structures, recoding and codon usage.
+![A human-genome-sized FASTA (24 chromosomes and the mitochondrion at their real GRCh38 lengths, invented bases, demo annotations on chr1): the Map lists the chromosomes with a filter and a sort, next to the Sequence view and the Features table](docs/images/view_chromosomes.png)
+
+![The same window in the light theme (upper left) and the dark theme (lower right), joined along a diagonal](docs/images/themes.png)
+
+## Many tools in one sleek interface
+
+From simple DNA sequence reading to genome assembly, through Terminal pipelines (map reads with bwa or minimap2, assemble with Unicycler, align with MAFFT), a Plasmid Checkup, Local Alignment tools, a primer and feature database common for all your files, 3D structures, recoding and codon usage etc. DNAtelier is filled to the brim with features, for beginners and power users alike.
 
 | Type | Function | What it does |
 |---|---|---|
-| **Main views** | **Sequence** | Bases on both strands, translation, features, restriction sites; edit with undo |
-| | **Map** | Circular or linear map; several chromosomes in one file |
-| | **Alignment** | Reads (BAM), coverage and variants, plus GFF, BED, VCF, bigWig, bigBed, wig and UCSC track hubs |
-| | **Protein** | The protein of a CDS or a selected stretch of DNA, with a 3D structure (WIP) |
-| **Annotations** | Features | Table of every feature; filter, edit, colour, show or hide. The Features Database stores your own parts and the sources you enable |
-| | Primers | Table of the file's primers with where each binds; scoring and specificity against a background genome. The Primer Database keeps them between sessions |
-| **Assembly** | Gibson / HiFi | Plans fragments, overlaps and oligos |
+| **Main views** | **Sequence** | Show the DNA sequence, features, primers and restriction sites. The main view |
+| | **Map** | Circular or linear map, allows switching between chromosomes when opening a multi fasta/gb file |
+| | **Alignment** | Show reads alignments (BAM), coverage and variants, plus GFF, BED, VCF, bigWig, bigBed, wig. Can import UCSC genome browser track hubs |
+| | **Protein** | The protein of a CDS or a selected stretch of DNA, with the option to fetch a 3D structure from the PDB or AlphaFold DB, or to predict one with ESMFold (online) |
+| **Annotations** | Features | Table of every feature; filter, edit, colour, show or hide them one by one or in batch. The Features Database can store your own annotations for easy reuse across your whole collection of sequences |
+| | Primers | Table of the file's primers with where each binds, and the location of off targets if any. Scoring and specificity can also be checked against a specified background genome. The Primer Database keeps them centralized across all files |
+| **Assembly** | Gibson / HiFi | Plans fragments, overlaps and oligos automatically |
 | | Golden Gate (WIP) | Type IIS assembly with overhang checks |
 | | Restriction / ligation | Cut and ligate with enzymes chosen from the sites |
-| | KLD | Mutates a plasmid by inverse PCR: primers for kinase, ligase and DpnI |
-| | Recombineering (WIP) | Designs oligos for lambda Red recombineering |
-| | Primer design and PCR simulation | Designs primer pairs with DNAtelier's own scorer (Primer3's default melting-temperature conditions); simulates the product and makes an IDT order sheet |
-| **Other tools** | Spacer Finder | Cas9 and Cas12a guides with specificity checks |
+| | KLD | Make your modification on the sequence and it generates primers for the Kinase, Ligase and DpnI protocol |
+| | Recombineering | Select a region to replace, a cassette to replace it with and it designs oligos and outputs the modified sequence |
+| | Primer design and PCR simulation | Designs primer pairs with DNAtelier's own scorer; simulates the product and makes an order sheet (direct command through API soon) |
+| **Other tools** | Spacer Finder | CRISPR guides (SpCas9, SaCas9, Cas12a) with specificity checks |
 | | DNA recoding | Recodes a CDS for another organism or genetic code |
-| | Synthesis checker | Port of the Synthesis Success Calculator (Halper, Hossain & Salis, *ACS Synth Biol* 2020), a random forest that predicts rapid synthesis; needs ViennaRNA |
-| | Auto annotation | Detect Features, run through pLannotate (McGuffie & Barrick, *Nucleic Acids Res* 49, W516, 2021), which you install once |
-| **Alignment** | Local alignment | Aligns a query to this sequence, with inverted and split pieces |
+| | Synthesis checker | Port of the Synthesis Success Calculator (Halper, Hossain & Salis, *ACS Synth Biol* 2020), a random forest that predicts the synthesisability of a sequence; needs ViennaRNA (can be installed at first start) |
+| | Auto annotation | Detect Features, using your own Features Database and, optionally, pLannotate (installed once from the app; McGuffie & Barrick, *Nucleic Acids Res* 49, W516, 2021) |
+| | Plasmid Checkup | Checks a plasmid for missing or broken parts and common problems (WIP) |
+| | Restriction Digest | Simulates a digest with the enzymes you choose: fragments, sizes and a gel |
+| | Terminal | Runs pipelines on your own sequences: map reads with bwa or minimap2, assemble with Unicycler, align with MAFFT |
+| **Alignment tools** | Local alignment | Aligns a query to this sequence, with inverted and split pieces |
 | | Multiple alignment | Built-in aligner, or reads MAFFT and Clustal Omega output |
 | | Align against multiple files | Searches a query across a folder of sequence files |
 

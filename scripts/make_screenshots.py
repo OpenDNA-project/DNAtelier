@@ -79,35 +79,6 @@ def multi_genome():
     save(win, "multi_genome")
 
 
-# Made-up features of chr1 for the picture, named DEMOn or synX (the bases of the demo file are invented too): (kind, name, start, end, strand)
-FAKE_FEATURES = [
-    ("promoter", "synPromoter1", 923401, 923923, 1), ("gene", "DEMO1", 923924, 944575, 1), ("mRNA", "DEMO1-mRNA", 923924, 944575, 1),
-    ("exon", "DEMO1-exon1", 923924, 924422, 1), ("CDS", "DEMO1-cds", 924001, 924399, 1), ("polyA_signal", "synPolyA1", 944500, 944575, 1),
-    ("gene", "DEMO2", 944204, 959309, -1), ("repeat_region", "synLINE1", 960000, 966000, 1),
-    ("regulatory", "synEnhancer1", 1011000, 1011900, 1), ("gene", "DEMO3", 11785724, 11806455, -1), ("tRNA", "tRNA-syn1", 25272394, 25272466, -1),
-    ("rep_origin", "synOri1", 60120000, 60125000, 1), ("gene", "DEMO4", 114704465, 114716894, -1), ("misc_feature", "synMarker1", 155234453, 155236000, 1),
-    ("gene", "DEMO5", 156082574, 156140081, 1), ("repeat_region", "synSatellite1", 125000000, 143000000, 1),
-    ("gene", "DEMO6", 196652044, 196747504, 1), ("misc_feature", "synLandmark1", 241497000, 241519000, 1)]
-
-
-def human_genome():
-    """The standard window (Sequence, Map, Features) on a human-genome-sized file: the Map's list of the chromosomes at their real lengths and
-    the map of chr1 with made-up features of several types (every name is DEMOn or synX: demo data). The file is written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed);
-    the features are added in memory, never saved."""
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import make_demo_genome
-    # The standard tabs, with the Map given more room (about twice the width and the height of the default) for the list and the genes.
-    layout = split("h", [4800, 5200], pane("Sequence"), split("v", [6000, 4000], pane("Map"), pane("Features")))
-    win = window(make_demo_genome.ensure(), layout=layout, size=(READABLE[0], 700))
-    ed = win.editor
-    ed.add_features([(kind, f"complement({a}..{b})" if strand < 0 else f"{a}..{b}", [("label", name)] + ([("gene", name)] if kind == "gene" else []))
-                     for kind, name, a, b, strand in FAKE_FEATURES])
-    ed.select(0, 0)
-    ed.doc.modified = False
-    ed.modified_changed.emit()
-    save(win, "view_chromosomes")
-
-
 def gibson():
     """The Assembly tab, Gibson: pBAD30 rebuilt from its own backbone and its eilR insert, a card per junction."""
     import assembly as A
@@ -306,6 +277,46 @@ def view_protein():
     save(win, "view_protein")
 
 
+def themes():
+    """The same window twice, light on the upper left and dark on the lower right, blending along a 45-degree diagonal."""
+    from PySide6.QtCore import QPointF, QRect, Qt
+    from PySide6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPen
+    win = window(DEMO / "pBAD30_eilR.gb", size=READABLE)
+    settle(2.0)
+    light = win.window().grab()
+    M.show_theme(theme.apply("dark", remember=False))
+    settle(2.5)
+    dark = win.window().grab()
+    w, h = light.width(), light.height()
+    # The dark window fades in along the diagonal: transparent up on the left, opaque down on the right, over about 35 px, with a thin line on the cut
+    centre, reach = QPointF(w / 2, h / 2), 12
+    fade = QLinearGradient(centre - QPointF(reach, reach), centre + QPointF(reach, reach))
+    fade.setColorAt(0, QColor(0, 0, 0, 0))
+    fade.setColorAt(1, QColor(0, 0, 0, 255))
+    layer = dark.toImage().convertToFormat(QImage.Format_ARGB32_Premultiplied)
+    mask = QPainter(layer)
+    mask.setCompositionMode(QPainter.CompositionMode_DestinationIn)
+    mask.fillRect(layer.rect(), fade)
+    mask.end()
+    out = light.copy()
+    paint = QPainter(out)
+    paint.drawImage(0, 0, layer)
+    paint.setRenderHint(QPainter.Antialiasing)
+    paint.setPen(QPen(QColor(232, 163, 61, 230), 2))
+    paint.drawLine(QPointF((w + h) // 2, 0), QPointF((w + h) // 2 - h, h))
+    paint.setFont(QFont(paint.font().family(), 14, QFont.Bold))
+    for text, x in (("Light", 20), ("Dark", w - 90)):
+        box = QRect(x, h - 46, 70, 30)
+        paint.fillRect(box, QColor("#2a2e35"))
+        paint.setPen(QColor("#ffffff"))
+        paint.drawText(box, Qt.AlignCenter, text)
+    paint.end()
+    out.save(str(OUT / "themes.png"))
+    print("docs/images/themes.png")
+    win.window().close()
+    M.show_theme(theme.apply("light", remember=False))
+
+
 def quality():
     """Block 5: a genome of several chromosomes open in the window, with the file tabs of the other files open beside it."""
     import file_tabs
@@ -447,9 +458,9 @@ def local_files():
 
 
 PICTURES = {"hero": hero, "agent": agent, "local_files": local_files, "quality": quality,
-            "view_main": view_main, "view_reads": view_reads, "view_protein": view_protein, "power_tools": power_tools,
+            "view_main": view_main, "view_reads": view_reads, "view_protein": view_protein, "themes": themes, "power_tools": power_tools,
             "editor": editor, "map": multi_genome, "gibson": gibson, "primers": primers, "cas9": cas9,
-            "align": local_align, "tracks": genome_tracks, "chromosomes": human_genome}
+            "align": local_align, "tracks": genome_tracks}
 
 
 if __name__ == "__main__":
