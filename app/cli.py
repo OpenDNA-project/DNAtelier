@@ -136,15 +136,14 @@ def inspect_records(path):
     import records_list
     from reference import is_fasta_file
     fasta = is_fasta_file(path)
-    lengths = dict(Fasta(str(path)).sequences()) if fasta else None
-    names = file_records(path)
-    lines = records_list.arranged([(n, lengths[n] if fasta else 0) for n in names], "file", other_open=True, collapse_above=len(names))
+    rows = [(n, int(l)) for n, l in Fasta(str(path)).sequences()] if fasta else [(n, l) for n, l, _ in multigb.records(path)]
+    lines = records_list.arranged(rows, "file", other_open=True)
     out = []
-    for line in (x for x in lines if x[0] == "rec"):
-        name, placed = line[1], line[3]
-        if fasta or len(out) >= INSPECT_FULL:
-            doc_length = lengths[name] if fasta else multigb.read_record(path, name).length
-            item = {"name": name, "length": doc_length, "circular": False, "features": []} if fasta else {"name": name, "length": doc_length}
+    for _, name, length, placed in (x for x in lines if x[0] == "rec"):
+        if fasta:
+            item = {"name": name, "length": length, "circular": False, "features": []}
+        elif len(out) >= INSPECT_FULL:
+            item = {"name": name, "length": length}
         else:
             item = cmd_inspect(argparse.Namespace(file=f"{path}#{name}"))
             del item["file"]

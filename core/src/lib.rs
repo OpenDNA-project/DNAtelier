@@ -753,10 +753,10 @@ struct Bam {
     inner: alignments::Bam,
 }
 
-/// (start, end, strand, mapq, name, mismatches [(pos, base)], insertions [(pos, len)],
-/// deletions [(start, end)], flags, mate start or None, mate on another sequence, insert,
-/// clips (bases clipped off the left end, off the right end, whether one is hard)). 13 items: built by hand,
-/// as pyo3 converts tuples of 12 at most.
+// A read as Bam.reads gives it: (start, end, strand, mapq, name, mismatches [(pos, base)], insertions [(pos, len)],
+// deletions [(start, end)], flags, mate start or None, mate on another sequence, insert,
+// clips (bases clipped off the left end, off the right end, whether one is hard)). 13 items: built by hand,
+// as pyo3 converts tuples of 12 at most.
 
 #[pymethods]
 impl Bam {
@@ -1155,6 +1155,7 @@ fn dnatelier_core(m: &Bound<'_, PyModule>) -> PyResult<()> {
     // The primer-binding defaults, declared here only: the Settings page reads them.
     m.add("BINDING_SEED", primers::SEED)?;
     m.add("EXACT_3P", primers::EXACT_3P)?;
+    m.add("MIN_CLIP", alignments::MIN_CLIP)?;   // bases: a clipped read end this long is a break (variants) and a soft edge (reads)
     m.add_function(wrap_pyfunction!(tm, m)?)?;
     m.add_function(wrap_pyfunction!(tm_range, m)?)?;
     m.add_function(wrap_pyfunction!(site_tm, m)?)?;

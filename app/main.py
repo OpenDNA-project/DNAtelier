@@ -950,11 +950,11 @@ class MainWindow(QMainWindow):
         """Back on a record of the file: its selection and the map's zoom as they were left."""
         start, end, zoom = self.record_views.get(record, (0, 0, None))
         ed = self.editor
-        if end > start or start:
+        if start or end:
             ed.select(start, end)
             ed.reveal.emit(start)
-        for view in self.workspace.views(MapView):
-            if zoom is not None:
+        if zoom is not None:
+            for view in self.workspace.views(MapView):
                 view._set_view(*zoom)
 
     def _carry_settings(self, old, letters):
@@ -1027,7 +1027,7 @@ class MainWindow(QMainWindow):
             (self.undo if count > 0 else self.redo)()
 
     def switch_sequence(self, name):
-        """Picker: open another sequence of the same FASTA file."""
+        """Open another record of the same file (the Map list, Alt+Up / Alt+Down, Ctrl+K)."""
         ed = self.editor
         if name != ed.fasta_record:
             self.load(ed.path, name)

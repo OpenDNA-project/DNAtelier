@@ -242,13 +242,13 @@ def _gene_of(win, name="Transposase"):
     gene = next(f for f in win.editor.features if name in (f.label or ""))
     start, end = min(a for a, _ in gene.spans), max(b for _, b in gene.spans)
     win.editor.select(start, end, feature=gene)
-    return gene, start, end
+    return start, end
 
 
 def view_main():
     """One gene selected, in the three views a file opens with: its bases, its place on the map, and the features table."""
     win = window(DEMO / "pFG051_Chlor.gb", size=READABLE)
-    _, start, end = _gene_of(win)
+    start, end = _gene_of(win)
     sequence = view_of(win, "Sequence")
     sequence.ensure_visible(end)      # past the selection, then back to its start: it lands at the top of the view, not the bottom
     sequence.ensure_visible(start)

@@ -608,6 +608,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/genome_view.py
 
+- `paint_clip_fade(p, r, left, right)` — The soft edge of a clipped read end in the break colour, on the `left` and/or `right` end of the read drawn at `r` (the view and its legend both paint it here).
 - `short_number(v)` — A value as a range label says it: whole numbers with thousands separators from 100 up, 3 figures below.
 - `nice_step(raw)` — 1, 2 or 5 x 10^k just above `raw`.
 - `format_bp(v, step=1)` — (no description)

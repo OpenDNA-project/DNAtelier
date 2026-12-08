@@ -5,10 +5,11 @@ marks of a kind share one drawn read (the four mismatch bases, a small and a lar
 colouring of the reads by strand, or by pair) are folded. Only what the view draws is in it: how to work the tracks is in the quick guide.
 """
 from PySide6.QtCore import QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPen, QPolygonF
+from PySide6.QtGui import QBrush, QColor, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QScrollArea, QToolButton, QVBoxLayout, QWidget
 
-from sequence_view import TEMP_COLOR
+from sequence_view import PRIMER_COLOR, TEMP_COLOR
+from track_layout import REGION_COLOR
 
 SAMPLE_W, SAMPLE_H = 150, 18   # px: the drawing in front of each line
 
@@ -56,14 +57,8 @@ def read_of(colour, *marks):
                 p.fillRect(QRectF(x, bar.top(), rest[0], bar.height()), pal.base().color())
                 p.setPen(pal.mid().color())
                 p.drawLine(QPointF(x, r.center().y()), QPointF(x + rest[0], r.center().y()))
-            elif kind == "clip":   # the end (left, right or both) fades to the break colour, as the view paints it
-                ends = {"left": [(bar.left(), bar.left() + v.CLIP_FADE)], "right": [(bar.right(), bar.right() - v.CLIP_FADE)]}
-                for edge, inner in ends["left"] + ends["right"] if x == "both" else ends[x]:
-                    c = QColor(v.JUNCTION_COLOR)
-                    g = QLinearGradient(inner, 0, edge, 0)
-                    g.setColorAt(0, QColor(c.red(), c.green(), c.blue(), 0))
-                    g.setColorAt(1, c)
-                    p.fillRect(QRectF(min(edge, inner), bar.top(), v.CLIP_FADE, bar.height()), QBrush(g))
+            elif kind == "clip":   # the end (left, right or both) fades to the break colour, painted by the view's own code
+                v.paint_clip_fade(p, bar, x in ("left", "both"), x in ("right", "both"))
             elif kind == "outline":   # the mate is unmapped
                 p.setPen(QPen(QColor(v.MATE_UNMAPPED_COLOR), 1))
                 p.setBrush(Qt.NoBrush)
@@ -144,7 +139,9 @@ def line_of(colour):
 
 
 def region(p, r, v, pal):
-    p.fillRect(QRectF(6, 2, 60, r.height() - 4), QColor("#ffe082"))
+    band = QColor(REGION_COLOR)
+    band.setAlpha(55)   # (as the view's highlight band)
+    p.fillRect(QRectF(6, 2, 60, r.height() - 4), band)
 
 
 # ---------------------------------------------------------------------------------------------------- the window
@@ -198,7 +195,8 @@ def section(title, rows, view, fold=None):
 
 def build(view):
     """The legend's content; `view` is the genome_view module (colours, limits) and its settings are read now."""
-    from alignments import COLORS, LABELS, MIN_CLIP, setting
+    from alignments import COLORS, LABELS, setting
+    from dnatelier_core import MIN_CLIP
     pct, consensus, min_depth = setting("variant_pct"), setting("consensus_pct"), setting("min_depth")
     grey = QColor(COLORS["normal"])
     pair_keys = ("normal", "larger", "smaller", "LL", "RR", "RL", "elsewhere")
@@ -234,8 +232,8 @@ def build(view):
     ], view, fold=not by_pair))
     column.addWidget(section("Other tracks", [
         (line_of(lambda v: v.GC_COLOR), "GC % of the sequence, 20 to 80 %"),
-        (solid("#5e35b1"), "primer site in this file; orange when it has mismatches"),
-        (solid(lambda v: TEMP_COLOR), "primer not in this file: designed here, or only in the primer database"),
+        (solid(PRIMER_COLOR), "primer site in this file; orange when it has mismatches"),
+        (solid(TEMP_COLOR), "primer not in this file: designed here, or only in the primer database"),
         (solid(lambda v: v.SIGNAL_COLOR), "signal (bigWig, bedGraph, wig): bars, a line or a heatmap, light low and dark high"),
         (region, "highlighted region"),
     ], view))

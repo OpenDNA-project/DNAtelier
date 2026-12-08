@@ -34,6 +34,8 @@ from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget,
 )
 
+from dnatelier_core import MIN_CLIP
+
 import icons
 import image_export
 import theme
@@ -48,7 +50,7 @@ from hover import HoverTips, Text
 from storage import window_state
 from perf import Laps, timed
 from uikit import run_busy
-from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, MIN_CLIP, TOOL as ALIGNMENTS, classify, clip_text, flag_level, insert_limits,
+from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, TOOL as ALIGNMENTS, classify, clip_text, flag_level, insert_limits,
                         relay as scan_relay, setting, start_scan)
 from editor import arrow, text_color_on
 from variants import annotate_variants, apply_variants, can_apply, change_text, consensus_changes, short_text
@@ -74,6 +76,19 @@ FLAG_COLOR = "#d32f2f"
 DELETION_COLOR, JUNCTION_COLOR = "#8a8a8a", "#ff6d00"
 KIND_COLORS = {"del": DELETION_COLOR, "clip": JUNCTION_COLOR, "gap": FLAG_COLOR, "ins": INSERTION_COLOR}   # a SNP: its base
 CLIP_FADE = 10   # px: the width of the soft edge of a clipped read end
+
+
+def paint_clip_fade(p, r, left, right):
+    """The soft edge of a clipped read end in the break colour, on the `left` and/or `right` end of the read drawn at `r`
+    (the view and its legend both paint it here)."""
+    colour = QColor(JUNCTION_COLOR)
+    fade = min(CLIP_FADE, r.width() / 2)
+    for on, edge, inner in ((left, r.left(), r.left() + fade), (right, r.right(), r.right() - fade)):
+        if on:
+            grad = QLinearGradient(inner, 0, edge, 0)
+            grad.setColorAt(0, QColor(colour.red(), colour.green(), colour.blue(), 0))
+            grad.setColorAt(1, colour)
+            p.fillRect(QRectF(min(edge, inner), r.top(), fade, r.height()), QBrush(grad))
 BIG_INSERTION = 10   # bp: an insertion this long is drawn wider in a read, outlined, with its length
 GAP = 6                      # px between tracks
 HITS_HEAD = 14               # px above the Local Align rows: the track's name (click: hide / show)
@@ -1101,7 +1116,6 @@ class GenomeCanvas(QWidget):
         base_colors = {b: QColor(c) for b, c in BASE_COLORS.items()}
         unmapped_mate = QPen(QColor(MATE_UNMAPPED_COLOR), 1)
         insertion = QColor(INSERTION_COLOR)
-        break_colour = QColor(JUNCTION_COLOR)
         big_ins_pen = QPen(self.palette().text().color(), 1)
         fm, right = p.fontMetrics(), self.left + self.width_px()
         x0 = self.left - vs * cw  # x of position p = x0 + p * cw (self.x inlined: called per mismatch)
@@ -1122,13 +1136,7 @@ class GenomeCanvas(QWidget):
                 p.setBrush(Qt.NoBrush)
                 p.drawRect(r)
             if show_clips:   # a clipped end fades to the break colour, as the variants row marks a break (the read is not made longer)
-                fade = min(CLIP_FADE, r.width() / 2)
-                for n, edge, inner in ((clips[0], r.left(), r.left() + fade), (clips[1], r.right(), r.right() - fade)):
-                    if n >= MIN_CLIP:
-                        grad = QLinearGradient(inner, 0, edge, 0)
-                        grad.setColorAt(0, QColor(break_colour.red(), break_colour.green(), break_colour.blue(), 0))
-                        grad.setColorAt(1, break_colour)
-                        p.fillRect(QRectF(min(edge, inner), y, fade, h), QBrush(grad))
+                paint_clip_fade(p, r, clips[0] >= MIN_CLIP, clips[1] >= MIN_CLIP)
             p.setPen(dim)
             for ds, de in dels:
                 if de > vs and ds < ve:
@@ -1165,8 +1173,8 @@ class GenomeCanvas(QWidget):
                 info += f"  {len(mism)} mismatch, {len(ins)} ins, {len(dels)} del"
             if insert:
                 info += f"  insert {abs(insert):,} bp"
-            if clip_text(clips):
-                info += f"  ({clip_text(clips)})"
+            if clipped := clip_text(clips):
+                info += f"  ({clipped})"
             if LABELS.get(kind):
                 info += f"  ({LABELS[kind]})"
             if flags & 0x1 and flags & 0x8:
@@ -1423,7 +1431,13 @@ class GenomeCanvas(QWidget):
             label = self.editor.track_layout.label(name)
             return Text(f"<b>{escape(label)}</b>" + (f" ({escape(name)})" if label != name else "") +
                         "<br>Right-click: display, colour, group, pin" + (", scale" if self.kinds[name] in SCALED else "") + ".")
-        return next((a[1] for r, a in reversed(self.hits) if a[0] == "feature" and r.contains(self.lpt(QPointF(pt)))), None)
+        lp = self.lpt(QPointF(pt))
+        under = [a for r, a in reversed(self.hits) if r.adjusted(-1, -2, 1, 2).contains(lp)]
+        # a read's details (its clipped ends among them); a track item's note (GFF Note / product), when a track was imported with it
+        if tip := next((a[3] for a in under if a[0] == "read"), None) or (
+                next((a[3] for a in under if a[0] == "range" and a[3]), None) if any(t.show_notes for t in self.editor.tracks) else None):
+            return Text(escape(tip))
+        return next((a[1] for r, a in reversed(self.hits) if a[0] == "feature" and r.contains(lp)), None)
 
     def mousePressEvent(self, event):
         x, y = event.position().x(), event.position().y()
@@ -1527,11 +1541,6 @@ class GenomeCanvas(QWidget):
                 any(r.adjusted(-1, -2, 1, 2).contains(self.lpt(pt)) for r, _ in self.hits)
                 or (x < self.left - 4 and self.hit_row_at(y) >= 0)))
             self.setCursor(Qt.SplitVCursor if self.edge_at(y) else Qt.PointingHandCursor if clickable else Qt.ArrowCursor)
-            # a read's details (its clipped ends among them) as a tooltip; a track item's note (GFF Note / product), when a track was imported with it
-            under = [act for r, act in reversed(self.hits) if r.adjusted(-1, -2, 1, 2).contains(self.lpt(pt))]
-            read_tip = next((act[3] for act in under if act[0] == "read"), "")
-            note = next((act[3] for act in under if act[0] == "range" and act[3]), "") if any(t.show_notes for t in self.editor.tracks) else ""
-            self.setToolTip(read_tip or note)
             return
         mode, x0, vs, ve, _ = self.drag
         x = event.position().x()

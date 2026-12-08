@@ -64,7 +64,6 @@ def setting(key):
     return tool_settings.value(TOOL, key)
 
 
-MIN_CLIP = 10   # bases: a clipped end this long is drawn as a soft edge (shorter ones are the aligner's noise; the core's MIN_CLIP)
 
 
 def clip_text(clips):

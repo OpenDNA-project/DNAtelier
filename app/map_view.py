@@ -386,6 +386,10 @@ class MapView(QWidget):
             self._lines_cache = (key, records_list.arranged(self._records(), query=self.filter_box.text(), other_open=self.other_open))
         return self._lines_cache[1]
 
+    def _line_names(self):
+        """The record of each line of the list (None for a group heading)."""
+        return [x[1] if x[0] == "rec" else None for x in self._lines()]
+
     def _plain(self):
         """The list is the file's own order, nothing filtered or grouped: a line can be dragged (the file is then rewritten)."""
         return (tool_settings.value(records_list.TOOL, "sort") == "file" and not self.filter_box.text()
@@ -414,7 +418,7 @@ class MapView(QWidget):
         return max(1, self.height() - self._top())
 
     def _scroll_to(self, name):
-        names = [x[1] if x[0] == "rec" else None for x in self._lines()]
+        names = self._line_names()
         if name in names:
             i, rows = names.index(name), self._rows()
             self.scroll = min(max(self._first_row(), i - rows + 1), i) if rows else 0
@@ -422,7 +426,7 @@ class MapView(QWidget):
     def _first_row(self):
         rows, n = self._rows(), len(self._lines())
         if self.scroll is None:
-            names = [x[1] if x[0] == "rec" else None for x in self._lines()]
+            names = self._line_names()
             cur = names.index(self.editor.fasta_record) if self.editor.fasta_record in names else 0
             self.scroll = cur - rows // 2
         self.scroll = max(0, min(self.scroll, n - rows))
