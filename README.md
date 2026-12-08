@@ -65,6 +65,28 @@ in plain English with undo and redo, NCBI import, autosave and crash recovery, l
 Terminal pipelines (map reads with bwa or minimap2, assemble with Unicycler, align with MAFFT), Plasmid Checkup, Local Align against a
 genome, a primer database that says where each primer binds, ORFs, 3D structures, recoding and codon usage.
 
+| Group | Function | What it does |
+|---|---|---|
+| **Main views** | **Sequence** | Bases on both strands, translation, features, restriction sites; edit with undo |
+| | **Map** | Circular or linear map; several chromosomes in one file |
+| | **Alignment** | Reads (BAM), coverage and variants, plus GFF, BED, VCF, bigWig, bigBed, wig and UCSC track hubs |
+| | **Protein** | The protein of a CDS or a selected stretch of DNA, with a 3D structure (WIP) |
+| **Annotations** | Features | Table of every feature; filter, edit, colour, show or hide. The Features Database stores your own parts and the sources you enable |
+| | Primers | Table of the file's primers with where each binds; scoring and specificity against a background genome. The Primer Database keeps them between sessions |
+| **Assembly** | Gibson / HiFi | Plans fragments, overlaps and oligos |
+| | Golden Gate (WIP) | Type IIS assembly with overhang checks |
+| | Restriction / ligation | Cut and ligate with enzymes chosen from the sites |
+| | KLD | Mutates a plasmid by inverse PCR: primers for kinase, ligase and DpnI |
+| | Recombineering (WIP) | Designs oligos for lambda Red recombineering |
+| | Primer design and PCR simulation | Designs primer pairs with DNAtelier's own scorer (Primer3's default melting-temperature conditions); simulates the product and makes an IDT order sheet |
+| **Other tools** | Spacer Finder | Cas9 and Cas12a guides with specificity checks |
+| | DNA recoding | Recodes a CDS for another organism or genetic code |
+| | Synthesis checker | Port of the Synthesis Success Calculator (Halper, Hossain & Salis, *ACS Synth Biol* 2020), a random forest that predicts rapid synthesis; needs ViennaRNA |
+| | Auto annotation | Detect Features, run through pLannotate (McGuffie & Barrick, *Nucleic Acids Res* 49, W516, 2021), which you install once |
+| **Alignment** | Local alignment | Aligns a query to this sequence, with inverted and split pieces |
+| | Multiple alignment | Built-in aligner, or reads MAFFT and Clustal Omega output |
+| | Align against multiple files | Searches a query across a folder of sequence files |
+
 ## Get started
 
 Download it for **Windows 10/11**, **macOS 14+** (Apple Silicon or Intel) or **Linux** (an AppImage, glibc 2.35+) from the
