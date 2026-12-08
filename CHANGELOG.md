@@ -10,7 +10,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
   chromosomes first and the unplaced and decoy contigs under one line that opens; Alt+Down / Alt+Up go to the next / previous sequence and Ctrl+K opens a filtered "Go to Sequence" list.
 - Added: back on a sequence of the file, its selection and the map's zoom are as you left them.
 - Added: `DNAtelier-cli inspect` on a file of several sequences answers each in turn, with its size and whether it is a placed chromosome.
-- Added: a tutorial for new users that opens from Help > Tutorial with its demo files and works without internet: open a plasmid, find a missing promoter in sequencing reads, repair the clone by Gibson, and ask an agent for ten KLD designs.
+- Added: a tutorial for new users that opens from Help > Tutorial with its demo files and works without internet: open a plasmid, find a missing promoter in sequencing reads, repair the clone by KLD, and ask an agent for ten KLD designs.
 - Added: the start-up check, once a day, also sends the project one anonymous count (the version number only: no sequence, name, ID or IP address
   kept), so the project can see which versions are still in use. The Updates setting turns it off, and the manual check never sends it.
 - Added: the Alignment view shows a read end the aligner left out (soft or hard clipped, 10 bases or more) as a soft orange edge, the colour of the
@@ -27,6 +27,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The Alignment view's **?** legend is redrawn: a small drawing for each colour and mark (several marks share one drawn read), in the order of the rows on screen,
   the thresholds in use, the pair or strand colours folded when not in use, and no track how-to.
 - Settings > Updates: the checkbox now says that the daily check also sends one anonymous count.
+- Detect Common Features is in the Feature menu (Ctrl+Shift+A), not only in a pane's view picker.
 
 ## 0.9.12 (2026-12-04)
 

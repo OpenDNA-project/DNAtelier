@@ -422,6 +422,7 @@ class MainWindow(QMainWindow):
         feature = self.menuBar().addMenu("Fea&ture")
         action(feature, "&New Feature from Selection…", "Ctrl+T", lambda: edit_feature(self, self.editor))
         action(None, "Edit Feature", "Ctrl+E", self.edit_current_feature)   # (also on the right-click menu of a feature)
+        action(feature, "&Detect Common Features", "Ctrl+Shift+A", lambda: self.open_pane("Detect Features"))
         feature.addSeparator()
         action(feature, "&Recolor Annotations by Type", None, lambda: self.statusBar().showMessage(
             f"{plural(self.editor.recolor_by_type(), 'annotation')} recolored (Ctrl+Z undoes it).", 5000))
@@ -459,7 +460,6 @@ class MainWindow(QMainWindow):
         tools.addSeparator()
         action(tools, "Align &Clipboard", None, self.align_clipboard)
         action(None, "Local Align", "Ctrl+Shift+B", lambda: self.open_pane("Local Align"))
-        action(None, "Detect Common Features", "Ctrl+Shift+A", lambda: self.open_pane("Detect Features"))
         tools.addSeparator()
         action(tools, "Recode C&DS…", None, lambda: RecodeDialog(self, self.editor).exec())
         tools.addSeparator()
