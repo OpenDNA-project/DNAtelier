@@ -169,6 +169,15 @@ def test_15_17_previous_name_data_comes_along_and_the_layout_number_is_stamped(t
     tool_settings.stamp_format()
     assert int(storage.settings_store().value(tool_settings.FORMAT_KEY)) == tool_settings.FORMAT + 1, "a number a newer version wrote is not lowered"
 
+    # layout 2 -> 3: "Open files in tabs" (on / off) became "Open files" (in tabs / in a side panel / in windows of their own)
+    for old, new in (("false", "windows"), ("true", "tabs")):
+        s = storage.settings_store()
+        s.setValue(tool_settings.FORMAT_KEY, 2)
+        s.setValue("View/open_in_tabs", old)
+        monkeypatch.setattr(tool_settings, "_cache", {})
+        tool_settings.stamp_format()
+        assert tool_settings.value(tool_settings.VIEW, "open_files") == new and s.value("View/open_in_tabs") is None, old
+
 
 def test_15_16_welcome_slots_hold_four_and_expire(tmp_path, monkeypatch):
     """The welcome page's slots show up to four, and a slot with an "until" date is empty after it; the shipped file names only

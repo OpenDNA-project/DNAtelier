@@ -19,6 +19,11 @@ from pathlib import Path
 
 from dnatelier_core import Document, Fasta, decode_text
 
+
+def short_size(bases):
+    """'3.1 Gb', '4.6 Mb' or '5,386 bp'."""
+    return f"{bases / 1e9:,.1f} Gb" if bases >= 1e9 else f"{bases / 1e6:,.1f} Mb" if bases >= 1e6 else f"{bases:,} bp"
+
 FASTA_EXT = {".fa", ".fasta", ".fna", ".fas", ".ffn", ".frn", ".mfa"}
 WINDOW = 32_000_000        # bases of a linear FASTA record searched in one go (memory bound: ~3 copies of this)
 MAX_SECONDS = 600          # a search that takes longer stops and says how far it got
@@ -199,8 +204,7 @@ class Reference:
 
     def label(self):
         """'BW25113 (4.6 Mb)' for one sequence, '24 sequences, 3.1 Gb' for several."""
-        size = self.length
-        text = (f"{size / 1e9:,.1f} Gb" if size >= 1e9 else f"{size / 1e6:,.1f} Mb" if size >= 1e6 else f"{size:,} bp")
+        text = short_size(self.length)
         return f"{self.records[0][0]} ({text})" if self.single else f"{self.count} sequences, {text}"
 
     # -- reading

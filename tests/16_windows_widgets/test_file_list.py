@@ -1,4 +1,5 @@
-"""The ▾ list of open files at the end of the file tabs, driven as a user does: type in its filter box, Down, Enter.
+"""The open files of a window: the ▾ list at the end of the file tabs (type in its filter box, Down, Enter) and the Files side
+panel that takes the tabs' place when Open Files is "In a side panel".
 
 Builds a real widget (offscreen), so it is in this category."""
 from pathlib import Path
@@ -27,6 +28,9 @@ class Page:
     def tab_title(self):
         return self.path.name
 
+    def record_lengths(self):
+        return [100]
+
 
 def key(widget, k):
     QApplication.sendEvent(widget, QKeyEvent(QEvent.KeyPress, k, Qt.NoModifier))
@@ -53,3 +57,42 @@ def test_16_19_file_list_filters_by_name_or_folder_and_enter_shows_the_file(app)
     popup = FileList(strip)
     popup.box.setText("old")   # by folder, too
     assert names() == ["eACNNN_cyaA.dna"]
+
+
+def test_16_20_in_side_panel_mode_the_files_panel_replaces_the_tabs_and_stays_open_across_files(app, tmp_path):
+    import shutil
+    import main
+    import tool_settings
+    tool_settings.set_value(tool_settings.VIEW, "open_files", "panel")
+    try:
+        demo = Path(__file__).resolve().parents[2] / "demo"
+        page = main.new_window()
+        host = page.host
+        for name in ("demo_vector.gb", "demo_insert.gb"):
+            shutil.copy(demo / name, tmp_path / name)
+            host.files.current.open_path(tmp_path / name)
+            QApplication.processEvents()
+            if name == "demo_vector.gb":
+                one = host.files.current
+                assert one.files_button.isVisible() and one.files_button.text() == "Files (1)", "shown from the first file"
+                assert not one.files_dock.isVisible(), "one file: nothing to list yet"
+        second = host.files.current
+        assert not second.file_strip.isVisible(), "no file tabs in the top bar"
+        assert second.files_dock.isVisible(), "the panel opens by itself with a second file"
+        assert second.files_button.text() == "Files (2)"
+        panel = second.files_panel
+        names = [panel.list.item(i).text() for i in range(panel.list.count())]
+        assert names == ["demo_vector.gb", "demo_insert.gb"]
+        panel.list.itemClicked.emit(panel.list.item(0))
+        QApplication.processEvents()
+        first = host.files.current
+        assert first is not second and first.editor.path.name == "demo_vector.gb"
+        assert first.files_dock.isVisible(), "still open on the file shown"
+        first.files_action.trigger()                     # Ctrl+Shift+E
+        QApplication.processEvents()
+        assert not first.files_dock.isVisible()
+        host.select(second)
+        QApplication.processEvents()
+        assert not second.files_dock.isVisible(), "closed for the window, not for one file"
+    finally:
+        tool_settings.set_value(tool_settings.VIEW, "open_files", "tabs")

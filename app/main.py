@@ -46,7 +46,8 @@ from search_bar import SearchBar
 from range_boxes import RangeBoxes
 import single_instance
 import storage
-from file_tabs import FileHost, FileStrip, all_pages, find_open, last_host, mode, open_in_tabs, set_open_in_tabs, window_settings
+from file_tabs import (FileHost, FilesPanel, FileStrip, all_pages, files_mode, find_open, last_host, mode, open_in_tabs, set_files_mode,
+                       window_settings)
 from genome_view import GenomeView, InfoLabel
 import feedback
 import file_assoc
@@ -246,8 +247,15 @@ class MainWindow(QMainWindow):
         self._fix_to_the_right(self.history_dock)
         self.addDockWidget(Qt.RightDockWidgetArea, self.history_dock)
         self.history_dock.hide()
-        self.display_dock.visibilityChanged.connect(lambda on: on and self.history_dock.hide())
-        self.history_dock.visibilityChanged.connect(lambda on: on and self.display_dock.hide())
+        # The files of the window (View > Open Files > In a Side Panel), same place again: open or closed for the window (FileHost.files_open).
+        self.files_dock = QDockWidget("Files", self, objectName="files")
+        self.files_panel = FilesPanel(self)
+        self.files_dock.setWidget(self.files_panel)
+        self._fix_to_the_right(self.files_dock)
+        self.addDockWidget(Qt.RightDockWidgetArea, self.files_dock)
+        self.files_dock.hide()
+        self.display_dock.visibilityChanged.connect(lambda on: on and self._side_panel_opened(self.history_dock))
+        self.history_dock.visibilityChanged.connect(lambda on: on and self._side_panel_opened(self.display_dock))
         self._menus()
         self._order_menus()
         for menu in self.menuBar().findChildren(QMenu):   # the tooltips written on menu items (what an item does) are shown
@@ -274,6 +282,23 @@ class MainWindow(QMainWindow):
             if saved is not None:
                 a.setChecked(str(saved).lower() == "true")
             a.toggled.connect(lambda on, name=name: window_settings().setValue(f"view/{name}", on))
+
+    def _side_panel_opened(self, other):
+        """Filters or History opened: the other one and the Files panel close (one side panel at a time)."""
+        other.hide()
+        if self.host is not None and self.isVisible():
+            self.host.set_files_open(False)
+
+    def show_files_panel(self, on, count, panel):
+        """FileHost.sync: the Files panel open or closed, its button "Files (n)", shown only when the files are in the side panel."""
+        if on:
+            self.display_dock.hide()
+            self.history_dock.hide()
+        self.files_dock.setVisible(on)
+        self.files_action.setChecked(on)
+        self.files_action.setEnabled(panel)
+        self.files_action.setIconText(f"Files ({count})")
+        self.files_button.setVisible(panel)
 
     @staticmethod
     def _fix_to_the_right(dock):
@@ -498,11 +523,17 @@ class MainWindow(QMainWindow):
             self.theme_actions[key] = a
         action(view, "Reset &View Tabs", None, self.reset_layout)
         view.addSeparator()
-        # One choice for the program: a file opens as a tab of the window, or in a window of its own.
-        self.tabs_action = QAction("Open Files in &Tabs", self, checkable=True, checked=open_in_tabs(), triggered=set_open_in_tabs)
-        self.tabs_action.setToolTip("Open each file as a tab of this window. Off: each file opens in a window of its own.")
-        view.addAction(self.tabs_action)
-        mode.changed.connect(lambda: self.tabs_action.setChecked(open_in_tabs()))
+        # One choice for the program: a file opens as a tab of the window, in the window listed in the Files side panel, or in a
+        # window of its own (also on Settings > Interface).
+        open_files = view.addMenu("&Open Files")
+        group = QActionGroup(self)
+        self.files_mode_actions = {}
+        for key, text in (("tabs", "In &Tabs"), ("panel", "In a &Side Panel"), ("windows", "In &Windows of Their Own")):
+            a = QAction(text, self, checkable=True, checked=files_mode() == key, triggered=lambda on, key=key: set_files_mode(key))
+            group.addAction(a)
+            open_files.addAction(a)
+            self.files_mode_actions[key] = a
+        mode.changed.connect(lambda: self.files_mode_actions[files_mode()].setChecked(True))
         # Between the file tabs: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+1..9 (only while there are two or more, so with one file Ctrl+Tab
         # still goes to the view tabs as before).
         self.file_tab_keys = []
@@ -611,10 +642,16 @@ class MainWindow(QMainWindow):
         history.setToolTip("History of the changes (Ctrl+H)")
         history.setShortcut("Ctrl+H")
         view.addAction(history)
-        for panel in (filters, history):   # (the two side panels side by side, one group)
+        self.files_action = QAction("&Files (Side Panel)", self, checkable=True, shortcut="Ctrl+Shift+E", iconText="Files (1)",
+                                    toolTip="The files of this window (Ctrl+Shift+E)", enabled=False,
+                                    triggered=lambda on: self.host is not None and self.host.set_files_open(on))
+        view.addAction(self.files_action)
+        for panel in (filters, history, self.files_action):   # (the side panels side by side, one group)
             button = QToolButton(autoRaise=True, toolButtonStyle=Qt.ToolButtonTextBesideIcon)   # the icon, then "Filters" / "History"
             button.setDefaultAction(panel)
             row2.addWidget(button)
+        self.files_button = button
+        button.setVisible(False)   # (only when the files are in the side panel: FileHost.sync)
         # (Light / Dark / System is View > Theme: chosen once, it does not need room in the toolbar)
         self.panel_actions = (filters, history)
         self._paint_panel_icons()
@@ -1564,6 +1601,7 @@ class MainWindow(QMainWindow):
         filters.setIcon(icons.filter_icon(self.palette()))
         self.lock_action.setIcon(icons.lock_icon(self.palette()))
         history.setIcon(icons.history_icon(self.palette()))
+        self.files_action.setIcon(icons.files_icon(self.palette()))
         for key, a in self.theme_actions.items():
             a.setIcon(icons.theme_icon(key, self.palette()))
 
@@ -1996,6 +2034,13 @@ class MainWindow(QMainWindow):
         if self.editor is None:
             return "Empty"
         return ("● " if self.has_unsaved() else "") + self.editor.path.name
+
+    def record_lengths(self):
+        """The length of each sequence of the file (one for most files; none while the page is empty): the Files panel's size."""
+        ed = self.editor
+        if ed is None:
+            return []
+        return [n for _, n in ed.fasta_records] if len(ed.fasta_records) > 1 else [ed.length]
 
     def focus_view(self):
         if self.editor is not None:

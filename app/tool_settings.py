@@ -81,7 +81,7 @@ def store():
 
 
 # The layout of settings.ini. Bump it when a saved key is renamed or changes meaning, and convert the older layout in stamp_format.
-FORMAT, FORMAT_KEY = 2, "DNAtelier/format"
+FORMAT, FORMAT_KEY = 3, "DNAtelier/format"
 
 
 def stamp_format():
@@ -91,6 +91,10 @@ def stamp_format():
         saved = int(s.value(FORMAT_KEY, 0))
     except (TypeError, ValueError):
         saved = 0
+    if saved < 3 and (tabs := s.value("View/open_in_tabs")) is not None:   # (on / off became in tabs / in windows of their own)
+        s.setValue("View/open_files", "tabs" if str(tabs).lower() in ("true", "1") else "windows")
+        s.remove("View/open_in_tabs")
+        _cache.pop("View", None)
     if saved < FORMAT:
         s.setValue(FORMAT_KEY, FORMAT)
 
@@ -171,13 +175,14 @@ register(PERFORMANCE, [
 ])
 
 
-# Choices also made from a menu (View > Theme, View > Open Files in Tabs) or the start page's own box: on Settings > Interface too.
+# Choices also made from a menu (View > Theme, View > Open Files) or the start page's own box: on Settings > Interface too.
 VIEW, START_PAGE = "View", "Start page"
 register(VIEW, [
     Param("theme", "Theme", "system", choices={k: label for k, (label, _) in theme.THEMES.items()},
           tip="System follows the operating system's light or dark mode; Light and Dark force one. Also View > Theme."),
-    Param("open_in_tabs", "Open files in tabs", True,
-          tip="Open each file as a tab of the window. Off: each file opens in a window of its own. Also View > Open Files in Tabs."),
+    Param("open_files", "Open files", "tabs", choices={"tabs": "In tabs", "panel": "In a side panel", "windows": "In windows of their own"},
+          tip="In tabs: each file is a tab above the views. In a side panel: the window's files are listed in the Files panel (Ctrl+Shift+E) "
+              "instead. In windows of their own: each file opens in a new window. Also View > Open Files."),
 ])
 register(START_PAGE, [Param("every_start", "Show the start page at every startup", False,
                             tip="Off: it opens once a day. Also the box at the bottom of the start page.")])

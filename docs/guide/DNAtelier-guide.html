@@ -438,6 +438,7 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 <li>Double-click a tab to rename it. Right-click it to rename, duplicate or close. Middle-click duplicates. Drag to reorder.</li>
 <li>With two or more files open, a row of <strong>file tabs</strong> appears above these. When they do not fit, they go on two rows, then scroll (the mouse wheel scrolls them).</li>
 <li><strong>▾</strong> at the end of the file tabs lists every open file under a filter box: type part of a name or folder, then Enter or click.</li>
+<li>With View &gt; Open Files &gt; <strong>In a Side Panel</strong>, there are no file tabs: the <strong>Files</strong> button lists the files in a side panel (section 8 below).</li>
 <li>Keys: <a href="#aa-s1">section 1</a>.</li>
 </ul>
 <h3>6 · Genetic code</h3>
@@ -448,11 +449,16 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 <ul>
 <li>The genome that primers and Cas9 guides are checked against, to find other places they would bind. <em>No background</em> means only the open sequence is checked; a file always opens with none (<a href="#c10-s6">chapter 10, section 6</a>).</li>
 </ul>
-<h3>8 · Filters and History</h3>
-<p>Two side panels that open on the right, one at a time. Click the button again to close it.</p>
+<h3>8 · Filters, History and Files</h3>
+<p>Side panels that open on the right, one at a time. Click the button again to close it.</p>
 <ul>
 <li><strong>Filters</strong> (funnel icon): the Display panel, which chooses what is drawn (<a href="#c9-s4">chapter 9, section 4</a>).</li>
 <li><strong>History</strong> (⧗): every change in plain English, with unlimited undo (<a href="#c3-s5">chapter 3, section 5</a>).</li>
+<li><strong>Files (n)</strong> (<code>Ctrl+Shift+E</code>), only when View &gt; Open Files is <strong>In a Side Panel</strong>: the files of the window in place of the file tabs. It opens by itself when a second file opens, and stays open as you go from file to file.<ul>
+<li>Each line: the name (● while it has unsaved changes), its folder and size in grey (<code>5,386 bp</code>, or <code>24 sequences · 3.1 Gb</code>). A click shows the file; the ✕ that shows under the mouse closes it; right-click has the file tab's menu.</li>
+<li>A filter box (part of a name or folder) and <strong>Sort</strong>: <em>Tab order</em> (drag a line to move the file; <code>Ctrl+Tab</code> follows this order) or <em>Folder</em> (a heading per folder, A to Z; click one to fold it; files not saved yet last, under <em>Unsaved</em>).</li>
+</ul>
+</li>
 </ul>
 <h3>9 · Display switches</h3>
 <p>Five buttons that show or hide one kind of thing in every view at once:</p>
@@ -590,7 +596,7 @@ The command line works on files instead, and <a href="#chapter-21">its chapter</
 <p>Where the file opens:</p>
 <ul>
 <li>In the window if it is empty.</li>
-<li>Otherwise as a <strong>new file tab</strong> of the window (the default), or in a <strong>window of its own</strong> if you turn off View &gt; Open Files in Tabs.</li>
+<li>Otherwise as a <strong>new file tab</strong> of the window (the default), listed in the window's <strong>Files</strong> side panel with View &gt; Open Files &gt; In a Side Panel, or in a <strong>window of its own</strong> with View &gt; Open Files &gt; In Windows of Their Own.</li>
 <li>A file that is already open is shown again instead of being opened twice.</li>
 </ul>
 <p><a id="c2-s4"></a></p>
@@ -910,7 +916,7 @@ sequences through the batches, each of which writes a new file and never touches
 <li><strong>The ⚙ cog</strong> in the header of each pane, beside the view picker: opens Settings <strong>on the page of that view</strong>. Its tooltip names the page (<code>Options of this view (Tools &gt; Settings &gt; Alignment)</code>).</li>
 <li><strong>Primers &gt; Options…</strong> opens the Primers page. The <strong>Settings…</strong> buttons in Detect Common Features and Plasmid Checkup open their own page.</li>
 <li><strong>The toolbar's Genetic code button</strong> opens the genetic code list (<a href="#chapter-11">chapter 11</a>).</li>
-<li>Also from a menu, and in Settings too (each follows the other): the theme and <em>Open Files in Tabs</em> (View menu), <em>Keep /translation Up to Date</em> (Feature menu), the Features Database sources (its Sources menu). Not in Settings: API keys and logins (<a href="#c5-s6">section 6</a>).</li>
+<li>Also from a menu, and in Settings too (each follows the other): the theme and <em>Open Files</em> (View menu), <em>Keep /translation Up to Date</em> (Feature menu), the Features Database sources (its Sources menu). Not in Settings: API keys and logins (<a href="#c5-s6">section 6</a>).</li>
 </ul>
 <p><a id="c5-s2"></a></p>
 <h2>2. The Settings window</h2>
@@ -1081,7 +1087,7 @@ sequences through the batches, each of which writes a new file and never touches
 </tbody>
 </table>
 <ul>
-<li><strong>Interface</strong>: <strong>Theme</strong> (System, Light, Dark; also View &gt; Theme), <strong>Open files in tabs</strong> (on; also View &gt; Open Files in Tabs), <strong>Show the start page at every startup</strong> (off: once a day; also the box on the start page).</li>
+<li><strong>Interface</strong>: <strong>Theme</strong> (System, Light, Dark; also View &gt; Theme), <strong>Open files</strong> (In tabs, In a side panel, In windows of their own; also View &gt; Open Files), <strong>Show the start page at every startup</strong> (off: once a day; also the box on the start page).</li>
 <li><strong>Genetic code</strong>: the table, <strong>Allow alternative start codons</strong>, <strong>Show the genetic code in the toolbar</strong> and the <strong>Codon usage table</strong> (<a href="#c11-s4">chapter 11, section 4</a>); under <strong>Saving GenBank files</strong>, <strong>Keep /translation up to date</strong> (on; also the Feature menu).</li>
 <li><strong>Display</strong>: <strong>Show a feature's name after hovering it for</strong> 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.</li>
 <li><strong>Updates</strong>: ☑ <strong>Look for a new version when DNAtelier starts (once a day), and send one anonymous count</strong>. It asks GitHub for the latest release and sends the project's counter the version number, nothing else (no sequence, name or ID; see PRIVACY.md). <strong>Help &gt; Check for Updates…</strong> always works.</li>
@@ -1091,7 +1097,7 @@ sequences through the batches, each of which writes a new file and never touches
 <p><a id="c5-s5"></a></p>
 <h2>5. Outside the Settings window</h2>
 <ul>
-<li><strong>View &gt; Theme</strong> and <strong>View &gt; Open Files in Tabs</strong>: the same choices as the Interface page.</li>
+<li><strong>View &gt; Theme</strong> and <strong>View &gt; Open Files</strong>: the same choices as the Interface page.</li>
 <li><strong>Per file</strong> (not settings): see <a href="#c1-s3">chapter 1, section 3</a>.</li>
 <li>There is no language or units setting.</li>
 </ul>
@@ -1110,7 +1116,7 @@ sequences through the batches, each of which writes a new file and never touches
 <ul>
 <li><strong>The data folder</strong>: <code>%APPDATA%\DNAtelier</code> on Windows (or the folder named by the <code>DNATELIER_DATA_DIR</code> variable). There is no menu entry that opens it, and no "reset everything": to start again, close DNAtelier and delete or rename the file you want to reset.</li>
 <li>Three files, each for one kind of thing:<ul>
-<li><strong><code>settings.ini</code></strong>: every choice you make, in Settings or in a menu (the theme, Open Files in Tabs, Keep /translation Up to Date), written as <code>&lt;tool&gt;/&lt;key&gt;</code> with the value (plus a format number).</li>
+<li><strong><code>settings.ini</code></strong>: every choice you make, in Settings or in a menu (the theme, Open Files, Keep /translation Up to Date), written as <code>&lt;tool&gt;/&lt;key&gt;</code> with the value (plus a format number).</li>
 <li><strong><code>window.ini</code></strong>: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, your answer to the file-association question).</li>
 <li><strong><code>recent.ini</code></strong>: recent files, recent background genomes and the Terminal's commands.</li>
 </ul>
@@ -2969,6 +2975,10 @@ shell, and <code>DNAtelier-cli variants</code> reads the BAM they produce.
 <td><strong>▾</strong> after the file tabs</td>
 <td>Every open file, with a filter box</td>
 </tr>
+<tr>
+<td><code>Ctrl+Shift+E</code></td>
+<td>Files side panel (View &gt; Open Files &gt; In a Side Panel)</td>
+</tr>
 </tbody>
 </table>
 <hr />
@@ -3972,9 +3982,9 @@ settings of its own says so, and names the page its values come from. The chapte
 <td>System, Light, Dark</td>
 </tr>
 <tr>
-<td>Open files in tabs</td>
-<td><code>on</code></td>
-<td></td>
+<td>Open files</td>
+<td><code>tabs</code></td>
+<td>In tabs, In a side panel, In windows of their own</td>
 </tr>
 </tbody>
 </table>
@@ -4226,7 +4236,7 @@ inside DNAtelier.</p>
 </li>
 <li><strong>View</strong>:<ul>
 <li>Complementary Strand</li>
-<li>Display Filter (side panel) and History (side panel)</li>
+<li>Display Filter (side panel), History (side panel) and Files (side panel)</li>
 <li>Hide Gene Arrow when its CDS is Alone</li>
 <li>Theme:<ul>
 <li>System</li>
@@ -4235,7 +4245,12 @@ inside DNAtelier.</p>
 </ul>
 </li>
 <li>Reset View Tabs</li>
-<li>Open Files in Tabs</li>
+<li>Open Files:<ul>
+<li>In Tabs</li>
+<li>In a Side Panel</li>
+<li>In Windows of Their Own</li>
+</ul>
+</li>
 </ul>
 </li>
 <li><strong>Import</strong>:<ul>
