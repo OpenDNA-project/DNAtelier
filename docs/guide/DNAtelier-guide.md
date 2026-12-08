@@ -472,7 +472,7 @@ Side panels that open on the right, one at a time. Click the button again to clo
 - **Filters** (funnel icon): the Display panel, which chooses what is drawn ([chapter 9, section 4](#c9-s4)).
 - **History** (⧗): every change in plain English, with unlimited undo ([chapter 3, section 5](#c3-s5)).
 - **Files (n)** (`Ctrl+Shift+E`), only when View > Open Files is **In a Side Panel**: the files of the window in place of the file tabs. It opens by itself when a second file opens, and stays open as you go from file to file.
-    - Each line: the name (● while it has unsaved changes), its folder and size in grey (`5,386 bp`, or `24 sequences · 3.1 Gb`). A click shows the file; the ✕ that shows under the mouse closes it; right-click has the file tab's menu.
+    - Each line: the name (● while it has unsaved changes), its size (`5,386 bp`, or `24 sequences · 3.1 Gb`) and folder in grey (the full path in its tooltip). A click shows the file; the ✕ that shows under the mouse closes it; right-click has the file tab's menu.
     - A filter box (part of a name or folder) and **Sort**: *Tab order* (drag a line to move the file; `Ctrl+Tab` follows this order) or *Folder* (a heading per folder, A to Z; click one to fold it; files not saved yet last, under *Unsaved*).
 
 ### 9 · Display switches

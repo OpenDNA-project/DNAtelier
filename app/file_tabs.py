@@ -409,7 +409,8 @@ class _FileLine(QWidget):
             font = title.font()
             font.setBold(True)
             title.setFont(font)
-        detail = QLabel("  ·  ".join(x for x in (folder, size) if x))
+        # the size first (it is short), then the folder's own name: the whole path would push the size out (the tooltip has it)
+        detail = QLabel("  ·  ".join(x for x in (size, Path(folder).name if folder else "") if x))
         detail.setEnabled(False)   # (grey, in the theme's colour for secondary text)
         for label in (title, detail):
             label.setTextFormat(Qt.PlainText)
@@ -456,6 +457,7 @@ class FilesPanel(QWidget):
         top.addWidget(self.sort_button)
         column.addLayout(top)
         self.list = QListWidget()
+        self.list.setTextElideMode(Qt.ElideMiddle)   # (a folder heading keeps its drive and its last folder)
         self.list.setContextMenuPolicy(Qt.CustomContextMenu)
         self.list.customContextMenuRequested.connect(self._context)
         self.list.itemClicked.connect(self._clicked)
@@ -496,7 +498,7 @@ class FilesPanel(QWidget):
                 self.list.addItem(item)
                 continue
             _, page, name, where, size = line
-            item.setText(name)
+            item.setData(Qt.AccessibleTextRole, name)   # (not its text: the list would draw it under the line's own name)
             item.setData(Qt.UserRole, page)
             self.list.addItem(item)
             item.setHidden(folder in folded)

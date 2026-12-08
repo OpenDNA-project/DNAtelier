@@ -83,7 +83,7 @@ def test_16_20_in_side_panel_mode_the_files_panel_replaces_the_tabs_and_stays_op
         assert second.files_dock.isVisible(), "the panel opens by itself with a second file"
         assert second.files_button.text() == "Files (2)"
         panel = second.files_panel
-        names = [panel.list.item(i).text() for i in range(panel.list.count())]
+        names = [panel.list.item(i).data(Qt.AccessibleTextRole) for i in range(panel.list.count())]
         assert names == ["demo_vector.gb", "demo_insert.gb"]
         panel.list.itemClicked.emit(panel.list.item(0))
         QApplication.processEvents()
