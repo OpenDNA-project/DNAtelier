@@ -41,6 +41,9 @@ pub struct Read {
     pub mate_start: Option<u64>,     // 0-based, None if no mate position
     pub mate_elsewhere: bool,        // mate on another reference sequence
     pub insert: i64,                 // SAM TLEN: signed template length, 0 if unknown
+    /// Bases clipped off the left and the right end of the read (soft clips, whose bases are in the file, and hard clips, whose bases are not),
+    /// and whether one of them is hard. They are not aligned, so they are in none of the lists above.
+    pub clips: (u32, u32, bool),
 }
 
 /// Per-position counts of a pileup: A, C, G, T, N (other), deletion, insertion (before
@@ -696,13 +699,26 @@ fn decode(record: &bam::Record, rstart: u64, win_start: u64, reference: &[u8]) -
             _ => false,
         },
         insert: record.template_length() as i64,
+        clips: (0, 0, false),
     };
     let mut r = rstart;
+    let mut aligned = false; // a clip before the first aligned base is the left one, after it the right one
     for op in record.cigar().iter() {
         let op = op?;
         let n = op.len() as u64;
         match op.kind() {
-            Kind::Match | Kind::SequenceMatch | Kind::SequenceMismatch => r += n,
+            Kind::Match | Kind::SequenceMatch | Kind::SequenceMismatch => {
+                r += n;
+                aligned = true;
+            }
+            Kind::SoftClip | Kind::HardClip => {
+                if aligned {
+                    read.clips.1 += n as u32;
+                } else {
+                    read.clips.0 += n as u32;
+                }
+                read.clips.2 |= op.kind() == Kind::HardClip;
+            }
             Kind::Insertion => read.insertions.push((r, n as u32)),
             Kind::Deletion | Kind::Skip => {
                 read.deletions.push((r, r + n));
@@ -812,6 +828,12 @@ mod tests {
         // Soft-clipped bases (CC) are not aligned, so no mismatch and the read starts at 900.
         let far = bam.reads("ref", 890, 1000, &vec![b'A'; 110], 10).unwrap().0;
         assert_eq!((far[0].start, far[0].end, far[0].mismatches.len()), (900, 908, 0));
+        // The clipped lengths are kept for the view: left, right, and whether one is hard (5 hard + 12 soft = 17 on the left).
+        assert_eq!(far[0].clips, (2, 0, false));
+        assert_eq!(bam.reads("ref", 980, 1000, &vec![b'A'; 20], 10).unwrap().0[0].clips, (0, 12, false));
+        let hard = bam.reads("ref", 690, 720, &vec![b'A'; 30], 10).unwrap().0;
+        assert_eq!(hard[3].clips, (17, 0, true));
+        assert_eq!(reads[0].clips, (0, 0, false), "an unclipped read has none");
 
         // Exact coverage: bins of 5 bp over 10..30: 5, 10 (two reads overlap 15..20), 5, 0.
         assert_eq!(bam.coverage("ref", 10, 30, 4).unwrap(), vec![1.0, 2.0, 1.0, 0.0]);

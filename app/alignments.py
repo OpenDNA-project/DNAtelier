@@ -34,6 +34,9 @@ tool_settings.register(TOOL, [
           tip="IGV's allele-frequency threshold: the coverage bar is split by base there."),
     Param("consensus_pct", "Flag as consensus change (SNP / indel) above", 80, 1, 100, suffix=" %",
           tip="Most reads disagree with the sequence: flagged in the genome view and ticked in Variants."),
+    Param("show_clips", "Show clipped read ends", True,
+          tip="A read end the aligner did not align (soft or hard clipped, 10 bases or more) fades to the break colour; "
+              "the number of clipped bases is in the read's details."),
     Param("min_depth", "Minimum depth to flag", 5, 1, 10_000, suffix=" reads"),
     Param("min_baseq", "Minimum base quality counted", 13, 0, 60,
           tip="Phred score; lower-quality bases are left out of variant counts."),
@@ -59,6 +62,16 @@ PAIRED, PROPER, MATE_UNMAPPED, MATE_REVERSE = 0x1, 0x2, 0x8, 0x20
 
 def setting(key):
     return tool_settings.value(TOOL, key)
+
+
+MIN_CLIP = 10   # bases: a clipped end this long is drawn as a soft edge (shorter ones are the aligner's noise; the core's MIN_CLIP)
+
+
+def clip_text(clips):
+    """"clipped 30 left, 12 right (hard)" for a read's `clips` (left, right, hard) from Bam.reads, "" when nothing is clipped."""
+    left, right, hard = clips
+    parts = [f"{n} {side}" for n, side in ((left, "left"), (right, "right")) if n]
+    return f"clipped {', '.join(parts)}" + (" (hard)" if hard else "") if parts else ""
 
 
 def insert_limits(reads):

@@ -15,9 +15,26 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `source_records(path)` — The sequences of the file `path` that can be added: [SimpleNamespace(name, length, load)] in file order, `load()` giving the Document of that one sequence (a big file is not read whole: only the records chosen are loaded, one at a time).
 - `current_names(editor)` — The record names the open file already has (the LOCUS names of a GenBank file, the sequence names of a FASTA file).
 
+## app/alignment_legend.py
+
+- `read_bar(p, r, colour, x0=6, x1=SAMPLE_W - 6)` — A read: a bar across the drawing, the colour it would have. Returns its rectangle.
+- `read_of(colour, *marks)` — A drawing of a read in `colour` with the `marks` ("name", x) drawn on it (the view's own marks).
+- `solid(colour, alpha=255)` — (no description)
+- `boxes(label_colours, texts=None)` — Variant boxes side by side: one per colour, each with its short label.
+- `depth(p, r, v, pal)` — Coverage: the depth as grey bars, higher in the middle.
+- `split_depth(p, r, v, pal)` — Coverage where the reads differ: the bar is split by base.
+- `flag_mark(p, r, v, pal)` — The consensus-change triangle at the top of the coverage.
+- `gap_box(p, r, v, pal)` — (no description)
+- `faded_pair(p, r, v, pal)` — A minority variant (faded, its share beside it) next to a consensus one (solid).
+- `line_of(colour)` — (no description)
+- `region(p, r, v, pal)` — (no description)
+- `section(title, rows, view, fold=None)` — A titled group of (drawing, words) lines. `fold`: None for a plain title, else whether the group starts open.
+- `build(view)` — The legend's content; `view` is the genome_view module (colours, limits) and its settings are read now.
+
 ## app/alignments.py
 
 - `setting(key)` — (no description)
+- `clip_text(clips)` — "clipped 30 left, 12 right (hard)" for a read's `clips` (left, right, hard) from Bam.reads, "" when nothing is clipped.
 - `insert_limits(reads)` — (smaller-than, larger-than) bp for the reads in view: percentiles of proper pairs when there are at least 100 of them and the setting asks for it, else the settings.
 - `classify(read, limits, mode=None)` — Colour category of a read tuple (see Bam.reads) under the current colour mode.
 - `flag_level(count, depth, limits=None)` — "consensus", "variant" or None for `count` of `depth` reads differing. `limits`: (min depth, variant %, consensus %), read from the settings if not given.
@@ -595,7 +612,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `nice_step(raw)` — 1, 2 or 5 x 10^k just above `raw`.
 - `format_bp(v, step=1)` — (no description)
 - `pack(boxes, max_lanes)` — Greedy lanes in pixel space: [(x0, x1, payload)] -> [(lane, x0, x1, payload)].
-- `legend_html()` — What each colour and mark means (the "?" of the header), with the current thresholds.
 - `write_region(editor, start, end, path, width=REGION_WIDTH)` — The Alignment view of `editor` over bases start..end (0-based, end excluded) as an image file (SVG, or PNG / TIFF by the extension), `width` px wide and as tall as its tracks: drawn by a view of its own, never shown, so it holds what the file's track layout shows (tracks shown, order, looks, highlights) whatever the window's views show. OSError when it cannot be written, ValueError for a width outside REGION_WIDTHS.
 
 ## app/go_to_sequence.py

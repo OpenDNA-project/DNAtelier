@@ -515,7 +515,17 @@ def tutorial_open():
     """Step 1: the plasmid of the tutorial in the default layout."""
     win = S.window(S.DEMO / "tutorial_plasmid.gb")
     S.settle(1.5)
-    win.window().grab().save(str(OUT / "tutorial_open.png"))
+    annotate(win.window(), "tutorial_open", [
+        (1, (0, 0, 650, 33), (690, 16)),               # menu bar: Help > Tutorial, File > Open
+        (2, (0, 69, 203, 24), (232, 81)),              # view tabs
+        (3, (2, 124, 1112, 792), (-22, 300)),          # Sequence pane
+        (4, (1124, 124, 474, 378), (1160, 150)),       # Map pane
+        (5, (1124, 512, 474, 404), "C"),               # Features pane
+        (6, (1126, 512, 176, 24), (1420, 524)),        # its view picker
+        (7, (70, 35, 60, 32), (160, 51)),              # Circular
+        (8, (2, 35, 66, 32), (-22, 51)),               # DNA lock
+        (9, (1445, 921, 155, 18), (1522, 958)),        # length in the status bar
+    ], pad=40, ring=1)
     win.window().close()
 
 
@@ -523,7 +533,14 @@ def tutorial_detect():
     """Step 2: Detect Features on the tutorial plasmid, in a pane of its own."""
     win = S.window(S.DEMO / "tutorial_plasmid.gb", tool="Detect Features")
     S.settle(4.0)
-    win.window().grab().save(str(OUT / "tutorial_detect.png"))
+    annotate(win.window(), "tutorial_detect", [
+        (1, (4, 96, 176, 24), (-22, 108)),             # view picker
+        (2, (799, 886, 408, 24), (1230, 898)),         # "7 features found, 5 not annotated"
+        (3, (806, 303, 784, 20), (1225, 313)),         # araBAD promoter
+        (4, (806, 279, 784, 20), (1195, 289)),         # Pc promoter
+        (5, (808, 158, 22, 168), (819, 345)),          # the tick boxes
+        (6, (1463, 885, 128, 26), (1527, 862)),             # Add Ticked Features
+    ], pad=40, ring=1)
     win.window().close()
 
 
@@ -537,7 +554,29 @@ def tutorial_reads():
     gv.vstart, gv.vend = 4000.0, 5000.0
     gv.refresh()
     S.settle(2.5)
-    win.window().grab().save(str(OUT / "tutorial_reads.png"))
+    top, canvas = win.window(), gv.canvas
+    origin = canvas.mapTo(top, canvas.rect().topLeft())
+    read = {info.split()[0]: rect for rect, (kind, *rest, info) in canvas.hits if kind == "read"}   # a read's box, by name
+    box = lambda name: tuple(int(v) for v in (origin.x() + read[name].x(), origin.y() + read[name].y(), read[name].width(), read[name].height()))
+    stripe = lambda pos: (int(canvas.x(pos)) + origin.x() - 4, 362, 8, 145)   # a column of the reads, over base `pos`
+    clipped, faded, outlined = box("tutorial_04260"), box("tutorial_04350"), box("tutorial_04230")
+    marks = [
+        (1, (4, 96, 176, 24), (-22, 108)),             # view picker
+        (2, (167, 5, 62, 24), (198, -22)),             # Import menu
+        (3, (45, 128, 1112, 24), (-22, 140)),          # locus box
+        (4, (357, 286, 1236, 33), "C"),                # coverage
+        (5, (353, 362, 1240, 145), "C"),               # reads, sequencing errors
+        (6, (515, 323, 40, 18), (580, 336)),           # A>G
+        (7, (1352, 323, 82, 18), (1470, 336)),         # -28 bp
+        (8, (357, 223, 1236, 18), "C"),                # Features row
+        (9, clipped, (clipped[0] + 6, 540)),           # a clipped end
+        (10, stripe(4419), (stripe(4419)[0] + 4, 540)),   # a base that a few reads have
+        (11, stripe(4570), (stripe(4570)[0] + 4, 540)),   # a short insertion
+        (12, faded, (faded[0] + 6, 540)),              # mapping quality 0
+        (13, outlined, (outlined[0] + 6, 540)),        # mate unmapped
+        (14, rect_of(gv.legend, top), (rect_of(gv.legend, top)[0] + 11, 168)),   # the "?" of the legend
+    ]
+    annotate(top, "tutorial_reads", marks, pad=40, ring=1)
     win.editor.doc.modified = False
     win.window().close()
 
@@ -559,7 +598,21 @@ def tutorial_gibson():
     panel.circular.setChecked(True)
     panel.add_homology()
     S.settle(1.5)
-    win.window().grab().save(str(OUT / "tutorial_gibson.png"))
+    annotate(win.window(), "tutorial_gibson", [
+        (1, (202, 119, 76, 28), (240, 162)),           # Fragments
+        (2, (40, 198, 128, 82), (30, 196)),                  # fragment 1: the clone
+        (3, (264, 198, 128, 82), (250, 190)),                 # fragment 2: the promoter
+        (4, (6, 386, 1330, 526), (-22, 640)),          # the sequence of the source
+        (5, (1476, 889, 117, 24), (1534, 868)),             # Use as Fragment 2
+        (6, (1233, 317, 90, 24), (1278, 296)),               # Design Primers
+        (7, (170, 212, 92, 60), (216, 292)),           # junction 1
+        (8, (398, 212, 94, 60), (445, 292)),           # junction 2
+        (9, (5, 321, 600, 16), (630, 329)),            # the product line
+        (10, (5, 348, 500, 16), (530, 356)),           # the warning
+        (11, (1447, 317, 146, 24), (1520, 296)),               # Save Primers to Database
+        (12, (1143, 317, 80, 24), (1183, 296)),                # Full Report
+        (13, (1475, 119, 118, 26), "L"),               # Perform Assembly
+    ], pad=40, ring=1)
     win.editor.doc.modified = False
     win.window().close()
 

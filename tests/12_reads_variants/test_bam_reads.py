@@ -214,11 +214,13 @@ def test_12_01_bam_reads_pileup_coverage_and_variants_match_a_model(hand_bam, ra
     assert (i[0], i[1], i[6], i[5]) == (300, 347, [(320, 3)], []), "inserted bases are not mismatches"
     h = by_name["hardclip"]
     assert (h[0], h[1]) == (700, 740)
+    # the clipped bases are counted for the view, left and right, with the mark of a hard clip (its bases are not in the file)
+    assert (s[12], h[12], p[12]) == ((5, 0, False), (10, 10, True), (0, 0, False))
     # pairing: flags, the mate position (0-based), the mate on another sequence, the insert size
     a, b = by_name["pair1"], by_name["pair2"]
     assert (a[9], a[10], a[11]) == (100, True, 0)
     assert (b[9], b[10], b[11]) == (1150, False, 200)
-    assert by_name["perfect"][9:] == (None, False, 0)
+    assert by_name["perfect"][9:] == (None, False, 0, (0, 0, False))
     # a window gets only the reads that overlap it; limit sets the flag
     assert [r[4] for r in bam.reads("chrA", 100, 130, ref_a[100:130], 100)[0]] == ["softclip"]
     assert [r[4] for r in bam.reads("chrA", 0, 200, ref_a[:200], 2)[0]] == ["perfect", "reverse"]
@@ -397,3 +399,11 @@ def test_12_02_bam_variants_leave_nothing_out_near_the_ends_and_read_the_origin_
     middle = [read(f"m{i}", p, [(100, "M")], ref_a[p:p + 100]) for i, p in enumerate(range(100, n - 199, 50))] + [read("last", n - 200, [(100, "M")], ref_a[n - 200:n - 100])]
     through = [v for v in bam_of("through", middle).variants("chrA", ref_a, 3, 0.2, 0, 0, True) if v[1] == "gap"]
     assert [(v[0], len(v[2]), v[3]) for v in through] == [(n - 100, 200, "across the origin")]
+
+
+def test_12_05_a_clipped_end_is_told_in_words_for_the_details_of_a_read():
+    import alignments
+    assert alignments.clip_text((30, 0, False)) == "clipped 30 left"
+    assert alignments.clip_text((0, 12, False)) == "clipped 12 right"
+    assert alignments.clip_text((5, 7, True)) == "clipped 5 left, 7 right (hard)"
+    assert alignments.clip_text((0, 0, False)) == "", "an unclipped read says nothing"

@@ -25,6 +25,8 @@ pub mod text;
 
 use gb_io::seq::Topology;
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
+use pyo3::IntoPyObjectExt;
 use std::path::PathBuf;
 
 /// Python class `dnatelier_core.Document(path)`: an editable GenBank or .dna file.
@@ -752,8 +754,9 @@ struct Bam {
 }
 
 /// (start, end, strand, mapq, name, mismatches [(pos, base)], insertions [(pos, len)],
-/// deletions [(start, end)], flags, mate start or None, mate on another sequence, insert)
-type ReadTuple = (u64, u64, i8, u8, String, Vec<(u64, char)>, Vec<(u64, u32)>, Vec<(u64, u64)>, u16, Option<u64>, bool, i64);
+/// deletions [(start, end)], flags, mate start or None, mate on another sequence, insert,
+/// clips (bases clipped off the left end, off the right end, whether one is hard)). 13 items: built by hand,
+/// as pyo3 converts tuples of 12 at most.
 
 #[pymethods]
 impl Bam {
@@ -770,17 +773,22 @@ impl Bam {
     /// (reads overlapping [start, end) as ReadTuple, more_than_limit). `reference` = the
     /// reference bases of [start, end), for mismatches.
     #[pyo3(signature = (seq, start, end, reference, limit=20000))]
-    fn reads(&self, py: Python<'_>, seq: &str, start: u64, end: u64, reference: &str, limit: usize) -> PyResult<(Vec<ReadTuple>, bool)> {
+    fn reads(&self, py: Python<'_>, seq: &str, start: u64, end: u64, reference: &str, limit: usize) -> PyResult<(Vec<PyObject>, bool)> {
         let inner = &self.inner;
         let (reads, more) = py.allow_threads(|| inner.reads(seq, start, end, reference.as_bytes(), limit))?;
         let tuples = reads
             .into_iter()
             .map(|r| {
-                let mism = r.mismatches.into_iter().map(|(p, b)| (p, b as char)).collect();
-                (r.start, r.end, if r.forward { 1 } else { -1 }, r.mapq, r.name, mism, r.insertions, r.deletions,
-                 r.flags, r.mate_start, r.mate_elsewhere, r.insert)
+                let mism: Vec<(u64, char)> = r.mismatches.into_iter().map(|(p, b)| (p, b as char)).collect();
+                let items = vec![
+                    r.start.into_py_any(py)?, r.end.into_py_any(py)?, (if r.forward { 1i8 } else { -1 }).into_py_any(py)?,
+                    r.mapq.into_py_any(py)?, r.name.into_py_any(py)?, mism.into_py_any(py)?, r.insertions.into_py_any(py)?,
+                    r.deletions.into_py_any(py)?, r.flags.into_py_any(py)?, r.mate_start.into_py_any(py)?,
+                    r.mate_elsewhere.into_py_any(py)?, r.insert.into_py_any(py)?, r.clips.into_py_any(py)?,
+                ];
+                Ok(PyTuple::new(py, items)?.into_any().unbind())
             })
-            .collect();
+            .collect::<PyResult<Vec<PyObject>>>()?;
         Ok((tuples, more))
     }
 

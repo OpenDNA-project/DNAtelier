@@ -221,14 +221,14 @@ Commands in grey boxes run on the command line, from a folder you can write to t
 
 ## 1. Open the plasmid
 
-**Help > Tutorial** does this for you, or choose **File > Open…** and `demo/tutorial_plasmid.gb`.
+**Help > Tutorial** does this for you, or choose **File > Open…** and `demo/tutorial_plasmid.gb`: both are in the **menu bar** (1).
 
-![The tutorial plasmid in the default layout: the sequence on the left, the Map and the Features on the right](images/tutorial_open.png)
+![The tutorial plasmid in the default layout, numbered: menu bar (1), view tabs (2), Sequence (3), Map (4), Features (5), a pane's view picker (6), Circular (7), DNA lock (8), length (9)](images/tutorial_open.png)
 
-- The file opens in a **file tab**. Its **view tabs** hold panes: the *Sequence* on the left, the *Map* and the *Features* on the right ([chapter 1](#chapter-1)).
-- Click a feature in the Map: the Sequence view scrolls to it and selects its bases. The three views share one selection ([chapter 1, section 2](#c1-s2)).
-- Each pane has a view picker (its title bar). Choose another view in it and the pane changes: try *Protein* in the Features pane, then put *Features* back.
-- It is a **circular** 5,936 bp sequence. The padlock at the top left is open: the bases can be edited.
+- The file opens in a **file tab** (with a second file open, a row of file tabs appears above the view tabs). Its **view tabs** (2) hold panes: the *Sequence* (3) on the left, the *Map* (4) and the *Features* (5) on the right ([chapter 1](#chapter-1)).
+- Click a feature in the Map (4): the Sequence view scrolls to it and selects its bases. The three views share one selection ([chapter 1, section 2](#c1-s2)).
+- Each pane has a **view picker** (6) in its title bar. Choose another view in it and the pane changes: try *Protein* in the Features pane (5), then put *Features* back.
+- It is a **circular** (7) sequence of 5,936 bp (9, status bar). The padlock (8) at the top left is open: the bases can be edited.
 
 DNAtelier reads GenBank (`.gb`), SnapGene (`.dna`) and FASTA the same way; the others are listed in [Annex B](#annex-b).
 
@@ -236,16 +236,24 @@ DNAtelier reads GenBank (`.gb`), SnapGene (`.dna`) and FASTA the same way; the o
 
 ## 2. Load the reads and find what differs
 
-In a pane's view picker, choose **Alignment**. Then **Import > Tracks > Track File…** and choose `demo/tutorial_reads.bam`. DNAtelier builds the index beside it if there is none.
+In a pane's view picker (1), choose **Alignment**. Then, in the **Import** menu (2), **Tracks > Track File…** and choose `demo/tutorial_reads.bam`. DNAtelier builds the index beside it if there is none.
 
-![The reads of the clone: a change in araC that every read has, and a deletion of 28 bases at 4,809 that no feature explains](images/tutorial_reads.png)
+![The reads of the clone, numbered: view picker (1), Import menu (2), locus box (3), coverage (4), reads (5), the A>G change (6), the 28 bp deletion (7), the Features row (8), a clipped end (9), a base a few reads have (10), a short insertion (11), a faded read (12), a read whose mate is not mapped (13), the legend button (14)](images/tutorial_reads.png)
 
-Type `4,000-5,000` in the locus box (top of the view) and press `Enter`. You see:
+Move to the region of the change with the mouse: **hold `Ctrl` and scroll the wheel** over the reads to zoom in on the pointer, and **drag** with the left button to move along the sequence, until the ruler shows about 4,000 to 5,000 as in the picture. (The plain wheel scrolls the tracks up and down; `Shift+drag` selects bases.) To jump straight there, type `4,000-5,000` in the **locus box** (3) and press `Enter`. You see:
 
-- **Coverage** of about 30× all along.
-- A few small coloured marks in single reads. They are **sequencing errors**: each is in one read only, so the reads do not agree with each other there, and DNAtelier does not call them.
-- In the **variants** row, two boxes: **`A>G`** at **4,132**, which all 30 reads have, and **`−28 bp`** at **4,809**, which all the reads that cross it have. Where more than 80 % of the reads disagree with your sequence, it is a change in the clone ([chapter 8, section 5](#c8-s5)).
-- The **Features** row above has nothing over the deletion. The nearest names are `araC` on its left, in which the `A>G` falls, and `Probably eilR promoter` on its right.
+- **Coverage** (4) of about 30× all along.
+- A few small coloured marks in single reads (5). They are **sequencing errors**: each is in one read only, so the reads do not agree with each other there, and DNAtelier does not call them.
+- In the **variants** row, two boxes: **`A>G`** (6) at **4,132**, which all 30 reads have, and **`−28 bp`** (7) at **4,809**, which all the reads that cross it have. Where more than 80 % of the reads disagree with your sequence, it is a change in the clone ([chapter 8, section 5](#c8-s5)).
+- The **Features** row (8) above has nothing over the deletion. The nearest names are `araC` on its left, in which the `A>G` falls, and `Probably eilR promoter` on its right.
+
+The file also holds what real data holds, and DNAtelier calls none of it, because only a few of the 30 reads show each one:
+
+- A read end fades to orange (9): the aligner did not align the first or last bases of that read. Hover the read: the tooltip says how many bases are clipped on each side.
+- A base that 4 reads out of 30 have wrong (10), and a 3-base insertion in 2 reads (11): under the 20 % bar of a variant.
+- A faded read (12) has mapping quality 0: it could map elsewhere. A read with a purple outline (13) has a mate that is not mapped.
+
+Click the **?** at the right end of the locus row (14, not the pane's own ?) to open the **alignment legend**: it draws every colour and mark of this view, with the thresholds in use. Keep it open while you look at the reads.
 
 So the clone differs from your design in two places. The `A>G` is inside `araC`; the 28 missing bases are in a stretch your file does not name. Click each box: the status bar says what it is. The `araC` change is *silent*: it turns a codon into another one for the same amino acid (the optional part of step 4 shows which). The deletion is the problem.
 
@@ -261,18 +269,20 @@ The answer lists the same two changes, each with its position, the number of rea
 
 ## 3. Name the missing piece
 
-**Detect Features** (a pane's view picker, or `Ctrl+Shift+A`) looks for known parts that your file does not name yet.
+**Detect Features** (in a pane's view picker (1), or `Ctrl+Shift+A`) looks for known parts that your file does not name yet.
 
-![Detect Features on the tutorial plasmid: seven parts found, five not annotated, among them the araBAD promoter](images/tutorial_detect.png)
+![Detect Features on the tutorial plasmid, numbered: view picker (1), the count of parts found (2), araBAD promoter (3), Pc promoter (4), tick boxes (5), Add Ticked Features (6)](images/tutorial_detect.png)
+
+The line under the table (2) says what was found: seven parts, five not in the file yet.
 
 Among the rows:
 
-- **araBAD promoter**, promoter, **4,809–4,836**, 100 %, *In the file: new*. These are exactly the 28 bases the clone lacks.
-- **Pc promoter**, 4,684–4,712 on the other strand: the promoter of `araC`, next to it, which the clone still has.
+- **araBAD promoter** (3), promoter, **4,809–4,836**, 100 %, *In the file: new*. These are exactly the 28 bases the clone lacks.
+- **Pc promoter** (4), 4,684–4,712 on the other strand: the promoter of `araC`, next to it, which the clone still has.
 
 The clone lost the promoter that makes the gene after it inducible by arabinose. Your design had it (the plasmid is a *pBAD* vector), but nobody had named it in the file, so nothing in the window said so.
 
-Now put the name in your design: **untick every row except `araBAD promoter`** and press **Add ticked features**. The feature appears in the Map, the Sequence and the Features table, with a note saying where it came from. Then **File > Save As…** and save the plasmid as `design.gb` in a folder you can write to: this is your design from now on, with its promoter named.
+Now put the name in your design: **untick every row except `araBAD promoter`** (tick boxes, 5) and press **Add Ticked Features** (6). The feature appears in the Map, the Sequence and the Features table, with a note saying where it came from. Then **File > Save As…** and save the plasmid as `design.gb` in a folder you can write to: this is your design from now on, with its promoter named.
 
 The rest of the list (the terminator, the origin, the resistance promoter) is the kind of thing Detect Features finds on a sequence you got from somewhere else ([chapter 18](#chapter-18)).
 
@@ -309,18 +319,18 @@ Everything you did is in [chapter 3](#chapter-3): the changes are in words, the 
 The repair joins two pieces: the clone as a backbone, and the promoter, cut from your design.
 
 1. Open `design.gb` again (**File > Open…**): it opens in a tab of its own, with the promoter named.
-2. **Tools > Assembly > Gibson / HiFi**. Set **Fragments** to 2.
-3. Click the first grey box and choose `my_clone.gb` under *Currently open files*: the whole clone, starting at the cut, is fragment 1.
-4. Click the second grey box and choose `design.gb`. In the sequence shown at the bottom, click the **`araBAD promoter`** feature and press **Use as Fragment 2**.
-5. Press **Design Primers**. DNAtelier gives each junction a 20 bp overlap, shared between the two primers.
+2. **Tools > Assembly > Gibson / HiFi**. Set **Fragments** (1) to 2.
+3. Click the first grey box (Fragment 1, 2 in the picture below) and choose `my_clone.gb` under *Currently Open Files*: the whole clone, starting at the cut, is fragment 1.
+4. Click the second grey box (Fragment 2, 3) and choose `design.gb`. In the sequence shown at the bottom (4), click the **`araBAD promoter`** feature and press **Use as Fragment 2** (5).
+5. Press **Design Primers** (6). DNAtelier gives each junction a 20 bp overlap, shared between the two primers.
 
-![The Gibson design: the clone, the promoter, two junctions, four oligos, a circle that closes](images/tutorial_gibson.png)
+![The Gibson design, numbered: Fragments (1), the clone (2), the promoter (3), the sequence of the chosen source (4), Use as Fragment 2 (5), Design Primers (6), junctions (7, 8), the product line (9), the warning (10), Save Primers to Database (11), Full Report (12), Perform Assembly (13)](images/tutorial_gibson.png)
 
-- A **junction pill** between two fragments shows the overlap, its Tm and GC, with ✓ when it is fine. Click one for the exact bases ([chapter 13, section 2](#c13-s2)).
-- The status line gives the product: 5,936 bp circular, 4 oligos, the length of your design. A **warning** says that a fragment under 200 bp is hard to handle: it is the panel's rule for a PCR product, and 28 bases are easy to order as two oligos, so you can go on.
-- **Save Primers to Database** keeps the four oligos; **Full Report…** lists them with their Tms.
+- A **junction pill** between two fragments (7 and 8) shows the overlap, its Tm and GC, with ✓ when it is fine. Click one for the exact bases ([chapter 13, section 2](#c13-s2)).
+- The status line (9) gives the product: 5,936 bp circular, 4 oligos, the length of your design. A **warning** (10) says that a fragment under 200 bp is hard to handle: it is the panel's rule for a PCR product, and 28 bases are easy to order as two oligos, so you can go on.
+- **Save Primers to Database** (11) keeps the four oligos; **Full Report…** (12) lists them with their Tms.
 
-Press **Perform Assembly**. The product opens in a new, unsaved window, *Assembly product*. It starts at the cut, so the `araBAD promoter` comes along with its fragment, at the end of the sequence. The promoter is back.
+Press **Perform Assembly** (13). The product opens in a new, unsaved window, *Assembly product*. It starts at the cut, so the `araBAD promoter` comes along with its fragment, at the end of the sequence. The promoter is back.
 
 From the command line, the same repair from the files and no window. Save the table as `repair.csv` next to `demo`:
 
@@ -1263,7 +1273,7 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
 
 - Pane view picker: **Alignment** (Views column). Or **Ctrl+Shift+G** (View > Alignment View, a hidden action).
 - It opens by itself when you load a track or when Local Align finds hits.
-- The ⚙ cog opens **Tools > Settings > Alignment**; the **?** opens the colour legend.
+- The ⚙ cog opens **Tools > Settings > Alignment**; the **?** at the right end of the locus row opens the legend (the pane's own ? opens the quick guide).
 
 ![The Alignment view with a BAM loaded, 8 numbered areas](images/alignment_view_annotated.png)
 
@@ -1273,7 +1283,7 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
     - **−** / **+**: zoom out / in (×2).
     - **Whole Sequence**, **Selection**: zoom to all, or to the selection.
     - ⠿ thin guide lines under the tracks (on by default).
-    - **?** what the colours mean.
+    - **?** the legend: a drawing and a line for every colour and mark of the view (coverage, variants, reads, then the read colours by pair or by strand, folded when not in use, and the other tracks), with the thresholds in use.
 - **2 · The Tracks panel** ([section 7](#c8-s7)).
 - **3 · The overview and the ruler.** Both stay at the top while the tracks scroll.
     - The overview is a bar with a blue window on it: click or drag to jump.
@@ -1324,9 +1334,10 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
     - **Mismatch**: a small mark in the base's colour (A green, C blue, G orange, T red).
     - **Insertion**: a thin purple bar; 10 bp or more is a wide outlined bar with `+N`.
     - **Deletion**: a gap with a line through it.
-    - **Soft clips are not drawn.** Reads with `MAPQ 0` are faded.
+    - **Clipped ends** (10 bases or more that the aligner did not align, soft or hard clipped): the read is not made longer; its end fades to the same orange as `N reads break here` in the variants row. Hover a read: the tooltip gives `clipped 30 left, 12 right`, with `(hard)` when the clipped bases are not in the file. *Show clipped read ends* in Settings turns the fade off.
+    - Reads with `MAPQ 0` are faded.
     - Over 20 lanes the row says `more reads than shown: drag the line under the reads down` (the picture shows it).
-    - **Click a read**: its span is selected, and the status bar gives `name  start–end (+/−)  MAPQ n  [mismatches, insertions, deletions]  [insert size]`.
+    - **Hover a read**: its details in a tooltip. **Click a read**: its span is selected, and the status bar gives `name  start–end (+/−)  MAPQ n  [mismatches, insertions, deletions]  [insert size]  [clipped ends]`.
 - **Colour reads by** (Settings > Alignment):
     - **Pair orientation & insert size** (default):
         - grey: normal pair, or a single read
@@ -1351,6 +1362,7 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
 |---|---|---|
 | Show reads when zoomed under | 30,000 bp | 1,000–1,000,000 |
 | Colour coverage where reads differ above | 20 % | 1–100 |
+| Show clipped read ends | on | on / off |
 | Flag as consensus change above | 80 % | 1–100 |
 | Minimum depth to flag | 5 reads | 1–10,000 |
 | Minimum base quality counted | 13 | 0–60 |
@@ -3004,6 +3016,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 | …and larger than expected above | `1000` | 0 to 1000000 |
 | Show reads when zoomed under | `30000` | 1000 to 1000000 |
 | Colour coverage where reads differ from the reference above | `20` | 1 to 100 |
+| Show clipped read ends | `on` |  |
 | Flag as consensus change (SNP / indel) above | `80` | 1 to 100 |
 | Minimum depth to flag | `5` | 1 to 10000 |
 | Minimum base quality counted | `13` | 0 to 60 |
