@@ -6,7 +6,7 @@ The one thing that runs by itself is an optional once-a-day check for a new vers
 number, nothing else (see the table; one setting turns both off). Your sequence files are never uploaded.
 
 This page describes version 0.9.12 (an early test version), including the Help-menu feedback items, the update check and the file-association question that go with it. If you find the program doing something that is not on this page, please
-report it as a bug (see [CONTRIBUTING.md](CONTRIBUTING.md)); if it is a security matter, see [SECURITY.md](SECURITY.md).
+report it as a bug (see [CONTRIBUTING.md](.github/CONTRIBUTING.md)); if it is a security matter, see [SECURITY.md](.github/SECURITY.md).
 
 ## What contacts the internet, and what is sent
 

@@ -1,5 +1,5 @@
 """The guide, the changelog and the code must say the same thing: annexes against the registries they describe, views and commands against
-the guide's headings, and the rule that a visible change edits the guide (see CLAUDE.md)."""
+the guide's headings, and the rule that a visible change edits the guide (see .claude/CLAUDE.md)."""
 import re
 import subprocess
 from pathlib import Path
@@ -90,7 +90,7 @@ def needs_guide_edit(new_lines, changed_files):
 
 
 def test_15_37_a_changelog_line_about_something_visible_needs_a_guide_edit():
-    """The rule of CLAUDE.md as a check: a new feature line that names a view, a tool or a window without a change in the guide is a feature shipped without its documentation.
+    """The rule of .claude/CLAUDE.md as a check: a new feature line that names a view, a tool or a window without a change in the guide is a feature shipped without its documentation.
     The rule itself runs on the branch's real diff when git has a base to compare with."""
     line = "- Added: a new Alignment view that colours reads"
     assert needs_guide_edit([line], ["app/x.py", "CHANGELOG.md"]) == [line]
@@ -107,7 +107,7 @@ def test_15_37_a_changelog_line_about_something_visible_needs_a_guide_edit():
 
 def test_15_38_the_rule_and_the_pull_request_checkbox_are_written_down():
     """The sync rule and the checkbox are the only part of the system that a person or an agent reads: without them the checks above are the only guard."""
-    claude = (ROOT / "CLAUDE.md").read_text(encoding="utf-8")
+    claude = (ROOT / ".claude" / "CLAUDE.md").read_text(encoding="utf-8")
     assert "## The guide and the tutorial follow the code" in claude and "same commit" in claude.split("## The guide and the tutorial follow the code")[1].split("\n## ")[0]
     assert "guide and tutorial updated" in (ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8").lower()
 

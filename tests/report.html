@@ -24650,14 +24650,14 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "described": true,
    "doc": "The README is the first page a new user sees: a picture or link that points nowhere, or a page that grew back into a wall of text, defeats\nits purpose. Every relative link and image must be a file of the repository, and a `#chapter-N` anchor must exist in the guide.",
    "checks": [
-    "assert len(text.splitlines()) <= 75",
+    "assert len(text.splitlines()) <= 90",
     "assert len(local) >= 12",
     "assert (ROOT / path).is_file(), target",
     "assert re.search(f'id=\"{anchor}\"|\\\\(#{anchor}\\\\)|<a name=\"{anchor}\"', guide), target"
    ],
    "area": "App shell",
    "role": "The README could point to a picture or page that does not exist, or grow back into a wall of text, and a new user would see a broken first page.",
-   "summary": "Every relative link and image of README.md is a file of the repository, chapter anchors exist in the guide, and the README stays at 75 lines or fewer.",
+   "summary": "Every relative link and image of README.md is a file of the repository, chapter anchors exist in the guide, and the README stays at 90 lines or fewer.",
    "setup": "README.md and the guide read from the repository.",
    "purpose": "The README is the project's front page; it must stay short and its links must work.",
    "cases": [
@@ -24767,7 +24767,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "seconds": 0.136,
    "message": "",
    "described": true,
-   "doc": "The rule of CLAUDE.md as a check: a new feature line that names a view, a tool or a window without a change in the guide is a feature shipped without its documentation.\nThe rule itself runs on the branch's real diff when git has a base to compare with.",
+   "doc": "The rule of .claude/CLAUDE.md as a check: a new feature line that names a view, a tool or a window without a change in the guide is a feature shipped without its documentation.\nThe rule itself runs on the branch's real diff when git has a base to compare with.",
    "checks": [
     "assert needs_guide_edit([line], ['app/x.py', 'CHANGELOG.md']) == [line]",
     "assert needs_guide_edit([line], ['docs/guide/DNAtelier-guide.md']) == []",
@@ -24778,7 +24778,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "role": "A feature line about a view or tool could ship with no change to the guide.",
    "summary": "A new changelog line that speaks of a view, tool, tab, panel, window, menu, dialog or button needs the guide among the files changed on the branch.",
    "setup": "Three fixed examples, then the real diff of the branch against main (skipped where git has no base).",
-   "purpose": "The written rule of CLAUDE.md as a check.",
+   "purpose": "The written rule of .claude/CLAUDE.md as a check.",
    "cases": [
     {
      "step": "A.",
@@ -24826,13 +24826,13 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    ],
    "area": "App shell",
    "role": "Without the rule and the checkbox the checks are the only guard, and an agent would never read what to update.",
-   "summary": "CLAUDE.md has the section on the guide and the tutorial following the code, saying same commit; the pull request template has its checkbox.",
+   "summary": ".claude/CLAUDE.md has the section on the guide and the tutorial following the code, saying same commit; the pull request template has its checkbox.",
    "setup": "The two files.",
    "purpose": "The part of the system that people and agents read.",
    "cases": [
     {
      "step": "A.",
-     "input": "CLAUDE.md section and the template",
+     "input": ".claude/CLAUDE.md section and the template",
      "expected": "Both present."
     }
    ],

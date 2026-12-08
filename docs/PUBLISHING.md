@@ -11,7 +11,7 @@ A checklist for taking the project further. **Done so far:** the repository is p
   name and an icon of their own; the AGPL's section 7(e) lets the author decline trademark rights), welcoming pull requests,
   and releases that work. A registered trademark on "DNAtelier" would back the policy up; none is registered yet.
   (3) Contributions: decided. Contributors assign their copyright to the project owner, who stays the sole copyright holder and
-  can change the licence later ([CONTRIBUTING.md](../CONTRIBUTING.md#copyright-of-contributions); the pull-request template asks
+  can change the licence later ([CONTRIBUTING.md](../.github/CONTRIBUTING.md#copyright-of-contributions); the pull-request template asks
   them to tick that they agree). A signed agreement (for example through CLA Assistant) would be firmer than a checkbox.
   (4) The dependencies are compatible: PySide6 is LGPL, `gb-io` is MIT (its `LICENSE` is in `core/vendor/gb-io`), PyO3 is
   MIT/Apache-2.0, 3Dmol.js is BSD-3-Clause. The PyInstaller build bundles Qt (LGPL), which asks that users can

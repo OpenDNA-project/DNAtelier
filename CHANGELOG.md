@@ -1,7 +1,7 @@
 # Changelog
 
 What changed in each version, newest first. The start page shows the section of the running version; the same text goes into the release description.
-Every feature or fix adds its line under "Unreleased" in the change that makes it (see CLAUDE.md).
+Every feature or fix adds its line under "Unreleased" in the change that makes it (see .claude/CLAUDE.md).
 
 ## Unreleased
 

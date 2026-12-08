@@ -17,6 +17,8 @@ ROOT = Path(__file__).resolve().parent.parent
 DEMO, OUT = ROOT / "demo", ROOT / "docs" / "images"
 sys.path.insert(0, str(ROOT / "app"))
 os.environ.setdefault("DNATELIER_DATA_DIR", tempfile.mkdtemp(prefix="dnatelier_screens_"))   # before the app reads any setting
+os.environ.setdefault("QT_ENABLE_HIGHDPI_SCALING", "0")   # the pictures as on a 100 % screen, whatever this one is:
+os.environ.setdefault("QT_FONT_DPI", "96")                # the sizes and crops below are in pixels
 
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
@@ -181,27 +183,26 @@ def piece(widget, width, height, at=(0, 0)):
     return widget.grab().copy(at[0], at[1], width, height)
 
 
-def collage(name, rows, gap=10):
-    """`rows`: [[(pixmap, caption)]] laid out in order, same height per row, on the window background."""
+def collage(name, rows, gap=12):
+    """`rows`: [[(pixmap, caption)]] laid out in order, same height per row, each piece framed by dark grey bands with its
+    caption in large white letters above it (the README shows the picture at about half size: the caption must survive that)."""
     from PySide6.QtCore import QRect, Qt
     from PySide6.QtGui import QColor, QFont, QImage, QPainter
-    label = 26
-    width = max(sum(p.width() for p, _ in row) + gap * (len(row) - 1) for row in rows)
-    height = sum(max(p.height() for p, _ in row) + label for row in rows) + gap * (len(rows) - 1)
+    label = 44
+    width = max(sum(p.width() for p, _ in row) + gap * (len(row) + 1) for row in rows)
+    height = sum(max(p.height() for p, _ in row) + label for row in rows) + gap * (len(rows) + 1)
     canvas = QImage(width, height, QImage.Format_RGB32)
-    canvas.fill(QColor("#ffffff"))
+    canvas.fill(QColor("#3c4048"))
     paint = QPainter(canvas)
-    paint.setFont(QFont(paint.font().family(), 10, QFont.Bold))
-    y = 0
+    paint.setFont(QFont(paint.font().family(), 15, QFont.Bold))
+    paint.setPen(QColor("#ffffff"))
+    y = gap
     for row in rows:
         tall = max(p.height() for p, _ in row)
-        x = 0
+        x = gap
         for pix, caption in row:
-            paint.setPen(QColor("#555555"))
-            paint.drawText(QRect(x, y, pix.width(), label), Qt.AlignVCenter | Qt.AlignLeft, caption)
+            paint.drawText(QRect(x + 4, y, pix.width() - 4, label), Qt.AlignVCenter | Qt.AlignLeft, caption)
             paint.drawPixmap(x, y + label, pix)
-            paint.setPen(QColor("#d0d0d0"))
-            paint.drawRect(x, y + label, pix.width() - 1, pix.height() - 1)
             x += pix.width() + gap
         y += tall + label + gap
     paint.end()
@@ -227,65 +228,8 @@ CELL = (760, 330)
 
 
 def hero():
-    """The collage at the top of the README: four of the program's own views at their real size, side by side."""
-    win = window(DEMO / "pBAD30_eilR.gb")
-    sequence = piece(view_of(win, "Sequence"), *CELL)
-    win.window().close()
-
-    win = window(DEMO / "pBAD30_eilR.gb")
-    gibson_design(win)
-    junctions = piece(win.assembly, *CELL, at=(0, 55))
-    win.window().close()
-
-    win = window(DEMO / "pFG051_Chlor.gb", pane("Alignment"))
-    win.load_track(str(clone_bam()), quiet=True)
-    settle(4.0)
-    reads = piece(view_of(win, "Alignment"), *CELL, at=(245, 40))
-    win.window().close()
-
-    win = cas9_window()
-    guides = piece(view_of(win, "Spacer Finder"), *CELL, at=(0, 60))
-    win.window().close()
-    collage("hero", [[(sequence, "Sequence, map and features"), (junctions, "Assembly: every junction checked")],
-                     [(reads, "Reads, coverage and variants"), (guides, "Cas9 guides, checked against a genome")]])
-
-
-def gibson_design(win):
-    """The Gibson design of `gibson()`, on the window's own file: pBAD30 rebuilt from its backbone and its eilR insert."""
-    import assembly as A
-    win.show_assembly()
-    panel = win.assembly
-    panel.method.setCurrentIndex(0)
-    panel.count.setValue(2)
-    doc = win.editor.doc
-    for i, (start, end) in enumerate([(0, 5118), (5118, doc.length)]):
-        panel._set_source(i, A.snapshot(doc), "pBAD30_eilR.gb", None)
-        panel._use(i, start, end)
-    panel.circular.setChecked(True)
-    panel.add_homology()
-    settle(1.2)
-    return panel
-
-
-def cas9_window():
-    """A window on pFG051 with the Spacer Finder loaded on the transposase gene, every guide also checked against the
-    E. coli genome (the Background genome box)."""
-    import reference_picker
-    win = window(DEMO / "pFG051_Chlor.gb", tool="Spacer Finder")
-    reference_picker.use(DEMO / "BW25113_2026.gb")   # after the file is open: opening one clears the box
-    view_of(win, "Spacer Finder").update_genome_label()
-    gene = next(f for f in win.editor.features if "Transposase" in (f.label or ""))
-    start, end = min(a for a, _ in gene.spans), max(b for _, b in gene.spans)
-    finder = view_of(win, "Spacer Finder")
-    win.editor.select(start, end)
-    finder.reload()
-    settle(12.0)
-    finder.table.setCurrentCell(0, 0)
-    finder.add()
-    win.editor.select(start, end)
-    finder.reload()
-    settle(12.0)
-    return win
+    """The picture at the top of the README: the main window as it opens on the E. coli BW25113 genome."""
+    save(window(DEMO / "BW25113_2026.gb"), "hero")
 
 
 def one_window():
