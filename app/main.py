@@ -46,7 +46,7 @@ from search_bar import SearchBar
 from range_boxes import RangeBoxes
 import single_instance
 import storage
-from file_tabs import (FileHost, FilesPanel, FileStrip, all_pages, files_mode, find_open, last_host, mode, open_in_tabs, set_files_mode,
+from file_tabs import (UNSAVED, FileHost, FilesPanel, FileStrip, all_pages, files_mode, find_open, last_host, mode, open_in_tabs, set_files_mode,
                        window_settings)
 from genome_view import GenomeView, InfoLabel
 import feedback
@@ -650,8 +650,9 @@ class MainWindow(QMainWindow):
             button = QToolButton(autoRaise=True, toolButtonStyle=Qt.ToolButtonTextBesideIcon)   # the icon, then "Filters" / "History"
             button.setDefaultAction(panel)
             row2.addWidget(button)
-        self.files_button = button
-        button.setVisible(False)   # (only when the files are in the side panel: FileHost.sync)
+            if panel is self.files_action:
+                self.files_button = button
+                button.setVisible(False)   # (only when the files are in the side panel: FileHost.sync)
         # (Light / Dark / System is View > Theme: chosen once, it does not need room in the toolbar)
         self.panel_actions = (filters, history)
         self._paint_panel_icons()
@@ -797,7 +798,7 @@ class MainWindow(QMainWindow):
         return self.host.new_page() if self.host is not None and open_in_tabs() else new_window()
 
     def open_path(self, path):
-        """Open a file in this window if it is empty, else as a new tab (or in a new window, see View > Open Files in Tabs). A
+        """Open a file in this window if it is empty, else as a new tab (or in a new window, see View > Open Files). A
         file that is already open (tabs) is shown instead of opened twice. The page, or None if it could not be read."""
         if open_in_tabs() and (found := find_open(path)) is not None:
             found.host.select(found)
@@ -2033,7 +2034,7 @@ class MainWindow(QMainWindow):
         """Its file tab: the file name, with a dot before it while there are unsaved changes."""
         if self.editor is None:
             return "Empty"
-        return ("● " if self.has_unsaved() else "") + self.editor.path.name
+        return (UNSAVED if self.has_unsaved() else "") + self.editor.path.name
 
     def record_lengths(self):
         """The length of each sequence of the file (one for most files; none while the page is empty): the Files panel's size."""

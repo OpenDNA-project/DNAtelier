@@ -5,7 +5,8 @@ side panels, search box and timers: nothing is shared between pages, so one file
 is the bookkeeping, without any widget: which pages, in which order, which one is shown, which are unsaved. Each page draws
 the strip of file tabs itself (FileStrip) from the host's FileSet, so no widget is shared either.
 
-The program-wide choice "open files in tabs, or in windows of their own" is `open_in_tabs()`.
+The program-wide choice "open files in tabs, in the window's Files side panel, or in windows of their own" is `files_mode()`;
+`open_in_tabs()` says whether a file opens in the window it is opened from (the first two).
 """
 import os
 from pathlib import Path
@@ -95,7 +96,7 @@ class _Mode(QObject):
     changed = Signal()
 
 
-mode = _Mode()   # told when open_in_tabs() changes, so every window shows the choice
+mode = _Mode()   # told when files_mode() changes, so every window shows the choice
 
 
 def files_mode():
@@ -440,7 +441,6 @@ class FilesPanel(QWidget):
     def __init__(self, page):
         super().__init__()
         self.page = page
-        self.folded = set()   # folders whose files are hidden (sort by folder)
         column = QVBoxLayout(self)
         column.setContentsMargins(4, 4, 4, 4)
         top = QHBoxLayout()
@@ -470,9 +470,7 @@ class FilesPanel(QWidget):
 
     def set_sort(self, key):
         window_state("files_panel").setValue("sort", key)
-        for p in self.page.host.files.pages:
-            p.files_panel._show_sort()
-            p.files_panel.refresh()
+        self.refresh()   # (the other files' panels, and other windows', when they are next shown)
 
     def _show_sort(self):
         self.sort_button.setText(f"Sort: {self.SORTS[self.sort()]}")
@@ -482,15 +480,16 @@ class FilesPanel(QWidget):
     def refresh(self):
         """The list again (files opened, closed, moved, renamed, the filter or the sort changed)."""
         host = getattr(self.page, "host", None)   # (not yet set while the page is being built)
-        if host is None:
+        if host is None or not self.isVisible():   # (a hidden one is made again when shown: showEvent)
             return
+        self._show_sort()
         self.list.clear()
-        folder, by_folder = None, self.sort() == "folder"
+        folder, by_folder, folded = None, self.sort() == "folder", host.folded
         for line in file_rows(host.files.pages, self.box.text(), self.sort()):
             item = QListWidgetItem()
             if line[0] == "group":
                 folder = line[1]
-                item.setText(("▸ " if folder in self.folded else "▾ ") + folder)
+                item.setText(("▸ " if folder in folded else "▾ ") + folder)
                 item.setData(Qt.UserRole + 1, folder)
                 item.setToolTip(folder)
                 item.setFlags(Qt.ItemIsEnabled)
@@ -500,7 +499,7 @@ class FilesPanel(QWidget):
             item.setText(name)
             item.setData(Qt.UserRole, page)
             self.list.addItem(item)
-            item.setHidden(folder in self.folded)
+            item.setHidden(folder in folded)
             row = _FileLine(page, name, "" if by_folder else where, size, page is host.files.current)
             item.setSizeHint(row.sizeHint())
             self.list.setItemWidget(item, row)
@@ -511,8 +510,12 @@ class FilesPanel(QWidget):
         if item.data(Qt.UserRole) is not None:
             self.page.host.select(item.data(Qt.UserRole))
         elif (folder := item.data(Qt.UserRole + 1)) is not None:
-            self.folded ^= {folder}
+            self.page.host.folded ^= {folder}
             self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
 
     def _dropped(self, parent, start, end, destination, row):
         """A line dragged in tab order: the file moves (its tab too, should the window go back to tabs)."""
@@ -545,7 +548,9 @@ class FileHost(QWidget):
         super().__init__()
         self.make_page = make_page
         self.files = FileSet()
-        self.files_open = False   # the Files side panel (files_mode "panel"): open or closed for the window, whichever file is shown
+        self.files_open = None    # the Files side panel (files_mode "panel"): open or closed for the window, whichever file is
+        #                           shown; None until the user (or a second file) first opens or closes it
+        self.folded = set()       # the folders folded in the Files panel (sort by folder)
         self.stack = QStackedLayout(self)
         self.stack.setContentsMargins(0, 0, 0, 0)
         HOSTS.append(self)
@@ -558,8 +563,8 @@ class FileHost(QWidget):
         page.host = self
         self.stack.addWidget(page)
         page.windowTitleChanged.connect(lambda title, page=page: self._retitled(page))
-        if files_mode() == "panel" and len(self.files.pages) == 2:   # (a second file: the panel is the way back to the first)
-            self.files_open = True
+        if files_mode() == "panel" and len(self.files.pages) == 2 and self.files_open is None:
+            self.files_open = True   # (a second file: the panel is the way back to the first; once closed, it stays closed)
         self.select(page)
 
     def new_page(self):
@@ -590,7 +595,7 @@ class FileHost(QWidget):
             p.file_strip.sync()
             p.file_strip.setVisible(shown)
             p.file_mode_changed()
-            p.show_files_panel(panel and self.files_open, len(pages), panel)
+            p.show_files_panel(bool(panel and self.files_open), len(pages), panel)
             p.files_panel.refresh()
 
     def set_files_open(self, on):

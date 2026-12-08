@@ -59,10 +59,12 @@ def test_16_19_file_list_filters_by_name_or_folder_and_enter_shows_the_file(app)
     assert names() == ["eACNNN_cyaA.dna"]
 
 
-def test_16_20_in_side_panel_mode_the_files_panel_replaces_the_tabs_and_stays_open_across_files(app, tmp_path):
+def test_16_20_in_side_panel_mode_the_files_panel_replaces_the_tabs_and_stays_open_across_files(app, tmp_path, monkeypatch):
     import shutil
     import main
     import tool_settings
+    monkeypatch.setenv("DNATELIER_DATA_DIR", str(tmp_path / "data"))   # (its settings and recent files stay its own)
+    monkeypatch.setattr(tool_settings, "_cache", {})
     tool_settings.set_value(tool_settings.VIEW, "open_files", "panel")
     try:
         demo = Path(__file__).resolve().parents[2] / "demo"
@@ -94,5 +96,10 @@ def test_16_20_in_side_panel_mode_the_files_panel_replaces_the_tabs_and_stays_op
         host.select(second)
         QApplication.processEvents()
         assert not second.files_dock.isVisible(), "closed for the window, not for one file"
+        host.close_page(first, ask=False)                # down to one file, then two again
+        shutil.copy(demo / "demo_terminator.gb", tmp_path / "demo_terminator.gb")
+        host.files.current.open_path(tmp_path / "demo_terminator.gb")
+        QApplication.processEvents()
+        assert len(host.files.pages) == 2 and not host.files.current.files_dock.isVisible(), "once closed, it stays closed"
     finally:
         tool_settings.set_value(tool_settings.VIEW, "open_files", "tabs")
