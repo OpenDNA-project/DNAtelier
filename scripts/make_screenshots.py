@@ -30,7 +30,6 @@ app.setApplicationName("DNAtelier")
 import main as M  # noqa: E402
 import structure  # noqa: E402
 import theme  # noqa: E402
-from map_view import MapView  # noqa: E402
 from workspace import pane, split  # noqa: E402
 
 SIZE = (1600, 940)
@@ -80,18 +79,27 @@ def multi_genome():
     save(win, "multi_genome")
 
 
+# Genes of chr1 (GRCh38, approximate: the bases of the demo file are invented, the names and places are for show): (name, start, end, strand)
+CHR1_GENES = [("SAMD11", 923924, 944575, 1), ("NOC2L", 944204, 959309, -1), ("ISG15", 1001139, 1014540, 1), ("AGRN", 1020124, 1056118, 1),
+              ("TNFRSF4", 1211341, 1214153, 1), ("RHD", 25272394, 25330445, -1), ("MTHFR", 11785724, 11806455, -1),
+              ("NRAS", 114704465, 114716894, -1), ("GBA1", 155234453, 155244627, -1), ("LMNA", 156082574, 156140081, 1),
+              ("CFH", 196652044, 196747504, 1), ("FH", 241497000, 241519000, 1)]
+
+
 def human_genome():
-    """The Map list of a human-genome-sized file: the 24 chromosomes and the mitochondrion at their real lengths, a group of other
-    sequences under them. The window is tall so that the list (40 % of the pane) shows every chromosome without scrolling. The file is
-    written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed)."""
+    """The whole window on a human-genome-sized file, at the usual size: the Map's list of the chromosomes at their real lengths and the
+    map of chr1 with a dozen of its genes. The file is written first if needed (scripts/make_demo_genome.py: 3.1 GB, never committed);
+    the genes are added in memory, never saved."""
     sys.path.insert(0, str(ROOT / "scripts"))
     import make_demo_genome
-    win = window(make_demo_genome.ensure(), tool="Map", size=(1100, 1560))
-    view = win.workspace.views(MapView)[0]
-    bottom = view.mapTo(win.window(), view.rect().topLeft()).y() + view._top()   # the list and what is above it, not the empty map
-    win.window().grab().copy(0, 0, 1100, bottom + 4).save(str(OUT / "view_chromosomes.png"))
-    win.window().close()
-    print("docs/images/view_chromosomes.png")
+    win = window(make_demo_genome.ensure(), tool="Map")
+    ed = win.editor
+    ed.add_features([("gene", f"complement({a}..{b})" if strand < 0 else f"{a}..{b}", [("label", name), ("gene", name)])
+                     for name, a, b, strand in CHR1_GENES])
+    ed.select(0, 0)
+    ed.doc.modified = False
+    ed.modified_changed.emit()
+    save(win, "view_chromosomes")
 
 
 def gibson():
