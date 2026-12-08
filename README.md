@@ -18,53 +18,51 @@
   · <a href="docs/guide/DNAtelier-guide.md#chapter-0">25-minute tutorial</a>
 </p>
 
-![The main window on the E. coli BW25113 genome: the sequence with its genes and their translation, the circular map of the chromosome and the table of its features](docs/images/hero.png)
+![The main window on the plasmid pBAD30-eilR: its bases with the features drawn over them, the circular map, and the table of its features](docs/images/hero.png)
 
 ## Open and local
 
-Your files stay where they are. DNAtelier opens the files of the other DNA programs and databases: GenBank (`.gb`, `.gbk`,
-`.gbff`, from NCBI, Benchling, Addgene…), SnapGene (`.dna`), ApE (`.ape`), EMBL and FASTA (`.fa`, `.fasta`, `.fna`), with tracks in
-GFF/GTF, BED, VCF, BAM, bigWig, bigBed, bedGraph and wig. It saves GenBank and FASTA, exports GFF3, BED, NCBI feature tables, SAM and
-pictures (SVG, PNG, TIFF), and keeps a whole project — tracks, highlights, what each view shows — in one `.dnatelier` file. It goes
-online only for what you ask of it (NCBI import, 3D structures, the update check) and says so first. Free software under the AGPL,
-no account, no upload.
+Your files stay where they are, in the formats the rest of your lab already uses. DNAtelier goes online only for what you ask of it
+(NCBI import, 3D structures, the update check) and says so first. Free software under the AGPL, no account, no upload.
 
-![The program's own Open box on a folder of sequence files, and one of them open in the window](docs/images/local_files.png)
-
-## All the tools, interconnected in one window
-
-Go from reading to editing to aligning on the same sequence without leaving the window: every view shares one file, one selection and
-one undo history, so a change in the bases is already in the map, the reads and the primers.
-
-![The alignment of a clone's reads above the sequence and the primer table, on one plasmid](docs/images/one_window.png)
+| Category | Formats |
+|---|---|
+| **Sequences it opens** | GenBank (`.gb`, `.gbk`, `.gbff`) from NCBI, Benchling or Addgene · SnapGene `.dna` · ApE `.ape` · EMBL · FASTA (`.fa`, `.fasta`, `.fna`) |
+| **Sequences it writes** | GenBank · FASTA (`.dna` and EMBL are read, then saved as GenBank) |
+| **Annotation tracks** | GFF3, GTF, BED, bigBed · UCSC track hubs |
+| **Reads and variants** | BAM · VCF |
+| **Signal tracks** | bigWig, bedGraph, wig |
+| **It exports** | GFF3 · BED · NCBI feature table (`.tbl`) and submission (`.fsa`) · SAM · protein FASTA · primer order files · pictures (SVG, PNG, TIFF) |
+| **Its own project file** | `.dnatelier`: the sequence plus the tracks, the primers and sites you hid, the display switches and your pane layout |
 
 ## Every kind of data, on one sequence
 
-Select a gene once and every view follows it: the reads mapped over it, its bases, and the protein it codes for — with GFF, BED, VCF,
-BAM, bigWig tracks, UCSC track hubs and multiple alignments in the same window.
+Select a gene once and every view follows it. Each view opens in a pane of its own, and they share one file, one selection and one
+undo history, so a change in the bases is already in the map, the reads and the protein.
 
-![One gene selected, shown at once in the Alignment view, the sequence and the Protein view](docs/images/data_kinds.png)
+![The sequence, the circular map and the features table, with one gene selected in all three](docs/images/view_main.png)
+
+![The Alignment view: the reads mapped over that gene, their coverage and the variants they carry](docs/images/view_reads.png)
+
+![The Protein view: the protein that gene codes for, with its hydrophobicity and charge under each residue](docs/images/view_protein.png)
 
 ## The same functions, with or without a window
 
 `DNAtelier-cli` runs the program's own code. An agent does none of the biology: it calls the same designer as the panel, with the same
 defaults, the same limits and the same checks, and writes files you open in the window. Every command has a recipe written for agents.
 
-![Ten KLD designs made from the command line, and one of them opened in the window with its primers](docs/images/agent.png)
+![The command line running ten KLD designs, and the plasmid before and after one of them: the changed codon and the two primers](docs/images/agent.png)
 
 ## Built with the day-to-day in mind, by people who use it
 
 Several files in tabs, each with its own views and undo. The *E. coli* genome opens in about a second, a 3.3 GB human genome FASTA
-(705 records) in about five. NCBI import, autosave and crash recovery, a History in plain English, light and dark themes.
-
-![Four files open in tabs, one of them a genome of two chromosomes with its map and features](docs/images/quality.png)
+(705 records) in about five. Panes you split as you like, each showing any view or tool, a Display filter to choose what is drawn, a History
+in plain English with undo and redo, NCBI import, autosave and crash recovery, light and dark themes.
 
 ## Tools for when you need them
 
 Terminal pipelines (map reads with bwa or minimap2, assemble with Unicycler, align with MAFFT), Plasmid Checkup, Local Align against a
 genome, a primer database that says where each primer binds, ORFs, 3D structures, recoding and codon usage.
-
-![The Terminal's pipelines, Plasmid Checkup, Local Align on a genome and the primer table](docs/images/power_tools.png)
 
 ## Get started
 

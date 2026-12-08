@@ -42,10 +42,11 @@ def settle(seconds=0.6):
         time.sleep(0.02)
 
 
-def window(path, layout=None, tool=None):
-    """`tool`: a view that gets a view tab of its own, shown full size (the first tab keeps `layout`, or the defaults)."""
+def window(path, layout=None, tool=None, size=None):
+    """`tool`: a view that gets a view tab of its own, shown full size (the first tab keeps `layout`, or the defaults).
+    `size`: a smaller window, for a picture the README shows wide: its letters then survive being scaled down."""
     win = M.new_window()
-    win.window().resize(*SIZE)
+    win.window().resize(*(size or SIZE))
     assert win.load(str(path)), path
     if tool is not None:
         tabs = [{"layout": layout if layout is not None else M.DEFAULT_LAYOUT[0]["layout"]}, {"layout": pane(tool)}]
@@ -227,33 +228,48 @@ def clone_bam():
 CELL = (760, 330)
 
 
+READABLE = (1180, 720)   # a picture the README shows about 900 px wide: a smaller window keeps the letters legible
+
+
 def hero():
-    """The picture at the top of the README: the main window as it opens on the E. coli BW25113 genome."""
-    save(window(DEMO / "BW25113_2026.gb"), "hero")
+    """The picture at the top of the README: the main window on pBAD30-eilR, a plasmid small enough to read."""
+    save(window(DEMO / "pBAD30_eilR.gb", size=READABLE), "hero")
 
 
-def one_window():
-    """Block 2: the same sequence seen at once as bases, as mapped reads and as primers with their checks."""
-    win = window(DEMO / "pFG051_Chlor.gb",
-                 split("v", [5200, 3800], pane("Alignment"), split("h", [5000, 5000], pane("Sequence"), pane("Primers"))))
-    win.load_track(str(clone_bam()), quiet=True)
-    settle(4.0)
-    save(win, "one_window")
-
-
-def data_kinds():
-    """Block 3: one CDS, selected once, shown as reads, as bases and as its protein."""
-    win = window(DEMO / "pFG051_Chlor.gb",
-                 split("v", [4200, 5800], pane("Alignment"), split("h", [5200, 4800], pane("Sequence"), pane("Protein"))))
-    win.load_track(str(clone_bam()), quiet=True)
-    gene = next(f for f in win.editor.features if "Transposase" in (f.label or ""))
+def _gene_of(win, name="Transposase"):
+    """The window's own CDS of that name, selected: every view then follows it."""
+    gene = next(f for f in win.editor.features if name in (f.label or ""))
     start, end = min(a for a, _ in gene.spans), max(b for _, b in gene.spans)
     win.editor.select(start, end, feature=gene)
+    return gene, start, end
+
+
+def view_main():
+    """One gene selected, in the three views a file opens with: its bases, its place on the map, and the features table."""
+    win = window(DEMO / "pFG051_Chlor.gb", size=READABLE)
+    _, start, end = _gene_of(win)
     sequence = view_of(win, "Sequence")
     sequence.ensure_visible(end)      # past the selection, then back to its start: it lands at the top of the view, not the bottom
     sequence.ensure_visible(start)
+    settle(2.0)
+    save(win, "view_main")
+
+
+def view_reads():
+    """The same gene in the Alignment view: the reads mapped over it, their coverage and the variants they carry."""
+    win = window(DEMO / "pFG051_Chlor.gb", pane("Alignment"), size=READABLE)
+    win.load_track(str(clone_bam()), quiet=True)
+    _gene_of(win)
     settle(4.0)
-    save(win, "data_kinds")
+    save(win, "view_reads")
+
+
+def view_protein():
+    """The same gene in the Protein view: the protein it codes for, residue by residue."""
+    win = window(DEMO / "pFG051_Chlor.gb", pane("Protein"), size=READABLE)
+    _gene_of(win)
+    settle(3.0)
+    save(win, "view_protein")
 
 
 def quality():
@@ -354,20 +370,29 @@ def agent():
              ("out", ""),
              ("out", "  " + "  ".join(sorted(p.name for p in folder.glob("*.gb"))[:5])),
              ("out", "  " + "  ".join(sorted(p.name for p in folder.glob("*.gb"))[5:]) + "   primers.csv  report.jsonl")]
-    panel = console(lines, *CELL)
-    win = window(folder / f'{first["id"]}.gb')
-    kld = [f for f in win.editor.doc.features() if (f.label or "").startswith("KLD-")]
-    start = min(a for f in kld for a, _ in f.spans)
-    end = max(b for f in kld for _, b in f.spans)
-    win.editor.select(start, end)
-    settle(0.5)
-    view_of(win, "Sequence").ensure_visible(min(end + 160, win.editor.length - 1))
-    settle(1.5)
-    sequence = view_of(win, "Sequence")   # ensure_visible brings the primers to the bottom of the view: that is the piece to take
-    opened = piece(sequence, *CELL, at=(0, max(sequence.height() - CELL[1], 0)))
-    win.window().close()
-    collage("agent", [[(panel, "The command line, as an agent uses it"),
-                       (opened, "One of the ten designs, opened in the window")]])
+    panel = console(lines, CELL[0] * 2 + 12, 250)
+
+    def at_the_mutation(path, label, a, b, mark):
+        """The bases the design changes, both files scrolled to the same base so the two pictures line up."""
+        win = window(path)
+        if mark:
+            win.editor.select(a, b)
+        settle(0.5)
+        sequence = view_of(win, "Sequence")
+        sequence.ensure_visible(min(a + 2500, win.editor.length - 1))   # well past the region, then back to just above it,
+        settle(0.3)                                                    # so it lands at the top of the view in both files
+        sequence.ensure_visible(max(a - 60, 0))
+        settle(1.5)
+        shot = piece(sequence, *CELL)
+        win.window().close()
+        return (shot, label)
+
+    design = Document(str(folder / f'{first["id"]}.gb'))
+    spans = [s for f in design.features() if (f.label or "").startswith("KLD-") for s in f.spans]
+    a, b = min(x for x, _ in spans), max(y for _, y in spans)
+    before = at_the_mutation(DEMO / "tutorial_plasmid.gb", "Before: the plasmid as it was", a, b, False)
+    after = at_the_mutation(folder / f'{first["id"]}.gb', f'After: {first["id"]}, the changed codon and the two primers', a, b, True)
+    collage("agent", [[(panel, "What the agent runs: the recipe, a check, then the designs")], [before, after]])
 
 
 def local_files():
@@ -387,8 +412,8 @@ def local_files():
     collage("local_files", [[(files, "Your folder, read where it is"), (opened, "The same file, open in the window")]])
 
 
-PICTURES = {"hero": hero, "agent": agent, "local_files": local_files, "one_window": one_window,
-            "data_kinds": data_kinds, "quality": quality, "power_tools": power_tools,
+PICTURES = {"hero": hero, "agent": agent, "local_files": local_files, "quality": quality,
+            "view_main": view_main, "view_reads": view_reads, "view_protein": view_protein, "power_tools": power_tools,
             "editor": editor, "map": multi_genome, "gibson": gibson, "primers": primers, "cas9": cas9,
             "align": local_align, "tracks": genome_tracks}
 
