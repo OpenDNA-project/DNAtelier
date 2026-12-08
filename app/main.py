@@ -232,7 +232,7 @@ class MainWindow(QMainWindow):
         # Analyses still running in the background for over a second (uikit.in_background), so the user knows a result is coming.
         self.jobs_label = QLabel(styleSheet="color: gray")
         self.jobs_label.hide()
-        self.statusBar().insertPermanentWidget(0, self.jobs_label)
+        self.statusBar().addPermanentWidget(self.jobs_label)   # (the first permanent widget: insert at 0 only warned)
         self.jobs_timer = QTimer(self, interval=500, timeout=self._show_jobs)
         self.jobs_timer.start()
         # Display filter in a side panel (its content is made per document, in show_document).
