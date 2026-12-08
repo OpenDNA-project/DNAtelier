@@ -12,6 +12,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Bugfixes**
 - After applying indel changes from reads, the message sent you to a menu that does not exist. It now names the Terminal view and its Align reads recipe.
+- Alignment view: coverage, signal, GC % and dense-track bars no longer drift up to a base off the sequence when the view starts partway through a base; they now line up with the reads and the bases.
 
 **UI/UX**
 - The **?** of every view, tool and database now opens a laid-out quick guide (what you see, what you can do, what is good to know, the controls) with a button that opens the full guide at that chapter, instead of a plain message box.
