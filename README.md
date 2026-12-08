@@ -48,8 +48,11 @@ undo history, so a change in the bases is already in the map, the reads and the 
 
 ## The same functions, with or without a window
 
-`DNAtelier-cli` runs the program's own code. An agent does none of the biology: it calls the same designer as the panel, with the same
-defaults, the same limits and the same checks, and writes files you open in the window. Every command has a recipe written for agents.
+Ask in plain words. `DNAtelier-cli` runs the program's own code, and an agent does none of the biology itself: it calls the same
+designer as the panel, with the same defaults, the same limits and the same checks, and writes files you open in the window. Every
+command has a recipe written for agents.
+
+![An agent asked to alanine-scan a gene: it checks the residues, reports that one is already alanine, shows the settings it will use, and lists the primer pair of each mutation](docs/images/agent_chat.png)
 
 ![The command line running ten KLD designs, and the plasmid before and after one of them: the changed codon and the two primers](docs/images/agent.png)
 
