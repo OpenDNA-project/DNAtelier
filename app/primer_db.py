@@ -96,6 +96,8 @@ tool_settings.register(BINDING, [
     Param("best_only", "Show only the best binding site by default", False,
           tip="Fewest mismatches in the last 5 bases, then fewest mismatches, then the longest annealed part; ties are all shown.\n"
               "Also in the Display filter."),
+    Param("sites_by_position", "Primers list: a primer's sites along the sequence (else the best first)", False,
+          tip="Unticked, the sites under a primer are listed best first (the same order as Show only the best binding site)."),
     Param("homology_seed", "3′ check: bases", 12, 6, 20, suffix=" nt", tip="Bases at the primer's 3′ end compared for the mis-priming check"),
     Param("homology_mismatches", "3′ check: mismatches", 0, 0, 3),
     Param("genome_check", "Also check a genome", True),

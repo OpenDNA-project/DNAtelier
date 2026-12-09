@@ -966,6 +966,7 @@ One JSON answer: `hits[]` with `kind`, `label`, `start`, `end` (1-based), `stran
 | Mismatches allowed | 2 | 0–29 |
 | Minimum Tm of a site | 40 °C | 0–100 (0 = none) |
 | Show only the best binding site by default | off | |
+| Primers list: a primer's sites along the sequence (else the best first) | off | |
 | 3′ check: bases | 12 nt | 6–20 |
 | 3′ check: mismatches | 0 | 0–3 |
 | Also check a genome | on | |
@@ -1637,7 +1638,7 @@ Select the bases you want to prime from, then:
 
 ![The New Primer dialog with 4 numbered areas](images/primer_dialog_annotated.png)
 
-- **1 · Name.** Required, at most 60 characters. The first free `primer1`, `primer2`… is suggested. A name already used for *another* sequence is refused.
+- **1 · Name.** Required, at most 60 characters. The first free `primer1`, `primer2`… is suggested, already selected: type to replace it. A name already used for *another* sequence is refused.
 - **2 · Sequence.** 8 to 200 bases. A selection longer than 200 leaves the box empty.
 - **3 · Reverse complement.** Replaces the text by its reverse complement.
 - **4 · Note.** One line, up to 200 characters.
@@ -1679,7 +1680,7 @@ The primers that bind the open sequence, as a view you can place in any pane. He
     - **Tm °C**: of the bases that anneal at that site, the tail left out
     - **Match**: how it matches here, for example `Sequence, exact`
     - **Structure**: ✓, or the worst hairpin / self-dimer (`? self-dimer −11.3`)
-- **2 · A primer.** One row per primer; it opens (▸) to show **one row per binding site** when it has several. Click a row to select the primer on the sequence; double-click to edit it.
+- **2 · A primer.** One row per primer; it opens (▸) to show **one row per binding site** when it has several, the best first (Settings > Primers can list them along the sequence instead, [section 4](#c10-s4)). Click a row to select the primer on the sequence (a primer with several sites: its best one, fewest mismatches near the 3′ end first); double-click to edit it.
 - **3 · The eye column.** Untick a primer, or only one of its sites, to stop drawing it. This is the same as right-click > **Hide in This File**.
 - **4 · The buttons.**
     - **New…**: the New Primer dialog ([section 2](#c10-s2))
@@ -1702,6 +1703,7 @@ Tools > Settings > Primers (also **Primers > Options…**), "Primer binding". Th
 - **Mismatches allowed**: in the compared bases, never in the exact 3′ ones. 0 finds exact sites only.
 - **Minimum Tm of a site**: a site counts only if the bases that anneal there melt at this temperature or above. Mismatches count in the Tm.
 - **Show only the best binding site by default**: a site is ranked by fewest mismatches in the last 5 bases, then fewest mismatches, then longest.
+- **Primers list: a primer's sites along the sequence**: off, the sites under a primer in the Primers list are listed best first (the same ranking); on, in their order along the sequence.
 - A primer shorter than 8 bases has no sites. At most 50 sites per primer and sequence are drawn.
 - The mis-priming check ("3′ check"): how many 3′ bases are compared elsewhere, and how many mismatches are allowed (the *Non-specific* lines of [section 2](#c10-s2)).
 
@@ -3044,6 +3046,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 | Mismatches allowed | `2` | 0 to 29 |
 | Minimum Tm of a site | `40.0` | 0.0 to 100.0 |
 | Show only the best binding site by default | `off` |  |
+| Primers list: a primer's sites along the sequence (else the best first) | `off` |  |
 | 3′ check: bases | `12` | 6 to 20 |
 | 3′ check: mismatches | `0` | 0 to 3 |
 | Also check a genome | `on` |  |

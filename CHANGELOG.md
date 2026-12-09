@@ -10,6 +10,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: View > Open Files > In a Side Panel: no file tabs; a Files (n) button (Ctrl+Shift+E) lists the window's files in a side panel, with their
   folder and size, a filter box, and Sort by tab order (drag to reorder) or by folder. It opens by itself with a second file.
 - Changed: View > Open Files in Tabs is now View > Open Files, with three choices: In Tabs, In a Side Panel, In Windows of Their Own (your choice is kept).
+- Changed: in the New Primer dialog the suggested name is already selected: type the name straight away.
+- Changed: clicking a primer with several sites in the Primers list selects its best site (fewest mismatches) rather than the first one along the sequence.
+- Changed: the sites under a primer in the Primers list are listed best first; Settings > Primers > "Primers list: a primer's sites along the sequence" lists them by position again.
 
 **Bugfixes**
 - With many files open, opening a tall tool tab (Assembly) or a pop-up, or resizing the window, no longer squeezes the two rows of file tabs into one or pushes the window under the Dock or taskbar: the tabs stay on one row and scroll when the screen has no height for a second.
