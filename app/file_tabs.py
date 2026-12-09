@@ -5,15 +5,18 @@ side panels, search box and timers: nothing is shared between pages, so one file
 is the bookkeeping, without any widget: which pages, in which order, which one is shown, which are unsaved. Each page draws
 the strip of file tabs itself (FileStrip) from the host's FileSet, so no widget is shared either.
 
-The program-wide choice "open files in tabs, or in windows of their own" is `open_in_tabs()`.
+The program-wide choice "open files in tabs, in the window's Files side panel, or in windows of their own" is `files_mode()`;
+`open_in_tabs()` says whether a file opens in the window it is opened from (the first two).
 """
 import os
 from pathlib import Path
 
 from PySide6.QtCore import QEvent, QObject, QSize, Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QDesktopServices, QGuiApplication
-from PySide6.QtWidgets import QMenu, QSizePolicy, QStackedLayout, QTabBar, QVBoxLayout, QWidget
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QMenu, QSizePolicy,
+                               QStackedLayout, QTabBar, QToolButton, QVBoxLayout, QWidget)
 
+from reference import short_size
 from storage import window_state
 import tool_settings
 
@@ -93,21 +96,41 @@ class _Mode(QObject):
     changed = Signal()
 
 
-mode = _Mode()   # told when open_in_tabs() changes, so every window shows the choice
+mode = _Mode()   # told when files_mode() changes, so every window shows the choice
+
+
+def files_mode():
+    """View > Open Files: "tabs" (a file opens as a tab of the window), "panel" (in the window too, its files listed in the Files
+    side panel instead of tabs) or "windows" (each file in a window of its own). The same for every window, kept between sessions."""
+    return tool_settings.value(tool_settings.VIEW, "open_files")
 
 
 def open_in_tabs():
-    """View > Open Files in Tabs: a file opens as a tab of the window (else in a window of its own). The same for every
-    window, kept between sessions; on unless switched off."""
-    return tool_settings.value(tool_settings.VIEW, "open_in_tabs")
+    """A file opens in the window it is opened from (as a tab, or listed in the Files panel), not in a window of its own."""
+    return files_mode() != "windows"
 
 
-def set_open_in_tabs(on):
-    tool_settings.set_value(tool_settings.VIEW, "open_in_tabs", bool(on))
+def set_files_mode(key):
+    tool_settings.set_value(tool_settings.VIEW, "open_files", key)
     mode.changed.emit()
 
 
 MIN_CHARS = 12   # the least of a file's name a tab shows, before the tabs go on a second row (then scroll)
+
+
+def page_menu(page, parent):
+    """Right-click on a file (a tab or a line of the Files panel): Close, Close Others, Copy Path, Reveal in Folder, Move to New Window."""
+    host, path = page.host, page.file_path()
+    menu = QMenu(parent)
+    menu.addAction("Close", lambda: host.close_page(page))
+    menu.addAction("Close Others", lambda: host.close_others(page)).setEnabled(len(host.files.pages) > 1)
+    menu.addSeparator()
+    menu.addAction("Copy Path", lambda: QGuiApplication.clipboard().setText(str(path))).setEnabled(path is not None)
+    menu.addAction("Reveal in Folder", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent)))
+                   ).setEnabled(path is not None)
+    menu.addSeparator()
+    menu.addAction("Move to New Window", page.move_to_new_window).setEnabled(len(host.files.pages) > 1)
+    return menu
 
 
 class _Row(QTabBar):
@@ -147,6 +170,112 @@ class _Row(QTabBar):
     def contextMenuEvent(self, event):
         self.strip.context(self, event)
 
+    def wheelEvent(self, event):
+        # The wheel scrolls the row, as its arrows do: it does not switch files (Qt's way, which showed each file in passing)
+        delta = event.angleDelta().y() or event.angleDelta().x()
+        event.accept()
+        if not delta:   # (a touchpad's start / end of a gesture)
+            return
+        arrow = Qt.LeftArrow if delta > 0 else Qt.RightArrow
+        for button in self.findChildren(QToolButton):
+            if button.arrowType() == arrow and button.isVisible() and button.isEnabled():
+                button.click()
+
+
+UNSAVED = "● "   # before a file's name while it has unsaved changes (main.MainWindow.tab_title)
+
+
+def size_text(lengths):
+    """'5,386 bp' for one sequence, '3 sequences · 6.7 Mb' for several, '' for none."""
+    if len(lengths) > 1:
+        return f"{len(lengths)} sequences · {short_size(sum(lengths))}"
+    return f"{lengths[0]:,} bp" if lengths else ""
+
+
+def file_rows(pages, query="", sort="tabs"):
+    """The lines of the Files panel and of the ▾ list, for the pages that have every word of `query` in their name or folder:
+    ("file", page, name, folder, size) in tab order; with sort="folder", ("group", folder) before the files of each folder (A to Z,
+    the unsaved mark aside), the folders A to Z and the files not saved yet last under "Unsaved"."""
+    words = query.lower().split()
+    lines = []
+    for page in pages:
+        path = page.file_path()
+        folder = str(path.parent) if path is not None else ""
+        if all(w in f"{page.tab_title()} {folder}".lower() for w in words):
+            lines.append(("file", page, page.tab_title(), folder, size_text(page.record_lengths())))
+    if sort != "folder":
+        return lines
+    grouped = []
+    for folder in sorted({x[3] for x in lines}, key=lambda f: (f == "", f.lower())):
+        grouped.append(("group", folder or "Unsaved"))
+        grouped += sorted((x for x in lines if x[3] == folder), key=lambda x: x[2].removeprefix(UNSAVED).lower())
+    return grouped
+
+
+def _screen_area(widget):
+    """The available geometry of the screen `widget` is on (the primary one before it is shown)."""
+    return (widget.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+
+
+def _list_keys(view, event, enter):
+    """A key pressed in a filter box above `view`: the arrows move the list while the box keeps the focus, Enter calls `enter` with
+    the current item. True when the key was used."""
+    if event.key() in (Qt.Key_Up, Qt.Key_Down, Qt.Key_PageUp, Qt.Key_PageDown):
+        view.keyPressEvent(event)
+        return True
+    if event.key() in (Qt.Key_Return, Qt.Key_Enter) and view.currentItem() is not None:
+        enter(view.currentItem())
+        return True
+    return False
+
+
+class FileList(QFrame):
+    """The ▾ at the end of the file tabs: every open file of the window in a list under a filter box (name or folder); Enter or a
+    click shows it. With many files the tabs shrink to a few letters, alike: this finds one by any part of its name."""
+
+    def __init__(self, strip):
+        super().__init__(strip, Qt.Popup)
+        self.setFrameShape(QFrame.StyledPanel)
+        self.setAttribute(Qt.WA_DeleteOnClose)   # (one per click on ▾)
+        self.host = strip.page.host
+        column = QVBoxLayout(self)
+        self.box = QLineEdit(placeholderText="Filter open files…", clearButtonEnabled=True)
+        self.box.textChanged.connect(self._fill)
+        self.box.installEventFilter(self)
+        self.list = QListWidget()
+        self.list.itemActivated.connect(self._pick)
+        self.list.itemClicked.connect(self._pick)
+        column.addWidget(self.box)
+        column.addWidget(self.list)
+        self._fill()
+        self.resize(420, min(480, 70 + 22 * len(self.host.files.pages)))
+
+    def _fill(self):
+        self.list.clear()
+        for _, page, name, *_ in file_rows(self.host.files.pages, self.box.text()):
+            item = QListWidgetItem(name)
+            item.setToolTip(str(page.file_path() or name))
+            item.setData(Qt.UserRole, page)
+            self.list.addItem(item)
+            if page is self.host.files.current:
+                self.list.setCurrentItem(item)
+        if self.list.currentRow() < 0:
+            self.list.setCurrentRow(0)
+
+    def eventFilter(self, obj, event):
+        used = obj is self.box and event.type() == QEvent.KeyPress and _list_keys(self.list, event, self._pick)
+        return used or super().eventFilter(obj, event)
+
+    def _pick(self, item=None):
+        item = item or self.list.currentItem()
+        if item is not None and self.isVisible():   # (one click is both clicked and activated on some systems)
+            self.close()
+            self.host.select(item.data(Qt.UserRole))
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.box.setFocus()
+
 
 class FileStrip(QWidget):
     """The file tabs as one page shows them. It takes the room the toolbar has left (never more than the tabs need), so the search
@@ -158,11 +287,17 @@ class FileStrip(QWidget):
         self.page = page
         self.rows = [_Row(self), _Row(self)]
         self.split = 0   # tabs in the first row
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
+        self.list_button = QToolButton(text="▾", autoRaise=True, toolTip="Every open file, with a filter box")
+        self.list_button.clicked.connect(self.show_list)
+        line = QHBoxLayout(self)
+        line.setContentsMargins(0, 0, 0, 0)
+        line.setSpacing(0)
+        layout = QVBoxLayout()
         layout.setSpacing(0)
         for row in self.rows:
             layout.addWidget(row)
+        line.addLayout(layout, 1)
+        line.addWidget(self.list_button, 0, Qt.AlignTop)
         self.rows[1].hide()
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
 
@@ -177,8 +312,14 @@ class FileStrip(QWidget):
 
     def _split(self, titles):
         """How many tabs go in the first row: all of them when they fit at MIN_CHARS letters, else half (or what fits, if less)."""
-        row, room, used, fits = self.rows[0], self.width() - 70, 0, 0   # (70: the scroll arrows)
+        row, room, used, fits = self.rows[0], self.width() - self.list_button.sizeHint().width() - 70, 0, 0   # (70: the scroll arrows)
         if row.count() == 0:
+            return len(titles)
+        # A second row only if the screen has the height for it: else the window's minimum height passes the screen's (a tall
+        # tool tab, Assembly, on a laptop) and the window runs under the Dock with both rows squeezed into one
+        window = self.window()
+        screen = _screen_area(window).height()
+        if window.minimumSizeHint().height() + (0 if self.rows[1].isVisible() else row.sizeHint().height()) > screen:
             return len(titles)
         for t in titles:
             used += row.min_width(t)
@@ -186,6 +327,12 @@ class FileStrip(QWidget):
                 break
             fits += 1
         return len(titles) if fits >= len(titles) else max(1, min(fits, (len(titles) + 1) // 2))
+
+    def show_list(self):
+        popup = FileList(self)
+        corner = self.list_button.mapToGlobal(self.list_button.rect().bottomRight())
+        popup.move(corner.x() - popup.width(), corner.y())
+        popup.show()
 
     def _shown(self):
         return [r.tabText(i) for r in self.rows for i in range(r.count())]
@@ -209,6 +356,7 @@ class FileStrip(QWidget):
         two = split < len(pages)
         if self.rows[1].isVisible() != two:
             self.rows[1].setVisible(two)
+        if self.height() != self.sizeHint().height():   # (a page not shown when its rows changed keeps the old height until told)
             self.updateGeometry()
         now = pages.index(host.files.current)
         self.rows[0].setCurrentIndex(now if now < split else -1)
@@ -218,6 +366,10 @@ class FileStrip(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self.refit()
+
+    def refit(self):
+        """Rows again if the room for them changed (the strip's width, or the window's height a tool tab raised)."""
         host = getattr(self.page, "host", None)   # (not yet set while the page is being built)
         if host is not None and host.files.pages and self._split(self._titles()) != self.split:
             self.sync()
@@ -253,19 +405,158 @@ class FileStrip(QWidget):
         i = row.tabAt(event.pos())
         if i < 0:
             return
-        host = self.page.host
-        page = host.files.pages[self._global(row, i)]
-        path = page.file_path()
-        menu = QMenu(self)
-        menu.addAction("Close", lambda: host.close_page(page))
-        menu.addAction("Close Others", lambda: host.close_others(page)).setEnabled(len(host.files.pages) > 1)
-        menu.addSeparator()
-        menu.addAction("Copy Path", lambda: QGuiApplication.clipboard().setText(str(path))).setEnabled(path is not None)
-        menu.addAction("Reveal in Folder", lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(Path(path).parent)))
-                       ).setEnabled(path is not None)
-        menu.addSeparator()
-        menu.addAction("Move to New Window", page.move_to_new_window).setEnabled(len(host.files.pages) > 1)
-        menu.exec(event.globalPos())
+        page_menu(self.page.host.files.pages[self._global(row, i)], self).exec(event.globalPos())
+
+
+class _FileLine(QWidget):
+    """One file of the Files panel: its name, its folder and size in grey under it, and a ✕ that shows while the mouse is over it."""
+
+    def __init__(self, page, name, folder, size, current):
+        super().__init__()
+        line = QHBoxLayout(self)
+        line.setContentsMargins(6, 2, 2, 2)
+        text = QVBoxLayout()
+        text.setSpacing(0)
+        title = QLabel(name)
+        if current:
+            font = title.font()
+            font.setBold(True)
+            title.setFont(font)
+        # the size first (it is short), then the folder's own name: the whole path would push the size out (the tooltip has it)
+        detail = QLabel("  ·  ".join(x for x in (size, Path(folder).name if folder else "") if x))
+        detail.setEnabled(False)   # (grey, in the theme's colour for secondary text)
+        for label in (title, detail):
+            label.setTextFormat(Qt.PlainText)
+            label.setMinimumWidth(1)   # cut rather than widen the panel
+            text.addWidget(label)
+        line.addLayout(text, 1)
+        self.close_button = QToolButton(text="✕", autoRaise=True, toolTip="Close this file")
+        self.close_button.clicked.connect(lambda: page.host.close_page(page))
+        self.close_button.setVisible(False)
+        line.addWidget(self.close_button)
+        self.setToolTip(str(page.file_path() or name))
+
+    def enterEvent(self, event):
+        self.close_button.setVisible(True)
+        super().enterEvent(event)
+
+    def leaveEvent(self, event):
+        self.close_button.setVisible(False)
+        super().leaveEvent(event)
+
+
+class FilesPanel(QWidget):
+    """View > Open Files > In a Side Panel: the files of the window as a list in a side panel (main.MainWindow.files_dock), in
+    place of the tabs. A filter box (name or folder) and Sort: tab order (drag a line to move the file) or by folder (headings
+    that fold, A to Z). A click shows the file; right-click is the tab's menu."""
+
+    SORTS = {"tabs": "Tab order", "folder": "Folder"}
+
+    def __init__(self, page):
+        super().__init__()
+        self.page = page
+        column = QVBoxLayout(self)
+        column.setContentsMargins(4, 4, 4, 4)
+        top = QHBoxLayout()
+        self.box = QLineEdit(placeholderText="Filter open files…", clearButtonEnabled=True)
+        self.box.textChanged.connect(self.refresh)
+        self.box.installEventFilter(self)
+        self.sort_button = QToolButton(popupMode=QToolButton.InstantPopup, autoRaise=True, toolTip="The order of the list")
+        sort_menu = QMenu(self)
+        for key, label in self.SORTS.items():
+            sort_menu.addAction(label, lambda key=key: self.set_sort(key))
+        self.sort_button.setMenu(sort_menu)
+        top.addWidget(self.box, 1)
+        top.addWidget(self.sort_button)
+        column.addLayout(top)
+        self.list = QListWidget()
+        self.list.setTextElideMode(Qt.ElideMiddle)   # (a folder heading keeps its drive and its last folder)
+        self.list.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(self._context)
+        self.list.itemClicked.connect(self._clicked)
+        self.list.itemActivated.connect(self._clicked)
+        self.list.model().rowsMoved.connect(self._dropped)
+        column.addWidget(self.list)
+        self._show_sort(self.sort())
+        self._names = None   # the files' names when the list was last made
+        self._later = QTimer(self, singleShot=True, interval=300, timeout=self.refresh)
+
+    def sort(self):
+        key = window_state("files_panel").value("sort", "tabs")
+        return key if key in self.SORTS else "tabs"
+
+    def set_sort(self, key):
+        window_state("files_panel").setValue("sort", key)
+        self.refresh()   # (the other files' panels, and other windows', when they are next shown)
+
+    def _show_sort(self, sort):
+        self.sort_button.setText(f"Sort: {self.SORTS[sort]}")
+        by_tabs = sort == "tabs"   # a line is dragged only in tab order (by folder, the order is not the tabs')
+        self.list.setDragDropMode(QListWidget.InternalMove if by_tabs else QListWidget.NoDragDrop)
+
+    def refresh(self):
+        """The list again (files opened, closed, moved, renamed, the filter or the sort changed)."""
+        host = getattr(self.page, "host", None)   # (not yet set while the page is being built)
+        if host is None or not self.isVisible():   # (a hidden one is made again when shown: showEvent)
+            return
+        sort, self._names = self.sort(), [p.tab_title() for p in host.files.pages]
+        self._show_sort(sort)
+        self.list.clear()
+        folder, by_folder, folded = None, sort == "folder", host.folded
+        for line in file_rows(host.files.pages, self.box.text(), sort):
+            item = QListWidgetItem()
+            if line[0] == "group":
+                folder = line[1]
+                item.setText(("▸ " if folder in folded else "▾ ") + folder)
+                item.setData(Qt.UserRole + 1, folder)
+                item.setToolTip(folder)
+                item.setFlags(Qt.ItemIsEnabled)
+                self.list.addItem(item)
+                continue
+            _, page, name, where, size = line
+            item.setData(Qt.AccessibleTextRole, name)   # (not its text: the list would draw it under the line's own name)
+            item.setData(Qt.UserRole, page)
+            self.list.addItem(item)
+            item.setHidden(folder in folded)
+            row = _FileLine(page, name, "" if by_folder else where, size, page is host.files.current)
+            item.setSizeHint(row.sizeHint())
+            self.list.setItemWidget(item, row)
+            if page is host.files.current:
+                self.list.setCurrentItem(item)
+
+    def retitled(self):
+        """A file's title changed: a new name (or unsaved mark) shows at once; a new length, at typing speed, once typing pauses."""
+        if self._names != [p.tab_title() for p in self.page.host.files.pages]:
+            self.refresh()
+        else:
+            self._later.start()
+
+    def _clicked(self, item):
+        if item.data(Qt.UserRole) is not None:
+            self.page.host.select(item.data(Qt.UserRole))
+        elif (folder := item.data(Qt.UserRole + 1)) is not None:
+            self.page.host.folded ^= {folder}
+            self.refresh()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.refresh()
+
+    def _dropped(self, parent, start, end, destination, row):
+        """A line dragged in tab order: the file moves (its tab too, should the window go back to tabs)."""
+        if self.box.text():   # (only some of the files are listed: their place among the others is not known)
+            QTimer.singleShot(0, self.refresh)
+            return
+        QTimer.singleShot(0, lambda: self.page.host.moved(None, start, row if row < start else row - 1))
+
+    def _context(self, pos):
+        item = self.list.itemAt(pos)
+        if item is not None and item.data(Qt.UserRole) is not None:
+            page_menu(item.data(Qt.UserRole), self).exec(self.list.viewport().mapToGlobal(pos))
+
+    def eventFilter(self, obj, event):
+        used = obj is self.box and event.type() == QEvent.KeyPress and _list_keys(self.list, event, self._clicked)
+        return used or super().eventFilter(obj, event)
 
 
 class FileHost(QWidget):
@@ -274,8 +565,12 @@ class FileHost(QWidget):
 
     def __init__(self, make_page):
         super().__init__()
+        self.setAttribute(Qt.WA_DeleteOnClose)   # (else a closed window, its files and their timers live on)
         self.make_page = make_page
         self.files = FileSet()
+        self.files_open = None    # the Files side panel (files_mode "panel"): open or closed for the window, whichever file is
+        #                           shown; None until the user (or a second file) first opens or closes it
+        self.folded = set()       # the folders folded in the Files panel (sort by folder)
         self.stack = QStackedLayout(self)
         self.stack.setContentsMargins(0, 0, 0, 0)
         HOSTS.append(self)
@@ -288,6 +583,8 @@ class FileHost(QWidget):
         page.host = self
         self.stack.addWidget(page)
         page.windowTitleChanged.connect(lambda title, page=page: self._retitled(page))
+        if files_mode() == "panel" and len(self.files.pages) == 2 and self.files_open is None:
+            self.files_open = True   # (a second file: the panel is the way back to the first; once closed, it stays closed)
         self.select(page)
 
     def new_page(self):
@@ -308,15 +605,24 @@ class FileHost(QWidget):
             self.setWindowTitle(page.windowTitle())
         for p in self.files.pages:   # (the tab's name and its "unsaved" mark follow the title)
             p.file_strip.retitle()
+            p.files_panel.retitled()
 
     def sync(self):
         """Every page's strip shows the same tabs; the strips show when files are in tabs (or more than one is open)."""
-        pages = self.files.pages
-        shown = (open_in_tabs() or len(pages) > 1) and any(p.editor is not None for p in pages)
+        pages, panel = self.files.pages, files_mode() == "panel"
+        shown = not panel and (open_in_tabs() or len(pages) > 1) and any(p.editor is not None for p in pages)
         for p in pages:
             p.file_strip.sync()
             p.file_strip.setVisible(shown)
             p.file_mode_changed()
+            p.show_files_panel(bool(panel and self.files_open), len(pages), panel)
+            p.files_panel.refresh()
+
+    def set_files_open(self, on):
+        """The Files button or Ctrl+Shift+E (opening Filters or History closes it): for the window, whichever file is shown."""
+        if on != self.files_open:
+            self.files_open = on
+            self.sync()
 
     def moved(self, strip, src, dst):
         """A tab was dragged in `strip`: the order of the files follows, in the other pages' strips too."""
@@ -324,6 +630,7 @@ class FileHost(QWidget):
         for p in self.files.pages:
             if p.file_strip is not strip:
                 p.file_strip.sync()
+            p.files_panel.refresh()
 
     def cycle(self, by):
         if len(self.files.pages) > 1:
@@ -374,10 +681,28 @@ class FileHost(QWidget):
         geometry = window_settings().value("window/geometry")
         if geometry is None or not self.restoreGeometry(geometry):
             # first start: most of the screen, centred (a fixed 1400 x 850 was taller than a 1366 x 768 laptop screen)
-            screen = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+            screen = _screen_area(self)
             w, h = min(1400, int(screen.width() * 0.85)), min(850, int(screen.height() * 0.85))
             self.resize(w, h)
             self.move(screen.center().x() - w // 2, screen.center().y() - h // 2)
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if self.files.current is None:
+            return
+        self.files.current.file_strip.refit()   # (a tool tab that raised the minimum height may leave no room for a second row)
+        room = _screen_area(self).height()
+        room -= self.frameGeometry().height() - self.height()   # (the title bar)
+        if self.height() > room and not self.isMaximized() and not self.isFullScreen():   # (grown for a row it no longer has)
+            QTimer.singleShot(0, lambda: self._fit_height(room))
+
+    def _fit_height(self, room):
+        """Back within the screen's height (never under the minimum)."""
+        if self.files.current is None:
+            return
+        for layout in (self.files.current.layout(), self.layout()):   # (else the minimum still counts the row just dropped)
+            layout.activate()
+        self.resize(self.width(), max(room, self.minimumSizeHint().height()))
 
     def changeEvent(self, event):
         if event.type() == QEvent.ActivationChange and self.isActiveWindow():

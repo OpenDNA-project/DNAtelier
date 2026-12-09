@@ -131,6 +131,20 @@ def history_icon(palette=None):
     return _icon(_hourglass, palette)
 
 
+def _file_lines(p, s):
+    """A list: three dots, each with its line."""
+    for y in (0.25, 0.5, 0.75):
+        p.drawEllipse(QPointF(s * 0.16, s * y), s * 0.07, s * 0.07)
+    _line(p, s, 0.09)
+    for y in (0.25, 0.5, 0.75):
+        p.drawLine(QPointF(s * 0.36, s * y), QPointF(s * 0.9, s * y))
+
+
+def files_icon(palette=None):
+    """The Files side panel's button: the open files as a list."""
+    return _icon(_file_lines, palette)
+
+
 # ---- the theme button of the toolbar: a sun (Light), a dark sun (Dark), a sun with an A (System: follows the computer) ----
 def _rays(p, s, inner, outer):
     _line(p, s, 0.075)

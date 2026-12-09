@@ -452,7 +452,9 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 - The tabs of this file. The first, *Sequence · Map · Features*, is the default layout.
 - **＋** adds a tab, for example a PCR or an Assembly workspace. **✕** closes one.
 - Double-click a tab to rename it. Right-click it to rename, duplicate or close. Middle-click duplicates. Drag to reorder.
-- With two or more files open, a row of **file tabs** appears above these.
+- With two or more files open, a row of **file tabs** appears above these. When they do not fit, they go on two rows, then scroll (the mouse wheel scrolls them).
+- **▾** at the end of the file tabs lists every open file under a filter box: type part of a name or folder, then Enter or click.
+- With View > Open Files > **In a Side Panel**, there are no file tabs: the **Files** button lists the files in a side panel (section 8 below).
 - Keys: [section 1](#aa-s1).
 
 ### 6 · Genetic code
@@ -463,12 +465,15 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 
 - The genome that primers and Cas9 guides are checked against, to find other places they would bind. *No background* means only the open sequence is checked; a file always opens with none ([chapter 10, section 6](#c10-s6)).
 
-### 8 · Filters and History
+### 8 · Filters, History and Files
 
-Two side panels that open on the right, one at a time. Click the button again to close it.
+Side panels that open on the right, one at a time. Click the button again to close it.
 
 - **Filters** (funnel icon): the Display panel, which chooses what is drawn ([chapter 9, section 4](#c9-s4)).
 - **History** (⧗): every change in plain English, with unlimited undo ([chapter 3, section 5](#c3-s5)).
+- **Files (n)** (`Ctrl+Shift+E`), only when View > Open Files is **In a Side Panel**: the files of the window in place of the file tabs. It opens by itself when a second file opens, and stays open as you go from file to file.
+    - Each line: the name (● while it has unsaved changes), its size (`5,386 bp`, or `24 sequences · 3.1 Gb`) and folder in grey (the full path in its tooltip). A click shows the file; the ✕ that shows under the mouse closes it; right-click has the file tab's menu.
+    - A filter box (part of a name or folder) and **Sort**: *Tab order* (drag a line to move the file; `Ctrl+Tab` follows this order) or *Folder* (a heading per folder, A to Z; click one to fold it; files not saved yet last, under *Unsaved*).
 
 ### 9 · Display switches
 
@@ -614,7 +619,7 @@ When there is an announcement, it is in a column on the right of the page. Nothi
 Where the file opens:
 
 - In the window if it is empty.
-- Otherwise as a **new file tab** of the window (the default), or in a **window of its own** if you turn off View > Open Files in Tabs.
+- Otherwise as a **new file tab** of the window (the default), listed in the window's **Files** side panel with View > Open Files > In a Side Panel, or in a **window of its own** with View > Open Files > In Windows of Their Own.
 - A file that is already open is shown again instead of being opened twice.
 
 <a id="c2-s4"></a>
@@ -928,7 +933,7 @@ One JSON answer: `hits[]` with `kind`, `label`, `start`, `end` (1-based), `stran
 - **The ⚙ cog** in the header of each pane, beside the view picker: opens Settings **on the page of that view**. Its tooltip names the page (`Options of this view (Tools > Settings > Alignment)`).
 - **Primers > Options…** opens the Primers page. The **Settings…** buttons in Detect Common Features and Plasmid Checkup open their own page.
 - **The toolbar's Genetic code button** opens the genetic code list ([chapter 11](#chapter-11)).
-- Also from a menu, and in Settings too (each follows the other): the theme and *Open Files in Tabs* (View menu), *Keep /translation Up to Date* (Feature menu), the Features Database sources (its Sources menu). Not in Settings: API keys and logins ([section 6](#c5-s6)).
+- Also from a menu, and in Settings too (each follows the other): the theme and *Open Files* (View menu), *Keep /translation Up to Date* (Feature menu), the Features Database sources (its Sources menu). Not in Settings: API keys and logins ([section 6](#c5-s6)).
 
 <a id="c5-s2"></a>
 
@@ -961,6 +966,7 @@ One JSON answer: `hits[]` with `kind`, `label`, `start`, `end` (1-based), `stran
 | Mismatches allowed | 2 | 0–29 |
 | Minimum Tm of a site | 40 °C | 0–100 (0 = none) |
 | Show only the best binding site by default | off | |
+| Primers list: a primer's sites along the sequence (else the best first) | off | |
 | 3′ check: bases | 12 nt | 6–20 |
 | 3′ check: mismatches | 0 | 0–3 |
 | Also check a genome | on | |
@@ -998,7 +1004,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 | RBS within | 20 bp of the start codon | 5–50 |
 | Predict only in sequences up to | 300 kb | 10–10,000 |
 
-- **Interface**: **Theme** (System, Light, Dark; also View > Theme), **Open files in tabs** (on; also View > Open Files in Tabs), **Show the start page at every startup** (off: once a day; also the box on the start page).
+- **Interface**: **Theme** (System, Light, Dark; also View > Theme), **Open files** (In tabs, In a side panel, In windows of their own; also View > Open Files), **Show the start page at every startup** (off: once a day; also the box on the start page).
 - **Genetic code**: the table, **Allow alternative start codons**, **Show the genetic code in the toolbar** and the **Codon usage table** ([chapter 11, section 4](#c11-s4)); under **Saving GenBank files**, **Keep /translation up to date** (on; also the Feature menu).
 - **Display**: **Show a feature's name after hovering it for** 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.
 - **Updates**: ☑ **Look for a new version when DNAtelier starts (once a day), and send one anonymous count**. It asks GitHub for the latest release and sends the project's counter the version number, nothing else (no sequence, name or ID; see PRIVACY.md). **Help > Check for Updates…** always works.
@@ -1009,7 +1015,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 
 ## 5. Outside the Settings window
 
-- **View > Theme** and **View > Open Files in Tabs**: the same choices as the Interface page.
+- **View > Theme** and **View > Open Files**: the same choices as the Interface page.
 - **Per file** (not settings): see [chapter 1, section 3](#c1-s3).
 - There is no language or units setting.
 
@@ -1031,7 +1037,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 
 - **The data folder**: `%APPDATA%\DNAtelier` on Windows (or the folder named by the `DNATELIER_DATA_DIR` variable). There is no menu entry that opens it, and no "reset everything": to start again, close DNAtelier and delete or rename the file you want to reset.
 - Three files, each for one kind of thing:
-    - **`settings.ini`**: every choice you make, in Settings or in a menu (the theme, Open Files in Tabs, Keep /translation Up to Date), written as `<tool>/<key>` with the value (plus a format number).
+    - **`settings.ini`**: every choice you make, in Settings or in a menu (the theme, Open Files, Keep /translation Up to Date), written as `<tool>/<key>` with the value (plus a format number).
     - **`window.ini`**: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, your answer to the file-association question).
     - **`recent.ini`**: recent files, recent background genomes and the Terminal's commands.
 - Beside them: `primers.tsv`, `parts.tsv` (your databases, chapters [5](#chapter-9) and [6](#chapter-10)), `enzyme_inventory.json`, `genetic_codes/` and `codon_usage/` (your codes and tables), `autosave/`.
@@ -1632,7 +1638,7 @@ Select the bases you want to prime from, then:
 
 ![The New Primer dialog with 4 numbered areas](images/primer_dialog_annotated.png)
 
-- **1 · Name.** Required, at most 60 characters. The first free `primer1`, `primer2`… is suggested. A name already used for *another* sequence is refused.
+- **1 · Name.** Required, at most 60 characters. The first free `primer1`, `primer2`… is suggested, already selected: type to replace it. A name already used for *another* sequence is refused.
 - **2 · Sequence.** 8 to 200 bases. A selection longer than 200 leaves the box empty.
 - **3 · Reverse complement.** Replaces the text by its reverse complement.
 - **4 · Note.** One line, up to 200 characters.
@@ -1674,7 +1680,7 @@ The primers that bind the open sequence, as a view you can place in any pane. He
     - **Tm °C**: of the bases that anneal at that site, the tail left out
     - **Match**: how it matches here, for example `Sequence, exact`
     - **Structure**: ✓, or the worst hairpin / self-dimer (`? self-dimer −11.3`)
-- **2 · A primer.** One row per primer; it opens (▸) to show **one row per binding site** when it has several. Click a row to select the primer on the sequence; double-click to edit it.
+- **2 · A primer.** One row per primer; it opens (▸) to show **one row per binding site** when it has several, the best first (Settings > Primers can list them along the sequence instead, [section 4](#c10-s4)). Click a row to select the primer on the sequence (a primer with several sites: its best one, fewest mismatches near the 3′ end first); double-click to edit it.
 - **3 · The eye column.** Untick a primer, or only one of its sites, to stop drawing it. This is the same as right-click > **Hide in This File**.
 - **4 · The buttons.**
     - **New…**: the New Primer dialog ([section 2](#c10-s2))
@@ -1697,6 +1703,7 @@ Tools > Settings > Primers (also **Primers > Options…**), "Primer binding". Th
 - **Mismatches allowed**: in the compared bases, never in the exact 3′ ones. 0 finds exact sites only.
 - **Minimum Tm of a site**: a site counts only if the bases that anneal there melt at this temperature or above. Mismatches count in the Tm.
 - **Show only the best binding site by default**: a site is ranked by fewest mismatches in the last 5 bases, then fewest mismatches, then longest.
+- **Primers list: a primer's sites along the sequence**: off, the sites under a primer in the Primers list are listed best first (the same ranking); on, in their order along the sequence.
 - A primer shorter than 8 bases has no sites. At most 50 sites per primer and sequence are drawn.
 - The mis-priming check ("3′ check"): how many 3′ bases are compared elsewhere, and how many mismatches are allowed (the *Non-specific* lines of [section 2](#c10-s2)).
 
@@ -2669,6 +2676,8 @@ The keys of each topic are with that topic: files in [chapter 2](#chapter-2), ed
 | Drag a file onto the window | Open it |
 | Drag a file tab | Change the order of the files |
 | Right-click a file tab | Close, Close Others, Copy Path, Reveal in Folder, Move to New Window |
+| **▾** after the file tabs | Every open file, with a filter box |
+| `Ctrl+Shift+E` | Files side panel (View > Open Files > In a Side Panel) |
 
 
 ---
@@ -3037,6 +3046,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 | Mismatches allowed | `2` | 0 to 29 |
 | Minimum Tm of a site | `40.0` | 0.0 to 100.0 |
 | Show only the best binding site by default | `off` |  |
+| Primers list: a primer's sites along the sequence (else the best first) | `off` |  |
 | 3′ check: bases | `12` | 6 to 20 |
 | 3′ check: mismatches | `0` | 0 to 3 |
 | Also check a genome | `on` |  |
@@ -3113,7 +3123,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 |---|---|---|
 | Show the start page at every startup | `off` |  |
 | Theme | `system` | System, Light, Dark |
-| Open files in tabs | `on` |  |
+| Open files | `tabs` | In tabs, In a side panel, In windows of their own |
 
 **Sequence list**
 
@@ -3221,14 +3231,17 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Set Origin to Selection Start
 - **View**:
     - Complementary Strand
-    - Display Filter (side panel) and History (side panel)
+    - Display Filter (side panel), History (side panel) and Files (side panel)
     - Hide Gene Arrow when its CDS is Alone
     - Theme:
         - System
         - Light
         - Dark
     - Reset View Tabs
-    - Open Files in Tabs
+    - Open Files:
+        - In Tabs
+        - In a Side Panel
+        - In Windows of Their Own
 - **Import**:
     - DNA:
         - Sequence File (GenBank, .dna, FASTA, Project)

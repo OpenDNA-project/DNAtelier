@@ -320,7 +320,7 @@ def themes():
 def quality():
     """Block 5: a genome of several chromosomes open in the window, with the file tabs of the other files open beside it."""
     import file_tabs
-    file_tabs.set_open_in_tabs(True)
+    file_tabs.set_files_mode("tabs")
     win = window(DEMO / "pBAD30_eilR.gb")
     win.open_path(str(DEMO / "pFG051_Chlor.gb"))
     win.open_path(str(DEMO / "BW25113_2026.gb"))

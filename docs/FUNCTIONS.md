@@ -555,8 +555,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `find_open(path)` — The page of any window that shows the file at `path`, or None.
 - `page_of(widget)` — The file page (the main.MainWindow) a widget is inside: its window() is the host, which has none of a page's attributes.
 - `window_settings()` — (no description)
-- `open_in_tabs()` — View > Open Files in Tabs: a file opens as a tab of the window (else in a window of its own). The same for every window, kept between sessions; on unless switched off.
-- `set_open_in_tabs(on)` — (no description)
+- `files_mode()` — View > Open Files: "tabs" (a file opens as a tab of the window), "panel" (in the window too, its files listed in the Files side panel instead of tabs) or "windows" (each file in a window of its own). The same for every window, kept between sessions.
+- `open_in_tabs()` — A file opens in the window it is opened from (as a tab, or listed in the Files panel), not in a window of its own.
+- `set_files_mode(key)` — (no description)
+- `page_menu(page, parent)` — Right-click on a file (a tab or a line of the Files panel): Close, Close Others, Copy Path, Reveal in Folder, Move to New Window.
+- `size_text(lengths)` — '5,386 bp' for one sequence, '3 sequences · 6.7 Mb' for several, '' for none.
+- `file_rows(pages, query='', sort='tabs')` — The lines of the Files panel and of the ▾ list, for the pages that have every word of `query` in their name or folder: ("file", page, name, folder, size) in tab order; with sort="folder", ("group", folder) before the files of each folder (A to Z, the unsaved mark aside), the folders A to Z and the files not saved yet last under "Unsaved".
 
 ## app/fileio.py
 
@@ -637,6 +641,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `category_icon(name, palette=None, on_color=None)` — The icon of a display filter category (CATEGORY_DRAW), clear when it is shown (QIcon.On) and faded when not (Off). `on_color`: the clear one in this colour (white, on the highlight of a pressed quick filter) instead of the text colour.
 - `filter_icon(palette=None)` — (no description)
 - `history_icon(palette=None)` — (no description)
+- `files_icon(palette=None)` — The Files side panel's button: the open files as a list.
 - `theme_icon(name, palette=None)` — The icon of a theme of theme.THEMES ("light", "dark", "system").
 - `globe_icon(palette=None)` — (no description)
 - `genome_icon(palette=None)` — (no description)
@@ -963,6 +968,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/reference.py
 
+- `short_size(bases)` — '3.1 Gb', '4.6 Mb' or '5,386 bp'.
 - `byte_lines(path)` — The lines of a file as bytes (it can be a genome: only a record's own line is ever decoded), the first one without a byte order mark, so that the first record starts with LOCUS, ID or > like the others.
 - `is_fasta_file(path)` — (no description)
 - `has_several_records(path)` — True for a GenBank or EMBL file with more than one record line. The file is scanned in blocks for the start of a line, as `multigb.record_spans` does (a genome of gigabytes is quick), and the scan stops at the second.

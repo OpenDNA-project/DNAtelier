@@ -14,7 +14,7 @@ sys.path.insert(0, str(APP))
 
 from dnatelier_core import Document
 from editor import Editor
-from file_tabs import FileSet
+from file_tabs import FileSet, file_rows
 from single_instance import Listener, send_to_running
 import sourcefiles
 
@@ -45,6 +45,29 @@ def test_15_10_file_set_keeps_order_dedupes_and_picks_the_next_page_on_close(tmp
     assert files.close(pb) is pc                                      # the shown page closes: the one that took its place
     assert files.close(pa) is pc                                      # another page closes: the shown one stays
     assert files.close(pc) is None and files.pages == []
+
+
+def test_15_40_file_rows_filter_by_name_or_folder_sort_by_folder_and_give_sizes():
+    """The lines of the Files panel and of the ▾ list: the files in tab order with their folder and size, or grouped by folder."""
+    def p(path, title, lengths):
+        return SimpleNamespace(file_path=lambda: path and Path(path), tab_title=lambda: title, record_lengths=lambda: lengths)
+    b, a, u, c = (p("/lab/plasmids/pB.gb", "pB.gb", [5_386]), p("/lab/genomes/genome.fa", "genome.fa", [4_600_000, 2_100_000, 300]),
+                  p(None, "● Untitled", [12]), p("/lab/plasmids/Alpha.dna", "● Alpha.dna", []))
+    pages = [b, a, u, c]
+    files = [line for line in file_rows(pages) if line[0] == "file"]
+    assert [(x[1], x[2], x[3], x[4]) for x in files] == [
+        (b, "pB.gb", str(Path("/lab/plasmids")), "5,386 bp"),
+        (a, "genome.fa", str(Path("/lab/genomes")), "3 sequences · 6.7 Mb"),
+        (u, "● Untitled", "", "12 bp"),
+        (c, "● Alpha.dna", str(Path("/lab/plasmids")), "")]                   # (an empty page: no size)
+    assert file_rows(pages)[0][0] == "file", "tab order has no headings"
+    assert [x[1] for x in file_rows(pages, "PLASMIDS")] == [b, c], "in the folder"
+    assert [x[1] for x in file_rows(pages, "LAB OME.F")] == [a], "every word, in the name or the folder, any case"
+    assert [(x[0], x[1] if x[0] == "group" else x[2]) for x in file_rows(pages, sort="folder")] == [
+        ("group", str(Path("/lab/genomes"))), ("file", "genome.fa"),
+        ("group", str(Path("/lab/plasmids"))), ("file", "● Alpha.dna"), ("file", "pB.gb"),   # A to Z, the unsaved mark aside
+        ("group", "Unsaved"), ("file", "● Untitled")]
+    assert [x[0] for x in file_rows(pages, "pB", sort="folder")] == ["group", "file"], "a folder with no match has no heading"
 
 
 def test_15_11_two_open_files_share_no_editor_state():

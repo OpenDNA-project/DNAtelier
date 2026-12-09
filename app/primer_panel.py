@@ -634,6 +634,9 @@ class PrimerDialog(QDialog):
         form.addRow(buttons)
         self.setTabOrder(self.sequence, self.reverse)   # the order of the rows, not of creation
         self.setTabOrder(self.reverse, self.note)
+        if not self.old and not drawn:   # a new primer: its name selected, so typing replaces it
+            self.name.setFocus()
+            self.name.selectAll()
         self._update_report()
 
     def _free_name(self):
@@ -1181,6 +1184,8 @@ class PrimerPanel(QWidget):
         background genome; in each site's sequence the bases that do not pair with the template are red (MismatchDelegate)."""
         ed = self.editor
         if sites and not self.database:   # (the database's own list document is not a sequence of yours)
+            if not tool_settings.value(BINDING, "sites_by_position"):
+                sites = sorted(sites, key=lambda s: s.rank)   # best first; ties stay along the sequence
             for site in sites:
                 bound = seq[-sum(e - s for s, e in site.spans):]
                 template = "".join(ed.doc.sequence(a, b) for a, b in site.spans)
@@ -1398,9 +1403,10 @@ class PrimerPanel(QWidget):
         if item is None:
             return
         key = item.data(0, Qt.UserRole)
-        if item.parent() is None:  # a primer: select its site, else its first site on this sequence
+        if item.parent() is None:  # a primer: select its site, else its best site on this sequence (fewest mismatches), else its first
+            keys = [row.data(0, Qt.UserRole) for row in _below(item) if isinstance(row.data(0, Qt.UserRole), str)]
             key = item.data(0, SITE_ROLE) or next(
-                (row.data(0, Qt.UserRole) for row in _below(item) if isinstance(row.data(0, Qt.UserRole), str)), None)
+                (k for k in keys if getattr(self.editor.site_by_key.get(k), "best", False)), keys[0] if keys else None)
         elif item.data(0, GROUP_ROLE):
             return
         if isinstance(key, tuple):   # a site on another record: open it (after this click: the panel is replaced)
