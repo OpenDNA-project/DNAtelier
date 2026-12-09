@@ -9,7 +9,7 @@ NAME = "DNAtelier"   # also the data folders, the keyring entries and the Window
 PREVIOUS_NAME = ""
 # The file name of the released downloads (EXE_NAME_<version>-setup.exe and the like, see updater.release_asset).
 EXE_NAME = "DNAtelier"
-VERSION = "0.9.14"
+VERSION = "0.9.15"
 AUTHOR = "Antoine Champie"
 CONTACT_EMAIL = "opendnaproject@gmail.com"   # the project-only address (empty: not shown)
 REPO = "OpenDNA-project/DNAtelier"   # owner/name on GitHub
