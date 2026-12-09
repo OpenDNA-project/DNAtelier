@@ -533,7 +533,7 @@ class MainWindow(QMainWindow):
             group.addAction(a)
             open_files.addAction(a)
             self.files_mode_actions[key] = a
-        mode.changed.connect(lambda: self.files_mode_actions[files_mode()].setChecked(True))
+        mode.changed.connect(self._show_files_mode)   # a bound method, never a lambda: dropped when this page is deleted
         # Between the file tabs: Ctrl+Tab / Ctrl+Shift+Tab and Ctrl+1..9 (only while there are two or more, so with one file Ctrl+Tab
         # still goes to the view tabs as before).
         self.file_tab_keys = []
@@ -628,7 +628,7 @@ class MainWindow(QMainWindow):
         self.code_group = labelled("Genetic code:", self.code_switch, line())
         row2.addWidget(self.code_group)
         self._show_code_switch()
-        tool_settings.notifier.changed.connect(lambda tool: tool == genetic_code.TOOL and self._show_code_switch())
+        tool_settings.notifier.changed.connect(self._code_setting_changed)   # (bound method: see _show_files_mode)
         self.reference_picker = reference_picker.ReferencePicker(self)
         self.reference_picker.changed.connect(lambda: self.editor is not None and self.primer_options_changed())
         row2.addWidget(labelled("Background genome:", self.reference_picker, line()))
@@ -1355,6 +1355,13 @@ class MainWindow(QMainWindow):
         if self.tool_host is not None and self.tool_host.count() == 0:
             self.tool_host = None
             self.setCentralWidget(QLabel("Open a GenBank or .dna file (Ctrl+O)", alignment=Qt.AlignCenter))
+
+    def _show_files_mode(self):
+        self.files_mode_actions[files_mode()].setChecked(True)
+
+    def _code_setting_changed(self, tool):
+        if tool == genetic_code.TOOL:
+            self._show_code_switch()
 
     def _show_code_switch(self):
         self.code_group.setVisible(code_switch_shown())
@@ -2098,6 +2105,7 @@ class MainWindow(QMainWindow):
 
     def shut_down(self):
         """The window is closing (confirm_discard said yes): the recovery copy goes, the terminals end."""
+        self.autosave_timer.stop()   # (else a discarded file's changes are autosaved again, and offered back at its next opening)
         self._drop_autosave()
         for terminal in self.workspace.views(Terminal) if self.workspace is not None else []:
             terminal.close_session()

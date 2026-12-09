@@ -548,6 +548,7 @@ class FileHost(QWidget):
 
     def __init__(self, make_page):
         super().__init__()
+        self.setAttribute(Qt.WA_DeleteOnClose)   # (else a closed window, its files and their timers live on)
         self.make_page = make_page
         self.files = FileSet()
         self.files_open = None    # the Files side panel (files_mode "panel"): open or closed for the window, whichever file is

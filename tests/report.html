@@ -26029,6 +26029,31 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "issues": [
     "Drag to reorder, folding a folder and the right-click menu are checked by reading only."
    ]
+  },
+  {
+   "id": "tests/16_windows_widgets/test_file_list.py::test_16_21_a_file_moved_to_a_new_window_leaves_no_link_to_the_closed_tab",
+   "area": "Windows and widgets",
+   "role": "Moving a file to a new window and then changing View > Open Files or a setting stopped the program; and a window closed with its changes discarded lived on, autosaved them again and offered them for recovery at the file's next opening.",
+   "summary": "After a tab is moved to a new window, changing Open Files four times and the genetic code setting raises nothing; an edited window closed with Discard is deleted.",
+   "setup": "Real windows offscreen with a data folder of their own; demo_vector.gb and demo_insert.gb, then demo_terminator.gb (as edited.gb), copied to a temporary folder; exceptions raised in slots collected through sys.excepthook; the Save Changes question answered Discard.",
+   "purpose": "Program-wide signals (Open Files, settings) reach only living pages, and a closed window is deleted with its pages and their autosave timers.",
+   "cases": [
+    {
+     "step": "A.",
+     "input": "two files in tabs, Open Files = windows, the second moved to a new window, its tab deleted, then Open Files tabs, panel, windows, tabs and the genetic code setting changed",
+     "expected": "no exception (was: RuntimeError Internal C++ object already deleted)"
+    },
+    {
+     "step": "B.",
+     "input": "edited.gb opened in a new window, one base typed, the window closed (changes discarded), deferred deletes run",
+     "expected": "the window's C++ object is deleted (isValid False)"
+    }
+   ],
+   "oracle": "regression value",
+   "strength": "adequate",
+   "issues": [
+    "Found by a random stress walk (open, move, close, modes, edits, themes) that fires every program-wide signal after each step; the walk itself is not part of the suite. Case B checks the deletion, not the absent recovery copy: the autosave timer fires only after minutes."
+   ]
   }
  ]
 }</script>

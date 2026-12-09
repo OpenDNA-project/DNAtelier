@@ -103,3 +103,47 @@ def test_16_20_in_side_panel_mode_the_files_panel_replaces_the_tabs_and_stays_op
         assert len(host.files.pages) == 2 and not host.files.current.files_dock.isVisible(), "once closed, it stays closed"
     finally:
         tool_settings.set_value(tool_settings.VIEW, "open_files", "tabs")
+
+
+def test_16_21_a_file_moved_to_a_new_window_leaves_no_link_to_the_closed_tab(app, tmp_path, monkeypatch):
+    """Tabs, then View > Open Files changed, then a tab moved to a new window, then a choice changed again: the closed tab's menu
+    items were still told of the change (a lambda kept them) and the program stopped on "Internal C++ object already deleted".
+    A closed window is deleted, so nothing of it (its autosave) runs on."""
+    import shutil
+    import sys
+    import genetic_code
+    import main
+    import tool_settings
+    from PySide6.QtCore import QEvent
+    from file_tabs import set_files_mode
+    monkeypatch.setenv("DNATELIER_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(tool_settings, "_cache", {})
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda kind, error, tb: errors.append(f"{kind.__name__}: {error}"))
+    demo = Path(__file__).resolve().parents[2] / "demo"
+    page = main.new_window()
+    for name in ("demo_vector.gb", "demo_insert.gb"):
+        shutil.copy(demo / name, tmp_path / name)
+        page.host.files.current.open_path(tmp_path / name)
+    set_files_mode("windows")
+    page.host.files.current.move_to_new_window()
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)   # (the closed tab's page is deleted now, not at the next loop)
+    for key in ("tabs", "panel", "windows", "tabs"):
+        set_files_mode(key)
+    tool_settings.notifier.changed.emit(genetic_code.TOOL)
+    assert errors == []
+
+    # An edited file's window closed with its changes discarded is deleted: kept alive, its autosave timer wrote the changes
+    # back, and they were offered for recovery at the file's next opening.
+    from shiboken6 import isValid
+    monkeypatch.setattr(main.MainWindow, "confirm_discard", lambda self: True)
+    edited = main.new_window()
+    shutil.copy(demo / "demo_terminator.gb", tmp_path / "edited.gb")
+    edited.open_path(tmp_path / "edited.gb")
+    edited.editor.set_cursor(0)
+    edited.editor.type_bases("A")
+    window = edited.host
+    window.close()
+    QApplication.processEvents()   # (the window leaves the list of windows)
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert not isValid(window)

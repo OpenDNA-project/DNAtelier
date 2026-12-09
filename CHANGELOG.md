@@ -13,6 +13,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Bugfixes**
 - With many files open, opening a tall tool tab (Assembly) or a pop-up, or resizing the window, no longer squeezes the two rows of file tabs into one or pushes the window under the Dock or taskbar: the tabs stay on one row and scroll when the screen has no height for a second.
+- Changing View > Open Files or a setting after moving a file to a new window no longer stops the program.
+- A file whose changes you discarded when closing its window is no longer offered for recovery the next time you open it.
 
 **UI/UX**
 - The mouse wheel over the file tabs scrolls them instead of switching files, so the tabs no longer jump while you scroll.
