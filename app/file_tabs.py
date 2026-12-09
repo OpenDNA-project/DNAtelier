@@ -173,11 +173,13 @@ class _Row(QTabBar):
     def wheelEvent(self, event):
         # The wheel scrolls the row, as its arrows do: it does not switch files (Qt's way, which showed each file in passing)
         delta = event.angleDelta().y() or event.angleDelta().x()
+        event.accept()
+        if not delta:   # (a touchpad's start / end of a gesture)
+            return
         arrow = Qt.LeftArrow if delta > 0 else Qt.RightArrow
         for button in self.findChildren(QToolButton):
             if button.arrowType() == arrow and button.isVisible() and button.isEnabled():
                 button.click()
-        event.accept()
 
 
 UNSAVED = "● "   # before a file's name while it has unsaved changes (main.MainWindow.tab_title)
@@ -266,7 +268,7 @@ class FileList(QFrame):
 
     def _pick(self, item=None):
         item = item or self.list.currentItem()
-        if item is not None:
+        if item is not None and self.isVisible():   # (one click is both clicked and activated on some systems)
             self.close()
             self.host.select(item.data(Qt.UserRole))
 
