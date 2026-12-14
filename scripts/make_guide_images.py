@@ -14,8 +14,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import make_screenshots as S  # noqa: E402  (sets up the app and the temporary data folder)
 
 from PySide6.QtCore import QRectF, Qt, QTimer  # noqa: E402
-from PySide6.QtGui import QBrush, QColor, QFont, QPainter, QPen, QPixmap  # noqa: E402
-from PySide6.QtWidgets import QApplication, QPushButton, QToolBar, QWidget  # noqa: E402
+from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QPixmap  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton, QWidget  # noqa: E402
 
 OUT = S.ROOT / "docs" / "guide" / "images"
 COLOURS = ["#e0245e", "#1d6fe0", "#16a34a", "#ea580c", "#8b5cf6", "#0891b2", "#374151"]   # one after the other: neighbours differ
@@ -117,49 +117,19 @@ def with_recent_files():
         add_recent(str(S.DEMO / name))
 
 
-def empty_window():
-    win = S.M.new_window()
-    win.window().resize(900, 560)
-    S.settle()
-    annotate(win.window(), "empty_window", [
-        (1, (0, 0, 650, 33), (690, 16)),                       # menus
-        (2, (0, 35, 900, 32), (450, 100)),                     # the toolbar, greyed
-        (3, (340, 293, 220, 24), (450, 345)),                  # the hint
-        (4, (0, 540, 600, 20), (640, 545)),                    # the tip
-    ], raw="empty_window_raw", pad=0)
-    win.window().close()
-
-
 def welcome():
     import sponsors
-    from PySide6.QtWidgets import QLabel
     with_recent_files()
     win = S.M.new_window()
     dialog = sponsors.SponsorsDialog(win)
     dialog.show()
     S.settle(1.0)
-    links = next(w for w in dialog.findChildren(QLabel) if "User Guide" in w.text())
     q = dialog.quick
     annotate(dialog, "welcome_annotated", [
         (1, dialog.news, "tr"), (2, dialog.recent, "tr"),
-        (3, q["choose_file"], "t"), (4, q["new_file"], "t"), (5, q["import_ncbi"], "t"), (6, q["demo"], "t"),
-        (7, dialog.update_button, "R"), (8, dialog.tip, "tr"), (9, links, "R"),
+        (3, q["demo"], "t"),
     ], raw="welcome", pad=0)
     dialog.close()
-    win.window().close()
-
-
-def new_sequence():
-    from PySide6.QtWidgets import QLineEdit, QPlainTextEdit, QCheckBox
-    win = S.M.new_window()
-    def take(d):
-        d.resize(520, d.sizeHint().height())
-        S.settle(0.4)
-        annotate(d, "new_sequence_annotated", [
-            (1, d.findChild(QLineEdit), "C"), (2, d.findChild(QPlainTextEdit), "C"),
-            (3, d.findChild(QCheckBox), "C"),
-        ], raw="new_sequence", pad=44, ring=1)
-    grab_modal(win.new_file, take)
     win.window().close()
 
 
@@ -170,18 +140,14 @@ def ncbi_dialog():
     d.show()
     S.settle(0.8)
     annotate(d, "ncbi_annotated", [
-        (1, d.database, "C"), (2, d.query, "C"),
-        (3, d.save_button, "C"), (4, d.key, "C"),
+        (1, d.query, "C"),
+        (2, d.save_button, "C"), (3, d.key, "C"),
     ], raw="ncbi", pad=44, ring=1)
     d.close()
     win.window().close()
 
 
 # ------------------------------------------------------------------------------------------------------ chapter 3
-
-def toolbar_widget(win, action):
-    return next(w for t in win.findChildren(QToolBar) if (w := t.widgetForAction(action)) is not None)
-
 
 def editing():
     """A few edits made, a stretch selected, the History panel open."""
@@ -202,12 +168,8 @@ def editing():
     S.settle(0.8)
     sb = win.statusBar()
     annotate(top, "editing_annotated", [
-        (1, toolbar_widget(win, win.lock_action), "b"),
-        (2, win.range_box, "b"),
-        (3, win.sequence_view, (60, 330)),
-        (4, (1250, sb.y() + 0, 350, sb.height()), (1200, 905)),
-        (5, win.history_dock.widget().list, "tl"),
-        (6, win.history_dock.widget().button, "tl"),
+        (1, (1250, sb.y() + 0, 350, sb.height()), (1200, 905)),
+        (2, win.history_dock.widget().list, "tl"),
     ], raw="editing")
     ed.doc.modified = False
     win.window().close()
@@ -226,8 +188,8 @@ def feature_dialog():
         d.resize(520, d.sizeHint().height())
         S.settle(0.4)
         annotate(d, "feature_dialog_annotated", [
-            (1, d.name, "C"), (2, d.kind, "C"), (3, d.location, "C"), (4, d.direction, "C"),
-            (5, d.color_button, "C"), (6, d.qualifiers, "C"),
+            (1, d.kind, "C"), (2, d.location, "C"), (3, d.direction, "C"),
+            (4, d.color_button, "C"), (5, d.qualifiers, "C"),
         ], raw="feature_dialog", pad=44, ring=1)
     grab_modal(lambda: fd.edit_feature(win, ed), take)
     ed.doc.modified = False
@@ -236,14 +198,12 @@ def feature_dialog():
 
 def features_panels():
     """The Features table and the Display (Filters) panel side by side."""
-    from PySide6.QtWidgets import QToolButton
     win = S.window(S.DEMO / "pBAD30_eilR.gb")
     win.display_dock.show()
     S.settle(1.0)
     top = win.window()
     panel = win.display_dock.widget()
-    filters = next(w for w in win.findChildren(QToolButton) if w.text() == "Filters")
-    annotate(top, "features_annotated", [(1, filters, "t"), (2, panel, "tl")], raw="features")
+    annotate(top, "features_annotated", [(1, panel, "tl")], raw="features")
     win.window().close()
 
 
@@ -258,8 +218,7 @@ def detect_dialog():
     S.settle(3.0)
     buttons = {b.text(): b for b in d.findChildren(QPushButton)}
     annotate(d, "detect_annotated", [
-        (1, d.view, "tr"), (2, d.table, "tl"), (3, d.info, "tl"),
-        (4, buttons["Sources"], "t"), (5, buttons["Add Ticked Features"], "t"),   # its settings are behind the pane's cog
+        (1, d.view, "tr"), (2, d.table, "tl"), (3, buttons["Add Ticked Features"], "t"),   # its settings are behind the pane's cog
     ], raw="detect", pad=24)
     d.close()
     win.window().close()
@@ -278,7 +237,7 @@ def primer_dialog():
     d.resize(560, d.sizeHint().height())
     S.settle(0.5)
     annotate(d, "primer_dialog_annotated", [
-        (1, d.name, "C"), (2, d.sequence, "C"), (3, d.reverse, "C"), (4, d.note, "C"),
+        (1, d.name, "C"), (2, d.sequence, "C"),
     ], raw="primer_dialog", pad=44, ring=1)
     d.close()
     win.window().close()
@@ -299,7 +258,7 @@ def features_view():
     table = win.findChild(FeatureTable)
     annotate(top, "features_view_annotated", [
         (1, table.filter, (1450, 134)), (2, (0, 152, 560, 28), (610, 167)),
-        (3, (0, 182, 502, 238), (250, 450)), (4, (503, 182, 56, 238), (531, 450)),
+        (3, (0, 182, 502, 238), (250, 450)),
     ], raw="features_view")
     win.window().close()
 
@@ -318,10 +277,10 @@ def primers_view():
     row = inside(tree.viewport(), top, tree.visualItemRect(first))
     wide = 632
     marks = [(1, (0, 158, wide, 26), (wide + 40, 165)), (2, (row[0], row[1], wide, row[3]), (wide + 90, row[1] + 22)),
-             (3, (0, 186, 30, 130), (15, 345)), (4, (1255, 125, 340, 24), (1225, 137))]
+             (3, (1255, 125, 340, 24), (1225, 137))]
     if first.childCount():
         child = inside(tree.viewport(), top, tree.visualItemRect(first.child(0)))
-        marks.insert(2, (5, (child[0], child[1], wide, child[3]), (wide + 40, child[1] + 9)))
+        marks.insert(2, (4, (child[0], child[1], wide, child[3]), (wide + 40, child[1] + 9)))
     annotate(top, "primers_view_annotated", marks, raw="primers_view", ring=1)
     win.window().close()
 
@@ -340,7 +299,7 @@ def database_tab(key, name, marks_for):
 
 def features_database():
     database_tab("features", "features_db", lambda tab: [
-        (1, tab.table, (900, 430)), (2, tab.preview, (1100, 300)), (3, (1325, 98, 270, 30), (1300, 113))])
+        (1, tab.table, (900, 430)), (2, (1325, 98, 270, 30), (1300, 113))])
 
 
 def pcr_tab():
@@ -374,7 +333,7 @@ def primer_database():
     top = win.window()
     tab = win.findChild(db_tabs.DatabaseTab)
     annotate(top, "primer_db_annotated", [
-        (1, tab.table, (600, 350)), (2, tab.preview, (1100, 250)), (3, (848, 98, 748, 30), (820, 113)),
+        (1, tab.table, (600, 350)), (2, (848, 98, 748, 30), (820, 113)),
     ], raw="primer_db")
     win.window().close()
 
@@ -409,8 +368,7 @@ def assembly_gibson():
     annotate(top, "assembly_annotated", [
         (1, strip, (-22, strip[1] + 13)), (2, panel.map_area, (-22, inside(panel.map_area, top, panel.map_area.rect())[1] + 79)),
         (3, panel.product_tile, "C"), (4, actions, "C"),
-        (5, panel.seqstack, (-22, inside(panel.seqstack, top, panel.seqstack.rect())[1] + 240)),
-    ], raw="assembly", pad=40)
+        ], raw="assembly", pad=40)
     win.editor.doc.modified = False
     win.window().close()
 
@@ -428,9 +386,7 @@ def kld_page():
     top = win.window()
     k = p.kld_page
     annotate(top, "kld_annotated", [
-        (1, k.left, (-22, 340)), (2, union(top, k.changes), (900, 181)), (3, k.info, (900, 640)), (4, k.right, "C"),
-        (5, union(top, p.method, k.tm, k.group, k.warn), (-22, inside(k.tm, top, k.tm.rect())[1] + 13)),
-        (6, union(top, k.save), (1355, 897)),
+        (1, union(top, k.changes), (900, 181)), (2, k.info, (900, 640)), (3, union(top, p.method, k.tm, k.group, k.warn), (-22, inside(k.tm, top, k.tm.rect())[1] + 13)),
     ], raw="kld", pad=40)
     ed.doc.modified = False
     win.window().close()
@@ -464,8 +420,7 @@ def restriction_criteria():
     S.settle(1.2)
     dock = win.display_dock
     annotate(dock, "restriction_annotated", [
-        (1, panel.enzymes if isinstance(panel.enzymes, QWidget) else dock, "C"),
-        (2, panel.criteria_box, "C"),
+        (1, panel.criteria_box, "C"),
     ], raw="restriction", pad=40)
     win.window().close()
 
@@ -478,8 +433,7 @@ def synthesis_tab():
     top = win.window()
     panel = win.findChild(__import__("synthesis_panel").SynthesisPanel)
     annotate(top, "synthesis_annotated", [
-        (1, panel.view, (-22, 300)), (2, union(top, panel.paste_button, panel.selection_button, panel.whole_button, panel.clear_button), "C"),
-        (3, panel.salis, "C"), (4, panel.idt, "C"),
+        (1, panel.salis, "C"), (2, panel.idt, "C"),
     ], raw="synthesis", pad=40)
     win.window().close()
 
@@ -502,9 +456,7 @@ def spacer_finder():
     row = union(top, page.nuclease, page.region, page.max_mm, buttons["Find Guides"])
     annotate(top, "spacer_annotated", [
         (1, row, (-22, row[1] + 13)), (2, page.genome_label, (-22, inside(page.genome_label, top, page.genome_label.rect())[1] + 10)),
-        (3, page.table, (-22, 420)), (4, union(top, buttons["Check Specificity"], buttons["Add Selected as Feature"]), "C"),
-        (5, page.status, "C"),
-    ], raw="spacer", pad=40)
+        ], raw="spacer", pad=40)
     win.editor.doc.modified = False
     win.window().close()
 
@@ -513,7 +465,8 @@ def spacer_finder():
 
 def tutorial_open():
     """Step 1: the plasmid of the tutorial in the default layout."""
-    win = S.window(S.DEMO / "tutorial_plasmid.gb")
+    first = S.window(S.DEMO / "pBAD30_eilR.gb")   # a file already open, as a new user has after the Welcome page: the tutorial plasmid opens as a second tab
+    win = first.open_path(str(S.DEMO / "tutorial_plasmid.gb"))
     S.settle(1.5)
     annotate(win.window(), "tutorial_open", [
         (1, (0, 0, 650, 33), (690, 16)),               # menu bar: Help > Tutorial, File > Open
@@ -522,9 +475,10 @@ def tutorial_open():
         (4, (1124, 124, 474, 378), (1160, 150)),       # Map pane
         (5, (1124, 512, 474, 404), "C"),               # Features pane
         (6, (1126, 512, 176, 24), (1420, 524)),        # its view picker
-        (7, (70, 35, 60, 32), (160, 51)),              # Circular
+        (7, (70, 35, 60, 32), (-22, 83)),              # Circular
         (8, (2, 35, 66, 32), (-22, 51)),               # DNA lock
         (9, (1445, 921, 155, 18), (1522, 958)),        # length in the status bar
+        (10, (140, 37, 270, 28), (432, 51)),           # the file tabs
     ], pad=40, ring=1)
     win.window().close()
 
@@ -609,6 +563,30 @@ def map_view():
     win.window().close()
 
 
+def chromosomes():
+    """The list of the records of a multi-record file, above the Map: a made-up genome of five placed chromosomes and three other sequences."""
+    import random
+    import tempfile
+    from map_view import MapView
+    rng = random.Random(7)
+    sizes = [("chr1", 9000), ("chr2", 8200), ("chr3", 6800), ("chrX", 6000), ("chrM", 900),
+             ("chr1_KI270706v1_random", 1500), ("chr3_GL000221v1_alt", 1200), ("chrUn_KI270302v1", 700)]
+    path = Path(tempfile.mkdtemp()) / "genome.fa"
+    path.write_text("".join(f">{n}\n{''.join(rng.choice('ACGT') for _ in range(size))}\n" for n, size in sizes))
+    win = S.window(path, tool="Map", size=(1100, 720))
+    S.settle(1.5)
+    view = next(w for w in win.findChildren(MapView) if w.isVisible())
+    head, h = view._head(), view.row_h()
+    box, sort = view.filter_box, view.sort_button
+    annotate(view, "chromosomes_annotated", [
+        (1, (box.x(), box.y(), box.width(), box.height()), (box.x() + box.width() // 2, -22)),
+        (2, (sort.x(), sort.y(), sort.width(), sort.height()), (sort.x() + sort.width() // 2, -22)),
+        (3, (0, head + 2, view.width(), h), "R"),
+        (4, (0, head + 2 + 5 * h, view.width(), h), "R"),
+    ], raw="chromosomes", pad=44, ring=1)
+    win.window().close()
+
+
 def alignment_view():
     """The Alignment view with a BAM loaded: coverage, variants and reads, the Tracks panel at the left."""
     from genome_view import GenomeView
@@ -628,18 +606,14 @@ def alignment_view():
         t, hh = rows[name]
         return (base.x(), base.y() + t, c.width(), h or hh)
     bam = "pBAD30_eilR_clone_reads.bam"
-    bar = rect_of(gv.status, top)
     builtin = (base.x(), base.y() + rows["Bases"][0], c.width(), rows["Primers"][0] + 16 - rows["Bases"][0])
     annotate(top, "alignment_view_annotated", [
         (1, (0, 123, top.width(), 32), "C"),
-        (2, rect_of(gv.tracks_panel, top), (-22, 330)),
-        (3, (base.x(), base.y(), c.width(), 43), "C"),
-        (4, builtin, "C"),
-        (5, row(bam), "C"),
-        (6, row(bam + " variants"), "C"),
-        (7, row(bam + " reads"), "C"),
-        (8, bar, "C"),
-    ], raw="alignment_view", pad=40, ring=1)
+        (2, (base.x(), base.y(), c.width(), 43), "C"),
+        (3, builtin, "C"),
+        (4, row(bam), "C"),
+        (5, row(bam + " variants"), "C"),
+        ], raw="alignment_view", pad=40, ring=1)
     win.editor.doc.modified = False
     win.window().close()
 
@@ -659,14 +633,10 @@ def local_align():
     S.settle(2.5)
     d.resize(900, 560)
     S.settle(0.8)
-    tabs = d.tabs.tabBar()
     annotate(d, "local_align_annotated", [
         (1, d.query, (-22, 80)),
-        (2, rect_of(d.search_group, d), (-22, 200)),
-        (3, inside(tabs, d, tabs.rect()), (-22, 270)),
-        (4, inside(d.table, d, d.table.rect()), "C"),
-        (5, d.status, "C"),
-    ], raw="local_align", pad=44, ring=1)
+        (2, inside(d.table, d, d.table.rect()), "C"),
+        ], raw="local_align", pad=44, ring=1)
     ed.doc.modified = False
     d.close()
     win.window().close()
@@ -730,7 +700,7 @@ def recode_dialog():
     r = lambda w: rect_of(w, d)
     annotate(d, "recode_annotated", [
         (1, (126, 33, 529, 58), "C"), (2, r(d.enzymes), "C"), (3, (126, 214, 529, 87), "C"),
-        (4, r(d.view), "C"), (5, r(d.report), "C"), (6, r(d.apply_button), (-22, r(d.apply_button)[1] + 13)),
+        (4, r(d.report), "C"), (5, r(d.apply_button), (-22, r(d.apply_button)[1] + 13)),
     ], raw="recode", pad=44, ring=1)
     ed.doc.modified = False
     d.close()
@@ -738,31 +708,6 @@ def recode_dialog():
 
 
 # ------------------------------------------------------------------------------------------------------ chapter 11
-
-def settings_dialog():
-    """Tools > Settings on the Primers page (three boxes), the page tree at the left."""
-    from PySide6.QtWidgets import QGroupBox, QPushButton
-    from tool_settings import SettingsDialog
-    win = S.window(S.DEMO / "pBAD30_eilR.gb")
-    d = SettingsDialog(win, "Primers")
-    d.resize(860, 1010)
-    d.show()
-    S.settle(1.2)
-    r = lambda w: rect_of(w, d)
-    page = d.tabs.currentWidget()
-    boxes = [g for g in page.findChildren(QGroupBox)]
-    restore = next(b for b in page.findChildren(QPushButton) if b.text() == "Restore Defaults")
-    marks = [(1, r(d.tabs.tree), (-22, 300))]
-    for n, g in enumerate(boxes, 2):
-        marks.append((n, r(g), "C"))
-    marks.append((len(boxes) + 2, r(restore), (-22, r(restore)[1] + 13)))
-    annotate(d, "settings_annotated", marks, raw="settings", pad=44, ring=1)
-    win.editor.doc.modified = False
-    d.close()
-    win.window().close()
-
-
-# ------------------------------------------------------------------------------------------------------ chapter 4
 
 def edited_bases():
     """The sequence view after an insertion (blue letters, underlined) and a deletion (a small ^ over the gap), not saved yet."""
@@ -802,8 +747,7 @@ def searching():
     top = win.window()
     sb = win.statusBar()
     annotate(top, "search_annotated", [
-        (1, bar.box, "b"), (2, bar.options_button, (1322, 15)), (3, (bar.back.mapTo(top, bar.back.rect().topLeft()).x(), bar.back.mapTo(top, bar.back.rect().topLeft()).y(), 38, bar.back.height()), (1368, 15)),
-        (4, win.sequence_view, (60, 330)), (5, (0, sb.y(), 560, sb.height()), (590, 905)),
+        (1, bar.box, "b"), (2, (795, 451, 61, 43), (775, 438)), (3, (0, sb.y(), 560, sb.height()), (590, 905)),
     ], raw="search")
     bar.menu.popup(bar.options_button.mapToGlobal(bar.options_button.rect().bottomLeft()))
     S.settle(0.6)
@@ -819,7 +763,30 @@ def searching():
     win.window().close()
 
 
-PICTURES = {"main": main_window, "empty": empty_window, "welcome": welcome, "new": new_sequence, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "map": map_view, "tutorial_open": tutorial_open, "tutorial_detect": tutorial_detect, "tutorial_reads": tutorial_reads, "tutorial_kld": tutorial_kld, "alignview": alignment_view, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "settings": settings_dialog}
+def switch_icons():
+    """The five Display switches as the toolbar draws them (docs/guide/images/switch_*.png): white on the blue of a pressed switch; the
+    restriction sites, off by default, grey on a plain square."""
+    import icons
+    import theme
+    size = 56
+    for name, on in (("annotations", True), ("primers", True), ("enzymes", False), ("cds", True), ("units", True)):
+        pix = QPixmap(size, size)
+        pix.fill(Qt.transparent)
+        p = QPainter(pix)
+        p.setRenderHint(QPainter.Antialiasing)
+        blue = QColor(theme.hex("highlight"))
+        p.setPen(Qt.NoPen if on else QPen(QColor("#8a93a3"), 2))
+        p.setBrush(blue if on else Qt.NoBrush)
+        p.drawRoundedRect(QRectF(1, 1, size - 2, size - 2), 8, 8)
+        glyph = (icons.category_icon(name, on_color=QColor("white")).pixmap(36, 36, QIcon.Normal, QIcon.On) if on
+                 else icons._pixmap(icons.CATEGORY_DRAW[name], QColor("#8a93a3")).scaled(36, 36, Qt.KeepAspectRatio, Qt.SmoothTransformation))
+        p.drawPixmap(10, 10, glyph)
+        p.end()
+        pix.save(str(OUT / f"switch_{name}.png"))
+        print(f"switch_{name}.png")
+
+
+PICTURES = {"main": main_window, "welcome": welcome, "ncbi": ncbi_dialog, "editing": editing, "search": searching, "edited": edited_bases, "featuredialog": feature_dialog, "features": features_panels, "detect": detect_dialog, "primerdialog": primer_dialog, "pcr": pcr_tab, "primerdb": primer_database, "featuresview": features_view, "primersview": primers_view, "featuresdb": features_database, "assembly": assembly_gibson, "kld": kld_page, "digest": digest_view, "restriction": restriction_criteria, "synthesis": synthesis_tab, "spacer": spacer_finder, "map": map_view, "tutorial_open": tutorial_open, "tutorial_detect": tutorial_detect, "tutorial_reads": tutorial_reads, "tutorial_kld": tutorial_kld, "alignview": alignment_view, "chromosomes": chromosomes, "localalign": local_align, "protein": protein_view, "orfs": orfs_view, "recode": recode_dialog, "switches": switch_icons}
 
 if __name__ == "__main__":
     import theme

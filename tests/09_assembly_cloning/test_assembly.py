@@ -798,3 +798,32 @@ def test_09_09_kld_primers_for_unsaved_edits():
     base, r = mutate("GGAGGGAGGAGGGAGGAGGCGG")
     assert r.rows[0] == ("KLD-F", "gGGAGGGAGGAGGGAGGAGG", 19) and anneals(base[101:], 19)
     assert "KLD-F: GC 74 %" in f_notes(r) and not any("Hairpin" in t for t in f_notes(r))
+
+
+def test_09_10_every_method_assembles_the_demo_files():
+    """Each assembly method, run on the files that ship in demo/ (not on random bases), makes the product its pieces add up to."""
+    import kld
+    demo = Path(__file__).resolve().parents[2] / "demo"
+    load = lambda name: Document(str(demo / name))
+    pieces = lambda: [A.Frag(n, A.snapshot(load(f))) for n, f in (("vector", "demo_vector.gb"), ("insert", "demo_insert.gb"), ("term", "demo_terminator.gb"))]
+    # --- Gibson, circular: the three files join end to end, no base lost ---
+    f = pieces()
+    assert A.auto_primers(f, 0, True) == 3
+    d = A.analyse(f, 0, True)
+    assert d.ok and len(d.product()) == 1834 + 700 + 220 and A.simulate(f, d).sequence(0, None).upper() == d.product().upper()
+    # --- Golden Gate: the demo vector holds one BsaI site on each strand; the product keeps neither ---
+    g = pieces()
+    g[0].vector = True
+    g[0].rebuild()
+    A.auto_primers(g, 1, True)
+    d = A.analyse(g, 1, True)
+    product = d.product().upper()
+    assert d.ok and not any(site in product for site in ("GGTCTC", "GAGACC")) and A.simulate(g, d).sequence(0, None).upper() == product
+    # --- recombineering: a cassette replaces 100 bases of a demo plasmid ---
+    genome, cassette = load("pBAD30_eilR.gb"), load("demo_terminator.gb")
+    text, cas = genome.sequence(0, None).upper(), cassette.sequence(0, None).upper()
+    assert R.design(genome, cassette, 1000, 1100).product.sequence(0, None).upper() == text[:1000] + cas + text[1100:]
+    # --- KLD: primers that put six bases into pBAD30_eilR rebuild the edited plasmid ---
+    old = load("pBAD30_eilR.gb").sequence(0, None).upper()
+    new = old[:1000] + "GGATCC" + old[1000:]
+    assert kld.design(old, new).product == new

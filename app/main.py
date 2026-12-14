@@ -47,8 +47,8 @@ from range_boxes import RangeBoxes
 import single_instance
 import storage
 from file_tabs import (UNSAVED, FileHost, FilesPanel, FileStrip, all_pages, files_mode, find_open, last_host, mode, open_in_tabs, set_files_mode,
-                       window_settings)
-from genome_view import GenomeView
+                       show_page, window_settings)
+from genome_view import GenomeView
 from uikit import InfoLabel
 import feedback
 import file_assoc
@@ -806,9 +806,7 @@ class MainWindow(QMainWindow):
         """Open a file in this window if it is empty, else as a new tab (or in a new window, see View > Open Files). A
         file that is already open (tabs) is shown instead of opened twice. The page, or None if it could not be read."""
         if open_in_tabs() and (found := find_open(path)) is not None:
-            found.host.select(found)
-            found.window().raise_()
-            found.window().activateWindow()
+            show_page(found)
             return found
         if self.editor is None:
             return self if self.load(path) else None

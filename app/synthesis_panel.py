@@ -10,7 +10,7 @@ import threading
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QProgressBar,
@@ -153,12 +153,10 @@ class SalisSection(Section):
         self.table.cellEntered.connect(lambda row, column: self.panel.highlight(self.spans(self.index(row, column))))
         self.table.cellClicked.connect(lambda row, column: self.pin(self.index(row, column)))
         self.table.viewport().installEventFilter(self)   # leaving the table: back to the measure clicked
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeToContents)
-        self.table.horizontalHeader().setStretchLastSection(True)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Fixed)
         self.table.hide()
         layout = QVBoxLayout(self)
-        layout.addLayout(button_style.run_row(self.progress, self.cancel_button, self.install_button, run=self.run_button))
-        layout.addWidget(self.status)
+        layout.addLayout(button_style.action_bar(self.status, self.progress, self.cancel_button, self.install_button, final=self.run_button))
         layout.addWidget(self.verdict)
         layout.addWidget(self.table)
         if not salis.have_vienna():
@@ -200,7 +198,17 @@ class SalisSection(Section):
         self.table.clearSelection()
         self.panel.highlight([])
 
+    def fit_table(self):
+        """The measures take 75 % of the width (25 % each) and the values share the other 25 %."""
+        pairs = self.table.columnCount() // 2
+        width = self.table.viewport().width()
+        for k in range(pairs):
+            self.table.setColumnWidth(2 * k, width // 4)
+            self.table.setColumnWidth(2 * k + 1, width // 4 // pairs)
+
     def eventFilter(self, watched, event):
+        if event.type() == QEvent.Resize:
+            self.fit_table()
         if event.type() == QEvent.Leave:
             self.panel.highlight(self.spans(self.pinned) if self.pinned is not None else [])
         return False
@@ -247,7 +255,7 @@ class SalisSection(Section):
                 if k == 1:
                     item.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
                 self.table.setItem(i % self.ROWS, 2 * (i // self.ROWS) + k, item)
-        self.table.resizeColumnsToContents()
+        self.fit_table()
         self.table.resizeRowsToContents()
         # Exactly as tall as its rows: nothing to scroll.
         self.table.setFixedHeight(self.table.horizontalHeader().height() + sum(self.table.rowHeight(r) for r in range(self.ROWS))
@@ -290,7 +298,6 @@ class IdtSection(Section):
         self.table = QTableWidget()
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setMaximumHeight(200)
-        self.table.horizontalHeader().setStretchLastSection(True)
         self.table.hide()
         note = QLabel(f"You need your own IDT API account (<a href='{idt.SIGN_UP_URL}'>how to get one</a>). Nothing is sent until you press the button "
                       "and confirm.", openExternalLinks=True, wordWrap=True)
@@ -358,6 +365,15 @@ class IdtSection(Section):
         self.table.hide()
         self.spawn(token, stop, lambda t, s: idt.screen(seq, idt.Credentials(**values)))
 
+    def fit_columns(self):
+        """Each column as wide as its content asks, the spare room shared in that proportion (the last column no longer takes all of it)."""
+        widths = [self.table.columnWidth(j) for j in range(self.table.columnCount())]
+        total = sum(widths)
+        spare = self.table.viewport().width() - total
+        if spare > 0 and total:
+            for j, w in enumerate(widths):
+                self.table.setColumnWidth(j, w + spare * w // total)
+
     def finished(self, result):
         self.raw, rows = result["raw"], result["rows"]
         score, (name, cutoff) = result["score"], idt.PRODUCTS[self.product.currentIndex()]
@@ -378,6 +394,7 @@ class IdtSection(Section):
                 self.table.setItem(i, j, QTableWidgetItem("" if k not in r else str(r[k])))
         self.table.resizeColumnsToContents()
         self.table.setVisible(bool(rows))
+        QTimer.singleShot(0, self.fit_columns)
         self.copy_button.show()
 
 

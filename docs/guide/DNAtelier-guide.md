@@ -11,183 +11,145 @@
 
 **Part 0 — Start here**
 
-0. **[Tutorial: repair a broken clone](#chapter-0)**
-    - [Open the plasmid](#c0-s1)
-    - [Load the reads and find what differs](#c0-s2)
-    - [Name the missing piece](#c0-s3)
-    - [Edit a copy to match the clone](#c0-s4)
-    - [Repair the clone by KLD](#c0-s5)
-    - [Let an agent do the next job](#c0-s6)
-    - [Where next](#c0-s7)
+- **[0. Tutorial: repair a broken clone](#chapter-0)**
+    - [1. Open the plasmid](#c0-s1)
+    - [2. Load the reads and find what differs](#c0-s2)
+    - [3. Name the missing piece](#c0-s3)
+    - [4. Edit a copy to match the clone](#c0-s4)
+    - [5. Repair the clone by KLD](#c0-s5)
+    - [6. Let an agent do the next job](#c0-s6)
+    - [7. Where next](#c0-s7)
 
 **Part 1 — General principles**
 
-1. **[The main window](#chapter-1)**
-    - [The window at a glance](#c1-s1)
-    - [What each numbered area does](#c1-s2)
-    - [Good to know](#c1-s3)
-    - [From the command line](#c1-s4)
-2. **[Opening, creating and saving files](#chapter-2)**
-    - [The empty window](#c2-s1)
-    - [The Welcome page](#c2-s2)
-    - [Open a file you already have](#c2-s3)
-    - [Make a new sequence](#c2-s4)
-    - [Never lose your work](#c2-s5)
-    - [Save, and export a copy](#c2-s6)
-    - [From the command line](#c2-s7)
-3. **[Editing and History](#chapter-3)**
-    - [The window while you edit](#c3-s1)
-    - [Change the bases](#c3-s2)
-    - [Circular or linear, and the origin](#c3-s3)
-    - [🔒 The DNA lock](#c3-s4)
-    - [Undo, redo and the History](#c3-s5)
-    - [Other ways to change a sequence](#c3-s6)
-    - [From the command line](#c3-s7)
-4. **[Search](#chapter-4)**
-    - [The search bar](#c4-s1)
-    - [What you can look for](#c4-s2)
-    - [The options](#c4-s3)
-    - [Protein motifs in the search bar](#c4-s4)
-    - [Reading the result](#c4-s5)
-    - [Big sequences and whole files](#c4-s6)
-    - [Other ways to find something](#c4-s7)
-    - [From the command line](#c4-s8)
-5. **[Settings, and where things are kept](#chapter-5)**
-    - [Where the choices are](#c5-s1)
-    - [The Settings window](#c5-s2)
-    - [The Primers page](#c5-s3)
-    - [The other pages](#c5-s4)
-    - [Outside the Settings window](#c5-s5)
-    - [Keys, logins and setup](#c5-s6)
-    - [Where it is stored](#c5-s7)
-    - [The Help menu](#c5-s8)
-    - [Good to know](#c5-s9)
-    - [From the command line](#c5-s10)
+- **[1. The main window](#chapter-1)**
+    - [1. The window at a glance](#c1-s1)
+- **[2. Opening, creating and saving files](#chapter-2)**
+    - [1. The Welcome page](#c2-s1)
+    - [2. Open a file you already have](#c2-s2)
+    - [3. Never lose your work](#c2-s3)
+    - [4. Save, and export a copy](#c2-s4)
+- **[3. Editing and History](#chapter-3)**
+    - [1. The window while you edit](#c3-s1)
+    - [2. Change the bases](#c3-s2)
+    - [3. Circular or linear, and the origin](#c3-s3)
+    - [4. 🔒 The DNA lock](#c3-s4)
+    - [5. Undo, redo and the History](#c3-s5)
+- **[4. Search](#chapter-4)**
+    - [1. The search bar](#c4-s1)
+    - [2. What you can look for](#c4-s2)
+    - [3. The options](#c4-s3)
+    - [4. Protein motifs in the search bar](#c4-s4)
+    - [5. Reading the result](#c4-s5)
+    - [6. Big sequences and whole files](#c4-s6)
+    - [7. Other ways to find something](#c4-s7)
+- **[5. Settings, and where things are kept](#chapter-5)**
+    - [1. Where it is stored](#c5-s1)
+    - [2. The Help menu](#c5-s2)
 
 **Part 2 — View by view**
 
-6. **[The Sequence view](#chapter-6)**
-    - [Place the cursor and select](#c6-s1)
-    - [The menus of the sequence view](#c6-s2)
-    - [Translation on the sequence](#c6-s3)
-    - [From the command line](#c6-s4)
-7. **[The Map view](#chapter-7)**
-    - [What the map shows](#c7-s1)
-    - [Moving around](#c7-s2)
-    - [Clicking on the map](#c7-s3)
-    - [A file with several chromosomes](#c7-s4)
-    - [From the command line](#c7-s5)
-8. **[The Alignment view](#chapter-8)**
-    - [What this chapter covers](#c8-s1)
-    - [Opening the Alignment view](#c8-s2)
-    - [Moving around](#c8-s3)
-    - [The rows that are always there](#c8-s4)
-    - [Reads (BAM files)](#c8-s5)
-    - [Other tracks](#c8-s6)
-    - [The Tracks panel and track menus](#c8-s7)
-    - [Regions, recap and images](#c8-s8)
-    - [Good to know](#c8-s9)
-    - [From the command line](#c8-s10)
-9. **[The Features view](#chapter-9)**
-    - [What a feature is](#c9-s1)
-    - [Make a feature](#c9-s2)
-    - [Edit, hide and delete a feature](#c9-s3)
-    - [The Features view](#c9-s4)
-    - [The Features Database](#c9-s5)
-    - [Keeping the protein in step](#c9-s6)
-    - [Exporting features](#c9-s7)
-    - [From the command line](#c9-s8)
-10. **[The Primers view](#chapter-10)**
-    - [Primers in DNAtelier](#c10-s1)
-    - [Make a primer](#c10-s2)
-    - [The Primers view](#c10-s3)
-    - [When a primer is said to bind](#c10-s4)
-    - [The Primer Database](#c10-s5)
-    - [Is the primer specific? The background genome](#c10-s6)
-    - [Limits worth knowing](#c10-s7)
-    - [From the command line](#c10-s8)
-11. **[The Protein view](#chapter-11)**
-    - [What this chapter covers](#c11-s1)
-    - [The Protein view](#c11-s2)
-    - [3D structure](#c11-s3)
-    - [The genetic code](#c11-s4)
-    - [Keeping `/translation` in step](#c11-s5)
-    - [From the command line](#c11-s6)
+- **[6. The Sequence view](#chapter-6)**
+    - [1. Place the cursor and select](#c6-s1)
+    - [2. The menus of the sequence view](#c6-s2)
+    - [3. Translation on the sequence](#c6-s3)
+- **[7. The Map view](#chapter-7)**
+    - [1. What the map shows](#c7-s1)
+    - [2. Moving around and clicking](#c7-s2)
+    - [3. A file with several chromosomes](#c7-s3)
+- **[8. The Alignment view](#chapter-8)**
+    - [1. What this chapter covers](#c8-s1)
+    - [2. Opening the Alignment view](#c8-s2)
+    - [3. Moving around](#c8-s3)
+    - [4. The rows that are always there](#c8-s4)
+    - [5. Reads (BAM files)](#c8-s5)
+    - [6. Other tracks](#c8-s6)
+    - [7. The Tracks panel and track menus](#c8-s7)
+    - [8. Regions, recap and images](#c8-s8)
+- **[9. The Features view](#chapter-9)**
+    - [1. What a feature is](#c9-s1)
+    - [2. Make a feature](#c9-s2)
+    - [3. Edit, hide and delete a feature](#c9-s3)
+    - [4. The Features view](#c9-s4)
+    - [5. The Features Database](#c9-s5)
+    - [6. Keeping the protein in step](#c9-s6)
+    - [7. Exporting features](#c9-s7)
+- **[10. The Primers view](#chapter-10)**
+    - [1. Primers in DNAtelier](#c10-s1)
+    - [2. Make a primer](#c10-s2)
+    - [3. The Primers view](#c10-s3)
+    - [4. When a primer is said to bind](#c10-s4)
+    - [5. The Primer Database](#c10-s5)
+    - [6. Is the primer specific? The background genome](#c10-s6)
+    - [7. Limits worth knowing](#c10-s7)
+- **[11. The Protein view](#chapter-11)**
+    - [1. What this chapter covers](#c11-s1)
+    - [2. The Protein view](#c11-s2)
+    - [3. 3D structure](#c11-s3)
+    - [4. The genetic code](#c11-s4)
+    - [5. Keeping `/translation` in step](#c11-s5)
 
 **Part 3 — The tools**
 
-12. **[Design primers, and PCR](#chapter-12)**
-    - [Design primers for a region](#c12-s1)
-    - [Order primers](#c12-s2)
-    - [From the command line](#c12-s3)
-13. **[Assembly](#chapter-13)**
-    - [What is here](#c13-s1)
-    - [The Assembly tab](#c13-s2)
-    - [The methods](#c13-s3)
-    - [Good to know](#c13-s4)
-    - [From the command line](#c13-s5)
-14. **[Restriction sites and digests](#chapter-14)**
-    - [Restriction sites](#c14-s1)
-    - [Restriction Digest](#c14-s2)
-    - [From the command line](#c14-s3)
-15. **[Cas9 and Cas12a guides](#chapter-15)**
-    - [What the Spacer Finder does](#c15-s1)
-    - [The nucleases](#c15-s2)
-    - [Where it looks](#c15-s3)
-    - [The guides table](#c15-s4)
-    - [Checking specificity](#c15-s5)
-    - [Use a guide](#c15-s6)
-    - [Good to know](#c15-s7)
-    - [From the command line](#c15-s8)
-16. **[Local Align and multiple alignment](#chapter-16)**
-    - [Local Align](#c16-s1)
-    - [Multiple alignment](#c16-s2)
-    - [From the command line](#c16-s3)
-17. **[ORFs, recoding and codon usage](#chapter-17)**
-    - [Detect ORFs](#c17-s1)
-    - [Recode a gene, or move it to another genetic code](#c17-s2)
-    - [Good to know](#c17-s3)
-    - [From the command line](#c17-s4)
-18. **[Detect Features and Plasmid Checkup](#chapter-18)**
-    - [Find the features a file lacks](#c18-s1)
-    - [Plasmid Checkup](#c18-s2)
-    - [From the command line](#c18-s3)
-19. **[Synthesis](#chapter-19)**
-    - [Test Synthesis](#c19-s1)
-    - [From the command line](#c19-s2)
-20. **[NCBI, the Terminal and mapping reads](#chapter-20)**
-    - [Import from NCBI](#c20-s1)
-    - [The Terminal](#c20-s2)
-    - [From the command line](#c20-s3)
-21. **[The command line and agents](#chapter-21)**
-    - [What it is](#c21-s1)
-    - [The rules, in short](#c21-s2)
-    - [The commands](#c21-s3)
+- **[12. Design primers, and PCR](#chapter-12)**
+    - [1. Design primers for a region](#c12-s1)
+    - [2. Order primers](#c12-s2)
+- **[13. Assembly](#chapter-13)**
+    - [1. What is here](#c13-s1)
+    - [2. The Assembly tab](#c13-s2)
+    - [3. The methods](#c13-s3)
+- **[14. Restriction sites and digests](#chapter-14)**
+    - [1. Restriction sites](#c14-s1)
+    - [2. Restriction Digest](#c14-s2)
+- **[15. Cas9 and Cas12a guides](#chapter-15)**
+    - [1. What the Spacer Finder does](#c15-s1)
+    - [2. The nucleases](#c15-s2)
+    - [3. Where it looks](#c15-s3)
+    - [4. The guides table](#c15-s4)
+    - [5. Checking specificity](#c15-s5)
+    - [6. Use a guide](#c15-s6)
+- **[16. Local Align and multiple alignment](#chapter-16)**
+    - [1. Local Align](#c16-s1)
+    - [2. Multiple alignment](#c16-s2)
+- **[17. ORFs, recoding and codon usage](#chapter-17)**
+    - [1. Detect ORFs](#c17-s1)
+    - [2. Recode a gene, or move it to another genetic code](#c17-s2)
+- **[18. Detect Features and Plasmid Checkup](#chapter-18)**
+    - [1. Find the features a file lacks](#c18-s1)
+    - [2. Plasmid Checkup](#c18-s2)
+- **[19. Synthesis](#chapter-19)**
+    - [1. Test Synthesis](#c19-s1)
+- **[20. NCBI, the Terminal and mapping reads](#chapter-20)**
+    - [1. Import from NCBI](#c20-s1)
+    - [2. The Terminal](#c20-s2)
+- **[21. The command line and agents](#chapter-21)**
+    - [1. What it is](#c21-s1)
+    - [2. The rules, in short](#c21-s2)
+    - [3. The commands](#c21-s3)
 
 **Annexes**
 
 - **[Annex A: Every shortcut](#annex-a)**
-    - [Main window](#aa-s1)
-    - [Opening and saving](#aa-s2)
-    - [Editing](#aa-s3)
-    - [Search](#aa-s4)
-    - [Features](#aa-s5)
-    - [Primers](#aa-s6)
-    - [Assembly and restriction](#aa-s7)
-    - [Cas9 guides](#aa-s8)
-    - [The Alignment view](#aa-s9)
-    - [Protein and codons](#aa-s10)
-    - [Settings](#aa-s11)
-    - [The commands at a glance](#aa-s12)
+    - [1. Main window](#aa-s1)
+    - [2. Opening and saving](#aa-s2)
+    - [3. Editing](#aa-s3)
+    - [4. Search](#aa-s4)
+    - [5. Features](#aa-s5)
+    - [6. Primers](#aa-s6)
+    - [7. Assembly and restriction](#aa-s7)
+    - [8. Cas9 guides](#aa-s8)
+    - [9. The Alignment view](#aa-s9)
+    - [10. Protein and codons](#aa-s10)
+    - [11. Settings](#aa-s11)
+    - [12. The commands at a glance](#aa-s12)
 - **[Annex B: File formats](#annex-b)**
-    - [Formats](#ab-s1)
+    - [1. Formats](#ab-s1)
 - **[Annex C: The command line, in full](#annex-c)**
-    - [The batch commands](#ac-s1)
-    - [The read-only analyses](#ac-s2)
-    - [Files, records and the network](#ac-s3)
-    - [Positions and mutations](#ac-s4)
-    - [Reading an answer](#ac-s5)
-    - [Good to know](#ac-s6)
+    - [1. The batch commands](#ac-s1)
+    - [2. The read-only analyses](#ac-s2)
+    - [3. Files, records and the network](#ac-s3)
+    - [4. Positions and mutations](#ac-s4)
+    - [5. Reading an answer](#ac-s5)
 - **[Annex D: Every setting](#annex-d)**
 - **[Annex E: Glossary](#annex-e)**
 - **[Annex F: Every menu item](#annex-f)**
@@ -223,10 +185,10 @@ Commands in grey boxes run on the command line, from a folder you can write to t
 
 **Help > Tutorial** does this for you, or choose **File > Open…** and `demo/tutorial_plasmid.gb`: both are in the **menu bar** (1).
 
-![The tutorial plasmid in the default layout, numbered: menu bar (1), view tabs (2), Sequence (3), Map (4), Features (5), a pane's view picker (6), Circular (7), DNA lock (8), length (9)](images/tutorial_open.png)
+![The tutorial plasmid in the default layout, numbered: menu bar (1), view tabs (2), Sequence (3), Map (4), Features (5), a pane's view picker (6), Circular (7), DNA lock (8), length (9), file tabs (10)](images/tutorial_open.png)
 
-- The file opens in a **file tab** (with a second file open, a row of file tabs appears above the view tabs). Its **view tabs** (2) hold panes: the *Sequence* (3) on the left, the *Map* (4) and the *Features* (5) on the right ([chapter 1](#chapter-1)).
-- Click a feature in the Map (4): the Sequence view scrolls to it and selects its bases. The three views share one selection ([chapter 1, section 2](#c1-s2)).
+- The file opens in a **file tab** (10), beside any file already open (here `pBAD30_eilR.gb`). Choosing **Help > Tutorial** again shows this tab instead of opening a second copy. Its **view tabs** (2) hold panes: the *Sequence* (3) on the left, the *Map* (4) and the *Features* (5) on the right ([chapter 1](#chapter-1)).
+- Click a feature in the Map (4): the Sequence view scrolls to it and selects its bases. The three views share one selection ([chapter 1, section 1](#c1-s1)).
 - Each pane has a **view picker** (6) in its title bar. Choose another view in it and the pane changes: try *Protein* in the Features pane (5), then put *Features* back.
 - It is a **circular** (7) sequence of 5,936 bp (9, status bar). The padlock (8) at the top left is open: the bases can be edited.
 
@@ -406,21 +368,7 @@ A file is open here: `demo/pBAD30_eilR.gb`, a 5,936 bp plasmid, in the default l
 
 ![The DNAtelier main window with 14 numbered areas](images/main_window_annotated.png)
 
-From top to bottom the window has:
-
-- the **menus** (1)
-- a **toolbar** (2, 3, 4)
-- a **row of tabs and switches** (5, 6, 7, 8, 9)
-- the **panes** (10, 11, 12, 13)
-- a **status bar** (14)
-
 Every pane shows the *same* open file, so a click in one is seen in the others at once: select a gene in the Features table (13) and it is selected on the map (12) and in the sequence (11).
-
-![One file, many views: the selection is shared](diagrams/d1-views.svg)
-
-<a id="c1-s2"></a>
-
-## 2. What each numbered area does
 
 ### 1 · Menu bar
 
@@ -480,11 +428,11 @@ Side panels that open on the right, one at a time. Click the button again to clo
 
 Five buttons that show or hide one kind of thing in every view at once:
 
-- annotations (features)
-- primers
-- restriction sites (hidden by default)
-- CDS translations (the amino acids under the bases)
-- transcription units
+- ![Annotations switch](images/switch_annotations.png) annotations (features)
+- ![Primers switch](images/switch_primers.png) primers
+- ![Restriction sites switch](images/switch_enzymes.png) restriction sites (hidden by default)
+- ![CDS translations switch](images/switch_cds.png) CDS translations (the amino acids under the bases)
+- ![Transcription units switch](images/switch_units.png) transcription units
 
 Click to toggle; right-click for the full display filter. The program remembers the switches.
 
@@ -529,7 +477,7 @@ Each pane has one.
 
 ## 3. Good to know
 
-- **Everything is undoable** ([chapter 3, section 5](#c3-s5)). Autosave keeps a recovery copy if the program stops ([chapter 2, section 5](#c2-s5)).
+- **Everything is undoable** ([chapter 3, section 5](#c3-s5)). Autosave keeps a recovery copy if the program stops ([chapter 2, section 3](#c2-s3)).
 - **The layout is yours to change.** Split a pane (10), pick another view in it, or add a tab (5). View > Reset View Tabs brings the default back. Only a `.dnatelier` project saves your layout and tracks with the file.
 - **Some things belong to the file, not the program:** hidden primers and sites, the display switches and the tracks.
 - **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, update check (which also sends one anonymous count: the version number only).
@@ -541,41 +489,18 @@ Each pane has one.
 
 Nothing in this chapter has a command of its own: the window, its panes and its tabs are the window.
 The command line works on files instead, and [its chapter](#chapter-21) is the map.
+
 <a id="chapter-2"></a>
 
 # Chapter 2: Opening, creating and saving files
 
 <a id="c2-s1"></a>
 
-## 1. The empty window
-
-When DNAtelier starts with no file, the window has the menus and a greyed toolbar, and nothing else.
-
-![The DNAtelier window with no file open, with four numbered areas](images/empty_window.png)
-
-- **1 · Menus.** All of them work, except the entries that need a file.
-- **2 · Toolbar.** Greyed until a file is open. It holds:
-    - 🔒 DNA and Circular
-    - the search box
-    - **⚙**, **◀** and **▶**
-- **3 · The hint.** "Open a GenBank or .dna file (Ctrl+O)".
-- **4 · The tip.** A small grey line in the status bar, changing every few minutes.
-
-From here you can:
-
-- press `Ctrl+O` to open a file
-- press `Ctrl+N` to make a new sequence
-- drag a file onto the window
-- open Import > DNA > From NCBI…
-- open the Welcome page (Help > Welcome)
-
-<a id="c2-s2"></a>
-
-## 2. The Welcome page
+## 1. The Welcome page
 
 A page that opens over the window when the program starts.
 
-![The Welcome page with 9 numbered areas](images/welcome_annotated.png)
+![The Welcome page with 3 numbered areas](images/welcome_annotated.png)
 
 **When it appears**
 
@@ -591,24 +516,13 @@ A page that opens over the window when the program starts.
     - Click a file to open it (the page closes).
     - Right-click for **Pin to the Top** / **Unpin**, or **Remove from the List**.
     - Hover for the full path. Two files of the same name differ by their folder.
-- **3 · Open File…** The same as File > Open.
-- **4 · New Sequence…** The same as File > New (see [section 4](#c2-s4)).
-- **5 · Import from NCBI…** Search NCBI and open a record (see [section 1](#c20-s1)).
-- **6 · Open the Demo Plasmid.** `pBAD30_eilR.gb`, a 5,936 bp plasmid, as a new *unsaved* file. Save asks where to write it, so the bundled copy is never overwritten.
-- **7 · Check for Updates.** Asks GitHub for the latest release and shows the answer beside the button.
-- **8 · Tip.** One tip per day. **Next tip** shows another.
-- **9 · Links.**
-    - User Guide
-    - Keyboard Shortcuts
-    - Citations
-    - Report a Problem
-    - Website
+- **3 · Open the Demo Plasmid.** `pBAD30_eilR.gb`, a 5,936 bp plasmid, as a new *unsaved* file. Save asks where to write it, so the bundled copy is never overwritten.
 
 When there is an announcement, it is in a column on the right of the page. Nothing is fetched or sent by the page itself.
 
-<a id="c2-s3"></a>
+<a id="c2-s2"></a>
 
-## 3. Open a file you already have
+## 2. Open a file you already have
 
 - **File > Open…** (`Ctrl+O`), then pick a file.
 - **File > Open Recent**, the same list as the Welcome page (the first nine have a number key).
@@ -623,31 +537,17 @@ Where the file opens:
 - Otherwise as a **new file tab** of the window (the default), listed in the window's **Files** side panel with View > Open Files > In a Side Panel, or in a **window of its own** with View > Open Files > In Windows of Their Own.
 - A file that is already open is shown again instead of being opened twice.
 
-<a id="c2-s4"></a>
+<a id="c2-s3"></a>
 
-## 4. Make a new sequence
-
-File > New… (`Ctrl+N`), or **New Sequence…** on the Welcome page.
-
-![The New Sequence dialog with 3 numbered areas](images/new_sequence_annotated.png)
-
-- **1 · Name.** Up to 100 characters. It becomes the file name (`<name>.gb`) when you save.
-- **2 · Sequence.** Optional. Paste bases; numbers, spaces and FASTA headers are removed. A problem (a letter that is not a base) is shown in red inside the dialog, and nothing you pasted is lost.
-- **3 · Circular (plasmid).** Ticked by default; untick for a linear sequence.
-
-The new sequence opens as an *unsaved* file (here if the window is empty, else as a new tab). Save asks where to write it.
-
-<a id="c2-s5"></a>
-
-## 5. Never lose your work
+## 3. Never lose your work
 
 - **Unsaved changes.** Closing a file (or the program) with unsaved changes asks **Save / Discard / Cancel**.
 - **Autosave.** Every minute DNAtelier writes a recovery copy of a file with changes. It never touches your file; only Save does.
 - **Recovery.** If the program stopped, the next time you open that file it asks **Recover Changes** or **Discard Changes**. Discarding deletes the recovery copy; the file itself is not changed either way.
 
-<a id="c2-s6"></a>
+<a id="c2-s4"></a>
 
-## 6. Save, and export a copy
+## 4. Save, and export a copy
 
 **Save** (`Ctrl+S`) writes the file you opened, in the format you opened it in. **Save As…** writes a new one.
 **Save as Project (.dnatelier)…** also keeps what a GenBank file cannot hold: your tracks, the primers and sites
@@ -676,9 +576,9 @@ even when the program is dark. It warns you before making a very large picture. 
 
 **Quit** closes every window, and each one asks about its own unsaved work.
 
-<a id="c2-s7"></a>
+<a id="c2-s5"></a>
 
-## 7. From the command line
+## 5. From the command line
 
 - `DNAtelier-cli ncbi search|get QUERY [--db nuccore|protein] [--limit N] [--out FILE] [--allow-large]`: the only
   command that uses the network. `search` lists the matches; `get` writes the record. Say which words are sent
@@ -689,6 +589,7 @@ even when the program is dark. It warns you before making a very large picture. 
 - `DNAtelier-cli split FILE [--out FOLDER]` and `DNAtelier-cli merge A.gb B.gb --out NEW.gb [--names A,B]`:
   a file of several records, taken apart or put together. Use these, never a text editor.
 - A record of a multi-record file is addressed as `FILE#NAME` everywhere.
+
 <a id="chapter-3"></a>
 
 # Chapter 3: Editing and History
@@ -699,14 +600,10 @@ even when the program is dark. It warns you before making a very large picture. 
 
 Every change goes through the **sequence view**; the map, the features table and the other views follow at once. This picture has a few edits made, 60 bases selected and the History open.
 
-![The DNAtelier window after a few edits, with 6 numbered areas](images/editing_annotated.png)
+![The DNAtelier window after a few edits, with 2 numbered areas](images/editing_annotated.png)
 
-- **1 · 🔓 DNA.** The lock ([section 4](#c3-s4)).
-- **2 · From / To.** The selection, as numbers ([section 1](#c6-s1)).
-- **3 · The sequence view.** The cursor, the selection (blue) and the bases you type.
-- **4 · The status bar.** Under a selection it shows the first and last base, the length, the GC content and the Tm.
-- **5 · The History.** Every change, in plain words ([section 5](#c3-s5)).
-- **6 · Go back to before this change.** Sends the file back to an earlier state.
+- **1 · The status bar.** Under a selection it shows the first and last base, the length, the GC content and the Tm.
+- **2 · The History.** Every change, in plain words ([section 5](#c3-s5)).
 
 <a id="c3-s2"></a>
 
@@ -733,7 +630,6 @@ Until you save, the sequence view shows **what you changed**, so you can check i
 - **1 · An insertion.** The new bases (`GATC`, and its complement `CTAG` below) are drawn in **blue** with a thin blue underline. Typed, pasted and replacing bases are all marked the same way.
 - **2 · A deletion.** Nothing is left to colour, so a small blue **^** sits over the place where bases were removed (here, six bases that were just before it).
 - **Replacing** a stretch marks the new bases in blue; the old ones are gone.
-- The marks follow the bases: they move when you edit before them, and **Undo** removes them. If an Undo brings the sequence back exactly to the saved one, no mark is left.
 - **Save** (or Save As) clears all the marks: from then on the file on disk and the window agree.
 - The marks are blue, never yellow, so they cannot be mistaken for the yellow search hits ([chapter 4](#chapter-4)).
 - For the exact words of each change, with its position and the bases, see the History ([section 5](#c3-s5)).
@@ -760,10 +656,8 @@ Until you save, the sequence view shows **what you changed**, so you can check i
 
 ## 5. Undo, redo and the History
 
-![One edit: the features move, the sites are found again, and a step is added to the History](diagrams/d2-edit.svg)
-
 - **Edit > Undo** (`Ctrl+Z`) and **Redo** (`Ctrl+Y`) say what they will do: "Undo Inserted 4 bp at 301". There is no limit while the file is open. The title bar shows `*` until you save.
-- **View > History** (`Ctrl+H`, or the **⧗ History** button) opens the History panel on the right (area 5 of the picture in [section 1](#c3-s1)). It reads the same undo steps, so it is the Edit > Undo list in full.
+- **View > History** (`Ctrl+H`, or the **⧗ History** button) opens the History panel on the right (area 2 of the picture in [section 1](#c3-s1)). It reads the same undo steps, so it is the Edit > Undo list in full.
 
 What the panel shows, from the top:
 
@@ -796,17 +690,7 @@ Good to know:
 
 <a id="c3-s6"></a>
 
-## 6. Other ways to change a sequence
-
-These are in later chapters; each is one undo step.
-
-- **Mutations written in HGVS** (`lacZ:D120A`, `o.1234G>C`): the KLD tool ([chapter 13](#chapter-13)). Also `DNAtelier-cli kld`.
-- **Recode a CDS** for a codon usage table: Tools > Recode CDS… ([chapter 11](#chapter-11)). The bases change, nothing moves.
-- **Insert a part or assemble pieces**: [chapter 13](#chapter-13).
-
-<a id="c3-s7"></a>
-
-## 7. From the command line
+## 6. From the command line
 
 **No command edits a file freely.** The command line reads (`inspect`, `feature`, `region`) and builds edited
 sequences through the batches, each of which writes a new file and never touches the one it read:
@@ -819,6 +703,7 @@ sequences through the batches, each of which writes a new file and never touches
   `DNAtelier-cli codon`.
 
 There is no command for the History: undo lives in the window.
+
 <a id="chapter-4"></a>
 
 # Chapter 4: Search
@@ -829,24 +714,22 @@ There is no command for the History: undo lives in the window.
 
 In the toolbar, left of From / To. It is there while a file is open.
 
-![The DNAtelier window after searching for ATGAGT, with 5 numbered areas](images/search_annotated.png)
+![The DNAtelier window after searching for ATGAGT, with 3 numbered areas](images/search_annotated.png)
 
 - **1 · The search box.** Type, and the hits are found as you type. On the right, a counter ("1 of 5").
-- **2 · ⚙ Options.** What the search looks for ([section 3](#c4-s3)).
-- **3 · ◀ ▶ Previous / next hit.**
-- **4 · The sequence view.** Every hit is highlighted, the current one is selected. A hit on one strand is marked on that strand only.
-- **5 · The status bar.** Says what the current hit is: `ATGAGT  521–526 →`.
+- **2 · The sequence view.** Every hit is highlighted, the current one is selected. A hit on one strand is marked on that strand only.
+- **3 · The status bar.** Says what the current hit is: `ATGAGT  521–526 →`.
 
 <a id="c4-s2"></a>
 
 ## 2. What you can look for
 
-- **🧬 DNA**: `GAATTC`, `atgagt`, `TTGACA`.
+- **DNA**: `GAATTC`, `atgagt`, `TTGACA`.
     - Both strands are searched (a hit on the reverse strand shows `←`).
     - Spaces and case are ignored.
     - **IUPAC codes** work: `RGATCY` (R = A or G, Y = C or T, N = any…). A query of IUPAC letters shorter than 5 (`cat`, `SsrA`) is looked up as a **name** instead, so a short word is not taken for DNA.
-- **🔬 A protein motif**: `HHHHHH`, `MKXXL`. One-letter code, `X` is any amino acid, `*` a stop. At least 3 letters (`ACDEFGHIKLMNPQRSTVWYX*`), and the **Translations** option must be on. It is looked up in the translations of the 3 frames of both strands, with the genetic code chosen in the toolbar's *Genetic code* box; the hit says its frame (`frame +2`).
-- **🏷 A name**:
+- **A protein motif**: `HHHHHH`, `MKXXL`. One-letter code, `X` is any amino acid, `*` a stop. At least 3 letters (`ACDEFGHIKLMNPQRSTVWYX*`), and the **Translations** option must be on. It is looked up in the translations of the 3 frames of both strands, with the genetic code chosen in the toolbar's *Genetic code* box; the hit says its frame (`frame +2`).
+- **A name**:
     - **A feature**: `araC`, `terminator`. Its label, gene, product, locus tag, protein id or note contains the text, case ignored. With **Feature details**, any value of any qualifier, and the feature's type.
     - **A primer**: its name finds where it binds (on by default).
     - **An enzyme**: `EcoRI` finds its sites. The name must be exact; with 3 letters or more, `Bsa` finds `BsaI`, `BsaAI`… An isoschizomer's name works too. Needs **Restriction sites** on.
@@ -922,121 +805,16 @@ Click ⚙. The choices are remembered between sessions, and changing one searche
 One JSON answer: `hits[]` with `kind`, `label`, `start`, `end` (1-based), `strand`, `mismatches`, and
 `feature_index` when the hit is a feature. `--protein` looks for a protein motif in every reading frame;
 `--enzymes` includes restriction sites. The search is read-only and changes nothing.
+
 <a id="chapter-5"></a>
 
 # Chapter 5: Settings, and where things are kept
 
 <a id="c5-s1"></a>
 
-## 1. Where the choices are
+## 1. Where it is stored
 
-- **Tools > Settings…** (the last item of the Tools menu; no shortcut): one window with a page for every tool.
-- **The ⚙ cog** in the header of each pane, beside the view picker: opens Settings **on the page of that view**. Its tooltip names the page (`Options of this view (Tools > Settings > Alignment)`).
-- **Primers > Options…** opens the Primers page. The **Settings…** buttons in Detect Common Features and Plasmid Checkup open their own page.
-- **The toolbar's Genetic code button** opens the genetic code list ([chapter 11](#chapter-11)).
-- Also from a menu, and in Settings too (each follows the other): the theme and *Open Files* (View menu), *Keep /translation Up to Date* (Feature menu), the Features Database sources (its Sources menu). Not in Settings: API keys and logins ([section 6](#c5-s6)).
-
-<a id="c5-s2"></a>
-
-## 2. The Settings window
-
-![The Settings window on the Primers page, with 5 numbered areas](images/settings_annotated.png)
-
-- **1 · The page tree.** Pages come in four groups, and a group opens or folds when you click it:
-    - **Views**: Alignment, Map, Protein, Sequence
-    - **Annotations**: Features, Primers, Detect Common Features, Detect ORFs
-    - **Tools**: Assembly, Digest, Local Align, PCR, Plasmid Checkup, Recombineering, Spacer Finder, Synthesis, Terminal
-    - **General**: Interface, Genetic code, Display, History, Updates, Performance
-- **2 · 3 · 4 · The options.** A page holding several tools' options draws a box for each (here **PCR conditions**, **Primer binding**, **Primer checks**). Hover a box for its tooltip. A box stops at its limits; the limits are not printed.
-- **5 · Restore Defaults.** Puts the boxes of **this page** back to their defaults. It changes nothing until you press **OK**.
-- **OK** saves every changed value and applies it at once. **Cancel** throws the changes away. There is **no Apply button and no search box**.
-- A value that breaks a rule keeps the window open on its page with an explanation (see *Primer binding* below). When OK corrects a value for you, a box lists what it changed.
-- **Pages with nothing to set** say `No options for this tool.` Some point to another page: Sequence and Map use **Display**; Protein and Detect ORFs use **Genetic code**; Spacer Finder uses **Primers**. Their **Open …** button jumps there.
-
-<a id="c5-s3"></a>
-
-## 3. The Primers page
-
-- **PCR conditions** (used for every Tm): **Na⁺/K⁺** 50 mM, **Mg²⁺** 1.5 mM, **dNTPs** 0.6 mM, **Primer** 50 nM.
-- **Primer binding** (where a primer is said to bind, [chapter 10](#chapter-10)):
-
-| Setting | Default | Limits |
-|---|---|---|
-| 3′ bases compared | 15 nt | 8–30 |
-| Of which exact at the 3′ end | 3 nt | 1–30 |
-| Mismatches allowed | 2 | 0–29 |
-| Minimum Tm of a site | 40 °C | 0–100 (0 = none) |
-| Show only the best binding site by default | off | |
-| Primers list: a primer's sites along the sequence (else the best first) | off | |
-| 3′ check: bases | 12 nt | 6–20 |
-| 3′ check: mismatches | 0 | 0–3 |
-| Also check a genome | on | |
-| Genome file | empty | **Browse…** (FASTA or GenBank) |
-
-    - The exact 3′ bases cannot exceed the bases compared, and the mismatches allowed cannot exceed the difference of the two: OK lowers them and says so.
-    - With *Also check a genome* on and a file name that does not exist: `There is no file '…'. Browse for the genome (FASTA or GenBank), or clear the box for none.` An empty box means no background genome (the toolbar's **Background genome** box sets the same thing; [chapter 10, section 6](#c10-s6)).
-- **Primer checks** (the ✓ ? ✗ of the primer lists, [chapter 10, section 2](#c10-s2)): one box for each limit, with the defaults of that chapter's table: **Tm ✓ from / up to**, **Tm ? within this much outside**, **GC ✓ from / up to**, **GC ? within this much outside**, **3′ clamp ✓ at least / at most**, **Hairpin ✗ below**, **Self-dimer ✗: 3′ end below** and **anywhere below**.
-
-<a id="c5-s4"></a>
-
-## 4. The other pages
-
-- **Alignment**: how reads are coloured and flagged (the table is in [chapter 8, section 5](#c8-s5)).
-- **Detect Common Features** ([chapter 9](#chapter-9)):
-
-| Setting | Default | Limits |
-|---|---|---|
-| Minimum DNA identity | 95 % | 70–100 |
-| Minimum protein identity (CDS) | 90 % | 50–100 |
-| Ignore parts shorter than | 15 bp | 6–100 |
-| Also search with pLannotate (when installed) | on | |
-
-Above the table, a tick for each source of the Features Database (all on): a source left off is not searched, here or by the Plasmid Checkup. The same ticks as the Sources menu of the Features Database tab.
-
-- **Local Align**: **Time limit for one search (0 = none)**, 0 s, up to 3,600 s. When it is reached, the places with the fewest seeds are left out and a warning says how many. A Folder search applies it to each file.
-- **Plasmid Checkup**:
-
-| Setting | Default | Limits |
-|---|---|---|
-| Predict promoters, terminators and RBS from motifs | on | |
-| Use library parts (Detect Features) | on | |
-| Predicted promoter: minimum score | 10 | 8–13 |
-| Predicted terminator: minimum stem score | 18 | 12–40 |
-| RBS within | 20 bp of the start codon | 5–50 |
-| Predict only in sequences up to | 300 kb | 10–10,000 |
-
-- **Interface**: **Theme** (System, Light, Dark; also View > Theme), **Open files** (In tabs, In a side panel, In windows of their own; also View > Open Files), **Show the start page at every startup** (off: once a day; also the box on the start page).
-- **Genetic code**: the table, **Allow alternative start codons**, **Show the genetic code in the toolbar** and the **Codon usage table** ([chapter 11, section 4](#c11-s4)); under **Saving GenBank files**, **Keep /translation up to date** (on; also the Feature menu).
-- **Display**: **Show a feature's name after hovering it for** 0.3 s (0.1–2.0), in the Sequence, Map and Alignment views.
-- **Updates**: ☑ **Look for a new version when DNAtelier starts (once a day), and send one anonymous count**. It asks GitHub for the latest release and sends the project's counter the version number, nothing else (no sequence, name or ID; see PRIVACY.md). **Help > Check for Updates…** always works.
-- **Performance**: **CPU cores DNAtelier may use**, for the analyses that use several cores (Local Align, Folder Search). The default is one less than your processor has, at most 8.
-- **No options** (nothing to set): Features, Map, Sequence, Protein, Detect ORFs, Assembly, Digest, PCR, Recombineering, Spacer Finder, Synthesis, Terminal, History.
-
-<a id="c5-s5"></a>
-
-## 5. Outside the Settings window
-
-- **View > Theme** and **View > Open Files**: the same choices as the Interface page.
-- **Per file** (not settings): see [chapter 1, section 3](#c1-s3).
-- There is no language or units setting.
-
-<a id="c5-s6"></a>
-
-## 6. Keys, logins and setup
-
-- **NCBI API key**: entered in the Import from NCBI window ([chapter 2](#chapter-2)). Letters and digits only; an empty key forgets it.
-- **IDT login** (the Synthesis tool): entered in that tool.
-- Both are kept in the **computer's secure store** (Windows Credential Manager, macOS Keychain, or Secret Service / KDE Wallet), never in a file. With no secure store available, the key is kept only until DNAtelier closes, and the window says so.
-- **Help > Run Setup Again…**: choose again whether DNAtelier appears in "Open with" for sequence files (Windows), how many CPU cores it may use, whether to set up pLannotate and the Terminal's tools now (several hundred MB), and whether to install ViennaRNA for the Synthesis tool's calculator. Nothing changes until OK.
-- **Help > File Associations…** manages which sequence files open with DNAtelier.
-
-<a id="c5-s7"></a>
-
-## 7. Where it is stored
-
-![What is kept where between sessions](diagrams/d5-storage.svg)
-
-- **The data folder**: `%APPDATA%\DNAtelier` on Windows (or the folder named by the `DNATELIER_DATA_DIR` variable). There is no menu entry that opens it, and no "reset everything": to start again, close DNAtelier and delete or rename the file you want to reset.
+- **The data folder**: `%APPDATA%\DNAtelier` on Windows (or the folder named by the `DNATELIER_DATA_DIR` variable).
 - Three files, each for one kind of thing:
     - **`settings.ini`**: every choice you make, in Settings or in a menu (the theme, Open Files, Keep /translation Up to Date), written as `<tool>/<key>` with the value (plus a format number).
     - **`window.ini`**: what the interface remembers (window size, column widths, a dialog's last choices, the updater's last check, your answer to the file-association question).
@@ -1046,9 +824,9 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 - **A value out of range** (a hand-edited file) is brought back: a number into its limits, an unknown choice to the default, unreadable text to the default. A tool cannot be broken by editing `settings.ini`.
 - **Help > Troubleshooting > Open Log Folder** opens `logs/`.
 
-<a id="c5-s8"></a>
+<a id="c5-s2"></a>
 
-## 8. The Help menu
+## 2. The Help menu
 
 - **Keyboard Shortcuts…** (`F1`): a tab for the menus, then one tab for each panel.
 - **Citations…**: the papers behind the calculations (chapters [6](#chapter-10) and [8](#chapter-15) mention them).
@@ -1070,18 +848,18 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 - **Run Setup Again…**: the first-run setup, to install or repair the optional tools.
 - There is no Changelog entry: the start page shows the running version's changes, and links to the whole file.
 
-<a id="c5-s9"></a>
+<a id="c5-s3"></a>
 
-## 9. Good to know
+## 3. Good to know
 
 - A change made in Settings applies **after OK**, to every open file; the primer lists are matched again.
 - The settings are **not saved in a file or project** (except the genetic code, which a `.dnatelier` project carries). Two people sharing a file do not share these choices.
 - Some in-app text is out of date: the Updates tooltip says *Tools > Check for Updates*, which is **Help > Check for Updates…**.
 - Features, History and several tools have no options at all, by design: what they offer is in the windows themselves.
 
-<a id="c5-s10"></a>
+<a id="c5-s4"></a>
 
-## 10. From the command line
+## 4. From the command line
 
 - **There is no `DNAtelier-cli settings` command.** The commands read the saved settings and say so.
 - Each JSON answer has a `settings` block: `pcr_conditions`, `genetic_code_table`, `codon_usage_table`, `primer_binding` (seed, exact 3′, mismatches, minimum Tm), `primer_checks`, and for `annotate` and `checkup` their thresholds. Each value has a `source`: `default`, `saved in DNAtelier`, or `command line` (and `min` and `max` where the window has them). A batch also writes the block to `settings.json` in its output folder.
@@ -1164,6 +942,7 @@ Items that change the bases are greyed while the DNA is locked.
   START > END reads through the origin of a circular plasmid).
 - `DNAtelier-cli feature FILE.gb NAME`: a feature's bases in its own direction, and the protein of a CDS.
   NAME is a label, case ignored, or `#INDEX`.
+
 <a id="chapter-7"></a>
 
 # Chapter 7: The Map view
@@ -1172,87 +951,42 @@ Items that change the bases are greyed while the DNA is locked.
 
 ## 1. What the map shows
 
-The Map view draws the whole sequence at once: a **circle** when the file is circular, a **line** when it is not.
+The whole sequence at once: a **circle** when the file is circular, a **line** when it is not.
 
 ![The Map view of a plasmid](images/map_view.png)
 
-- **The name and the length** in the middle, so a picture of the map says which plasmid it is.
-- **The backbone**: the circle, or the line. The scale around it is marked every round number of bases.
-- **The features**, as coloured arcs with an arrow head at their 3′ end, so the strand is visible at a glance.
-  A feature that does not fit beside its neighbours is moved to a **lane** further in.
-- **The names**, written beside the features they belong to. When two names would overlap, the longer feature
-  keeps its label: the map stays readable instead of complete.
-- **A note when the map is crowded**: *12 small features not shown (enlarge the map to see more)*. Give the pane
-  more room, or hide a type of feature in the Display panel, and they come back.
-- **The selection**, as a highlighted stretch of the backbone, and **the cursor**, as a mark across it. Both are
-  shared with every other view, so a gene picked here is picked everywhere.
-- **Primers** as arrows and **restriction sites** as marks, when those switches are on.
-
-What the map draws is what the Display panel allows: see [the Features view](#c8-s4).
 <a id="c7-s2"></a>
 
-## 2. Moving around
+## 2. Moving around and clicking
 
-A **circular** map always shows the whole plasmid: there is nothing to scroll to, so the wheel does nothing.
+- **Click a feature** to select it everywhere; **double-click** to edit it. **Click the backbone** to put the cursor there, **drag** to select. The Sequence view scrolls to what you picked.
+- **Click a primer arrow** to select it (`Shift`+click adds). Where a restriction site is drawn over a primer, the site wins the click.
+- **Right-click** a feature for its menu (Edit, Delete, Hide and, for a CDS, Copy Translation, Show Translation, Recode CDS…), or a selection for the Sequence view's menu.
+- A **circular** map always shows everything. A **linear** one zooms: wheel (around the pointer), `Shift`+wheel or middle-button drag to pan, or the slider at the right edge. This zoom is the map's own.
 
-A **linear** map can be zoomed, because a chromosome does not fit on one line:
+Nothing on the map changes the bases: to edit, work in the Sequence view.
 
-| What you do | What happens |
-|---|---|
-| Wheel | Zoom in or out, around the base under the pointer |
-| `Shift`+wheel, or a sideways wheel | Pan by a tenth of the view |
-| Middle-button drag | Pan, with the hand cursor |
-| The slider at the right edge | The same zoom; **＋** and **−** step it |
-
-The map's zoom is its own: zooming here does not change the letter size of the Sequence view, and the two can
-show different stretches of the same file.
-
-> Clicking a base in the map scrolls the Sequence view to it, which is the quickest way to cross a long sequence.
 <a id="c7-s3"></a>
 
-## 3. Clicking on the map
+## 3. A file with several chromosomes
 
-- **Click a feature** to select it, in every view at once. **Double-click** it to open its dialog.
-- **Click the backbone** to put the cursor there; **drag** along it to select a stretch. The Sequence view
-  scrolls to what you picked.
-- **Click a primer arrow** to select the primer; `Shift`+click adds it to the selection.
-- Where a restriction site is drawn over a primer, the **site wins the click**, as it does in the Sequence view.
-- **Right-click a feature** for its menu: Edit, Delete, Hide, and for a CDS, Copy Translation, Show Translation
-  and Recode CDS…. **Right-click a selection** for the same menu the Sequence view offers.
+A file with more than one record (several chromosomes or replicons, a multi-FASTA, a multi-record GenBank) lists them above the map, one line each with a bar as long as the record. This list is the one way to choose a record: the toolbar has no Sequence drop-down.
 
-Nothing on the map changes the bases. To edit, work in the Sequence view.
+![The record list of a file of eight records, with 4 numbered areas](images/chromosomes_annotated.png)
+
+- **1 · Filter.** Keeps the records whose name has your text. `Up` / `Down` move a highlight, `Enter` opens it, `Esc` clears.
+- **2 · Sort.** *File order* (default), *Natural* (chr2 before chr10) or *Size*. It never changes the file.
+- **3 · A record.** Click it to open it: every view, the search bar and the tools follow. Right-click for Open, Move Up / Down, **Export as GenBank (.gb)…** (that record alone) and **Remove from File…**. Drag a line to reorder the records (in File order, unfiltered); the file is saved in that order.
+- **4 · Other sequences.** `chr1`…`chr22`, `chrX`, `chrY`, `chrM` (or `1`…`22`, `X`, `Y`, `MT`) are listed first; unplaced, alt and decoy contigs go under this line, closed at the start when the file has more than 30 records. A filter that matches one opens it. Which names count as placed is a setting (Settings > Sequence list).
+
+From any view, `Alt+Down` / `Alt+Up` open the next / previous record, and `Ctrl+K` (**Go to Sequence…**) opens a filtered list with the sizes. Coming back to a record puts back its selection and the map's zoom.
+
 <a id="c7-s4"></a>
 
-## 4. A file with several chromosomes
+## 4. From the command line
 
-A file holding more than one record (a genome of several replicons or chromosomes, a multi-FASTA, a multi-record
-GenBank) lists them above the map, one line each with a bar as long as the record and its size, and the map draws the
-one that is open. This list is the one way to choose a record: the toolbar has no Sequence drop-down.
+The map has no command. `DNAtelier-cli inspect` lists every feature, and `DNAtelier-cli print` draws a region with its tracks ([the Alignment view](#chapter-15)).
 
-- **Click a line** to open that record. The whole window follows: every view, the search bar and the tools.
-- **Filter** with the box above the list: the records whose name has your text (any case) stay. Typing anywhere over the
-  list goes to the box. `Up` / `Down` move a highlight, `Enter` opens it (the first match when none is highlighted), `Esc` clears.
-- **Sort** (the button beside the box): **File order** (the default), **Natural** (chr2 before chr10) or **Size**
-  (largest first). It only changes how the list is shown, never the file. Also Settings > Sequence list.
-- **Placed chromosomes and other sequences.** Names such as `chr1`…`chr22`, `chrX`, `chrY`, `chrM` (or `1`…`22`, `X`, `Y`, `MT`)
-  are listed first. The others (unplaced, alt, random and decoy contigs: a human genome file has about 700) are under one line,
-  **Other sequences (N)**, which a click opens or closes. They start closed when the file has more than 30 records,
-  and are never hidden: a filter that matches one opens the line. Which names count as placed is a setting (Settings > Sequence list).
-- **Drag a line** to reorder the records, in a list that is the file's own order (File order, no filter, no
-  group). Dragging past the edge of the list scrolls it.
-- **From any view**: `Alt+Down` / `Alt+Up` open the next / previous record in the list's order (wrapping round), and
-  `Ctrl+K` (**Go to Sequence…**) opens a small filtered list with the sizes. Coming back to a record puts back its selection
-  and the map's zoom.
-- **Right-click a line** for: **Open**, **Move Up**, **Move Down**, **Export as GenBank (.gb)…** (that record
-  alone), and **Remove from File…**.
-
-The order you set by dragging is the order the file is written in when you save it.
-<a id="c7-s5"></a>
-
-## 5. From the command line
-
-The map has no command. For what it draws, `DNAtelier-cli inspect` lists every feature, and
-`DNAtelier-cli print` draws a region of a sequence with its tracks ([the Alignment view](#chapter-15)).
 <a id="chapter-8"></a>
 
 # Chapter 8: The Alignment view
@@ -1274,24 +1008,21 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
 - It opens by itself when you load a track or when Local Align finds hits.
 - The ⚙ cog opens **Tools > Settings > Alignment**; the **?** at the right end of the locus row opens the legend (the pane's own ? opens the quick guide).
 
-![The Alignment view with a BAM loaded, 8 numbered areas](images/alignment_view_annotated.png)
+![The Alignment view with a BAM loaded, 5 numbered areas](images/alignment_view_annotated.png)
 
 - **1 · The toolbar.**
-    - ▢ shows or hides the Tracks panel (2).
+    - ▢ shows or hides the Tracks panel.
     - **Locus box**: type `12,000-15,000` (select and zoom), `12000` (go there) or a name (feature, primer, track item), then `Enter`.
     - **−** / **+**: zoom out / in (×2).
     - **Whole Sequence**, **Selection**: zoom to all, or to the selection.
     - ⠿ thin guide lines under the tracks (on by default).
     - **?** the legend: a drawing and a line for every colour and mark of the view (coverage, variants, reads, then the read colours by pair or by strand, folded when not in use, and the other tracks), with the thresholds in use.
-- **2 · The Tracks panel** ([section 7](#c8-s7)).
-- **3 · The overview and the ruler.** Both stay at the top while the tracks scroll.
+- **2 · The overview and the ruler.** Both stay at the top while the tracks scroll.
     - The overview is a bar with a blue window on it: click or drag to jump.
     - The ruler counts in bp, then kb, then Mb. A dashed box on it shows what the Sequence view shows.
-- **4 · The built-in rows**, in a group named *Sequence* ([section 4](#c8-s4)).
-- **5 · Coverage** of a BAM file, with the peak depth (here `37×`) at the left.
-- **6 · Variants**: where the reads differ from your sequence ([section 5](#c8-s5)).
-- **7 · Reads**: one bar per read.
-- **8 · The status bar**: the range shown, the pointer position, the selection, messages, and a grey hint.
+- **3 · The built-in rows**, in a group named *Sequence* ([section 4](#c8-s4)).
+- **4 · Coverage** of a BAM file, with the peak depth (here `37×`) at the left.
+- **5 · Variants**: where the reads differ from your sequence ([section 5](#c8-s5)).
 
 <a id="c8-s3"></a>
 
@@ -1386,7 +1117,7 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
 - A row with an existing name becomes `name (2)`.
 - Items use their file's own colours (BED `itemRgb`, GFF `color=`) unless you chose a colour.
 - **Track hubs** (UCSC): **Import > Tracks > Track Hub (UCSC)…**.
-    - Type a hub address (`https://…/hub.txt`) or pick a folder holding `hub.txt`, then **Read**; choose the genome.
+    - Type a hub address or pick a folder, then **Read**; choose the genome. The file needed is the hub's **`hub.txt`** (`https://…/hub.txt`). Do **not** paste the link of a Genome Browser page (`genome.ucsc.edu/cgi-bin/hgTracks?…`): the hub's own address is the part after `hubUrl=` in that link, and it ends in `hub.txt`.
     - A tree lists the tracks, all ticked. **Only bigWig and bigBed** are read; the others are listed as `not read`.
     - **Show the tracks on the open file**, or **Import the hub's genome with the tracks** (a new tab, saved as a new `.dnatelier`; the download size is shown first).
     - **Copy the files to:** a folder (required for a remote hub). Files copy 4 at a time, with a ✕ each, and **Retry Failed**.
@@ -1459,6 +1190,7 @@ The map has no command. For what it draws, `DNAtelier-cli inspect` lists every f
 
 `SOURCE` is a sequence file or a `.dnatelier` project; a project brings its tracks with it, so `--track` is only
 for tracks that are not in one.
+
 <a id="chapter-9"></a>
 
 # Chapter 9: The Features view
@@ -1486,18 +1218,17 @@ Select the bases ([chapter 3](#chapter-3)), then:
 
 - **Feature > New Feature from Selection…** (`Ctrl+T`), or right-click the selection > **Add Feature…**. With only the cursor between two bases (nothing selected), right-click > **Add Feature Between Bases…** adds a site there (`340^341`: it covers no base, as for an insertion site).
 
-![The New Feature dialog with 6 numbered areas](images/feature_dialog_annotated.png)
+![The New Feature dialog with 5 numbered areas](images/feature_dialog_annotated.png)
 
-- **1 · Name.** Up to 200 characters.
-- **2 · Type.** A list of the usual types; you can type another one. A new feature takes its type's usual colour and direction.
-- **3 · Location.** Filled in from the selection. You can edit it:
+- **1 · Type.** A list of the usual types; you can type another one. A new feature takes its type's usual colour and direction.
+- **2 · Location.** Filled in from the selection. You can edit it:
     - `10..200`
     - `complement(10..200)` for the reverse strand
     - `join(1..50,80..120)` for a feature in several parts
     - `<10..200` or `10..>200` when it is cut at an end
-- **4 · Direction.** **Forward →**, **Reverse ←** or **None (no arrow)**. Reverse wraps the location in `complement(...)`. *None* is saved as `/directional="no"`; only `misc_feature` has no arrow by default.
-- **5 · Color.** A button showing the colour; click to choose another. Until you do, the feature keeps its type's colour. It is saved as `ApEinfo_fwdcolor` and `ApEinfo_revcolor` (the SnapGene / ApE way).
-- **6 · Qualifiers.** One `key=value` per line (`gene=lacZ`, `note=my note`). A leading `/` is removed, quotes are removed, a line without `=` is a qualifier with no value. A key is one word of letters, digits and `_`.
+- **3 · Direction.** **Forward →**, **Reverse ←** or **None (no arrow)**. Reverse wraps the location in `complement(...)`. *None* is saved as `/directional="no"`; only `misc_feature` has no arrow by default.
+- **4 · Color.** A button showing the colour; click to choose another. Until you do, the feature keeps its type's colour. It is saved as `ApEinfo_fwdcolor` and `ApEinfo_revcolor` (the SnapGene / ApE way).
+- **5 · Qualifiers.** One `key=value` per line (`gene=lacZ`, `note=my note`). A leading `/` is removed, quotes are removed, a line without `=` is a qualifier with no value. A key is one word of letters, digits and `_`.
 
 The dialog stays open and says **Invalid feature** when the location cannot be read or a qualifier is badly written. The new feature is selected when you press OK.
 
@@ -1522,7 +1253,7 @@ The dialog stays open and says **Invalid feature** when the location cannot be r
 
 A view you can place in any pane (in the default layout it is under the map). Here it fills a whole pane, so every column shows.
 
-![The Features view in a pane of its own, with 4 numbered areas](images/features_view_annotated.png)
+![The Features view in a pane of its own, with 3 numbered areas](images/features_view_annotated.png)
 
 - **1 · Filter features…** Keeps the rows whose name, type or location contains what you type (case ignored).
 - **2 · The columns.** Click a title to sort (Location by default).
@@ -1538,16 +1269,14 @@ A view you can place in any pane (in the default layout it is under the map). He
         - **Add to Features Database** ([section 5](#c9-s5))
         - **Show only Type = X**, **Hide Type = X**, **Show all rows**
     - Right-click several rows: **Edit…** (greyed), **Delete N Features**, **Hide All**, **Show All on Sequence**, **Show Translation (N CDS)**, **Add to Features Database**.
-- **4 · Visible.** Untick a feature to stop drawing it ([section 3](#c9-s3)).
 
 ### The Display panel
 
 The toolbar button **Filters** (or **View > Display Filter**, `Ctrl+Shift+F`) opens a panel on the right (shared place with the History: one at a time). Only the drawing changes; nothing leaves the file.
 
-![The Display panel, with 2 numbered areas](images/features_annotated.png)
+![The Display panel, with 1 numbered areas](images/features_annotated.png)
 
-- **1 · Filters.** The toolbar button.
-- **2 · The panel.**
+- **1 · The panel.**
     - **Show**:
         - **Primers**, with **From this sequence** and **From the database**, and **Show only the best binding site by default** ([chapter 10](#chapter-10))
         - **Restriction sites** (the arrow unfolds the criteria: number of sites, size, ends, Type IIS, methylation…)
@@ -1568,11 +1297,10 @@ The parts that Detect looks for. It is a set of **sources**, one table each (a n
 
 - **Databases > Features Database…** opens it as a tab (it works with no file open).
 
-![The Features Database tab, with 3 numbered areas](images/features_db_annotated.png)
+![The Features Database tab, with 2 numbered areas](images/features_db_annotated.png)
 
 - **1 · The list.** The title says how many (`77 features from 2 sources`). A **Filter features…** box, then the columns **Name**, **Type**, **Source** and **Length**. Click a title to sort.
-- **2 · The sequence** of the clicked feature.
-- **3 · The buttons.**
+- **2 · The buttons.**
     - **Import…**: the named features of GenBank or `.dna` files.
     - **Sources**: which sources are used (here, and by Detect and the Plasmid Checkup).
     - **Help**.
@@ -1611,6 +1339,7 @@ A feature that sits between two bases (an insertion site, `340^341`) covers no b
 
 There is no command that adds a feature by hand; `annotate --add` adds the ones it finds
 ([Detect Features and Plasmid Checkup](#chapter-18)).
+
 <a id="chapter-10"></a>
 
 # Chapter 10: The Primers view
@@ -1638,16 +1367,14 @@ Select the bases you want to prime from, then:
 - **Primers > New Primer…** (`Ctrl+Shift+P`): the same dialog, to type one.
 - Or right-click the selection > **Add Primer (F)** / **Add Primer (R)**.
 
-![The New Primer dialog with 4 numbered areas](images/primer_dialog_annotated.png)
+![The New Primer dialog with 2 numbered areas](images/primer_dialog_annotated.png)
 
 - **1 · Name.** Required, at most 60 characters. The first free `primer1`, `primer2`… is suggested, already selected: type to replace it. A name already used for *another* sequence is refused.
 - **2 · Sequence.** 8 to 200 bases. A selection longer than 200 leaves the box empty.
-- **3 · Reverse complement.** Replaces the text by its reverse complement.
-- **4 · Note.** One line, up to 200 characters.
 
 Under the boxes, the dialog checks the primer as you type (250 ms after you stop). Each line has a mark: ✓ fine, **?** a warning, ✗ a problem.
 
-- **Length** and **Tm** of the whole primer. The Tm is the SantaLucia 1998 nearest-neighbour value (as in Primer3 and Biopython), with Mg²⁺ counted as sodium. It uses the PCR conditions of Tools > Settings > Primers ([chapter 5, section 3](#c5-s3)).
+- **Length** and **Tm** of the whole primer. The Tm is the SantaLucia 1998 nearest-neighbour value (as in Primer3 and Biopython), with Mg²⁺ counted as sodium. It uses the PCR conditions of Tools > Settings > Primers.
 - **The checks** (the limits are in Settings and can be changed):
 
 | Check | ✓ | ? | ✗ |
@@ -1672,7 +1399,7 @@ Under the boxes, the dialog checks the primer as you type (250 ms after you stop
 
 The primers that bind the open sequence, as a view you can place in any pane. Here it fills a whole pane, so every column shows. The line above the list says how many (`7 primers on this sequence`).
 
-![The Primers view in a pane of its own, with 4 numbered areas](images/primers_view_annotated.png)
+![The Primers view in a pane of its own, with 3 numbered areas](images/primers_view_annotated.png)
 
 - **1 · The columns.**
     - **👁**: the box that draws or hides the primer on the sequence
@@ -1683,10 +1410,8 @@ The primers that bind the open sequence, as a view you can place in any pane. He
     - **Match**: how it matches here, for example `Sequence, exact`
     - **Structure**: ✓, or the worst hairpin / self-dimer (`? self-dimer −11.3`)
 - **2 · A primer.** One row per primer; it opens (▸) to show **one row per binding site** when it has several, the best first (Settings > Primers can list them along the sequence instead, [section 4](#c10-s4)). Click a row to select the primer on the sequence (a primer with several sites: its best one, fewest mismatches near the 3′ end first); double-click to edit it.
-- **3 · The eye column.** Untick a primer, or only one of its sites, to stop drawing it. This is the same as right-click > **Hide in This File**.
-- **4 · The buttons.**
+- **3 · The buttons.**
     - **New…**: the New Primer dialog ([section 2](#c10-s2))
-    - **Edit…**
     - **Database…**: opens the Primer Database ([section 5](#c10-s5))
     - **Options…**: Settings > Primers ([section 4](#c10-s4))
 - Right-click a primer for **Edit…**, **Delete from Primer Database**, **Import to This Sequence**, **Hide in This File**, **Hide This Site**, **Show All Sites** (the same menu as on the sequence). A title such as Match or Structure can be right-clicked to keep only some values.
@@ -1696,9 +1421,7 @@ The primers that bind the open sequence, as a view you can place in any pane. He
 
 ## 4. When a primer is said to bind
 
-![How a primer is judged: the oligo itself, where it binds, then one score](diagrams/d3-primer.svg)
-
-Tools > Settings > Primers (also **Primers > Options…**), "Primer binding". The numbers and their limits are in [chapter 5, section 3](#c5-s3). What they mean:
+Tools > Settings > Primers (also **Primers > Options…**), "Primer binding". The numbers and their limits are on that page. What they mean:
 
 - **3′ bases compared**: only these 3′-most bases are compared; the match then extends toward the 5′ end.
 - **Of which exact at the 3′ end**: the polymerase starts at the 3′ end, so these bases never tolerate a mismatch.
@@ -1717,7 +1440,7 @@ Display: the **Display panel** ([chapter 9](#chapter-9)) has **Primers**, **From
 
 **Databases > Primer Database…** (`Ctrl+Shift+D`), or **Primers > Primer Database…**: a tab of the window that works with no file open.
 
-![The Primer Database tab with 3 numbered areas](images/primer_db_annotated.png)
+![The Primer Database tab with 2 numbered areas](images/primer_db_annotated.png)
 
 - **1 · The list.** One row per primer. Columns:
     - **In file**: ticked when the primer is part of the open file
@@ -1726,9 +1449,8 @@ Display: the **Display panel** ([chapter 9](#chapter-9)) has **Primers**, **From
     - **Structure**: ✓ or the worst hairpin / dimer
     - **Added** (date), **Note**
     - Right-click: **Import to <file>**, **Edit…**, **Delete from Primer Database**.
-- **2 · The sequence** of the clicked primer, and (with ▸) its sites in the background genome.
-- **3 · The buttons.**
-    - **New…**, **Edit…**, **Delete** (asks first)
+- **2 · The buttons.**
+    - **Delete** asks first.
     - **Import…**: `.tsv`, `.csv`, `.txt`, `.fa`, `.fasta`. A table needs a name then a sequence, separated by tab, comma or semicolon; other columns, a header line, blank lines and `#` lines are ignored. It reports `Imported N primers: A new, B already in the database` and lists those skipped (a name used for another sequence) and the lines it could not read. One undo step. The same as **File > Import > Primers**.
     - **Export…**: FASTA (`.fa`), CSV (`.csv`) or TSV, with the columns name, sequence, note, added. The same as **File > Export > Primers > Primer Database…**.
     - **Export for Ordering…** ([section 2](#c12-s2))
@@ -1766,6 +1488,7 @@ A progress window (**Background Genome**, with Cancel) shows while it runs. If i
   `DNAtelier-cli kld` ([assembly](#chapter-13)).
 
 The Primer Database itself has no command: it is the window's own store.
+
 <a id="chapter-11"></a>
 
 # Chapter 11: The Protein view
@@ -1867,6 +1590,7 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
   follow that CDS's annotation in full and read it plainly from `/codon_start` and the table.
 
 The 3D structure viewer has no command.
+
 <a id="part-3"></a>
 
 # Part 3 — The tools
@@ -1883,7 +1607,7 @@ Select the region to copy, then right-click > **Design Primers for This Sequence
 
 ![The PCR tab after designing primers for 1,501 to 1,900, with 6 numbered areas](images/pcr_annotated.png)
 
-- **1 · Template.** Your sequence, editable. Select a region on it to design for it (the *Region* line says which). Editing the template clears the designed pairs.
+- **1 · Template.** Select a region on it to design for it (the *Region* line says which). Editing the template clears the designed pairs.
 - **2 · Primers.** The forward and reverse primer in use, written `name  (start, N mismatches)`. The lists hold this file's own primers, primers you clicked on the template (`Shift`+click a primer on the other strand), and the pairs designed here (`· designed`). By default the file's own pair that gives the shortest product is picked; a designed pair is never picked for you.
 - **3 · Design settings.**
     - **Tm** (target; default 60 °C, 45 to 75)
@@ -1936,6 +1660,7 @@ How a pair is chosen:
     - Do not widen `--window` without the user's agreement. A value beyond the window's limits is used with a
       warning, for that run only.
 - `DNAtelier-cli order` turns the chosen primers into a supplier's file ([the Primers view](#chapter-11)).
+
 <a id="chapter-13"></a>
 
 # Chapter 13: Assembly
@@ -1956,7 +1681,7 @@ Assembly never changes the files you build from. The product opens in a **new un
 
 **Tools > Assembly** lists the methods; **Tools > Recombineering** is separate. Both open as a **tab** of the window (the same tab is shown again when you reopen it) and need no open file. A pane's view picker (Tools) offers them too. They have no keyboard shortcut.
 
-![The Assembly tab with a Gibson design of 2 fragments, with 5 numbered areas](images/assembly_annotated.png)
+![The Assembly tab with a Gibson design of 2 fragments, with 4 numbered areas](images/assembly_annotated.png)
 
 - **1 · The top strip.**
     - **Method**: *Gibson / HiFi*, *Golden Gate*, *Restriction / ligation*, *KLD*. A **WIP** badge marks methods still being finished: Golden Gate and Recombineering.
@@ -1964,7 +1689,7 @@ Assembly never changes the files you build from. The product opens in a **new un
     - Settings of the method ([section 3](#c13-s3)): **Overlap**, **Overlap Tm ≥**, **Annealing Tm**, **Enzyme**.
     - **Circular product (plasmid)**: on by default.
     - **Full report…**: every junction, check and oligo in detail (tabs *Junctions*, *Checks*, *Oligos*).
-- **2 · The fragment map.** One box per fragment, left to right, in the order they are joined.
+- **2 · The fragment map.**
     - An empty box is dashed grey: *Fragment 2, click to choose a source*.
     - A filled box is a coloured arrow `2 · name` with a mini map of its features, its length, `+tails` if primers add something, `◂` if it is reverse-complemented, `[vector]` for a vector.
     - Between two boxes, a **junction pill** shows what joins them, then its Tm and GC, with ✓ (fine), **?** (warning) or ✗ (problem). Click it for the details.
@@ -1975,7 +1700,6 @@ Assembly never changes the files you build from. The product opens in a **new un
     - **Save fragments…**: writes each fragment as a `.gb` file in a folder you choose (PCR products with their tails; a vector as `<name>_backbone`). Asks before replacing files.
     - **Save primers to database**: adds the design's primers to the Primer Database ([chapter 10](#chapter-10)) and says how many were new, already there, or refused because the name is taken by another sequence.
     - **Perform assembly**: opens the product in a new unsaved window named *Assembly product*, with the features moved into place and the primers that made the fragments drawn. Enabled only when every junction fits and no check is red.
-- **5 · The source of the selected fragment** (bottom), and its controls (right).
 
 ### Choose the pieces
 
@@ -1990,8 +1714,6 @@ Assembly never changes the files you build from. The product opens in a **new un
 <a id="c13-s3"></a>
 
 ## 3. The methods
-
-![An assembly from the pieces to the product](diagrams/d4-assembly.svg)
 
 The panel checks the fragments **as they are**. **Design primers** then adds what is missing, and the checks run again.
 
@@ -2024,13 +1746,11 @@ The panel checks the fragments **as they are**. **Design primers** then adds wha
 
 KLD (kinase, ligase, DpnI) changes a circular plasmid by PCR around it, so you edit the plasmid and the tool designs the primers.
 
-![The KLD page with 5 numbered areas](images/kld_annotated.png)
+![The KLD page with 3 numbered areas](images/kld_annotated.png)
 
-- **1 · Current sequence (editable).** The open file. **Your edits are the changes**: KLD compares it with the sequence as last saved. (Edit it normally; `Ctrl+Z` works.)
-- **2 · Changes KLD can make.** A ticked list: *Mutation*, *Insertion*, *Deletion*, *Replacement* (`Insertion at 1,006: +8 bp ATCGATCG`). Untick one to leave it out.
-- **3 · The primers.** `KLD-F` and `KLD-R` with their length and Tm. New bases are lower case. The forward primer starts at the change and runs right; the reverse starts just left and runs left. Up to 40 new bases ride on `KLD-F` alone; more are split between both.
-- **4 · After KLD (read only).** The edited plasmid with the primers drawn.
-- **5 · The settings.** **Annealing Tm** 60 °C (45 to 72), **Group changes within** 30 bp (1 to 500), **Warn for insertions above** 120 bp (1 to 500), **Copy primers**, **Save as new file…** (`<name>_KLD.gb`).
+- **1 · Changes KLD can make.** A ticked list: *Mutation*, *Insertion*, *Deletion*, *Replacement* (`Insertion at 1,006: +8 bp ATCGATCG`). Untick one to leave it out.
+- **2 · The primers.** `KLD-F` and `KLD-R` with their length and Tm. New bases are lower case. The forward primer starts at the change and runs right; the reverse starts just left and runs left. Up to 40 new bases ride on `KLD-F` alone; more are split between both.
+- **3 · The settings.** **Annealing Tm** 60 °C (45 to 72), **Group changes within** 30 bp (1 to 500), **Warn for insertions above** 120 bp (1 to 500), **Copy primers**, **Save as new file…** (`<name>_KLD.gb`).
 - Needs a **circular** sequence of **100 bp or more**; at most 500 new bases; it says so when there is no saved sequence to compare with.
 - From a list of HGVS mutations (`lacZ:D120A`) use `DNAtelier-cli kld` ([section 5](#c13-s5)).
 
@@ -2078,6 +1798,7 @@ they exist only in the window.
   primers. Replacements and deletions only, not an insertion between two bases. Each recombinant is a full copy
   of the genome, megabytes per row for a bacterial genome, so use `--primers-only` when only the primers are
   wanted.
+
 <a id="chapter-14"></a>
 
 # Chapter 14: Restriction sites and digests
@@ -2094,10 +1815,9 @@ they exist only in the window.
 
 Open the Display panel (**Filters**, `Ctrl+Shift+F`, [chapter 9](#chapter-9)) and tick **Restriction sites** (off by default). The arrow beside it unfolds the criteria.
 
-![The restriction sites criteria in the Display panel, with 2 numbered areas](images/restriction_annotated.png)
+![The restriction sites criteria in the Display panel, with 1 numbered areas](images/restriction_annotated.png)
 
-- **1 · Restriction sites.** The switch. There is also a quick toggle in the toolbar (right-click it for the panel).
-- **2 · The criteria.** All must hold:
+- **1 · The criteria.** All must hold:
     - **Sites**: how many times the enzyme cuts, from … to … (`any` = no limit; 0 to 0 shows the enzymes that do not cut)
     - **Size**: bases of the recognition site
     - **Palindromic**: Any / Yes / No
@@ -2120,10 +1840,10 @@ Open the Display panel (**Filters**, `Ctrl+Shift+F`, [chapter 9](#chapter-9)) an
 ![The Digest view with AatII and BamHI ticked, with 5 numbered areas](images/digest_annotated.png)
 
 - **1 · The filter.** A box (**Name or site**: it matches names, aliases and site text), the same criteria and presets as the Display panel but its own copy, starting at *every enzyme that cuts*. A line says `191 of the 252 common enzymes shown; 195 cut this sequence.`
-- **2 · The enzyme list.** **Enzyme** (the box is the tick that puts it in the digest), **Sites** (how many here), **Recognition site**, **Ends** (`5′ 4 nt`, `3′ 1 nt`, `blunt`), **Owned**. Click a title to sort. A tick stays when the filter hides the enzyme.
+- **2 · The enzyme list.** The box before an enzyme is the tick that puts it in the digest. Click a title to sort. A tick stays when the filter hides the enzyme.
 - **3 · The fragments.** **Size (bp)**, **From**, **To**, **Ends** (`AatII – BamHI`), largest first. A circular sequence gives as many fragments as cuts. **Click a row** to select the fragment in every view and pin its two cuts.
 - **4 · The virtual gel.** Lane 1 is the ladder, then one lane per digest, with the enzyme names above. Band height follows the log of the size; larger fragments are brighter. **Click the ladder** to choose another: `1 kb` (default), `1 kb Plus`, `100 bp`, `100 bp Plus`, `50 bp` (generic ladders, not a maker's exact list).
-- **5 · The digests.** One tab per digest, **＋** adds another lane to the same gel (`Digest 2`), a tab's **✕** closes it. A tab is named after its enzymes.
+- **5 · The digests.** **＋** adds another lane to the same gel (`Digest 2`), a tab's **✕** closes it.
 - Cuts of a digest are drawn on both strands even when the Restriction sites switch is off.
 - If the ticked enzymes cut more than 1,000 times: none of the cuts are drawn, only the 1,000 largest fragments are listed (the gel shows them all).
 - No button saves the gel or the table.
@@ -2138,6 +1858,7 @@ Read-only, one JSON answer. By default the unique cutters with a site of 6 bases
 exactly those (aliases accepted), whatever their count. `--digest` gives the fragments of those enzymes together
 (`size`, `start`, `end`, `left`, `right`, largest first; a circular single cut has `start` > `end`); an enzyme
 that does not cut is left out of the digest, with a warning. The enzyme list is the same 252 as the window's.
+
 <a id="chapter-15"></a>
 
 # Chapter 15: Cas9 and Cas12a guides
@@ -2150,7 +1871,7 @@ It lists the places in your sequence where a **CRISPR nuclease** can cut, each w
 
 Open it with **Spacer Finder** in a pane's view picker: a pane of its own, which is what the picture shows, and it follows your edits about 0.4 s later. There is no keyboard shortcut.
 
-![The Spacer Finder after Find guides and Check specificity, with 5 numbered areas](images/spacer_annotated.png)
+![The Spacer Finder after Find guides and Check specificity, with 2 numbered areas](images/spacer_annotated.png)
 
 - **1 · What to look for.**
     - **Nuclease** ([section 2](#c15-s2))
@@ -2159,9 +1880,6 @@ Open it with **Spacer Finder** in a pane's view picker: a pane of its own, which
     - **Find guides**
     - Changing the nuclease or *Look in* searches again by itself.
 - **2 · The background genome.** `Background genome: none set (Primers > Options), so only this sequence is checked`, or the genome's name, shared with the Primers tool ([chapter 10](#chapter-10)). **Genome options…** opens the Primers options.
-- **3 · The guides.** One row per site ([section 4](#c15-s4)).
-- **4 · The buttons.** **Check specificity** and **Add selected as feature** ([section 5](#c15-s5)).
-- **5 · The status line.** What was found, what was checked, and what to do next.
 
 <a id="c15-s2"></a>
 
@@ -2263,20 +1981,17 @@ Open it with **Spacer Finder** in a pane's view picker: a pane of its own, which
 
 Open it with **Local Align** in a pane's view picker, or with **Ctrl+Shift+B**, which opens the same pane. **Tools > Align Clipboard…** does it on the DNA you just copied.
 
-![Local Align after a query of two pieces, the second one inverted, with 5 numbered areas](images/local_align_annotated.png)
+![Local Align after a query of two pieces, the second one inverted, with 2 numbered areas](images/local_align_annotated.png)
 
 - **1 · The query.** Paste bases or FASTA (the first record is used; spaces, digits and `-` are dropped; U becomes T). Up to **200,000 bp**, at least 4. **Paste from clipboard**, **Clear**, and a live length.
-- **2 · Search in**: **This sequence** or **Folder**, and **Align**. The ☐ **Compare with a second sequence** turns on a second box ([section 1](#c16-s1).1).
-- **3 · The tabs**: *Hits in this sequence*, *Folder results*, *Multiple alignment* ([section 2](#c16-s2)); *Alignment* and *Dot plot* appear in the paired mode.
-- **4 · The hits**, in **query order**, at most **30** (a weaker one may be left out; the status says so).
+- **2 · The hits**, in **query order**, at most **30** (a weaker one may be left out; the status says so).
     - **Strand**: `forward`, or `↺ reverse complement (inverted)` (a purple row).
     - **Identity**, **Score**, **Differences** (`2 mismatches, 0 ins, 1 del`).
     - **Before this piece** says how it follows the last: `contiguous`, `insertion in the query`, `deletion from the query`, `unmatched query in place of template`, `inversion breakpoint (strand changes)`, `template jumps back (duplication or pieces out of order)`.
     - A line above the table sums it up. **Copy results**, **Clear hits**.
-- **5 · The status line.** For example `3 hits.` or `Time limit reached: hits may be missing`.
 - **Click a row** to select that piece on the sequence. The Alignment view opens and frames the pieces, with a **Query hits** row per alignment (labels like `#1 → 99.6 %`, `#2 ↺ 97.0 %`); click a bar or label to pick the same row in the table. Any edit of the sequence clears the hits.
 - Pieces and weak spurious matches: a short, low-identity piece (as in row 2 of the picture) can appear: judge it by its identity.
-- The time limit for one search is in Settings ([chapter 5, section 4](#c5-s4)).
+- The time limit for one search is in Settings > Local Align.
 - Local Align treats the sequence as **linear**: a piece across the origin of a circular file is shown wrapped, but gaps across it are not.
 
 ### 9.1 Compare with a second sequence
@@ -2314,6 +2029,7 @@ Open it with **Local Align** in a pane's view picker, or with **Ctrl+Shift+B**, 
   duplicate, unmatched) and `aligned`. It never overwrites a file.
 - `DNAtelier-cli repeats A.gb [B.gb] [--min-len N] [--mismatches N]`: the Dot plot's engine, the stretches
   shared inside one sequence or between two. Unlike the window, it also matches through the origin.
+
 <a id="chapter-17"></a>
 
 # Chapter 17: ORFs, recoding and codon usage
@@ -2328,9 +2044,6 @@ Open it with **Detect ORFs** in a pane's view picker: a pane that follows your e
 
 - **1 · Minimum length**: 10 to 5000 amino acids (default **100**), the stop not counted. The table reloads about 0.3 s after a change.
 - **2 · The table.**
-    - **Location**: `521–1,381` (1-based).
-    - **Strand**: → or ←.
-    - **Length (aa)**.
     - **Annotation**: `predicted`, or `→ Ampicilin (annotated)` when a CDS on the same strand already has the same stop. Click the name to select that feature.
     - Click a *predicted* row to select the ORF and scroll to its start.
 - **3 · Add selected as CDS features**: adds a `CDS` for each selected row not yet annotated, labelled `ORF N aa`, with `codon_start` 1. The window stays open.
@@ -2352,7 +2065,7 @@ on the map or on the sequence — offers the same **Recode CDS…**.
 
 ### 9.1 Recode CDS
 
-![The Recode dialog, with 6 numbered areas](images/recode_annotated.png)
+![The Recode dialog, with 5 numbered areas](images/recode_annotated.png)
 
 - **1 · Genetic code** and **Codon usage table** (the one in use is the default), then **Method**:
     - **Frequency matched** (default): each codon is picked in proportion to the table, so no long run of the best codon.
@@ -2363,9 +2076,8 @@ on the map or on the sequence — offers the same **Recode CDS…**.
     - ☑ **Keep GC between** 35 % and 65 % **in every** 50 bases
     - **No run of more than** 5 identical bases
     - ☑ **No internal ribosome binding site** (`AGGAGG`)
-- **4 · The side panel**: the DNA before and after, and the protein under both codes. It redraws on every change of an option (in the background: the report says Working… and Apply waits), up to a CDS of 30,000 bases; the window opens wide enough to show it without a horizontal scrollbar.
-- **5 · The report**: `115 codons of 193 changed · GC 61.1 % → 53.5 % · the protein is identical.` Rules that could not be met are listed, up to 6. A stop gained inside the gene (a codon that cannot change, read as a stop by the new code) (the gene would be cut short) is shown in red.
-- **6 · Apply**: writes the new bases over the CDS and sets its `/transl_table` (`Ctrl+Z` undoes it; the bases and the qualifier are two steps, and a CDS across the origin takes more).
+- **4 · The report**: how many codons changed, the GC before and after, and whether the protein is identical. Rules that could not be met are listed, up to 6. A stop gained inside the gene (a codon that cannot change, read as a stop by the new code) (the gene would be cut short) is shown in red.
+- **5 · Apply**: writes the new bases over the CDS and sets its `/transl_table` (`Ctrl+Z` undoes it; the bases and the qualifier are two steps, and a CDS across the origin takes more).
 - **It refuses** a CDS that is not a whole number of codons, has bases other than `ACGT`, or is a **join**. A codon with a `/transl_except` is kept as written and reported.
 - With no codon usage table yet, it says so and stops (see [section 4](#c11-s4)).
 
@@ -2400,6 +2112,7 @@ on the map or on the sequence — offers the same **Recode CDS…**.
 - `DNAtelier-cli search PLASMID QUERY --protein`: the protein motif search of the search bar.
 
 **Detect ORFs has no command.** Use `inspect` for the CDS features a file already carries.
+
 <a id="chapter-18"></a>
 
 # Chapter 18: Detect Features and Plasmid Checkup
@@ -2410,7 +2123,7 @@ on the map or on the sequence — offers the same **Recode CDS…**.
 
 **Detect Features** in a pane's view picker, or `Ctrl+Shift+A`, looks for known parts (promoters, terminators, origins, tags, resistance genes…) in your sequence and lists the ones that are not annotated yet.
 
-![The Detect Common Features window with 6 numbered areas](images/detect_annotated.png)
+![The Detect Common Features window with 3 numbered areas](images/detect_annotated.png)
 
 - **1 · The sequence.** Click a row on the right and the bases it would annotate are selected here.
 - **2 · The results.** One row per hit, with a box to tick:
@@ -2421,10 +2134,8 @@ on the map or on the sequence — offers the same **Recode CDS…**.
     - **Found by**: `DNAtelier`, `pLannotate` or both
     - **In the file**: `new`, `annotated`, or `annotated the other way` (the file has it on the opposite strand)
     - Click a title to filter or sort.
-- **3 · The summary.** `23 features found (4 by DNAtelier, 18 by pLannotate, 3 by both), 20 not annotated yet (ticked).`
-- **4 · Sources.** Which parts libraries are looked in ([section 5](#c9-s5)).
-- **5 · Settings…** Opens the page of this tool ([chapter 5, section 4](#c5-s4)): the minimum DNA and protein identity, the shortest part, and pLannotate on or off.
-- **6 · Add ticked features.** Adds the ticked rows to your sequence, as one undo step. Each gets a `/note` saying where it came from (`detected: 100 % identity to …`).
+- **3 · Add ticked features.** Adds the ticked rows to your sequence, as one undo step. Each gets a `/note` saying where it came from (`detected: 100 % identity to …`).
+- **Settings…**, in the pane's cog, opens the page of this tool: the minimum DNA and protein identity, the shortest part, and pLannotate on or off.
 
 What is ticked at the start: every **new** hit; a hit found **the other way round** for a CDS, promoter, RBS or primer binding site (adding it turns your feature around, keeping its name and notes). Terminators, origins and `misc` types are listed but left unticked, as they are often a judgement. A hit counts as *annotated* when the file has the same type on exactly the same bases (and the same strand, for a CDS).
 
@@ -2446,7 +2157,7 @@ Detecting needs no network.
 
 ## 2. Plasmid Checkup
 
-**Plasmid Checkup**, in the *Tools* group of a pane's view picker, traces the transcription units of a construct and says, for each CDS, whether it should be expressed. When the tab has no map or sequence pane, picking it adds one of each beside the checkup. It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
+**Plasmid Checkup**, in the *Tools* group of a pane's view picker (marked **WIP**: its verdicts may change), traces the transcription units of a construct and says, for each CDS, whether it should be expressed. When the tab has no map or sequence pane, picking it adds one of each beside the checkup. It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
 
 - **The verdict of a CDS**, one per host:
     - *Expressed*: a promoter upstream on its strand, no terminator in between, and the signals its host needs.
@@ -2461,7 +2172,7 @@ Detecting needs no network.
     - A unit's name says how it ends, for bacteria: *intrinsic* (a hairpin and T tract were found) or *rho-dependent?* (an annotated terminator with no such hairpin: rho-dependent, or not a terminator at all). Eukaryotic units end at a polyA signal.
 - **Replication origins.** A table names each origin (pUC, pMB1 / ColE1, p15A, pSC101, R6K, RK2, RSF1010, pBBR1, F, f1, SV40, 2µ, ARS / CEN…), where it replicates, its usual copy number and what it needs (R6K: a *pir*+ host), and warns when there is no bacterial origin or two of the same incompatibility group.
 - **Add to the file.** *Add units to the document* adds the units as `mRNA` features, and the ticked library or predicted elements can be added too. A unit carries a `/DNAtelier_tu` qualifier that only DNAtelier reads (other programs see an ordinary mRNA; GFF3 and the NCBI table leave it out). Nothing changes in the file until you add.
-- **Settings…** opens the page of this tool ([chapter 5, section 4](#c5-s4)). From the command line: `checkup` ([chapter 21](#chapter-21)).
+- **Settings…** opens the page of this tool. From the command line: `checkup` ([chapter 21](#chapter-21)).
 
 <a id="c18-s3"></a>
 
@@ -2478,6 +2189,7 @@ Detecting needs no network.
   what the file itself says.
 
 Values given here are for that run only.
+
 <a id="chapter-19"></a>
 
 # Chapter 19: Synthesis
@@ -2488,12 +2200,10 @@ Values given here are for that run only.
 
 Right-click selected bases > **Test Synthesis…**, or **Synthesis** in a pane's view picker (Tools). It is a scratch sequence: your files are not changed.
 
-![The Synthesis tab, with 4 numbered areas](images/synthesis_annotated.png)
+![The Synthesis tab, with 2 numbered areas](images/synthesis_annotated.png)
 
-- **1 · The scratch sequence.** Type, paste, or fill it with the buttons.
-- **2 · The buttons.** **Paste**, **Use selection**, **Use whole sequence**, **Clear**, and a base count.
-- **3 · Synthesis Success Calculator** (Halper, Hossain and Salis, 2020; a random forest). It runs on this computer and sends nothing. It predicts whether a company will make the fragment quickly, from its size, GC, longest repeat, hairpins and Tm; the table lists the measures, and hovering a row marks where it was counted. About 10 s per 1,000 bases. **Run** / **Cancel**. It needs ViennaRNA: **Install ViennaRNA…** appears when it is missing (a download of 2 to 14 MB from pypi.org; nothing of your sequence is sent). The sequence is read as a straight, linear piece.
-- **4 · The IDT complexity screen.** Needs your own IDT API account (username, password, client id, client secret). It sends the bases and your login to idtdna.com **only** when you press **Check with IDT** and confirm. **Remember these in …** keeps the login in your system's store; **Forget my login** removes it. This part has not been checked against the live IDT service.
+- **1 · Synthesis Success Calculator** (Halper, Hossain and Salis, 2020; a random forest). It runs on this computer and sends nothing. It predicts whether a company will make the fragment quickly, from its size, GC, longest repeat, hairpins and Tm; the table lists the measures, and hovering a row marks where it was counted. About 10 s per 1,000 bases. **Run** / **Cancel**. It needs ViennaRNA: **Install ViennaRNA…** appears when it is missing (a download of 2 to 14 MB from pypi.org; nothing of your sequence is sent). The sequence is read as a straight, linear piece.
+- **2 · The IDT complexity screen.** Needs your own IDT API account (username, password, client id, client secret). It sends the bases and your login to idtdna.com **only** when you press **Check with IDT** and confirm. **Remember these in …** keeps the login in your system's store; **Forget my login** removes it. This part has not been checked against the live IDT service.
 
 <a id="c19-s2"></a>
 
@@ -2507,6 +2217,7 @@ than a genome. The answer has `probability`, `predicted_quick_synthesis`, and th
 `places` where each was counted.
 
 IDT's own complexity screen is in the window only: it sends the sequence and your login to idtdna.com.
+
 <a id="chapter-20"></a>
 
 # Chapter 20: NCBI, the Terminal and mapping reads
@@ -2517,17 +2228,11 @@ IDT's own complexity screen is in the window only: it sends the sequence and you
 
 File > Import > DNA > From NCBI (Nucleotide)…, or **Import from NCBI…** on the Welcome page.
 
-![The Import from NCBI dialog with 4 numbered areas](images/ncbi_annotated.png)
+![The Import from NCBI dialog with 3 numbered areas](images/ncbi_annotated.png)
 
-- **1 · Database.** *Nucleotide / genome (GenBank)* or *Protein*.
-- **2 · Search box.** An accession (`NC_000913.3`, `U00096.3`, `P69905`) or words (`pUC19 cloning vector`). **🌐 Search** lists up to 25 records, with these columns:
-    - Accession
-    - Title
-    - Length
-    - Organism
-    - Updated
-- **3 · Save as file…** Writes the record to a file without opening it. (**Open** opens it as an unsaved file.)
-- **4 · NCBI API key.** Optional: 10 requests a second instead of 3.
+- **1 · Search box.** An accession (`NC_000913.3`, `U00096.3`, `P69905`) or words (`pUC19 cloning vector`). **🌐 Search** lists up to 25 records.
+- **2 · Save as file…** Writes the record to a file without opening it. (**Open** opens it as an unsaved file.)
+- **3 · NCBI API key.** Optional: 10 requests a second instead of 3.
 
 Good to know:
 
@@ -2592,6 +2297,7 @@ An install that stopped half way is safe to run again: it picks up what is there
 
 Mapping reads has no command of its own: the Terminal runs `bwa`, `minimap2` and `samtools` as you would in a
 shell, and `DNAtelier-cli variants` reads the BAM they produce.
+
 <a id="chapter-21"></a>
 
 # Chapter 21: The command line and agents
@@ -2599,8 +2305,6 @@ shell, and `DNAtelier-cli variants` reads the BAM they produce.
 <a id="c21-s1"></a>
 
 ## 1. What it is
-
-![The window and the command line call the same code](diagrams/d6-cli.svg)
 
 - A command line with **no window**: it runs the **same functions** as the windows, so a result on the command line is the result the window would give.
 - Installed: **`DNAtelier-cli.exe <command>`**, in the install folder next to `DNAtelier.exe` (a console build of the same bundle).
@@ -2625,7 +2329,7 @@ The full list is in `skills show index`. These are the ones that matter most.
 - **Inputs are never overwritten.** Outputs go to a new folder, or a new file: a name that exists is refused.
 - **Do not invent what the user did not say.** If a request leaves out something the command needs (which CDS, which mutation, which scale), ask. The settings the user did not choose stay at their defaults; when a result is poor, say so and propose a change.
 - **Limits.** Each adjustable setting shows its `min` and `max`. A value beyond them is used as given with a warning: pass one only if the user chose it, and repeat the warning.
-- **Settings.** What is saved, what a flag overrides and how it is shown: [chapter 5, section 10](#c5-s10).
+- **Settings.** What is saved, what a flag overrides and how it is shown: [chapter 5, section 4](#c5-s4).
 
 <a id="c21-s3"></a>
 
@@ -2963,7 +2667,7 @@ Two points that apply to all: a mutation always carries what it expects to find 
 ## 2. The read-only analyses
 
 - Documented with their chapters: `sites` ([chapter 13, section 5](#c13-s5)), `guides` ([chapter 15](#chapter-15)), `search` ([chapter 4](#chapter-4)), `align`, `msa`, `repeats`, `variants` ([chapter 8, section 10](#c8-s10)), `annotate` ([chapter 9, section 8](#c9-s8)), `synthesis` ([chapter 13, section 5](#c13-s5)).
-- **`checkup PLASMID.gb [--min-promoter N] [--min-stem N] [--rbs-reach N] [--no-predict] [--no-library]`**: the Plasmid Checkup of [chapter 9](#chapter-9); each flag is the setting of [chapter 5, section 4](#c5-s4), for that run.
+- **`checkup PLASMID.gb [--min-promoter N] [--min-stem N] [--rbs-reach N] [--no-predict] [--no-library]`**: the Plasmid Checkup of [chapter 9](#chapter-9); each flag is the setting of Tools > Settings > Plasmid Checkup, for that run.
 
 <a id="ac-s3"></a>
 
@@ -3000,7 +2704,7 @@ Two points that apply to all: a mutation always carries what it expects to find 
 
 ## 5. Reading an answer
 
-- **`settings`**: each value with its source, `min` and `max` ([chapter 5, section 10](#c5-s10)).
+- **`settings`**: each value with its source, `min` and `max` ([chapter 5, section 4](#c5-s4)).
 - **`warnings`**: the top-level ones are about settings; each row has its own. Relay both.
 - **Error records**: a row that fails is an error record in the JSON and a line on standard error; the rest are processed. Tell the user which rows failed and why, and offer to fix and re-run only those.
 - **`ERROR:` on standard error, exit 1**: for you to fix or pass on in plain words. **Never retry blindly.**
@@ -3133,7 +2837,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 
 **Recombineering** — no options of its own.
 
-**Spacer Finder** — no options of its own; it leads to **Primers**.
+**Spacer Finder** — no options of its own; it uses the background genome of **Primers** (the Tm, GC and hairpin limits are for primers, not guides).
 
 **Synthesis** — no options of its own.
 

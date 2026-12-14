@@ -29,5 +29,14 @@ def test_16_10_help_tutorial_opens_the_plasmid_unsaved_and_the_guide_at_the_tuto
     assert win.editor.path.name == "tutorial_plasmid.gb" and win.editor.doc.length == 5936
     assert not win.editor.path.exists()   # an unsaved file: no file of that name was written anywhere
     assert [(u.isLocalFile(), u.fileName(), u.fragment()) for u in opened] == [(True, "DNAtelier-guide.html", "chapter-0")]
+    # --- chosen again, from another tab of the window: the copy already open is shown, never a second one ---
+    from file_tabs import all_pages
+    other = win.new_page()
+    assert win.host.files.current is other
+    entry = next(a for a in next(a.menu() for a in other.menuBar().actions() if a.text() == "&Help").actions() if a.text() == "&Tutorial")
+    entry.trigger()
+    QApplication.processEvents()
+    copies = [p for p in all_pages() if p.editor is not None and p.editor.path.name == "tutorial_plasmid.gb"]
+    assert copies == [win] and win.host.files.current is win and len(opened) == 2
     win.editor.doc.modified = False
     win.window().close()

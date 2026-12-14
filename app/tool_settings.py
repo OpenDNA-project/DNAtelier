@@ -36,6 +36,8 @@ PAGE_OF = {"Alignments": "Alignment", "Primer checks": "Primers", "View": "Inter
 # A page without options of its own that depends on another page's: it says so and leads there.
 SEE_ALSO = {"Sequence": "Display", "Map": "Display", "Protein": "Genetic code", "Detect ORFs": "Genetic code",
             "Spacer Finder": "Primers"}
+# What a SEE_ALSO page takes from the other one, when it is not all of it.
+SEE_WHAT = {"Spacer Finder": "the background genome of"}
 NO_OPTIONS = "No options for this tool."
 CUSTOM = {}   # page name -> factory(parent) of a widget with save() -> bool and defaults(), shown above the page's forms
 
@@ -301,7 +303,7 @@ class SettingsDialog(QDialog):
         if page in SEE_ALSO:
             see = SEE_ALSO[page]
             row = QHBoxLayout()
-            row.addWidget(QLabel(f"This one uses the settings of {LABELS.get(see, see)}."))
+            row.addWidget(QLabel(f"This one uses {SEE_WHAT.get(page, 'the settings of')} {LABELS.get(see, see)}."))
             row.addWidget(QPushButton(button_style.title_case(f"Open {LABELS.get(see, see)}"), clicked=lambda _=False, n=see: self.tabs.show_page(n)))
             row.addStretch()
             column.addLayout(row)

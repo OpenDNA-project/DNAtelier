@@ -554,6 +554,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `all_pages()` — Every file page of every window.
 - `last_host()` — The window in use last (the newest one if none was ever in front), None with no window.
 - `find_open(path)` — The page of any window that shows the file at `path`, or None.
+- `show_page(page)` — Bring an open file's page to the front: its tab, then its window.
 - `page_of(widget)` — The file page (the main.MainWindow) a widget is inside: its window() is the host, which has none of a page's attributes.
 - `window_settings()` — (no description)
 - `files_mode()` — View > Open Files: "tabs" (a file opens as a tab of the window), "panel" (in the window too, its files listed in the Files side panel instead of tabs) or "windows" (each file in a window of its own). The same for every window, kept between sessions.
@@ -1322,7 +1323,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `plasmid()` — The tutorial plasmid, or None when the files are not there.
 - `guide()` — The local HTML guide, or None.
 - `guide_url(anchor=ANCHOR)` — Where a section of the guide is read: the local guide at that anchor, else the page on GitHub.
-- `open_tutorial(window)` — Open the plasmid as an unsaved file in `window` and the tutorial in the browser.
+- `open_tutorial(window)` — Open the plasmid as an unsaved file in `window` and the tutorial in the browser. A copy still open (unsaved, in any window) is shown instead of a second one.
 
 ## app/twobit.py
 
