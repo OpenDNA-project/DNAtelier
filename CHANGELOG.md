@@ -15,6 +15,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **UI/UX**
 - Recode CDS: Draw Again is a blue button.
+- Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.
 - User Guide: the text stops at the width of the pictures and each picture's legend sits at its right; "Good to know" and "From the command line" are tinted boxes in the text. In chapter 1, "What each numbered area does" is part of the first section. In the main window picture's legend, each area leads to its explanation; the Display switches show their icons.
 - User Guide: the contents panel numbers chapters and sections as the text does.
 - User Guide: the legend of a picture no longer repeats what the picture shows (obvious numbers are gone from the pictures too), the Map chapter is shorter and has a picture of the record list of a multi-chromosome file, the Settings chapter no longer repeats every page of the Settings window (annex pages list them), the empty-window, New Sequence and "Other ways to change a sequence" sections are gone, every "Good to know" is in its box, and the Alignment chapter says that a UCSC track hub is imported from its `hub.txt`, not from a Genome Browser link.
