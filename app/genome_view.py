@@ -31,7 +31,7 @@ from pathlib import Path
 from PySide6.QtCore import QObject, QPointF, QRectF, Qt, QThreadPool, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QFont, QFontMetricsF, QImage, QLinearGradient, QPainter, QPalette, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSizePolicy, QSplitter, QToolButton, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSplitter, QToolButton, QVBoxLayout, QWidget,
 )
 
 from dnatelier_core import MIN_CLIP
@@ -49,7 +49,7 @@ from track_layout import COLORED, SCALED
 from hover import HoverTips, Text
 from storage import window_state
 from perf import Laps, timed
-from uikit import run_busy
+from uikit import InfoLabel, run_busy
 from alignments import (COLORS, INVERTED_COLOR, LABELS, MATE_UNMAPPED_COLOR, TOOL as ALIGNMENTS, classify, clip_text, flag_level, insert_limits,
                         relay as scan_relay, setting, start_scan)
 from editor import arrow, text_color_on
@@ -1647,35 +1647,6 @@ def write_region(editor, start, end, path, width=REGION_WIDTH):
     finally:
         view.close()
         view.deleteLater()
-
-
-class InfoLabel(QLabel):
-    """The header's info line. Its text changes at every pan and zoom, and a click on a read puts a long line in it: it takes
-    the room the header leaves it and never widens the pane (the text is cut short with "…", the whole of it in its tooltip)."""
-
-    def __init__(self):
-        super().__init__()
-        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
-        self.setMinimumWidth(0)
-
-    def setText(self, text):
-        super().setText(text)
-        self._tip()
-
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._tip()
-
-    def _tip(self):
-        cut = self.fontMetrics().horizontalAdvance(self.text()) > self.contentsRect().width()
-        self.setToolTip(self.text() if cut else "")
-
-    def paintEvent(self, event):
-        p = QPainter(self)
-        r = self.contentsRect()
-        p.setPen(self.palette().color(QPalette.WindowText))
-        p.drawText(r, Qt.AlignLeft | Qt.AlignVCenter, self.fontMetrics().elidedText(self.text(), Qt.ElideRight, r.width()))
-        p.end()
 
 
 class GenomeView(QWidget):

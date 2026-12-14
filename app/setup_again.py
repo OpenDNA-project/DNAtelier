@@ -4,10 +4,9 @@ lines run: file_assoc.register (--register-file-types), the Performance setting 
 pLannotate and the Terminal's tools (DNAtelier-cli wsltools install, offered only when WSL works, as the installer's WslReady). One choice the
 installer does not make: ViennaRNA, which the Synthesis tab's calculator needs and which is downloaded on request (vienna_install)."""
 import sys
-import threading
 
-from PySide6.QtCore import QTimer
-from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QMessageBox
+import shiboken6
+from PySide6.QtWidgets import QCheckBox, QDialog, QDialogButtonBox, QFormLayout, QLabel, QMessageBox, QPushButton
 
 import button_style
 import file_assoc
@@ -15,8 +14,8 @@ import plannotate_tool
 import runner
 import online
 import tool_settings
-from annotation import InstallDialog
-from uikit import run_busy
+from annotation import InstallDialog, install_wsl
+from uikit import in_background, run_busy
 from user_error import UserError
 
 
@@ -49,25 +48,25 @@ def run(parent):
     install = QCheckBox("Set up pLannotate and the Terminal's tools" + (" in WSL2" if runner.use_wsl() else "")
                         + " now (several hundred MB, a few minutes)", enabled=False)
     tools_note = QLabel("Now: checking…", wordWrap=True)
+    wsl_button = QPushButton("Install WSL…", visible=False, clicked=lambda: install_wsl(dialog))
     form.addRow(install)
     form.addRow("", tools_note)
-    answer, missing = [], {}
-    threading.Thread(target=lambda: answer.append(plannotate_tool.tools_state()), daemon=True).start()
+    form.addRow("", wsl_button)
+    missing = {}
 
-    def show_tools():
-        if not answer:
+    def show_tools(answer):
+        if not shiboken6.isValid(tools_note):   # (the dialog was closed before the answer came)
             return
-        poll.stop()
-        state, tools = answer[0]
+        state, tools = answer
         if state.state == "no_wsl":
             install.setVisible(False)
-            tools_note.setText(f"pLannotate and the Terminal's tools: {plannotate_tool.WSL_HELP}")
+            tools_note.setText(f"The Optional tools (pLannotate and the Terminal's tools): {state.text}")
+            wsl_button.setVisible(state.problem in plannotate_tool.FIXED_BY_INSTALL)
             return
         missing.update(plannotate=state.state != "ready", terminal=not all(tools.values()))
         install.setEnabled(any(missing.values()))
         tools_note.setText(f"Now: {state.text}; Terminal tools: {sum(tools.values())} of {len(tools)} installed.")
-    poll = QTimer(dialog, interval=100, timeout=show_tools)   # the thread only appends; the widgets are touched here, in the window's thread
-    poll.start()
+    in_background("Checking the Optional tools", plannotate_tool.tools_state, show_tools)
 
     import synthesis_salis
     have_vienna = synthesis_salis.have_vienna()
@@ -81,7 +80,6 @@ def run(parent):
     accepted = dialog.exec() == QDialog.Accepted
     n, register, setup = cores.value(), assoc is not None and assoc.isChecked() != offered, install.isEnabled() and install.isChecked()
     get_vienna = vienna.isChecked()
-    poll.stop()
     dialog.deleteLater()   # (a child of the window: it would stay until the window closes)
     if not accepted:
         return

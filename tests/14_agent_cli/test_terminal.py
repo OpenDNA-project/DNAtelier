@@ -41,13 +41,20 @@ def test_14_37_pipelines_build_valid_bash(tmp_path):
         ("step", "samtools sort"), ("step", "samtools index"), ("step", "samtools flagstat"), ("output", "Open in DNAtelier")]
     asm = runner.pipelines()["assemble"]
     assert [t for k, t in runner.diagram(asm, runner.options_for(asm, "Hybrid (Illumina + Nanopore)"), ["long"]) if k == "step"] == [
-        "Read cleanup: auto", "unicycler (Unicycler mode: normal)", "quast"]   # quast once: '-o quast' is not a second step
+        "Read cleanup: auto", "Assembler: unicycler", "quast"]   # quast once: '-o quast' is not a second step
+    nanopore = runner.options_for(asm, "Nanopore only")
+    assert nanopore["assembler"] == "flye" and runner.build(asm, nanopore, files, 2, tmp_path)[1] == ["fastp", "filtlong", "flye", "quast"]   # (fastp named in the cleanup, run only for short reads)
     # every preset of every pipeline: no placeholder left (that bash accepts it is test_14_39)
     for key, pipeline in runner.pipelines().items():
         for preset in pipeline["presets"]:
             command, _ = runner.build(pipeline, runner.options_for(pipeline, preset), files, 2, tmp_path)
             assert not re.search(r"(?<!\$)\{\w+\}", command), (key, preset, command)
-    assert "install" in runner.install(["mafft", "clustalo"]) and "create -y -n dnatelier-tools" in runner.install(["mafft"])
+    install = runner.install(["mafft", "clustalo"])
+    assert "install" in install and "create -y -n dnatelier-tools" in runner.install(["mafft"])
+    # every download has a time limit and the network is tried first: a WSL with no network used to wait forever, silent
+    assert install.index(f"-I https://{runner.CONDA_HOST}/") < install.index("Miniforge") and install.count("--connect-timeout 20") == 2
+    assert runner.NO_NETWORK in install and "CONDA_REMOTE_CONNECT_TIMEOUT_SECS=20" in install
+    assert install.count('echo "== ') == 3   # each step says what it does before doing it
     assert runner.default_output(align, "pUC 19", str(reads), None) == str(tmp_path / "pUC_19_my reads.bam")
     assert runner.run_folder(tmp_path / "x.bam").name == "x_run"
 
@@ -108,3 +115,39 @@ def test_14_39_bash_accepts_every_pipeline_preset_and_the_helper_scripts(tmp_pat
     ok, err = bash_syntax_ok(runner.session_setup(tmp_path) + runner.wrap("echo 'it''s' | wc -c") + runner.stop_children(42, 43)
                              + chr(10) + runner.install(["mafft"]))
     assert ok, err
+
+
+def test_14_46_terminal_draws_the_tools_colours_and_the_line_still_being_written():
+    """The tools' colour codes become styled pieces (and are removed from the log), a progress bar redrawn with carriage returns
+    shows as it is now, and the line under a running command says how long it has run and how long its latest output stands."""
+    import uikit
+    line = "\x1b[93m\x1b[1m\x1b[4mAssembling contigs\x1b[0m \x1b[2m(09:04:26)\x1b[0m"   # what Unicycler printed
+    assert runner.strip_escapes(line) == "Assembling contigs (09:04:26)"
+    assert runner.coloured(line) == [((11, True, False, True), "Assembling contigs"), ((None, False, False, False), " "),
+                                     ((None, False, True, False), "(09:04:26)")]
+    assert runner.coloured("\x1b[38;5;208mx\x1b[31;1my\x1b[39mz") == [((None, False, False, False), "x"), ((1, True, False, False), "y"),
+                                                                  ((None, True, False, False), "z")]   # 256 colours ignored, bold kept
+    assert runner.coloured("\x1b[2K\x1b(Bplain") == [((None, False, False, False), "plain")]   # cursor codes dropped
+    assert runner.last_partial("Solving environment: ...working... ") == "Solving environment: ...working..."
+    assert runner.last_partial(" 10%\r 55%\r\x1b[32m 80%\x1b[0m") == "80%" and runner.last_partial("") == ""
+    assert uikit.clock(187) == "3:07" and uikit.clock(0) == "0:00"
+    assert uikit.activity_text("== conda: installing", 42, 190) == "Running for 3:10. Latest output, 0:42 ago: == conda: installing"
+    assert uikit.activity_text("", 0, 0).endswith("(none yet)")
+
+
+def test_14_47_wsl_check_names_the_problem_and_its_fix():
+    """What WSL answers is turned into one named problem, each with its own fix (PROBLEMS), so the Terminal's banner, Run Setup
+    Again and wsltools never say only "WSL is not available"."""
+    import plannotate_tool as P
+    ok = ("  NAME      STATE    VERSION\n* Ubuntu    Stopped  2\n", 0)
+    assert P.problem_from(None, "") == "no_wsl"
+    assert P.problem_from(("Windows Subsystem for Linux has no installed distributions.", 1), "") == "no_distribution"
+    assert P.problem_from(("The Windows Subsystem for Linux is not installed. Error code: 0x8007019e", 1), "") == "wsl_off"
+    assert P.problem_from(ok, "WslRegisterDistribution failed with error: 0x80370102") == "virtualization"
+    assert P.problem_from(("* docker-desktop  Running  2\n  Ubuntu  Stopped  2\n", 0), "") == "docker_default"
+    assert P.problem_from(ok, "timeout") == "not_set_up"   # the first-start setup waits for a username
+    assert P.problem_from(ok, "exit code 1") == "no_bash"
+    assert P.problem_from(ok, "ok") == ""
+    assert set(P.FIXED_BY_INSTALL) <= set(P.PROBLEMS) and all(P.PROBLEMS.values())
+    state = P._state_from("")
+    assert state.state == "no_wsl" and state.problem == "" and state.text == P.WSL_HELP

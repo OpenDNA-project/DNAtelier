@@ -27,6 +27,9 @@ ENV = "dnatelier-tools"
 # Where the tools env usually is (Miniforge, Miniconda, Mambaforge); searched before PATH.
 CONDA_BASES = ("miniforge3", "miniconda3", "mambaforge")
 TOOL_DIRS = [f"$HOME/{base}/envs/{ENV}/bin" for base in CONDA_BASES]
+CONDA_HOST = "conda.anaconda.org"   # where bioconda's packages come from
+NO_NETWORK = (f"Cannot reach {CONDA_HOST}: the Linux side has no internet connection (a VPN or a proxy often blocks it). "
+              "Check the connection, then try again.")
 FASTQ_FILTER = "Reads (*.fastq *.fq *.fastq.gz *.fq.gz *.fasta *.fa *.fa.gz);;All files (*)"
 TRACK_EXT = (".bam", ".vcf", ".vcf.gz", ".gff", ".gff3", ".gtf", ".bed")
 SEQ_FILTER = OPEN_FILTER   # the sequence files DNAtelier opens (reference, files to align)
@@ -126,6 +129,70 @@ def tools_in(text, tools):
     return re.findall(rf"(?:^|[;|&(]|\bthen\b|\bdo\b|\belse\b)\s*({names})\b(?: ([a-z]\w*))?", text)
 
 
+ESCAPE = re.compile(r"\x1b(?:\[([0-9;?]*)([A-Za-z])|[()][A-Za-z0-9])")   # the terminal codes tools print: colours, cursor moves
+
+
+def strip_escapes(text):
+    """`text` without the tools' terminal codes (colours, cursor moves): what a run's log.txt keeps."""
+    return ESCAPE.sub("", text) if "\x1b" in text else text
+
+
+def coloured(text):
+    """[(style, piece)] of a line that may hold the tools' colour codes, style (colour 0-15 or None, bold, dim, underline), the
+    style starting plain on each line. Codes other than colours (cursor moves) are dropped."""
+    pieces, style, at = [], (None, False, False, False), 0
+    if "\x1b" not in text:   # (most lines: no regex)
+        return [(style, text)] if text else []
+    for m in ESCAPE.finditer(text):
+        if m.start() > at:
+            pieces.append((style, text[at:m.start()]))
+        at = m.end()
+        if m.group(2) == "m":
+            style = _sgr(style, m.group(1))
+    if at < len(text):
+        pieces.append((style, text[at:]))
+    return pieces
+
+
+def _sgr(style, params):
+    """The style after one colour code (`params`: "1;31"). Codes this view does not draw (backgrounds, 256 colours) change nothing."""
+    colour, bold, dim, under = style
+    numbers = iter(int(p) if p.isdigit() else 0 for p in (params or "0").split(";"))
+    for n in numbers:
+        if n in (38, 48):   # 38;5;N or 38;2;R;G;B: skip the numbers that belong to it
+            for _ in range(1 if next(numbers, 0) == 5 else 3):
+                next(numbers, None)
+        elif n == 0:
+            colour, bold, dim, under = None, False, False, False
+        elif n in (1, 2, 4):
+            bold, dim, under = bold or n == 1, dim or n == 2, under or n == 4
+        elif n == 22:
+            bold = dim = False
+        elif n == 24:
+            under = False
+        elif 30 <= n <= 37 or 90 <= n <= 97:
+            colour = n - 30 if n < 90 else n - 82
+        elif n == 39:
+            colour = None
+    return colour, bold, dim, under
+
+
+def settled(line):
+    """A line as it ends up on screen: a progress bar redrawn with carriage returns keeps its last state."""
+    return line.rstrip("\r").rpartition("\r")[2]
+
+
+def latest(lines):
+    """The last line of `lines` with something in it, codes removed: what the activity line shows as the latest output."""
+    return next((strip_escapes(t).strip() for t in reversed(lines) if t.strip()), "")
+
+
+def last_partial(buffer):
+    """What a line still being written shows now: the text after its last carriage return (a progress bar redraws itself so), codes
+    removed. "" when nothing is pending."""
+    return strip_escapes(buffer.rpartition("\r")[2]).strip()
+
+
 def marker(tag):
     """The word the session prints at the start of a line to tell the Terminal something (PID, DONE, OPEN, OPENMSA, STEP)."""
     return f"__{tag}_{KEY}__"
@@ -162,12 +229,18 @@ def install(tools, env=ENV, after=""):
     names = " ".join(shlex.quote(t) for t in tools)
     miniforge = "https://github.com/conda-forge/miniforge/releases/latest/download/Miniforge3-Linux-$(uname -m).sh"
     bases = " ".join(f'"$HOME"/{b}/bin/conda' for b in CONDA_BASES)
-    return (f'( c=; for x in {bases}; do '
-            '[ -x "$x" ] && { c=$x; break; }; done; '
-            'if [ -z "$c" ]; then echo "No conda found: installing Miniforge into ~/miniforge3"; '
-            f'curl -fsSL -o /tmp/miniforge.sh "{miniforge}" && bash /tmp/miniforge.sh -b -p "$HOME/miniforge3" '
+    # Every download has a time limit: without one, a WSL with no network (DNS, a proxy) waited forever and printed nothing.
+    curl = "curl --connect-timeout 20 --retry 2"
+    return (f'( echo "== Checking the connection to {CONDA_HOST}"; '
+            f'{curl} -sS -o /dev/null -I https://{CONDA_HOST}/ || {{ echo "{NO_NETWORK}"; exit 1; }}; '
+            f'c=; for x in {bases}; do [ -x "$x" ] && {{ c=$x; break; }}; done; '
+            'if [ -z "$c" ]; then echo "== No conda found: downloading Miniforge (about 100 MB) into ~/miniforge3"; '
+            f'{curl} -fSL --progress-bar -o /tmp/miniforge.sh "{miniforge}" && bash /tmp/miniforge.sh -b -p "$HOME/miniforge3" '
             '&& rm -f /tmp/miniforge.sh && c="$HOME/miniforge3/bin/conda" || exit 1; fi; '   # exit leaves the ( ) only, not the session
             f'E="${{c%/bin/conda}}/envs/{env}"; '
+            f'echo "== conda: installing {" ".join(tools)} into {env}. It first works out the versions, printing nothing, '
+            'often for 2 to 10 minutes; then it downloads several hundred MB"; '
+            'export CONDA_REMOTE_CONNECT_TIMEOUT_SECS=20 CONDA_REMOTE_MAX_RETRIES=3; '
             f'if [ -d "$E" ]; then "$c" install -y -n {env} -c conda-forge -c bioconda {names}; '
             f'else "$c" create -y -n {env} -c conda-forge -c bioconda {names}; fi'
             + (f' && {after}' if after else '') + ' )')

@@ -13,4 +13,4 @@ the app goes through the session's `open` command.
   work, and one command runs at a time per document.
 - HTML reports (fastp, QUAST) open in the system browser, not inside the app: the app ships
   `PySide6-Essentials` without QtWebEngine (~200 MB) and a browser already shows them well. The
-  Terminal itself stays plain text.
+  Terminal itself shows text only, with the tools' own colours.

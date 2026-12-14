@@ -63,6 +63,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `features_for(editor, chosen)` — Feature tuples for the ticked hits.
 - `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones, and those found the other way of a type whose direction is its function (TURN_KINDS). The window ticks these; the command line's --add writes them.
 - `add_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document): turn round the file's feature of each hit found the other way, add the others. Returns (added, turned).
+- `install_wsl(parent)` — The Install WSL… button (the Terminal's banner, Run Setup Again): starts the install as administrator, then says what comes next.
 
 ## app/assembly.py
 
@@ -842,7 +843,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/plannotate_tool.py
 
 - `env_lookup()` — bash that sets E to the folder of the pLannotate environment and puts its programs first on PATH (blastn, diamond and cmscan are found by name); E stays empty when there is none.
-- `status()` — SimpleNamespace(state, version, text). state: "ready"; "no_database" (installed, `plannotate setupdb` not run); "missing" (WSL works, pLannotate is not installed); "no_wsl". Takes a second or two (it starts WSL).
+- `status()` — SimpleNamespace(state, version, text, problem). state: "ready"; "no_database" (installed, `plannotate setupdb` not run); "missing" (WSL works, pLannotate is not installed); "no_wsl" (then `problem` says why: see wsl_problem). Takes a second or two (it starts WSL).
+- `problem_from(listing, probe)` — The key of PROBLEMS (or "" when nothing is wrong that can be named) from what WSL answered. `listing`: the text of `wsl -l -v` with its exit status, (text, code), or None when there is no wsl.exe; `probe`: "ok", "timeout" (the default distribution started nothing: its first-start setup waits for a username), or the text of a failed `wsl -e sh` that looks for bash and curl.
+- `wsl_problem()` — Why WSL cannot run the tools on this computer: a key of PROBLEMS, or "" when it cannot be named (or not on Windows). Starts WSL twice, up to a minute when the distribution hangs.
+- `install_wsl()` — Start the install of WSL with Ubuntu in a console window, as administrator (Windows asks first). False when it did not start (the user said no to the administrator prompt).
 - `tools_state()` — (status(), {tool: installed}) of pLannotate and the Terminal's tools (DNAtelier-cli wsltools, Help > Run Setup Again), asked in one WSL start. Without WSL every tool is False.
 - `install_script(plannotate=True, terminal=True)` — bash that installs pLannotate (conda package, then its databases with `plannotate setupdb`) and/or the Terminal's tools. Each part is tried even when the other failed; the exit status is that of the worst.
 - `install(plannotate=True, terminal=True, out=None)` — Run the install in the foreground, its text going to the file `out` (default: standard error). Returns the exit code.
@@ -1005,6 +1009,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `inputs_for(pipeline, preset)` — (no description)
 - `diagram(pipeline, options, inputs)` — The flow chart of a pipeline as the Terminal draws it: [(kind, text)] in order, kind "input", "step", "skipped" (a choice that does nothing, e.g. cleanup off) or "output". Read from tools.toml alone, so a new pipeline gets its diagram with no code: a step that is one {choice} becomes "<option label>: <choice>", each tool of `needs` in a step becomes "<tool> <subcommand>", the other choices of the step are added in brackets, `open` is the output, and steps that only set variables are left out.
 - `tools_in(text, tools)` — [(tool, subcommand or None)] for each of `tools` that starts a command in the bash `text` (not a word inside one: `quast -o quast` is one quast). Used for the tools a run checks first and for the diagram's boxes.
+- `strip_escapes(text)` — `text` without the tools' terminal codes (colours, cursor moves): what a run's log.txt keeps.
+- `coloured(text)` — [(style, piece)] of a line that may hold the tools' colour codes, style (colour 0-15 or None, bold, dim, underline), the style starting plain on each line. Codes other than colours (cursor moves) are dropped.
+- `settled(line)` — A line as it ends up on screen: a progress bar redrawn with carriage returns keeps its last state.
+- `latest(lines)` — The last line of `lines` with something in it, codes removed: what the activity line shows as the latest output.
+- `last_partial(buffer)` — What a line still being written shows now: the text after its last carriage return (a progress bar redraws itself so), codes removed. "" when nothing is pending.
 - `marker(tag)` — The word the session prints at the start of a line to tell the Terminal something (PID, DONE, OPEN, OPENMSA, STEP).
 - `marked(line)` — (tag, the rest of the line) when `line` is one of the session's markers, else None (a line to show).
 - `build(pipeline, options, files, threads, folder, marks=False)` — (bash command, tools it uses) for a run: steps joined with &&, run in `folder` in a subshell (so the session's own directory and variables stay as they were). `files`: {placeholder: path or ""}. `marks`: print the STEP marker and i after step i, which the Terminal turns into the diagram's progress.
@@ -1312,7 +1321,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/tutorial.py
 
-- `online(anchor=ANCHOR)` — The guide's page on GitHub, at one of its anchors.
+- `online(anchor=ANCHOR)` — The guide on the website, at one of its anchors.
 - `plasmid()` — The tutorial plasmid, or None when the files are not there.
 - `guide()` — The local HTML guide, or None.
 - `guide_url(anchor=ANCHOR)` — Where a section of the guide is read: the local guide at that anchor, else the page on GitHub.
@@ -1334,6 +1343,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `dispose_progress(dialog)` — Put a progress dialog away for good, now (run_busy's busy dialog, the background genome search).
 - `show_after(dialog, ms)` — A progress dialog with no steps (a busy bar) shows itself after `ms`. setMinimumDuration alone does not do it: Qt starts a 4 s show timer when the dialog is made and restarts it only once the value is the minimum, which a busy bar's (-1) is not; setValue(0) restarts it with `ms`.
 - `run_cancellable(parent, title, work, steps=0)` — Run `work(state)` in a thread with a progress dialog that has a Cancel button (shown after 400 ms), keeping the window responsive. `work` reads `state["cancel"]` to stop early and may set `state["text"]` and `state["done"]` (out of `steps`; 0 steps: a busy bar). Returns what `work` returned, or re-raises its error.
+- `clock(seconds)` — 3:07 for 187 seconds.
+- `activity_text(line, quiet, total)` — What the line under a running command says: how long it has run, its latest output and how long ago that came.
 - `run_busy(parent, text, work)` — Run `work()` in a thread with a "busy" dialog (shown only if it takes more than BUSY_DELAY_MS), keeping the window responsive. Returns its result or re-raises its error. The Rust calls used here release Python's lock, so the GUI really keeps running.
 - `in_background(label, work, done)` — Run `work()` in a worker thread without blocking anything; then `done(value)` on the GUI thread (an exception `work` raised is raised there instead). `label` is what the status bar says while it runs (`background_jobs`). Returns the thread (`.join()` waits).
 - `background_jobs(after=1.0)` — The labels of the `in_background` jobs running for more than `after` seconds, oldest first, each once.

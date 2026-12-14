@@ -52,6 +52,12 @@ The folder a pipeline run leaves beside its output, holding the inputs, the exac
 log, so the run can be repeated by hand.
 _Avoid_: work dir, temp folder
 
+**Optional tools**:
+The programs DNAtelier runs beside itself but never ships: pLannotate and the Terminal's bioinformatics
+tools (mappers, assemblers, aligners). On Windows they run in WSL, elsewhere in bash; the user installs
+them once, on request.
+_Avoid_: WSL tools, external tools, extras, advanced tools
+
 ### Recombineering
 
 **Cassette**:

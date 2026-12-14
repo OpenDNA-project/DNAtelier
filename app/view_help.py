@@ -273,9 +273,11 @@ ENTRIES = {
          "Type commands yourself: <b>$REF</b> is this file as FASTA and <b>$DOC</b> is its file; + file inserts a quoted path.",
          "<b>open &lt;file&gt;</b> brings a result back: a BAM, VCF, GFF or BED becomes a track, a FASTA or GenBank file opens "
          "as a new file.",
-         "Install Tools builds the conda environment the pipelines need, inside WSL on Windows."],
+         "Install Tools builds the conda environment the pipelines need, inside WSL on Windows; the banner at the top says what is "
+         "still missing (WSL included) and has the button that fixes it."],
         ["A run leaves a folder beside its output with the inputs, command.txt, log.txt and the tools' reports.",
-         "DNAtelier never installs WSL itself, and each Terminal pane has its own session.",
+         "A grey line under the output counts while a command runs: a step that prints nothing for minutes is still alive.",
+         "Each Terminal pane has its own session.",
          "This tool is work in progress."],
         [("Up, Down", "Earlier commands"),
          ("Stop", "End the running command and everything it started"),

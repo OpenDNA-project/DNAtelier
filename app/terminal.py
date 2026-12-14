@@ -14,26 +14,40 @@ import tempfile
 from pathlib import Path
 from types import SimpleNamespace
 
+import shiboken6
 from PySide6.QtCore import QPointF, QProcess, QRectF, Qt, QUrl
 from PySide6.QtGui import QColor, QDesktopServices, QPainter, QPen, QPolygonF
 from PySide6.QtWidgets import (
-    QCheckBox, QComboBox, QFileDialog, QFormLayout, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox,
-    QPushButton, QSpinBox, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
+    QCheckBox, QComboBox, QFileDialog, QFormLayout, QFrame, QGroupBox, QHBoxLayout, QLabel, QLineEdit, QListWidget, QMessageBox,
+    QPushButton, QScrollArea, QSpinBox, QSplitter, QStackedWidget, QTextBrowser, QVBoxLayout, QWidget,
 )
 
 import button_style
 import msa
 import multigb
+import plannotate_tool
 import runner
+import theme
+import tutorial
+from annotation import install_wsl
 from add_record import document_records, files_records
 from editor import mono_font
+from genome_view import GenomeView
 from storage import recent_store
-from uikit import run_busy
+from uikit import Activity, in_background, run_busy
 
+_TOOLS = []   # [(plannotate_tool.status, {tool: installed})]: asked once for every Terminal pane, again after an install
 HISTORY_KEY, HISTORY_MAX = "terminal/history", 500
 CUSTOM = "Custom"
 READS = {k: runner.INPUT_NAMES[k] + (" (optional)" if k == "reads2" else "") for k in ("reads1", "reads2", "long")}
 PATH_RE = re.compile(r"(/mnt/[a-z]/[^\s'\"]+|[A-Za-z]:\\[^\s'\"]+)")
+# The 16 colours tools print (0-7, then their bright forms), one set per theme: yellow or white text must stay readable on either.
+COLOURS = {
+    "light": ["#24292f", "#b31d28", "#1a7f37", "#8a6100", "#0b5cad", "#8e2d9e", "#0e7c86", "#57606a",
+              "#57606a", "#d1242f", "#2da44e", "#9a6700", "#218bff", "#a475f9", "#1b9aaa", "#24292f"],
+    "dark": ["#8b949e", "#ff7b72", "#3fb950", "#d29922", "#58a6ff", "#bc8cff", "#39c5cf", "#c9d1d9",
+             "#8b949e", "#ffa198", "#56d364", "#e3b341", "#79c0ff", "#d2a8ff", "#56d4dd", "#f0f6fc"],
+}
 
 
 def write_fasta(path, seqs):
@@ -287,6 +301,13 @@ class PipelineForm(QWidget):
         return runner.default_output(self.pipeline, ed.fasta_record or ed.doc.name, first, ed.path)
 
 
+def _css(style, colours):
+    """The CSS of a runner.coloured style with the theme's `colours`; "" for plain text."""
+    colour, bold, dim, under = style
+    return "".join([f"color:{colours[colour]};" if colour is not None else "color:gray;" if dim else "",
+                    "font-weight:bold;" if bold else "", "text-decoration:underline;" if under else ""])
+
+
 def _stop_quietly(process):
     process.blockSignals(True)
     process.kill()
@@ -328,16 +349,24 @@ class Terminal(QWidget):
         bottom.addWidget(self.line, 1)
         bottom.addWidget(QPushButton("+ File", clicked=self._insert_files, toolTip="Insert the path of files, quoted"))
         bottom.addWidget(self.stop_button)
+        self.activity = Activity()
         right = QWidget()
         rv = QVBoxLayout(right)
         rv.setContentsMargins(0, 0, 0, 0)
         rv.addWidget(self.out, 1)
+        rv.addWidget(self.activity)
         rv.addLayout(bottom)
+        # The column scrolls: its forms and diagram are tall, and stacked under another pane their height grew the window off the screen.
+        scroll = QScrollArea(widgetResizable=True, frameShape=QFrame.NoFrame)
+        scroll.setWidget(left)
         split = QSplitter()
-        split.addWidget(left)
+        split.addWidget(scroll)
         split.addWidget(right)
         split.setStretchFactor(1, 1)
-        QVBoxLayout(self).addWidget(split)
+        self.banner, self.recheck = self._make_banner(), False
+        outer = QVBoxLayout(self)
+        outer.addWidget(self.banner)
+        outer.addWidget(split, 1)
         self.process = QProcess(self)
         self.process.setProcessChannelMode(QProcess.MergedChannels)
         self.process.readyReadStandardOutput.connect(self._read)
@@ -349,6 +378,54 @@ class Terminal(QWidget):
         self.list.setFixedHeight(self.list.sizeHintForRow(0) * self.list.count() + 2 * self.list.frameWidth() + 4)
         self.list.setCurrentRow(0)
         self.start()
+        self.check_tools()
+
+    # ---- the banner: what the Optional tools still need ----------------------------------------------------------------------------
+    def _make_banner(self):
+        banner = QFrame(frameShape=QFrame.StyledPanel)
+        layout = QHBoxLayout(banner)
+        self.banner_text = QLabel(wordWrap=True)
+        self.banner_wsl = QPushButton("Install WSL…", clicked=lambda: install_wsl(self),
+                                      toolTip="Installs WSL with Ubuntu. Windows asks for an administrator's permission first.")
+        self.banner_install = QPushButton("Install", clicked=lambda: self._install(runner.terminal_tools()),
+                                          toolTip=f"Installs every pipeline's tools from bioconda into '{runner.ENV}' (several hundred MB).")
+        guide = QPushButton("How to", clicked=lambda: QDesktopServices.openUrl(tutorial.guide_url(plannotate_tool.GUIDE_ANCHOR)),
+                            toolTip="The guide's section on setting up the Optional tools")
+        layout.addWidget(self.banner_text, 1)
+        for button in (self.banner_wsl, self.banner_install, guide):
+            layout.addWidget(button)
+        banner.hide()
+        return banner
+
+    def check_tools(self, again=False):
+        """What the Optional tools still need, in the banner. Asked once for every Terminal pane (it starts WSL: seconds, a minute when
+        WSL hangs, in a thread), and `again` after an install."""
+        if _TOOLS and not again:
+            return self.show_banner(*_TOOLS[0])
+
+        def arrived(answer):
+            _TOOLS[:] = [answer]
+            if shiboken6.isValid(self):   # (the pane may have been closed meanwhile)
+                self.show_banner(*answer)
+        in_background("Checking the Optional tools", plannotate_tool.tools_state, arrived)
+
+    def show_banner(self, state, tools):
+        """The banner for `state` (plannotate_tool.status) and {tool: installed}: hidden when every pipeline's tool is there."""
+        if state.state == "no_wsl":
+            text = ("The Optional tools need WSL on Windows. " if runner.use_wsl() else "The Optional tools need bash. ") + state.text
+        elif not all(tools.values()):
+            text = (f"The Optional tools are not installed ({sum(tools.values())} of {len(tools)} here): the pipelines need them. "
+                    f"Install puts them in a conda environment{' inside WSL' if runner.use_wsl() else ''}; it downloads several hundred MB.")
+        else:
+            self.banner.hide()
+            return
+        self.banner_text.setText(text)
+        self.banner_wsl.setVisible(state.problem in plannotate_tool.FIXED_BY_INSTALL)
+        self.banner_install.setVisible(state.state != "no_wsl")
+        self.banner.show()
+
+    def _install(self, tools):
+        self.recheck = self.send(runner.install(tools), echo=f"install {' '.join(tools)} into {runner.ENV}")
 
     # ---- the session ---------------------------------------------------------------------------------------------------------------
     def start(self):
@@ -400,6 +477,7 @@ class Terminal(QWidget):
             except (OSError, ValueError) as e:
                 self._say(f"$REF not updated: {e}")
         self._append(f"$ {echo or command}", bold=True)
+        self.activity.start()
         self.busy = True
         self.line.setEnabled(False)
         self.stop_button.setEnabled(True)
@@ -414,11 +492,12 @@ class Terminal(QWidget):
 
     def _read(self):
         self.buffer += bytes(self.process.readAllStandardOutput()).decode("utf-8", "replace")
-        # shortcut: output shows line by line (a progress bar drawn with \r waits for its newline)
+        # Whole lines go to the output; the line still being written (a progress bar redrawn with \r, conda's "working...") shows
+        # in the activity line under it as it comes.
         *lines, self.buffer = self.buffer.split("\n")
         plain = []   # output lines between markers, shown in one go (one append and one log write per chunk)
         for line in lines:
-            line = line.rstrip("\r")
+            line = runner.settled(line)
             mark = runner.marked(line)
             if mark is None:
                 plain.append(line)
@@ -438,11 +517,17 @@ class Terminal(QWidget):
             else:
                 self.open_file(rest, msa=tag == "OPENMSA")
         self._append(plain)
+        self.buffer = runner.settled(self.buffer) if not self.buffer.endswith("\r") else self.buffer   # (a progress bar: its last state)
+        self.activity.saw(runner.last_partial(self.buffer) or runner.latest(plain))
 
     def _finish(self, code):
         if not self.busy:
             return
         self.busy = False
+        self.activity.stop()
+        if self.recheck:   # an install ended: the banner says what is still missing, if anything
+            self.recheck = False
+            self.check_tools(again=True)
         self.line.setEnabled(True)
         self.stop_button.setEnabled(False)
         self.line.setFocus()
@@ -477,16 +562,21 @@ class Terminal(QWidget):
             return
         if self.run is not None:
             with open(self.run.folder / "log.txt", "a", encoding="utf-8") as fh:
-                fh.write("\n".join(lines) + "\n")
+                fh.write("\n".join(map(runner.strip_escapes, lines)) + "\n")
+        colours = COLOURS["dark" if theme.is_dark() else "light"]
         shown = []
         for text in lines:
             parts = []
-            for i, piece in enumerate(PATH_RE.split(text)):
-                if i % 2:
-                    href = QUrl.fromLocalFile(runner.windows_path(piece)).toString()
-                    parts.append(f'<a href="{html.escape(href)}">{html.escape(piece)}</a>')
-                else:
-                    parts.append(html.escape(piece))
+            for style, run in runner.coloured(text):
+                css = _css(style, colours)
+                parts.append(f'<span style="{css}">' if css else "")
+                for i, piece in enumerate(PATH_RE.split(run)):
+                    if i % 2:
+                        href = QUrl.fromLocalFile(runner.windows_path(piece)).toString()
+                        parts.append(f'<a href="{html.escape(href)}">{html.escape(piece)}</a>')
+                    else:
+                        parts.append(html.escape(piece))
+                parts.append("</span>" if css else "")
             shown.append("".join(parts))
         body = "<br>".join(shown)
         self.out.append(f'<span style="white-space:pre-wrap">{"<b>" + body + "</b>" if bold else body}</span>')
@@ -515,8 +605,10 @@ class Terminal(QWidget):
                 self._say(f"{Path(path).name} is not a file this program opens: its folder is shown.")
             elif kind == "document":
                 self.window.open_path(path)
-            elif kind == "track":
-                self._target().load_track(path)
+            elif kind == "track":   # in an Alignment view of its own tab when there is none: never stacked on the Terminal
+                target = self._target()
+                target.workspace.ensure(GenomeView, own_tab=True)
+                target.load_track(path)
             else:
                 self._show_alignment(path)
         except (OSError, ValueError) as e:
@@ -551,7 +643,7 @@ class Terminal(QWidget):
         if QMessageBox.question(self, "Install Tools", f"Install {', '.join(tools)} from bioconda into the conda environment "
                                 f"'{runner.ENV}'{' inside WSL' if runner.use_wsl() else ''}? This can download several hundred MB."
                                 ) == QMessageBox.Yes:
-            self.send(runner.install(tools), echo=f"install {' '.join(tools)} into {runner.ENV}")
+            self._install(tools)
 
     def run_pipeline(self, form):
         if self.busy:

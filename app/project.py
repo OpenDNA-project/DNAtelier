@@ -16,6 +16,9 @@ REPO = "OpenDNA-project/DNAtelier"   # owner/name on GitHub
 REPO_URL = f"https://github.com/{REPO}"
 RELEASES_URL = f"{REPO_URL}/releases"
 ISSUES_URL = f"{REPO_URL}/issues"
+# The website (site/, published by .github/workflows/site.yml): downloads, features and the guide. The program sends people there;
+# only bug reports and feature requests go to GitHub (ISSUES_URL).
+WEBSITE_URL = "https://opendna-project.github.io/DNAtelier/"
 LATEST_RELEASE_API = f"https://api.github.com/repos/{REPO}/releases/latest"
 # The program looks for newer versions and offers to install them only when this is True. On since 0.7.0, when the repository became
 # public (a private repository's releases cannot be read without a login).
