@@ -5,6 +5,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.16 (2026-12-14)
+
 **Features**
 - Added: Help > Website opens the DNAtelier website (downloads, features, the guide).
 - Changed: the start page's User Guide and Website links, About, the update check's download link, and the tutorial when its offline copy is missing now open the website; only Report a Problem and Request a Feature still go to GitHub.
