@@ -2,15 +2,20 @@
 @media(prefers-color-scheme:dark){:root{--bg:#14171d;--fg:#e4e8ef;--mut:#9aa5b5;--line:#2c333f;--panel:#1b2029;--code:#262d39}}
 html{scroll-behavior:smooth}body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 system-ui,Segoe UI,sans-serif}
 .wrap{display:grid;grid-template-columns:260px minmax(0,1fr);gap:32px;max-width:1400px;margin:0 auto;padding:24px 16px}
-@media(max-width:900px){.wrap{grid-template-columns:1fr}nav{position:static!important;max-height:none!important}}
+@media(max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);padding-top:60px}nav{position:fixed!important;top:0!important;left:0;bottom:0;width:min(320px,85vw);max-height:none!important;z-index:2;border-radius:0;transform:translateX(-105%);transition:transform .2s;box-shadow:0 0 24px rgba(0,0,0,.25)}body.toc nav{transform:none}.toc-button{display:block!important}}
+.toc-button{display:none;position:fixed;top:10px;left:10px;z-index:3;background:var(--panel);color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
 main img{max-width:100%;border:1px solid var(--line);border-radius:6px}
 h1{font-size:26px;margin:1.6em 0 .3em}main>h1:first-child{margin-top:.2em}h2{font-size:19px;margin-top:1.6em;border-bottom:1px solid var(--line);padding-bottom:4px}h3{font-size:16px;margin:1.4em 0 .3em}
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:.6em 0}th,td{border:1px solid var(--line);padding:5px 8px;vertical-align:top;text-align:left}th{background:var(--panel)}
-code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.92em}
+pre{overflow-x:auto}table{display:block;overflow-x:auto}code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.92em}
 blockquote{margin:1em 0;padding:.4em 1em;border-left:4px solid var(--acc);background:var(--panel);color:var(--mut)}
 li{margin:.15em 0}hr{border:0;border-top:1px solid var(--line);margin:2.5em 0 0}a{color:var(--acc)}
 nav{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 14px}
-nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}nav a{text-decoration:none;color:var(--fg)}nav a:hover{color:var(--acc)}</style><div class=wrap><nav><h2>Contents</h2>
+nav h2{margin-top:.4em;border:0}nav ol{padding-left:20px}nav li{margin:.3em 0}nav a{text-decoration:none;color:var(--fg)}nav a:hover{color:var(--acc)}
+details.folded>summary{cursor:pointer;list-style:none}details.folded>summary::-webkit-details-marker{display:none}
+details.folded>summary h1{display:inline-block;margin-bottom:0}details.folded>summary h1::before{content:"▸ ";color:var(--acc)}
+details.folded[open]>summary h1::before{content:"▾ "}details.folded>summary .hint{display:block;color:var(--mut);margin:.2em 0 1em}
+details.folded[open]>summary .hint{display:none}</style><div class=wrap><nav><h2>Contents</h2>
 <p><strong>Part 0 — Start here</strong></p>
 <ol>
 <li><strong><a href="#chapter-0">Tutorial: repair a broken clone</a></strong><ul>
@@ -250,13 +255,12 @@ Then four parts: the principles that hold everywhere, then each view, then each 
 <strong>Reading this as an agent?</strong> Everything the window does can also be done with no window through
 <code>DNAtelier-cli</code>. Every chapter ends with <em>From the command line</em>, and
 <a href="#chapter-21">the command-line chapter</a> is the map. See also
-<a href="../AGENT_GUIDE.md">Using DNAtelier through an AI agent</a>.</p>
+<a href="https://github.com/OpenDNA-project/DNAtelier/blob/main/docs/AGENT_GUIDE.md">Using DNAtelier through an AI agent</a>.</p>
 </blockquote>
 <hr />
 <p><a id="part-0"></a></p>
 <h1>Part 0 — Start here</h1>
-<p><a id="chapter-0"></a></p>
-<h1>Chapter 0: Tutorial: repair a broken clone</h1>
+<details class=folded><summary><a id="chapter-0"></a><h1>Chapter 0: Tutorial: repair a broken clone</h1><span class=hint>About 25 minutes: click to open the tutorial.</span></summary>
 <p>About 25 minutes, on files that come with the program, so nothing here touches your own data.</p>
 <p>You designed the plasmid <code>tutorial_plasmid.gb</code> (it is <code>pBAD30_eilR</code>, a 5,936 bp plasmid). You built it, sequenced the clone and mapped the reads to your design. Something is wrong with the clone. You will:</p>
 <ol>
@@ -388,6 +392,7 @@ DNAtelier-cli kld run demo/tutorial_plasmid.gb ala_scan.csv --out ala_scan
 <li>Anything you can do in a window can be done by an agent: <a href="#chapter-21">chapter 21</a>.</li>
 <li>The <strong>?</strong> in each view's title bar gives a short reminder of that view.</li>
 </ul>
+</details>
 <hr />
 <p><a id="part-1"></a></p>
 <h1>Part 1 — General principles</h1>
@@ -4378,4 +4383,5 @@ Plasmid Checkup, Terminal — are not in this menu: they open as a <strong>pane<
 - File Associations
 - Run Setup Again</p>
 </li>
-</ul></main></div>
+</ul></main></div><button class=toc-button onclick="document.body.classList.toggle('toc')">&#9776; Contents</button><script>document.querySelector('nav').onclick=function(e){if(e.target.closest('a'))document.body.classList.remove('toc')}
+function unfold(){var e=location.hash&&document.getElementById(decodeURIComponent(location.hash.slice(1)));var d=e&&e.closest('details');if(d&&!d.open){d.open=true;e.scrollIntoView()}}addEventListener('hashchange',unfold);unfold()</script>

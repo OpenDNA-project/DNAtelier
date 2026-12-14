@@ -1,0 +1,72 @@
+/* The guide's palette (docs/guide/DNAtelier-guide.html), so the site and the guide look like one thing. */
+:root{--bg:#fff;--fg:#1d2330;--mut:#5b6575;--line:#d9dee7;--acc:#e0245e;--panel:#f5f7fa;--code:#eaeef4}
+@media(prefers-color-scheme:dark){:root{--bg:#14171d;--fg:#e4e8ef;--mut:#9aa5b5;--line:#2c333f;--panel:#1b2029;--code:#262d39}}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 system-ui,"Segoe UI",sans-serif}
+a{color:var(--acc)}
+code{background:var(--code);padding:0 .3em;border-radius:4px;font-size:.92em}
+h1{margin:0}
+h2{font-size:1.7rem;line-height:1.25;margin:0 0 .6em}
+section,footer{max-width:1040px;margin:0 auto;padding:3.5rem 1.25rem}
+main>section+section{border-top:1px solid var(--line)}
+
+.top{position:sticky;top:0;z-index:1;background:var(--bg);border-bottom:1px solid var(--line)}
+.top nav{max-width:1040px;margin:0 auto;padding:.6rem 1.25rem;display:flex;flex-wrap:wrap;gap:.4rem 1.4rem;justify-content:flex-end}
+.top a{color:var(--fg);text-decoration:none;font-weight:500}
+.top a:hover{color:var(--acc)}
+
+.hero{text-align:center;padding-top:3rem}
+.hero h1 img{max-width:80%;height:auto}
+.pitch{font-size:1.3rem;line-height:1.45;max-width:46rem;margin:1.2rem auto .6rem}
+
+.shot{display:block;width:100%;height:auto;border-radius:10px;border:1px solid var(--line);box-shadow:0 6px 24px rgba(0,0,0,.12);margin:1.5rem 0}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:1.25rem}
+.pair .shot{margin:0}
+.carousel{position:relative;margin:1.5rem 0}
+.slides{display:flex;gap:1.25rem;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:.6rem}
+.slides .shot{flex:0 0 100%;margin:0;scroll-snap-align:center}
+.carousel button{position:absolute;top:calc(50% - 1.6rem);width:2.6rem;height:2.6rem;border-radius:50%;border:1px solid var(--line);background:var(--bg);color:var(--fg);font-size:1.6rem;line-height:1;cursor:pointer;opacity:.9}
+.carousel button:hover{color:var(--acc)}
+.slide-prev{left:.5rem}.slide-next{right:.5rem}
+.side{display:grid;grid-template-columns:1fr 1fr;gap:2rem;align-items:center}
+.side .shot{margin:0}
+.tools td:first-child a{color:var(--fg);text-decoration-color:var(--line)}
+.tools td:first-child a:hover{color:var(--acc)}
+
+.download{text-align:center;background:var(--panel);border-radius:14px;max-width:1000px}
+.version{color:var(--mut);margin-top:-.4em}
+.main-download{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center;margin:1.5rem 0}
+.button{display:inline-block;background:var(--acc);color:#fff;text-decoration:none;font-weight:600;padding:.7em 1.4em;border-radius:8px}
+.button:hover{filter:brightness(1.08)}
+.button.big{font-size:1.2rem;padding:.85em 1.8em}
+.button.quiet{background:transparent;color:var(--acc);border:2px solid var(--acc)}
+.all-downloads{list-style:none;padding:0;margin:1.5rem auto;display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.8rem;max-width:900px}
+.all-downloads li{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:.8rem}
+.all-downloads a{font-weight:600;font-size:1.05rem}
+.all-downloads span{display:block;color:var(--mut);font-size:.9rem}
+.all-downloads.others li.current{display:none}
+.note{color:var(--mut);font-size:.92rem;max-width:46rem;margin:1rem auto 0}
+
+table{width:100%;border-collapse:collapse;margin:1.2rem 0;font-size:.95rem}
+th,td{text-align:left;vertical-align:top;padding:.5em .7em;border-bottom:1px solid var(--line)}
+th{white-space:nowrap}
+.tools th{background:var(--panel);padding-top:.8em}
+.tools td:first-child{font-weight:600;white-space:nowrap}
+.points{padding-left:1.2rem}
+.points li{margin:.35em 0}
+
+.tutorial{text-align:center}
+.tutorial>p{max-width:46rem;margin-left:auto;margin-right:auto}
+.actions{display:flex;flex-wrap:wrap;gap:1rem;justify-content:center}
+
+footer{border-top:1px solid var(--line);color:var(--mut);font-size:.9rem;text-align:center;padding-top:2rem}
+
+@media(max-width:700px){
+  .pair,.side{grid-template-columns:1fr}
+  .pitch{font-size:1.1rem}
+  th{white-space:normal}
+  .tools td:first-child{white-space:normal}
+  table,tbody,tr,th,td{display:block}
+  td{border-bottom:0;padding:.2em .7em}
+  tr{border-bottom:1px solid var(--line);padding:.4em 0}
+}

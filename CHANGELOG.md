@@ -5,6 +5,13 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Bugfixes**
+- Help > Guide: the link to the guide for AI agents opens it on GitHub instead of a missing file.
+
+**UI/UX**
+- Help > Guide: on a narrow window the contents open from a Contents button at the top left instead of filling the start of the page.
+- Help > Guide: the tutorial chapter starts folded under its title (click it, or Help > Tutorial, to open it), so the rest of the guide is right below.
+
 ## 0.9.15 (2026-12-08)
 
 **Features**

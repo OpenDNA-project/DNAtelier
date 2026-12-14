@@ -76,6 +76,9 @@ repository settings, then make it public when ready: `gh repo edit --visibility 
   every picture again from the real program and the sequences in `demo/`; redo them whenever the interface changes
   (`CONTRIBUTING.md` says how).
 - The README download links point at the releases page (`releases/latest`), because the file names carry the version (`DNAtelier_X_Y_Z-setup.exe`).
+- The website (`site/`, published by `.github/workflows/site.yml`, see section 8 step 8) is the page for new users. Its feature
+  sections copy the README's: change both together. Its share image `site/share.png` is also the repository's social preview
+  (Settings > General > Social preview, uploaded by hand).
 - Optional: a code of conduct. Skip it until someone asks (`CONTRIBUTING.md` and the issue templates are in place).
 
 ## 6. Continuous integration
@@ -152,6 +155,10 @@ replace themselves: they say where to download the new version. The release neve
 7. **Publish** by pressing *Publish release* on the draft page, or `gh release edit v0.1.1 --draft=false --latest`. Only now does the
    release become public and the "latest" one that the in-app update check reads (`UPDATES_ENABLED` in
    `app/project.py`, on since 0.7.0 now that the repository is public).
+8. **Check the website.** Publishing starts `.github/workflows/site.yml` (Actions > site, about a minute): it rebuilds
+   https://opendna-project.github.io/DNAtelier/ with `scripts/build_site.py`, its download buttons pointing at this release's files.
+   Open the page and check the version under **Download**. The run fails, and the old page stays, if a system's file is missing.
+   To publish the site again without a release (a typo fixed on `main`): Actions > site > *Run workflow*.
 
 To try the pipeline without a tag: Actions > release > *Run workflow* (from any branch). It builds the same files and creates a draft
 named after the version in the code, with no tag until published. Delete the draft afterwards (`gh release delete v0.1.1`).

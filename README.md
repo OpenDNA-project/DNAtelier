@@ -16,6 +16,7 @@
   <a href="https://github.com/OpenDNA-project/DNAtelier/releases/latest"><strong>macOS</strong></a> (14+, Apple Silicon or Intel) ·
   <a href="https://github.com/OpenDNA-project/DNAtelier/releases/latest"><strong>Linux</strong></a> (AppImage)
   · <a href="docs/guide/DNAtelier-guide.md#chapter-0">25-minute tutorial</a>
+  · <a href="https://opendna-project.github.io/DNAtelier/"><strong>Website</strong></a>
 </p>
 
 ![The main window on the plasmid pBAD30-eilR: its bases with the features drawn over them, the circular map, and the table of its features](docs/images/hero.png)

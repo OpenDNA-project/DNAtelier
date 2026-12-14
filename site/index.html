@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DNAtelier: a free and offline DNA editor</title>
+<meta name="description" content="A free and offline DNA editor: read your files, plan assemblies and align reads, all in one window, with your data staying on your computer.">
+<meta property="og:title" content="DNAtelier: a free and offline DNA editor">
+<meta property="og:description" content="Read your files, plan assemblies and align reads, all in one window, with your data staying on your computer.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://opendna-project.github.io/DNAtelier/">
+<meta property="og:image" content="https://opendna-project.github.io/DNAtelier/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="images/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="site.css">
+</head>
+<body>
+
+<header class="top">
+  <nav>
+    <a href="#download">Download</a>
+    <a href="#features">Features</a>
+    <a href="#tutorial">Tutorial</a>
+    <a href="guide/">Guide</a>
+    <a href="https://github.com/OpenDNA-project/DNAtelier">Source on GitHub</a>
+  </nav>
+</header>
+
+<section class="hero">
+  <h1>
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="images/wordmark-dark.svg">
+      <img src="images/wordmark.svg" alt="DNAtelier" width="380">
+    </picture>
+  </h1>
+  <p class="pitch">A free and offline DNA editor: read your files, plan assemblies and align reads, all in one window, with your data staying on your computer at all times.</p>
+  <img class="shot" src="images/hero.png" width="1180" height="720" alt="The main window on the plasmid pBAD30-eilR: its bases with the features drawn over them, the circular map, and the table of its features">
+</section>
+
+<section id="download" class="download">
+  <h2>Download</h2>
+  <p class="version" data-version>The latest version</p>
+  <!-- The page's script promotes the visitor's system to big buttons; without script the four links below are the downloads. -->
+  <div id="main-download" class="main-download" hidden></div>
+  <ul class="all-downloads">
+    <li data-os="windows"><a data-download="windows" href="https://github.com/OpenDNA-project/DNAtelier/releases/latest">Windows</a> <span>10 and 11, installer</span></li>
+    <li data-os="mac"><a data-download="mac-arm" href="https://github.com/OpenDNA-project/DNAtelier/releases/latest">macOS, Apple Silicon</a> <span>macOS 14+, M1 and later</span></li>
+    <li data-os="mac"><a data-download="mac-intel" href="https://github.com/OpenDNA-project/DNAtelier/releases/latest">macOS, Intel</a> <span>macOS 14+</span></li>
+    <li data-os="linux"><a data-download="linux" href="https://github.com/OpenDNA-project/DNAtelier/releases/latest">Linux</a> <span>AppImage, x86-64, glibc 2.35+</span></li>
+  </ul>
+</section>
+
+<main id="features">
+
+<section class="feature">
+  <h2>Open and local</h2>
+  <p>Your files stay where they are, in the formats you and other programs already use. DNAtelier goes online only for what you ask of it
+    (NCBI import, 3D structures, the auto updater) and says so first. No account, no lag, data secured, works offline.</p>
+  <table>
+    <tr><th>Sequences it opens</th><td>GenBank (<code>.gb</code>, <code>.gbk</code>, <code>.gbff</code>) from NCBI, Benchling or Addgene · SnapGene <code>.dna</code> · ApE <code>.ape</code> · EMBL · FASTA (<code>.fa</code>, <code>.fasta</code>, <code>.fna</code>)</td></tr>
+    <tr><th>Sequences it writes</th><td>GenBank · FASTA (<code>.dna</code> and EMBL are read, then saved as GenBank)</td></tr>
+    <tr><th>Annotation tracks</th><td>GFF3, GTF, BED, bigBed · UCSC track hubs</td></tr>
+    <tr><th>Reads and variants</th><td>BAM · VCF</td></tr>
+    <tr><th>Signal tracks</th><td>bigWig, bedGraph, wig</td></tr>
+    <tr><th>It exports</th><td>GFF3 · BED · NCBI feature table (<code>.tbl</code>) and submission (<code>.fsa</code>) · SAM · protein FASTA · primer order files · pictures (SVG, PNG, TIFF)</td></tr>
+    <tr><th>Its own project file</th><td><code>.dnatelier</code>: the sequence plus the tracks, the primers and sites you hid, the display switches and your pane layout</td></tr>
+  </table>
+</section>
+
+<section class="feature">
+  <h2>One file, multiple views</h2>
+  <p>When a sequence is opened it is shared with all views. Select a gene in the Sequence view and every view follows it: you can see what
+    aligns on it, or its protein, with one click. Edits and undo history are shared too, so a change you make in the bases is already in
+    the map, the alignment and the protein sequence.</p>
+  <div class="carousel">
+    <button class="slide-prev" aria-label="Previous picture">&#8249;</button>
+    <div class="slides">
+      <img class="shot" src="images/view_main.png" width="1180" height="720" loading="lazy" alt="The sequence, the circular map and the features table, with one gene selected in all three">
+      <img class="shot" src="images/view_reads.png" width="1180" height="720" loading="lazy" alt="The Alignment view: the reads mapped over that gene, their coverage and the variants they carry">
+      <img class="shot" src="images/view_protein.png" width="1180" height="720" loading="lazy" alt="The Protein view, split: the protein that gene codes for, with its structure, hydrophobicity and charge under each residue, beside its 3D model from the PDB">
+    </div>
+    <button class="slide-next" aria-label="Next picture">&#8250;</button>
+  </div>
+</section>
+
+<section class="feature">
+  <div class="side">
+  <div>
+  <h2>The same functions, manually or through an agent</h2>
+  <p>Want to run a batch of designs? Ask in plain words. <code>DNAtelier-cli</code> (command line interface) is a version of the program
+    that gives access to its functions through a terminal, so the AI agents you already use (Claude Code, Codex, etc.) can call them. It
+    uses the same code as the panels, so the AI agent plans the task and DNAtelier does the biology. Every command has a recipe written
+    for agents to ensure they are used properly.</p>
+  </div>
+  <img class="shot" src="images/agent_chat.png" width="1557" height="1720" loading="lazy" alt="An agent asked to alanine-scan a gene: it checks the residues, reports that one is already alanine, shows the settings it will use, and lists the primer pair of each mutation">
+  </div>
+</section>
+
+<section class="feature">
+  <h2>Built by a biologist for biologists</h2>
+  <p>After ten years of using the existing software, DNAtelier is built to solve the issues I encountered with those tools:</p>
+  <ul class="points">
+    <li><strong>Fast.</strong> The <em>E. coli</em> genome opens in about a second; a 3.3 GB human genome FASTA (705 records) in under five. 100% local files and computing eliminate lag.</li>
+    <li><strong>Highly customisable.</strong> Several files in tabs, each with its own views and undo. Split panes freely, each showing any view or tool.</li>
+    <li><strong>Control what you see.</strong> A Display filter chooses what is drawn, and a History panel gives undo and redo.</li>
+    <li><strong>A powerful search.</strong> Customise the search to find exactly what you need, in the categories you need (sequence, protein, annotations, descriptions, etc.).</li>
+    <li><strong>Safe.</strong> Autosave and crash recovery.</li>
+    <li><strong>Easy on the eyes.</strong> Light and dark themes.</li>
+  </ul>
+  <div class="pair">
+    <img class="shot" src="images/view_chromosomes.png" width="1180" height="700" loading="lazy" alt="A human-genome-sized FASTA: the Map lists the chromosomes with a filter and a sort, next to the Sequence view and the Features table">
+    <img class="shot" src="images/themes.png" width="1180" height="720" loading="lazy" alt="The same window in the light theme (upper left) and the dark theme (lower right), joined along a diagonal">
+  </div>
+</section>
+
+<section class="feature">
+  <h2>Many tools in one sleek interface</h2>
+  <p>From simple DNA sequence reading to genome assembly, through Terminal pipelines (map reads with bwa or minimap2, assemble with
+    Unicycler, align with MAFFT), a Plasmid Checkup, Local Alignment tools, a primer and feature database common for all your files, 3D
+    structures, recoding and codon usage etc. DNAtelier is filled to the brim with features, for beginners and power users alike.</p>
+  <table class="tools">
+    <tr><th colspan="2">Main views</th></tr>
+    <tr><td><a href="guide/#chapter-6">Sequence</a></td><td>Show the DNA sequence, features, primers and restriction sites. The main view</td></tr>
+    <tr><td><a href="guide/#chapter-7">Map</a></td><td>Circular or linear map, allows switching between chromosomes when opening a multi fasta/gb file</td></tr>
+    <tr><td><a href="guide/#chapter-8">Alignment</a></td><td>Show reads alignments (BAM), coverage and variants, plus GFF, BED, VCF, bigWig, bigBed, wig. Can import UCSC genome browser track hubs</td></tr>
+    <tr><td><a href="guide/#chapter-11">Protein</a></td><td>The protein of a CDS or a selected stretch of DNA, with the option to fetch a 3D structure from the PDB or AlphaFold DB, or to predict one with ESMFold (online)</td></tr>
+    <tr><th colspan="2">Annotations</th></tr>
+    <tr><td><a href="guide/#chapter-9">Features</a></td><td>Table of every feature; filter, edit, colour, show or hide them one by one or in batch. The Features Database can store your own annotations for easy reuse across your whole collection of sequences</td></tr>
+    <tr><td><a href="guide/#chapter-10">Primers</a></td><td>Table of the file's primers with where each binds, and the location of off targets if any. Scoring and specificity can also be checked against a specified background genome. The Primer Database keeps them centralized across all files</td></tr>
+    <tr><th colspan="2">Assembly</th></tr>
+    <tr><td><a href="guide/#chapter-13">Gibson / HiFi</a></td><td>Plans fragments, overlaps and oligos automatically</td></tr>
+    <tr><td><a href="guide/#chapter-13">Golden Gate (WIP)</a></td><td>Type IIS assembly with overhang checks</td></tr>
+    <tr><td><a href="guide/#chapter-13">Restriction / ligation</a></td><td>Cut and ligate with enzymes chosen from the sites</td></tr>
+    <tr><td><a href="guide/#chapter-13">KLD</a></td><td>Make your modification on the sequence and it generates primers for the Kinase, Ligase and DpnI protocol</td></tr>
+    <tr><td><a href="guide/#chapter-13">Recombineering</a></td><td>Select a region to replace, a cassette to replace it with and it designs oligos and outputs the modified sequence</td></tr>
+    <tr><td><a href="guide/#chapter-12">Primer design and PCR simulation</a></td><td>Designs primer pairs with DNAtelier's own scorer; simulates the product and makes an order sheet</td></tr>
+    <tr><th colspan="2">Other tools</th></tr>
+    <tr><td><a href="guide/#chapter-15">Spacer Finder</a></td><td>CRISPR guides (SpCas9, SaCas9, Cas12a) with specificity checks</td></tr>
+    <tr><td><a href="guide/#chapter-17">DNA recoding</a></td><td>Recodes a CDS for another organism or genetic code</td></tr>
+    <tr><td><a href="guide/#chapter-19">Synthesis checker</a></td><td>Port of the Synthesis Success Calculator (Halper, Hossain &amp; Salis, <em>ACS Synth Biol</em> 2020), a random forest that predicts the synthesisability of a sequence; needs ViennaRNA (can be installed at first start)</td></tr>
+    <tr><td><a href="guide/#chapter-18">Auto annotation</a></td><td>Detect Features, using your own Features Database and, optionally, pLannotate (installed once from the app; McGuffie &amp; Barrick, <em>Nucleic Acids Res</em> 49, W516, 2021)</td></tr>
+    <tr><td><a href="guide/#chapter-18">Plasmid Checkup</a></td><td>Checks a plasmid for missing or broken parts and common problems (WIP)</td></tr>
+    <tr><td><a href="guide/#chapter-14">Restriction Digest</a></td><td>Simulates a digest with the enzymes you choose: fragments, sizes and a gel</td></tr>
+    <tr><td><a href="guide/#chapter-20">Terminal</a></td><td>Runs pipelines on your own sequences: map reads with bwa or minimap2, assemble with Unicycler, align with MAFFT</td></tr>
+    <tr><th colspan="2">Alignment tools</th></tr>
+    <tr><td><a href="guide/#chapter-16">Local alignment</a></td><td>Aligns a query to this sequence, with inverted and split pieces</td></tr>
+    <tr><td><a href="guide/#chapter-16">Multiple alignment</a></td><td>Built-in aligner, or reads MAFFT and Clustal Omega output</td></tr>
+    <tr><td><a href="guide/#chapter-16">Align against multiple files</a></td><td>Searches a query across a folder of sequence files</td></tr>
+  </table>
+</section>
+
+</main>
+
+<section id="tutorial" class="tutorial">
+  <h2>Learn it in 25 minutes</h2>
+  <p>Open a plasmid, compare it with sequencing reads to find what went wrong in your clone, let auto-annotation name the missing feature,
+    and design the assembly that puts it back. All in a few minutes, offline, on files that come with the program (also in <em>Help &gt; Tutorial</em>).</p>
+  <img class="shot" src="images/reads_coverage.png" width="1600" height="940" loading="lazy" alt="Reads aligned on a clone, with a drop in coverage where a stretch is missing">
+  <p class="actions">
+    <a class="button" href="guide/#chapter-0">Start the 25-minute tutorial</a>
+    <a class="button quiet" href="guide/">Read the full guide</a>
+  </p>
+  <p class="note">The guide covers every view and every tool. It is the same guide the program opens from its Help menu.</p>
+</section>
+
+<footer>
+  <p>
+    <a href="https://github.com/OpenDNA-project/DNAtelier">Source on GitHub</a> ·
+    <a href="https://github.com/OpenDNA-project/DNAtelier/blob/main/CHANGELOG.md">Changelog</a> ·
+    <a href="https://github.com/OpenDNA-project/DNAtelier/blob/main/PRIVACY.md">Privacy</a> ·
+    <a href="https://github.com/OpenDNA-project/DNAtelier/issues/new/choose">Report a problem</a> ·
+    <a href="https://github.com/OpenDNA-project/DNAtelier/blob/main/LICENSE">Licence (AGPL-3.0)</a> ·
+    <a href="https://github.com/OpenDNA-project/DNAtelier/blob/main/TRADEMARKS.md">Trademarks</a>
+  </p>
+  <p>Copyright (C) 2026 Antoine Champie. Free software under the GNU Affero General Public License v3.0. This site sets no cookies and loads nothing from other sites.</p>
+</footer>
+
+<script>
+// The arrows of a picture carousel scroll it by one picture; a swipe or a trackpad scrolls it too.
+document.querySelectorAll(".carousel").forEach(function (c) {
+  var slides = c.querySelector(".slides");
+  c.querySelector(".slide-prev").onclick = function () { slides.scrollBy({left: -slides.clientWidth, behavior: "smooth"}); };
+  c.querySelector(".slide-next").onclick = function () { slides.scrollBy({left: slides.clientWidth, behavior: "smooth"}); };
+});
+// The visitor's system, from what the browser says; the Mac's chip cannot be read reliably, so a Mac gets both builds.
+(function () {
+  var p = ((navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent).toLowerCase();
+  var os = /win/.test(p) ? "windows" : /mac/.test(p) ? "mac" : /linux|x11/.test(p) && !/android/.test(navigator.userAgent.toLowerCase()) ? "linux" : "";
+  if (!os) return;
+  var main = document.getElementById("main-download");
+  document.querySelectorAll('.all-downloads li[data-os="' + os + '"] a').forEach(function (a) {
+    var big = a.cloneNode(true);
+    big.className = "button big";
+    big.textContent = "Download for " + a.textContent;
+    main.appendChild(big);
+    a.parentNode.classList.add("current");
+  });
+  main.hidden = false;
+  document.querySelector(".all-downloads").classList.add("others");
+})();
+</script>
+</body>
+</html>
