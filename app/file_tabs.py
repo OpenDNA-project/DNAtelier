@@ -81,6 +81,13 @@ def find_open(path):
     return next((p for p in (h.files.find(path) for h in HOSTS) if p is not None), None)
 
 
+def show_page(page):
+    """Bring an open file's page to the front: its tab, then its window."""
+    page.host.select(page)
+    page.window().raise_()
+    page.window().activateWindow()
+
+
 def page_of(widget):
     """The file page (the main.MainWindow) a widget is inside: its window() is the host, which has none of a page's attributes."""
     while widget is not None and not getattr(widget, "is_file_page", False):

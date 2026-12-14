@@ -8,7 +8,6 @@ import posixpath
 import re
 import struct
 from pathlib import Path
-from types import SimpleNamespace
 
 import markdown
 
@@ -25,14 +24,14 @@ h1{font-size:26px;margin:1.6em 0 .3em}main>h1:first-child{margin-top:.2em}h2{fon
 table{border-collapse:collapse;width:100%;font-size:13.5px;margin:.6em 0}th,td{border:1px solid var(--line);padding:5px 8px;vertical-align:top;text-align:left}th{background:var(--panel)}
 pre{overflow-x:auto}table{display:block;overflow-x:auto}code{background:var(--code);padding:1px 5px;border-radius:4px;font-size:.92em}
 blockquote{margin:1em 0;padding:.4em 1em;border-left:4px solid var(--acc);background:var(--panel);color:var(--mut)}
-li{margin:.15em 0}hr{border:0;border-top:1px solid var(--line);margin:2.5em 0 0}a{color:var(--acc)}
+li{margin:.15em 0}hr{border:0;border-top:1px solid var(--line);margin:1.5em 0 0}a{color:var(--acc)}
 nav{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:6px 14px}
 nav h2{margin-top:.4em;border:0}nav ul{list-style:none;padding-left:14px}nav>ul{padding-left:0}nav li{margin:.3em 0}nav a{text-decoration:none;color:var(--fg)}nav a:hover{color:var(--acc)}
 figure{display:flex;flex-direction:column;margin:.7em 0}figure img{display:block;max-width:100%}
 figcaption{color:var(--mut);font-size:13.5px;margin-top:.3em}figcaption ul{list-style:none;margin:0;padding:0}figcaption li{margin:0 0 .5em}
 figcaption.legend{order:2;margin:.5em 0 .8em}
 main p{margin:.5em 0}main ul,main ol{margin:.4em 0}main li{margin:.1em 0}main h1{margin:1.1em 0 .3em}main h2{margin:1.1em 0 .3em;padding-bottom:2px}main h3{margin:.9em 0 .2em}
-main pre{margin:.5em 0}main table{margin:.4em 0}main hr{margin:1.5em 0 0}
+main pre{margin:.5em 0}main table{margin:.4em 0}
 li img{height:1.7em;width:auto;vertical-align:middle;border:0;border-radius:0;margin-right:.4em}
 aside.side{box-sizing:border-box;margin:.8em 0;padding:6px 10px;border:1px solid var(--line);border-radius:5px;font-size:14px}
 aside.good{background:var(--good)}aside.cli{background:var(--cli)}
@@ -40,7 +39,6 @@ aside.side>*:first-child,aside.side>*:first-child *{margin-top:0}aside.side>*:la
 aside.side h2{font-size:15px;margin:0 0 .3em;padding:0;border:0}aside.side p{margin:.3em 0}aside.side ul,aside.side ol{margin:.3em 0;padding-left:1.1em}aside.side li{margin:.1em 0}
 aside.side table{font-size:12.5px;margin:.3em 0}aside.side pre{font-size:12.5px;margin:.3em 0}
 details.folded{max-width:1340px}details.folded>p,details.folded>ul,details.folded>ol,details.folded>aside{max-width:980px}
-/* wide windows: the text stops at the width of the pictures and the legends and side panels stack in the freed column at its right */
 /* wide windows: a legend floats at the right of its picture (the text goes on beside it when it is taller); a wide picture pushes it into the column at the right */
 @media(min-width:1100px){details.rail{padding-right:360px;display:flow-root}
 figure.lg{display:block;width:min(calc(var(--w) + 360px),calc(100% + 360px))}
@@ -54,7 +52,9 @@ details.folded[open]>summary .hint{display:none}details.folded[open]>summary h1{
 
 def png_width(path):
     """The width in pixels of a picture of the guide (from its PNG header): a legend sits as far from the left as its picture is wide."""
-    return struct.unpack(">I", (GUIDE / path).read_bytes()[16:20])[0]
+    with open(GUIDE / path, "rb") as f:
+        f.seek(16)
+        return struct.unpack(">I", f.read(4))[0]
 
 
 SIDE = re.compile(r'(<p><a id="(?:c\d+|ac)-s\d+"></a></p>\n)(<h2>\d+\. (Good to know|From the command line)</h2>)(.*?)(?=<p><a id="(?:c\d+|ac)-s\d+"></a></p>\n<h2>|\Z)', re.S)
@@ -67,9 +67,9 @@ def side_blocks(body):
         return (f'<aside class="side {"good" if m.group(3) == "Good to know" else "cli"}">{m.group(1)}'
                 f'{re.sub(r"<h2>\d+\. ", "<h2>", m.group(2))}{m.group(4)}</aside>\n')
     body = SIDE.sub(box, body)
-    while (m := re.search(r"<p>Good to know:</p>\n<ul>", body)):   # the same box for a plain "Good to know:" list
-        end = list_end(body, m.end() - 4)
-        body = f'{body[:m.start()]}<aside class="side good"><h2>Good to know</h2>\n{body[m.end() - 5:end]}</aside>\n{body[end:]}'
+    while (m := re.search(r"<p>Good to know:</p>\n(?=<ul>)", body)):   # the same box for a plain "Good to know:" list
+        end = list_end(body, m.end())
+        body = f'{body[:m.start()]}<aside class="side good"><h2>Good to know</h2>\n{body[m.end():end]}</aside>\n{body[end:]}'
     return body
 
 
@@ -87,7 +87,6 @@ def list_end(text, start):
             return t.end() + (text[t.end()] == '\n')
 
 
-
 def legends_beside_pictures(html):
     """The pictures of numbered areas whose legend is not right under them: it is the list further down the section, the "N · name"
     headings of the section after it (the main window), or the numbers written in the picture's own caption (the tutorial's)."""
@@ -98,11 +97,10 @@ def legends_beside_pictures(html):
         alt, rest = m.group(1), html[m.end():]
         stop = rest.find("<h2>")
         found = LEGEND.search(rest[:stop if stop >= 0 else len(rest)])
-        if found:
-            found = SimpleNamespace(start=lambda f=found: f.start(), end=lambda f=found: list_end(rest, f.start()), group=lambda _, f=found: rest[f.start():list_end(rest, f.start())])
         numbered = re.search(r"numbered: (.+)$", alt)
         if found:
-            legend, rest = found.group(0), rest[:found.start()] + rest[found.end():]
+            end = list_end(rest, found.start())
+            legend, rest = rest[found.start():end], rest[:found.start()] + rest[end:]
         elif numbered:
             items = re.findall(r"(.+?) \((\d+)\)(?:, |$)", numbered.group(1))
             legend = "<ul>\n" + "\n".join(f"<li><strong>{n} ·</strong> {t}</li>" for t, n in items) + "\n</ul>"

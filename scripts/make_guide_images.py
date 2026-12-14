@@ -15,7 +15,7 @@ import make_screenshots as S  # noqa: E402  (sets up the app and the temporary d
 
 from PySide6.QtCore import QRectF, Qt, QTimer  # noqa: E402
 from PySide6.QtGui import QBrush, QColor, QFont, QIcon, QPainter, QPen, QPixmap  # noqa: E402
-from PySide6.QtWidgets import QApplication, QPushButton, QToolBar, QWidget  # noqa: E402
+from PySide6.QtWidgets import QApplication, QPushButton, QWidget  # noqa: E402
 
 OUT = S.ROOT / "docs" / "guide" / "images"
 COLOURS = ["#e0245e", "#1d6fe0", "#16a34a", "#ea580c", "#8b5cf6", "#0891b2", "#374151"]   # one after the other: neighbours differ
@@ -149,10 +149,6 @@ def ncbi_dialog():
 
 # ------------------------------------------------------------------------------------------------------ chapter 3
 
-def toolbar_widget(win, action):
-    return next(w for t in win.findChildren(QToolBar) if (w := t.widgetForAction(action)) is not None)
-
-
 def editing():
     """A few edits made, a stretch selected, the History panel open."""
     win = S.window(S.DEMO / "pBAD30_eilR.gb")
@@ -174,7 +170,7 @@ def editing():
     annotate(top, "editing_annotated", [
         (1, (1250, sb.y() + 0, 350, sb.height()), (1200, 905)),
         (2, win.history_dock.widget().list, "tl"),
-        ], raw="editing")
+    ], raw="editing")
     ed.doc.modified = False
     win.window().close()
 
@@ -241,7 +237,8 @@ def primer_dialog():
     d.resize(560, d.sizeHint().height())
     S.settle(0.5)
     annotate(d, "primer_dialog_annotated", [
-        (1, d.name, "C"), (2, d.sequence, "C"), ], raw="primer_dialog", pad=44, ring=1)
+        (1, d.name, "C"), (2, d.sequence, "C"),
+    ], raw="primer_dialog", pad=44, ring=1)
     d.close()
     win.window().close()
 
@@ -261,7 +258,8 @@ def features_view():
     table = win.findChild(FeatureTable)
     annotate(top, "features_view_annotated", [
         (1, table.filter, (1450, 134)), (2, (0, 152, 560, 28), (610, 167)),
-        (3, (0, 182, 502, 238), (250, 450)), ], raw="features_view")
+        (3, (0, 182, 502, 238), (250, 450)),
+    ], raw="features_view")
     win.window().close()
 
 

@@ -819,8 +819,8 @@ def test_09_10_every_method_assembles_the_demo_files():
     d = A.analyse(g, 1, True)
     product = d.product().upper()
     assert d.ok and not any(site in product for site in ("GGTCTC", "GAGACC")) and A.simulate(g, d).sequence(0, None).upper() == product
-    # --- recombineering: a cassette replaces 100 bases of the demo genome ---
-    genome, cassette = load("BW25113_2026.gb"), load("demo_terminator.gb")
+    # --- recombineering: a cassette replaces 100 bases of a demo plasmid ---
+    genome, cassette = load("pBAD30_eilR.gb"), load("demo_terminator.gb")
     text, cas = genome.sequence(0, None).upper(), cassette.sequence(0, None).upper()
     assert R.design(genome, cassette, 1000, 1100).product.sequence(0, None).upper() == text[:1000] + cas + text[1100:]
     # --- KLD: primers that put six bases into pBAD30_eilR rebuild the edited plasmid ---

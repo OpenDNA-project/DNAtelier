@@ -368,10 +368,11 @@ class IdtSection(Section):
     def fit_columns(self):
         """Each column as wide as its content asks, the spare room shared in that proportion (the last column no longer takes all of it)."""
         widths = [self.table.columnWidth(j) for j in range(self.table.columnCount())]
-        spare = self.table.viewport().width() - sum(widths)
-        if spare > 0 and sum(widths):
+        total = sum(widths)
+        spare = self.table.viewport().width() - total
+        if spare > 0 and total:
             for j, w in enumerate(widths):
-                self.table.setColumnWidth(j, w + spare * w // sum(widths))
+                self.table.setColumnWidth(j, w + spare * w // total)
 
     def finished(self, result):
         self.raw, rows = result["raw"], result["rows"]

@@ -554,6 +554,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `all_pages()` — Every file page of every window.
 - `last_host()` — The window in use last (the newest one if none was ever in front), None with no window.
 - `find_open(path)` — The page of any window that shows the file at `path`, or None.
+- `show_page(page)` — Bring an open file's page to the front: its tab, then its window.
 - `page_of(widget)` — The file page (the main.MainWindow) a widget is inside: its window() is the host, which has none of a page's attributes.
 - `window_settings()` — (no description)
 - `files_mode()` — View > Open Files: "tabs" (a file opens as a tab of the window), "panel" (in the window too, its files listed in the Files side panel instead of tabs) or "windows" (each file in a window of its own). The same for every window, kept between sessions.

@@ -50,14 +50,12 @@ def open_tutorial(window):
     instead of a second one."""
     from PySide6.QtGui import QDesktopServices
     from dnatelier_core import Document
-    from file_tabs import all_pages
+    from file_tabs import all_pages, show_page
     path = plasmid()
     if path is not None:
         found = next((p for p in all_pages() if p.editor is not None and p.editor.untitled and Path(p.editor.path).name == PLASMID), None)
         if found is not None:
-            found.host.select(found)
-            found.window().raise_()
-            found.window().activateWindow()
+            show_page(found)
         else:
             window.open_untitled(Document(str(path)), Path(PLASMID))
     QDesktopServices.openUrl(guide_url())
