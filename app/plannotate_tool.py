@@ -6,11 +6,10 @@ pLannotate's own function in it (plannotate_run.py), so what comes back is exact
     doi:10.1093/nar/gkab374, https://github.com/barricklab/pLannotate (GPL-3.0)
 
 Where it runs is the same as the Terminal's tools (runner.py): inside WSL on Windows, bash elsewhere, in the conda environment
-`dnatelier-plannotate`. Installing WSL itself is left to the user (it needs an administrator and a restart).
+`dnatelier-plannotate`. Why WSL cannot run it, and starting the install of WSL itself: wsl.py.
 """
 import hashlib
 import json
-import os
 import shlex
 import subprocess
 import sys
@@ -19,13 +18,13 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import runner
+import wsl
 
 ENV = "dnatelier-plannotate"
 NAME = "pLannotate"
 CITATION = "McGuffie MJ, Barrick JE. pLannotate: engineered plasmid annotation. Nucleic Acids Res 49(W1), W516-W522 (2021)."
 DOI = "10.1093/nar/gkab374"
 MAX_LENGTH = 50_000    # pLannotate's own limit ("are you sure this is an engineered plasmid?"); a longer sequence is not sent
-WSL_HELP = "WSL is not available. Install it once, in an administrator terminal: wsl --install (then restart), and try again."
 HELPER = Path(__file__).with_name("plannotate_run.py")
 _cache = {}    # (sequence hash, circular) -> rows: the window asks again at every change of its settings
 _missing = []  # [True] once the search found pLannotate not installed
@@ -41,12 +40,11 @@ class NotInstalled(PlannotateError):
 
 def _run(script, timeout=None, **kwargs):
     """Run bash text (in WSL on Windows). Returns the CompletedProcess; no console window flashes up behind the application."""
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
     try:
         return subprocess.run(runner.command_line(["-lc", script]), capture_output=True, text=True, encoding="utf-8", errors="replace",
-                              timeout=timeout, creationflags=flags, **kwargs)
+                              timeout=timeout, creationflags=wsl.NO_WINDOW, **kwargs)
     except OSError as e:   # no wsl.exe
-        raise PlannotateError(f"{WSL_HELP} ({e})") from None
+        raise PlannotateError(f"{wsl.HELP} ({e})") from None
     except subprocess.TimeoutExpired as e:   # it hangs
         raise PlannotateError(f"Timed out: {e}") from None
 
@@ -64,13 +62,24 @@ def _status_script():
 
 
 def status():
-    """SimpleNamespace(state, version, text). state: "ready"; "no_database" (installed, `plannotate setupdb` not run);
-    "missing" (WSL works, pLannotate is not installed); "no_wsl". Takes a second or two (it starts WSL)."""
+    """SimpleNamespace(state, version, text, problem). state: "ready"; "no_database" (installed, `plannotate setupdb` not run);
+    "missing" (WSL works, pLannotate is not installed); "no_wsl" (then `problem` says why: see wsl.problem). Takes a second or two
+    (it starts WSL)."""
+    out = ""
     try:
         done = _run(_status_script(), timeout=120)
+        out = done.stdout if done.returncode == 0 else ""
     except PlannotateError:
-        return _state_from("")
-    return _state_from(done.stdout if done.returncode == 0 else "")
+        pass
+    return _explained(_state_from(out))
+
+
+def _explained(state):
+    """A no_wsl state with the problem wsl.problem finds and its fix as the text; any other state as it is."""
+    if state.state == "no_wsl":
+        state.problem = wsl.problem()
+        state.text = wsl.PROBLEMS.get(state.problem, wsl.HELP)
+    return state
 
 
 def _state_from(out):
@@ -82,7 +91,7 @@ def _state_from(out):
         return SimpleNamespace(state="no_database", version=version, text=f"{NAME} {version} is installed but its databases are not: run the install again.")
     if word == "missing":
         return SimpleNamespace(state="missing", version="", text=f"{NAME} is not installed.")
-    return SimpleNamespace(state="no_wsl", version="", text=WSL_HELP)
+    return SimpleNamespace(state="no_wsl", version="", text=wsl.HELP, problem="")
 
 
 TOOLS_MARK = "__dnatelier_tools__"   # between the status line and the list of installed tools in tools_state's output
@@ -98,7 +107,7 @@ def tools_state():
         out = ""
     before, mark, after = out.partition(TOOLS_MARK)
     have = set(after.split())
-    return _state_from(before if mark else ""), {t: t in have for t in tools}
+    return _explained(_state_from(before if mark else "")), {t: t in have for t in tools}
 
 
 def install_script(plannotate=True, terminal=True):
@@ -106,7 +115,7 @@ def install_script(plannotate=True, terminal=True):
     Each part is tried even when the other failed; the exit status is that of the worst."""
     parts = []
     if plannotate:
-        parts.append(runner.install(["plannotate"], env=ENV, after='"$E/bin/plannotate" setupdb'))
+        parts.append(runner.install(["plannotate"], env=ENV, after='echo "== Downloading the pLannotate databases (about 250 MB)" && "$E/bin/plannotate" setupdb'))
     if terminal:
         parts.append(runner.install(runner.terminal_tools()))
     return "r=0; " + "".join(f"{p}; r=$((r|$?)); " for p in parts) + "exit $r"

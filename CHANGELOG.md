@@ -5,10 +5,26 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.9.16 (2026-12-14)
+
+**Features**
+- Added: Help > Website opens the DNAtelier website (downloads, features, the guide).
+- Changed: the start page's User Guide and Website links, About, the update check's download link, and the tutorial when its offline copy is missing now open the website; only Report a Problem and Request a Feature still go to GitHub.
+- Added: the Terminal shows a banner when the Optional tools are not set up: what is missing (WSL, Ubuntu's first start, virtualization, the tools) and the button that fixes it, with Install WSL… on Windows and a How to link to the guide.
+- Added: a grey line under a running command says how long it has run, its latest output and how long ago that came, so a quiet step (conda working out versions) no longer looks stuck.
+- Added: the Terminal shows the tools' colours instead of their codes.
+- Changed: Assemble, Nanopore only, uses Flye: Unicycler's long-reads-only route often ended with an empty assembly. Assembler under Advanced picks either.
+
 **Bugfixes**
+- Installing the Terminal's tools no longer waits forever, silent, when WSL has no internet connection: it says so and stops.
+- A failed install of the Optional tools says what went wrong instead of always "WSL is not available".
+- Opening the Alignment view after a mapping in the Terminal no longer makes the window taller than the screen.
+- The status bar's tip no longer shows on top of a message in a file tab that was in the background.
+- Maximising the window (its button, or dragging it to the top of the screen) no longer leaves a second status bar drawn under it.
 - Help > Guide: the link to the guide for AI agents opens it on GitHub instead of a missing file.
 
 **UI/UX**
+- A mapping's reads open in a view tab of their own instead of above the Terminal.
 - Help > Guide: on a narrow window the contents open from a Contents button at the top left instead of filling the start of the page.
 - Help > Guide: the tutorial chapter starts folded under its title (click it, or Help > Tutorial, to open it), so the rest of the guide is right below.
 

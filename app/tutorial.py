@@ -11,8 +11,8 @@ PLASMID = "tutorial_plasmid.gb"
 ANCHOR = "chapter-0"
 GUIDE_HTML = "DNAtelier-guide.html"
 def online(anchor=ANCHOR):
-    """The guide's page on GitHub, at one of its anchors."""
-    return f"{project.REPO_URL}/blob/main/docs/guide/DNAtelier-guide.md#{anchor}"
+    """The guide on the website, at one of its anchors."""
+    return f"{project.WEBSITE_URL}guide/#{anchor}"
 
 
 ONLINE = online()

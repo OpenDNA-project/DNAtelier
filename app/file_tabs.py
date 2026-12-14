@@ -698,7 +698,9 @@ class FileHost(QWidget):
 
     def _fit_height(self, room):
         """Back within the screen's height (never under the minimum)."""
-        if self.files.current is None:
+        # Asked again now: while Windows maximises the window (its button, or a drag to the top) the resize comes before the state,
+        # and shrinking it then left the maximised window a few pixels short, the old status bar still drawn under it.
+        if self.files.current is None or self.isMaximized() or self.isFullScreen():
             return
         for layout in (self.files.current.layout(), self.layout()):   # (else the minimum still counts the row just dropped)
             layout.activate()

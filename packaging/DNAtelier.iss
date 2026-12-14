@@ -176,8 +176,8 @@ begin
   WslNote.Height := ScaleY(48);
   WslNote.Top := WizardForm.TasksList.Top + WizardForm.TasksList.Height - WslNote.Height;
   WslNote.Caption := 'The optional tools (pLannotate, and the Terminal''s bioinformatics tools) run in WSL2, which is not set up on this computer. ' +
-    'To use them, install WSL yourself in an administrator terminal (wsl --install, then restart), and afterwards run DNAtelier-cli wsltools install, ' +
-    'or press Install pLannotate in Detect Features.';
+    'To set them up later, open the Terminal in DNAtelier: its banner installs WSL (one administrator prompt, then a restart) and then the tools. ' +
+    'The guide''s section Setting up the Optional tools tells each step.';
   WslNote.Visible := False;
   CoresPage := CreateInputQueryPage(wpSelectTasks, 'CPU cores',
     'How many of this computer''s ' + IntToStr(Cpus) + ' CPU cores may DNAtelier use?',

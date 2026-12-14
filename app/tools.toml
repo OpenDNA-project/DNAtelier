@@ -85,14 +85,14 @@ default = 90
 
 
 [assemble]
-label = "Assemble (Unicycler)"
+label = "Assemble (Unicycler or Flye)"
 inputs = ["reads1", "reads2", "long"]
-needs = ["fastp", "filtlong", "unicycler", "quast"]
+needs = ["fastp", "filtlong", "unicycler", "flye", "quast"]
 output = "{reads}_assembly"
 steps = [
     'R1={reads1}; R2={reads2}; L={long}',
     '{cleanup}',
-    'unicycler -t {threads} --mode {mode} ${R1:+-1 "$R1"} ${R2:+-2 "$R2"} ${L:+-l "$L"} -o {out}',
+    '{assembler}',
     'quast -o quast {out}/assembly.fasta',
     'open {out}/assembly.fasta',
 ]
@@ -102,6 +102,7 @@ inputs = ["reads1", "reads2"]
 
 [assemble.presets."Nanopore only"]
 inputs = ["long"]
+assembler = "flye"   # Unicycler's long-reads-only route (miniasm) often ends with an empty assembly
 
 [assemble.presets."Hybrid (Illumina + Nanopore)"]
 inputs = ["reads1", "reads2", "long"]
@@ -112,6 +113,13 @@ default = "auto"
 [assemble.options.cleanup.choices]
 auto = 'if [ -n "$R1" ]; then fastp -w {threads} -q {min_qual} -l {min_len} -i "$R1" ${R2:+-I "$R2"} -o clean_1.fq.gz ${R2:+-O clean_2.fq.gz} -j fastp.json -h fastp.html && R1=clean_1.fq.gz && R2=${R2:+clean_2.fq.gz}; fi && if [ -n "$L" ]; then filtlong --min_length {min_long_len} --keep_percent {keep_percent} "$L" | gzip > clean_long.fq.gz && L=clean_long.fq.gz; fi'
 none = 'true'
+
+[assemble.options.assembler]
+label = "Assembler"
+default = "unicycler"
+[assemble.options.assembler.choices]
+unicycler = 'unicycler -t {threads} --mode {mode} ${R1:+-1 "$R1"} ${R2:+-2 "$R2"} ${L:+-l "$L"} -o {out}'
+flye = 'flye --nano-hq "$L" -t {threads} -o {out}'
 
 [assemble.options.mode]
 label = "Unicycler mode"

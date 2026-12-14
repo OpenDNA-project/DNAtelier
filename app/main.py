@@ -10,8 +10,8 @@ import time
 from pathlib import Path
 
 from PySide6 import __version__ as pyside_version
-from PySide6.QtCore import QEvent, Qt, QTimer, qVersion
-from PySide6.QtGui import QAction, QActionGroup, QGuiApplication, QIcon, QKeySequence
+from PySide6.QtCore import QEvent, Qt, QTimer, QUrl, qVersion
+from PySide6.QtGui import QAction, QActionGroup, QDesktopServices, QGuiApplication, QIcon, QKeySequence
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QDialogButtonBox, QDockWidget, QFileDialog, QFormLayout, QFrame, QHBoxLayout, QInputDialog, QLabel,
     QLineEdit, QMainWindow, QMenu, QMessageBox, QPlainTextEdit, QDialog, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
@@ -48,7 +48,8 @@ import single_instance
 import storage
 from file_tabs import (UNSAVED, FileHost, FilesPanel, FileStrip, all_pages, files_mode, find_open, last_host, mode, open_in_tabs, set_files_mode,
                        window_settings)
-from genome_view import GenomeView, InfoLabel
+from genome_view import GenomeView
+from uikit import InfoLabel
 import feedback
 import file_assoc
 import tutorial
@@ -226,6 +227,9 @@ class MainWindow(QMainWindow):
         self.tip_label = InfoLabel()
         self.tip_label.setStyleSheet("color: gray")
         self.statusBar().addWidget(self.tip_label, 1)
+        # Qt hides the tip under a message only when the tip is visible: a message that reached a file tab in the background left
+        # both drawn on top of each other once that tab was shown. Follow the message itself instead.
+        self.statusBar().messageChanged.connect(lambda message: self.tip_label.setVisible(not message))
         self.next_tip()
         self.tip_timer = QTimer(self, interval=TIP_MS, timeout=self.next_tip)
         self.tip_timer.start()
@@ -551,6 +555,7 @@ class MainWindow(QMainWindow):
         help_menu.addAction(QAction("&About and Licence…", self, triggered=self.about))
         help_menu.addAction(QAction("&Tutorial", self, triggered=lambda: tutorial.open_tutorial(self)))
         help_menu.addAction(QAction("&Welcome…", self, triggered=lambda: SponsorsDialog(self).exec()))
+        help_menu.addAction(QAction("&Website", self, triggered=lambda: QDesktopServices.openUrl(QUrl(project.WEBSITE_URL))))
         help_menu.addSeparator()
         help_menu.addAction(QAction("&Report a Problem…", self, triggered=lambda: feedback.open_report("bug")))
         help_menu.addAction(QAction("Request a &Feature…", self, triggered=lambda: feedback.open_feature()))
@@ -1270,7 +1275,8 @@ class MainWindow(QMainWindow):
             f"<b>{project.NAME}</b> {project.VERSION}<br>A local, offline DNA editor.<br><br>"
             f"Developed by {project.AUTHOR}. Copyright © 2026 {project.AUTHOR}.<br>"
             f"{project.NAME} is free software. The official download is "
-            f"<a href='{project.REPO_URL}'>github.com/{project.REPO}</a>. Forks are welcome under a name of their own "
+            f"<a href='{project.WEBSITE_URL}'>{project.WEBSITE_URL.split('//')[1].rstrip('/')}</a> "
+            f"(source: <a href='{project.REPO_URL}'>github.com/{project.REPO}</a>). Forks are welcome under a name of their own "
             "(TRADEMARKS.md).<br><br>"
             "This program is free software: you can redistribute it and/or modify it under the terms of the "
             "<b>GNU Affero General Public License</b> version 3 (see the LICENSE file).<br><br>"

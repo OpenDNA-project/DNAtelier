@@ -73,10 +73,12 @@ def no_wsl(monkeypatch):
     """No test in this file reaches the real WSL or a real pLannotate (the answer would depend on the machine): every call into WSL fails
     as if it were not installed. A test of the merge puts canned rows in place of the search itself."""
     import plannotate_tool
+    import wsl
 
     def gone(*args, **kwargs):
-        raise plannotate_tool.PlannotateError(plannotate_tool.WSL_HELP)
+        raise plannotate_tool.PlannotateError(wsl.HELP)
     monkeypatch.setattr(plannotate_tool, "_run", gone)
+    monkeypatch.setattr(wsl, "problem", lambda: "no_wsl")
     plannotate_tool.forget()
     yield
     plannotate_tool.forget()
@@ -827,7 +829,7 @@ def test_14_23_wsltools_command_says_what_is_missing_and_never_installs_wsl(caps
     import plannotate_tool
     import runner
     status = answer(capsys, "wsltools", "status")
-    assert status["wsl"] is False and status["plannotate"] == {"state": "no_wsl"} and set(status["terminal_tools"]) == set(runner.terminal_tools())
+    assert status["wsl"] is False and status["plannotate"] == {"state": "no_wsl", "problem": "no_wsl"} and set(status["terminal_tools"]) == set(runner.terminal_tools())
     code, out, err = run(capsys, "wsltools", "install")
     assert code == 1 and err.startswith("ERROR: ") and "wsl --install" in err
     scripts = []   # WSL works: one start answers both, the status line then the installed tools after the mark

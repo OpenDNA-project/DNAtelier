@@ -564,15 +564,17 @@ class Workspace(QTabWidget):
                 found.append(p.view)
         return found
 
-    def ensure(self, cls):
+    def ensure(self, cls, own_tab=False):
         """The first view of `cls`, adding a pane for it at the top of the current tab if
-        there is none."""
+        there is none (`own_tab`: in a tab of its own, shown)."""
         found = self.views(cls, build=True)
         if found:
             return found[0]
         root = self.currentWidget()
         if not isinstance(root, QSplitter):   # a tool tab is shown: add to the first tab of panes
             root = next(self.widget(i) for i in range(self.count()) if self.is_layout(i))
+        if own_tab:
+            return self.ordered_panes(self.add_tab(None, pane(NAME_OF[cls]), select=True))[0].build()
         p = Pane(self, NAME_OF[cls])
         if root.orientation() == Qt.Vertical:
             root.insertWidget(0, p)

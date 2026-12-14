@@ -385,6 +385,7 @@ DNAtelier-cli kld run demo/tutorial_plasmid.gb ala_scan.csv --out ala_scan
 - KLD was one of four assembly methods; Gibson, Golden Gate and restriction and ligation are in [chapter 13](#chapter-13).
 - To design primers for a PCR of your own, [chapter 12](#chapter-12). To check Cas9 guides, [chapter 15](#chapter-15).
 - Anything you can do in a window can be done by an agent: [chapter 21](#chapter-21).
+- To map your own reads, assemble a genome or align many sequences, the Terminal runs the Optional tools; set them up once: [Setting up the Optional tools](#optional-tools).
 - The **?** in each view's title bar gives a short reminder of that view.
 
 ---
@@ -601,7 +602,7 @@ A page that opens over the window when the program starts.
     - Keyboard Shortcuts
     - Citations
     - Report a Problem
-    - All Releases
+    - Website
 
 When there is an announcement, it is in a column on the right of the page. Nothing is fetched or sent by the page itself.
 
@@ -1054,6 +1055,7 @@ Above the table, a tick for each source of the Features Database (all on): a sou
 - **About and Licence…**: the version, the Qt version, and the licence — AGPL-3.0, with no warranty of any kind.
 - **Tutorial**: opens the [tutorial](#chapter-0) in your browser (the guide that came with the program, so it works offline) and the tutorial plasmid as a new unsaved file.
 - **Welcome…**: the start page again, with the recent files and the running version's changes.
+- **Website**: opens the DNAtelier website in your browser: the downloads, what the program does, and this guide.
 - **Report a Problem…** and **Request a Feature…** open a prefilled form in your browser. Nothing is sent until
   you send it, and nothing of your sequences goes into it.
 - **Troubleshooting**:
@@ -2546,13 +2548,36 @@ Good to know:
 Everything external DNAtelier runs (mapping, assembly, multiple alignment) goes through the **Terminal** view, so you see, copy or change every command. Pick *Terminal* under *Tools* in a pane's view picker, then choose the recipe you want: *Align reads* maps a set of reads onto a sequence. It is marked WIP. On Windows it runs in WSL; elsewhere in bash. Each Terminal pane has its own session.
 
 - **Layout.** The pipelines are on the left, a bash session on the right. In the session, `$REF` is this file as FASTA (all its records, as on screen, rewritten before each command) and `$DOC` is its file. `Up` / `Down` recall earlier commands; **Stop** ends the running command and every program it started; **+ file** inserts a quoted path.
-- **`open <file>`** brings a result back: a BAM, VCF, GFF or BED becomes a track of the Alignment view; an aligned FASTA fills the Multiple alignment tab of Local Align (`open --msa` forces it); a FASTA or GenBank file opens as a new file; anything else (an HTML report) opens in your browser.
+- **`open <file>`** brings a result back: a BAM, VCF, GFF or BED becomes a track of the Alignment view (opened in a view tab of its own when there is none); an aligned FASTA fills the Multiple alignment tab of Local Align (`open --msa` forces it); a FASTA or GenBank file opens as a new file; anything else (an HTML report) opens in your browser.
 - **The pipelines** are forms with a *Preset* for the common cases and the options under *Advanced*:
     - **Align reads**: clean the reads (fastp for short reads, filtlong for long ones), map with bwa mem or minimap2, then a sorted, indexed BAM opened as a track on the file mapped against (this one, another open one, or a FASTA / GenBank file).
-    - **Assemble (Unicycler)**: Illumina, Nanopore or hybrid; the same cleanup, Unicycler, then QUAST; the contigs open as a new file.
+    - **Assemble (Unicycler or Flye)**: Illumina, Nanopore or hybrid; the same cleanup, then Unicycler (Illumina only, hybrid) or Flye (*Nanopore only*), then QUAST; the contigs open as a new file. *Assembler* under *Advanced* picks the other one.
     - **Multiple alignment**: MAFFT (auto or L-INS-i) or Clustal Omega, on this file's records and any files you add.
 - **What a run leaves.** A folder `<output>_run/` beside its output, with the inputs, `command.txt`, `log.txt` and the tools' reports; at the end a short QC summary (reads kept, % mapped, N50) and clickable links to the reports.
-- **Install tools** creates or extends the conda environment `dnatelier-tools` (bioconda) inside WSL's conda (several hundred MB). DNAtelier never installs WSL itself. The same install is offered by **Help > Run Setup Again…** ([chapter 5](#chapter-5)).
+- **Install tools** creates or extends the conda environment `dnatelier-tools` (bioconda) inside WSL's conda (several hundred MB). The same install is offered by the banner at the top of the Terminal and by **Help > Run Setup Again…** ([chapter 5](#chapter-5)).
+- **While a command runs**, a grey line under the output says how long it has run, its latest output (a progress bar as it is now) and how long ago that came: a step that prints nothing for minutes (conda working out versions) is still alive. The tools' colours are shown; `log.txt` keeps the plain text.
+
+<a id="optional-tools"></a>
+
+### Setting up the Optional tools
+
+The **Optional tools** are the programs DNAtelier runs beside itself but does not ship: the Terminal's mappers, assemblers and aligners, and pLannotate ([chapter 18](#chapter-18)). They are installed once. When something is missing, a banner at the top of the Terminal says what, with the button that fixes it. On Linux and macOS only step 4 applies.
+
+1. **WSL (Windows only).** The tools run in WSL, a Linux inside Windows. Press **Install WSL…** in the banner (or in **Help > Run Setup Again…**). Windows asks for an administrator's permission, then a black window installs WSL and Ubuntu: a few minutes. Without the button, the same is `wsl --install -d Ubuntu` in a terminal opened as administrator.
+2. **Restart Windows** when that window says it is done.
+3. **Finish Ubuntu's first start.** After the restart an Ubuntu window opens by itself (or open *Ubuntu* from the Start menu) and asks for a new UNIX username and a password. Choose any: they are only for Linux, and DNAtelier never asks for them. Close the window when it shows a `$` prompt.
+4. **Install the tools.** Open the Terminal again and press **Install** in the banner. It checks the connection, downloads Miniforge (conda) if there is none, then installs the tools: several hundred MB, often 5 to 15 minutes. For several minutes conda works out versions and prints nothing; the grey line under the output keeps counting. The banner goes away when every tool is there.
+
+When the banner names another problem, its text says what to do:
+
+| The banner says | What to do |
+|---|---|
+| virtualization is turned off | Turn on Intel VT-x or AMD-V (SVM) in the computer's BIOS/UEFI settings, then try again. |
+| Ubuntu has not finished its first start | Step 3. |
+| the default distribution is Docker's | In a terminal: `wsl --set-default Ubuntu`. |
+| cannot reach conda.anaconda.org | The Linux side has no internet (a VPN or a proxy often blocks it). Check the connection, then press Install again. |
+
+An install that stopped half way is safe to run again: it picks up what is there.
 - To try it without real reads, `python tests/fake_reads.py [plasmid] [folder]` simulates Nanopore and Element reads of a plasmid with typical cloning errors (mutations, indels, an inversion, a duplication, mixed populations), maps them with *Align reads*, and writes `truth.tsv` listing what was planted.
 
 <a id="c20-s3"></a>
@@ -3313,6 +3338,7 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - About and Licence
     - Tutorial
     - Welcome
+    - Website
     - Report a Problem
     - Request a Feature
     - Troubleshooting:

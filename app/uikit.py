@@ -6,8 +6,10 @@ import time
 import shiboken6
 
 from PySide6.QtCore import QEvent, QEventLoop, QModelIndex, QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter, QPalette
 from PySide6.QtWidgets import (
-    QApplication, QHeaderView, QMessageBox, QProgressDialog, QPushButton, QStyle, QStyleOptionViewItem, QTableView, QTreeView,
+    QApplication, QHeaderView, QLabel, QMessageBox, QProgressDialog, QPushButton, QSizePolicy, QStyle, QStyleOptionViewItem, QTableView,
+    QTreeView,
 )
 
 import button_style
@@ -337,6 +339,79 @@ def run_cancellable(parent, title, work, steps=0):
     if "error" in result:
         raise result["error"]
     return result.get("value")
+
+
+def clock(seconds):
+    """3:07 for 187 seconds."""
+    minutes, seconds = divmod(int(seconds), 60)
+    return f"{minutes}:{seconds:02d}"
+
+
+def activity_text(line, quiet, total):
+    """What the line under a running command says: how long it has run, its latest output and how long ago that came."""
+    return f"Running for {clock(total)}. Latest output, {clock(quiet)} ago: {line or '(none yet)'}"
+
+
+class InfoLabel(QLabel):
+    """The header's info line. Its text changes at every pan and zoom, and a click on a read puts a long line in it: it takes
+    the room the header leaves it and never widens the pane (the text is cut short with "…", the whole of it in its tooltip)."""
+
+    def __init__(self):
+        super().__init__()
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+        self.setMinimumWidth(0)
+
+    def setText(self, text):
+        super().setText(text)
+        self._tip()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._tip()
+
+    def _tip(self):
+        cut = self.fontMetrics().horizontalAdvance(self.text()) > self.contentsRect().width()
+        self.setToolTip(self.text() if cut else "")
+
+    def paintEvent(self, event):
+        p = QPainter(self)
+        r = self.contentsRect()
+        p.setPen(self.palette().color(QPalette.WindowText))
+        p.drawText(r, Qt.AlignLeft | Qt.AlignVCenter, self.fontMetrics().elidedText(self.text(), Qt.ElideRight, r.width()))
+        p.end()
+
+
+class Activity(InfoLabel):
+    """A grey line under a running command's output, redrawn every second: how long it has run, its latest line (a progress bar as it
+    is now included) and how long ago that came, so that a step that prints nothing for minutes still shows that it is alive."""
+
+    def __init__(self):
+        super().__init__()
+        self.setStyleSheet("color: gray")
+        self.timer = QTimer(self, interval=1000, timeout=self._tick)
+        self.began = self.since = 0.0
+        self.line = ""
+        self.hide()
+
+    def start(self):
+        self.began = self.since = time.monotonic()
+        self.line = ""
+        self.timer.start()
+        self.show()
+        self._tick()
+
+    def saw(self, line):
+        """New output: `line` is now the latest (shown at the next second's redraw)."""
+        if line and line != self.line:
+            self.line, self.since = line, time.monotonic()
+
+    def stop(self):
+        self.timer.stop()
+        self.hide()
+
+    def _tick(self):
+        now = time.monotonic()
+        self.setText(activity_text(self.line, now - self.since, now - self.began))
 
 
 BUSY_DELAY_MS = 1500   # run_busy's dialog shows only for work longer than this: a shorter one (opening a chromosome) would just flash

@@ -34,7 +34,7 @@ FILE = Path(__file__).with_name("sponsors.json")
 DEMO_NAME = "pBAD30_eilR.gb"
 DEMO = next((p for p in (Path(__file__).with_name("demo") / DEMO_NAME, Path(__file__).parent.parent / "demo" / DEMO_NAME)
              if p.exists()), None)
-USER_GUIDE_URL = f"{project.REPO_URL}/blob/main/docs/guide/DNAtelier-guide.md"
+USER_GUIDE_URL = f"{project.WEBSITE_URL}guide/"
 TIPS = [
     "Ctrl+G goes to a position; Ctrl+T makes a feature from the selected bases.",
     "Right-click selected bases to add a forward or reverse primer there.",
@@ -104,7 +104,7 @@ def welcome_html():
             f"{project.NAME} is <b>free software</b> (AGPL-3.0). Support it: "
             "<b><a href='https://github.com/sponsors/Ant-Champ'>GitHub Sponsors</a> &middot; <a href='https://ko-fi.com/achamp'>Ko-fi</a></b>.<br>"
             f"The official download is "
-            f"<a href='{project.REPO_URL}'>github.com/{project.REPO}</a>.<br>"
+            f"<a href='{project.WEBSITE_URL}'>{project.WEBSITE_URL.split('//')[1].rstrip('/')}</a>.<br>"
             f"Bugs and feature requests: <a href='{project.ISSUES_URL}'>GitHub Issues</a> "
             "(Help &gt; Report a Problem).")
 
@@ -247,7 +247,7 @@ class SponsorsDialog(QDialog):
         # Bottom bar: the links, the startup switch and Continue (which only closes the page).
         links = QLabel(" · ".join((f"<a href='{USER_GUIDE_URL}'>User Guide</a>", "<a href='app:shortcuts'>Keyboard Shortcuts</a>",
                                    "<a href='app:citations'>Citations</a>", "<a href='app:report'>Report a Problem</a>",
-                                   f"<a href='{project.RELEASES_URL}'>All Releases</a>")), textFormat=Qt.RichText)
+                                   f"<a href='{project.WEBSITE_URL}'>Website</a>")), textFormat=Qt.RichText)
         links.linkActivated.connect(self._link)
         self.every_start = QCheckBox("Show at every startup", checked=every_start(),
                                      toolTip="Unticked, the page opens at the first start of each day; Help > Welcome opens it any time")
@@ -332,7 +332,7 @@ class SponsorsDialog(QDialog):
     def check_updates(self, fetch=None):
         """Ask GitHub for the latest release (in a thread) and say what came back next to the button."""
         if not project.UPDATES_ENABLED:
-            self.update_status.setText(f"Not available yet. New versions: <a href='{project.RELEASES_URL}'>Releases</a>")
+            self.update_status.setText(f"Not available yet. New versions: <a href='{project.WEBSITE_URL}#download'>Website</a>")
             return
         updater.mark_checked()
         self.update_button.setEnabled(False)
@@ -347,7 +347,7 @@ class SponsorsDialog(QDialog):
                                                "<a href='install:'>Install…</a>")
                 elif result.error:
                     self.update_status.setText(f"{html.escape(result.error)} "
-                                               f"<a href='{result.page_url or project.RELEASES_URL}'>Releases</a>")
+                                               f"<a href='{project.WEBSITE_URL}#download'>Download page</a>")
                 else:
                     self.update_status.setText(f"Up to date ({project.VERSION} is the latest).")
             except RuntimeError:   # the page was closed while it looked

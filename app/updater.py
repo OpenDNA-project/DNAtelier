@@ -674,8 +674,8 @@ def check_now(window, fetch=None, **dialog_kwargs):
         if result.update is not None:
             open_dialog(window, result.update, **dialog_kwargs)
         elif result.error:
-            page = result.page_url or project.RELEASES_URL
-            show_message(window, "Check for Updates", f"{html.escape(result.error)}<br><br>Releases: {_link(page)}")
+            show_message(window, "Check for Updates",
+                         f"{html.escape(result.error)}<br><br>Download it by hand: {_link(project.WEBSITE_URL + '#download', 'the download page')}")
         else:
             show_message(window, "Check for Updates", f"You are up to date: {project.NAME} {project.VERSION} is the latest version.")
     check_in_background(got, fetch=fetch)

@@ -28,12 +28,13 @@ import plannotate_tool
 import runner
 import tool_settings
 import units
+import wsl
 from editor import annotations, site_location
 import parts_library
 from parts_library import describe, load_parts
 from tools import ToolDialog
 from data_table import DataTable
-from uikit import fit_columns, no_auto_default, plural, run_busy
+from uikit import Activity, fit_columns, no_auto_default, plural, run_busy
 
 TOOL = "Detect Features"
 tool_settings.register(TOOL, [
@@ -274,6 +275,14 @@ def add_hits(target, chosen):
     return len(fresh), len(turn)
 
 
+def install_wsl(parent):
+    """The Install WSL… button (the Terminal's banner, Run Setup Again): starts the install as administrator, then says what comes next."""
+    if wsl.install():
+        QMessageBox.information(parent, "Install WSL", wsl.AFTER_INSTALL)
+    else:
+        QMessageBox.warning(parent, "Install WSL", "WSL's install did not start: the administrator prompt was refused.")
+
+
 class InstallDialog(QDialog):
     """Runs the install of pLannotate and/or the Terminal's tools in WSL / bash, its text shown as it comes. `ok`: it finished without error."""
 
@@ -284,16 +293,25 @@ class InstallDialog(QDialog):
         self.resize(720, 360)
         self.log = QPlainTextEdit(readOnly=True)
         self.button = QPushButton("Stop", clicked=self._stop)
+        self.activity = Activity()
         layout = QVBoxLayout(self)
         layout.addWidget(self.log)
+        layout.addWidget(self.activity)
         layout.addWidget(self.button)
         self.process = QProcess(self)
         self.process.setProcessChannelMode(QProcess.MergedChannels)
-        self.process.readyRead.connect(lambda: self.log.appendPlainText(bytes(self.process.readAll()).decode("utf-8", "replace").rstrip()))
+        self.process.readyRead.connect(self._read)
         self.process.finished.connect(self._finished)
         self.process.errorOccurred.connect(lambda _: self._finished(-1) if self.process.state() == QProcess.NotRunning else None)
         argv = runner.command_line(["-lc", plannotate_tool.install_script(plannotate, terminal)])
         self.process.start(argv[0], argv[1:])
+        self.activity.start()
+
+    def _read(self):
+        text = runner.strip_escapes(bytes(self.process.readAll()).decode("utf-8", "replace"))
+        lines = [runner.settled(line) for line in text.rstrip().split("\n")]
+        self.log.appendPlainText("\n".join(lines))
+        self.activity.saw(runner.latest(lines))
 
     def _stop(self):
         if self.process.state() == QProcess.NotRunning:
@@ -302,7 +320,9 @@ class InstallDialog(QDialog):
             self.process.kill()
 
     def _finished(self, code, *_):
-        self.log.appendPlainText("\nDone." if code == 0 else f"\nStopped or failed (exit code {code}). " + plannotate_tool.WSL_HELP)
+        self.activity.stop()
+        self.log.appendPlainText("\nDone." if code == 0 else f"\nStopped or failed (exit code {code}): the lines above say why. "
+                                 "It is safe to run the install again.")
         self.button.setText("Close")
         self.ok = code == 0
 
