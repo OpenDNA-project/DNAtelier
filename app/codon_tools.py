@@ -418,7 +418,7 @@ class RecodeDialog(ToolDialog):
         gc_row.addStretch()
         self.run = QSpinBox(minimum=LIMITS["max_run"][0], maximum=LIMITS["max_run"][1], value=MAX_RUN, suffix=" identical bases")
         self.rbs = QCheckBox(f"No internal ribosome binding site ({RBS})", checked=True)
-        self.again = QPushButton("Draw Again", clicked=self.draw_again)
+        self.again = button_style.primary(QPushButton("Draw Again", clicked=self.draw_again))
         self.again.setToolTip("Frequency matched draws each codon at random: draw another sample.")
         form = QFormLayout()
         form.addRow("Genetic code", self.code)

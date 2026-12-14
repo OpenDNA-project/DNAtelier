@@ -46,10 +46,18 @@ def guide_url(anchor=ANCHOR):
 
 
 def open_tutorial(window):
-    """Open the plasmid as an unsaved file in `window` and the tutorial in the browser."""
+    """Open the plasmid as an unsaved file in `window` and the tutorial in the browser. A copy still open (unsaved, in any window) is shown
+    instead of a second one."""
     from PySide6.QtGui import QDesktopServices
     from dnatelier_core import Document
+    from file_tabs import all_pages
     path = plasmid()
     if path is not None:
-        window.open_untitled(Document(str(path)), Path(PLASMID))
+        found = next((p for p in all_pages() if p.editor is not None and p.editor.untitled and Path(p.editor.path).name == PLASMID), None)
+        if found is not None:
+            found.host.select(found)
+            found.window().raise_()
+            found.window().activateWindow()
+        else:
+            window.open_untitled(Document(str(path)), Path(PLASMID))
     QDesktopServices.openUrl(guide_url())

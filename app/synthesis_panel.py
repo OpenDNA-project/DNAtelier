@@ -10,7 +10,7 @@ import threading
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, Qt, Signal
+from PySide6.QtCore import QEvent, QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QGuiApplication
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QGroupBox, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QProgressBar,
@@ -290,7 +290,6 @@ class IdtSection(Section):
         self.table = QTableWidget()
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.setMaximumHeight(200)
-        self.table.horizontalHeader().setStretchLastSection(True)
         self.table.hide()
         note = QLabel(f"You need your own IDT API account (<a href='{idt.SIGN_UP_URL}'>how to get one</a>). Nothing is sent until you press the button "
                       "and confirm.", openExternalLinks=True, wordWrap=True)
@@ -358,6 +357,14 @@ class IdtSection(Section):
         self.table.hide()
         self.spawn(token, stop, lambda t, s: idt.screen(seq, idt.Credentials(**values)))
 
+    def fit_columns(self):
+        """Each column as wide as its content asks, the spare room shared in that proportion (the last column no longer takes all of it)."""
+        widths = [self.table.columnWidth(j) for j in range(self.table.columnCount())]
+        spare = self.table.viewport().width() - sum(widths)
+        if spare > 0 and sum(widths):
+            for j, w in enumerate(widths):
+                self.table.setColumnWidth(j, w + spare * w // sum(widths))
+
     def finished(self, result):
         self.raw, rows = result["raw"], result["rows"]
         score, (name, cutoff) = result["score"], idt.PRODUCTS[self.product.currentIndex()]
@@ -378,6 +385,7 @@ class IdtSection(Section):
                 self.table.setItem(i, j, QTableWidgetItem("" if k not in r else str(r[k])))
         self.table.resizeColumnsToContents()
         self.table.setVisible(bool(rows))
+        QTimer.singleShot(0, self.fit_columns)
         self.copy_button.show()
 
 

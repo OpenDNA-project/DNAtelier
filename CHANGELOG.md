@@ -5,6 +5,21 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+**Features**
+- Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
+
+**Bugfixes**
+- Help > Tutorial shows the tutorial plasmid already open instead of opening a second copy of it.
+- Synthesis: the columns of IDT's answer are as wide as their content asks; the last one no longer takes most of the width.
+- Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
+
+**UI/UX**
+- Recode CDS: Draw Again is a blue button.
+- User Guide: the text stops at the width of the pictures and each picture's legend sits at its right; "Good to know" and "From the command line" are tinted boxes in the text. In chapter 1, "What each numbered area does" is part of the first section. In the main window picture's legend, each area leads to its explanation; the Display switches show their icons.
+- User Guide: the contents panel numbers chapters and sections as the text does.
+- User Guide: the legend of a picture no longer repeats what the picture shows (obvious numbers are gone from the pictures too), the Map chapter is shorter and has a picture of the record list of a multi-chromosome file, the Settings chapter no longer repeats every page of the Settings window (annex pages list them), the empty-window, New Sequence and "Other ways to change a sequence" sections are gone, every "Good to know" is in its box, and the Alignment chapter says that a UCSC track hub is imported from its `hub.txt`, not from a Genome Browser link.
+- User Guide: the page uses the whole width of the browser, every chapter and annex folds like the tutorial, each numbered picture has its legend (what each number is) at its right, and the six backend diagrams are gone.
+
 ## 0.9.16 (2026-12-14)
 
 **Features**

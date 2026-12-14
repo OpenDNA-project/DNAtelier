@@ -22,9 +22,11 @@ def contents(text):
         elif level == "#":                                      # a chapter, or an annex
             number, _, name = title.partition(": ")
             lines.append(f"- **[{title}](#{anchor})**" if number.startswith("Annex")
-                         else f"{number.split()[-1]}. **[{name}](#{anchor})**")
+                         else f"- **[{number.split()[-1]}. {name}](#{anchor})**")
+        elif re.fullmatch(r"\d+\. (Good to know|From the command line)", title):
+            continue                                            # (side panels of the page: not in the contents)
         else:                                                   # a section of the chapter above
-            lines.append(f"    - [{title.split('. ', 1)[-1]}](#{anchor})")
+            lines.append(f"    - [{title}](#{anchor})")   # (with its number, as in the text)
     return "\n".join(lines).strip()
 
 

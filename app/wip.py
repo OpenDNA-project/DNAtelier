@@ -25,9 +25,10 @@ FEATURES = {
     "recombineering": ("Recombineering (λ Red, dsDNA cassette)", True),
     "protein": ("The protein interface (the Protein view and 3D structures)", True),
     "mapping": ("The Terminal and its pipelines (mapping, assembly, multiple alignment; through WSL on Windows, bash on Linux and macOS)", True),
+    "checkup": ("Plasmid Checkup (the expression check of each CDS)", True),
 }
 # Views of a pane's picker (workspace.VIEWS) that are a feature above: view name -> key.
-VIEWS = {"Protein": "protein"}
+VIEWS = {"Protein": "protein", "Plasmid Checkup": "checkup"}
 
 TEXT = "WIP"
 PAD_X, GAP = 5, 6   # inner room either side of the letters; the room between the tag and what it marks
