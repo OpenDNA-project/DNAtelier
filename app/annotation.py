@@ -28,6 +28,7 @@ import plannotate_tool
 import runner
 import tool_settings
 import units
+import wsl
 from editor import annotations, site_location
 import parts_library
 from parts_library import describe, load_parts
@@ -276,8 +277,8 @@ def add_hits(target, chosen):
 
 def install_wsl(parent):
     """The Install WSL… button (the Terminal's banner, Run Setup Again): starts the install as administrator, then says what comes next."""
-    if plannotate_tool.install_wsl():
-        QMessageBox.information(parent, "Install WSL", plannotate_tool.AFTER_INSTALL_WSL)
+    if wsl.install():
+        QMessageBox.information(parent, "Install WSL", wsl.AFTER_INSTALL)
     else:
         QMessageBox.warning(parent, "Install WSL", "WSL's install did not start: the administrator prompt was refused.")
 

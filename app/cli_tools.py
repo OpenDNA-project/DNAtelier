@@ -877,10 +877,11 @@ def cmd_wsltools(args):
     """The tools that run beside DNAtelier (inside WSL on Windows): pLannotate and the Terminal's. `install` is what the Windows installer's
     optional task runs; it installs WSL itself never (that needs an administrator and a restart: the user does it)."""
     import plannotate_tool as P
+    import wsl
     state, tools = P.tools_state()
     if state.state == "no_wsl":   # the note names the problem; "Install WSL…" is the window's button, so the command line's way is added
         note = state.text + (" Without the window: wsl --install -d Ubuntu in an administrator terminal, then restart."
-                             if state.problem in P.FIXED_BY_INSTALL or not state.problem else "")
+                             if state.problem in wsl.FIXED_BY_INSTALL or not state.problem else "")
         if args.action == "install":
             raise UserError(note)
         return answer({}, wsl=False, plannotate={"state": "no_wsl", "problem": state.problem}, terminal_tools=tools, note=note)

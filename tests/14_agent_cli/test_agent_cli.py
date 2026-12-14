@@ -73,11 +73,12 @@ def no_wsl(monkeypatch):
     """No test in this file reaches the real WSL or a real pLannotate (the answer would depend on the machine): every call into WSL fails
     as if it were not installed. A test of the merge puts canned rows in place of the search itself."""
     import plannotate_tool
+    import wsl
 
     def gone(*args, **kwargs):
-        raise plannotate_tool.PlannotateError(plannotate_tool.WSL_HELP)
+        raise plannotate_tool.PlannotateError(wsl.HELP)
     monkeypatch.setattr(plannotate_tool, "_run", gone)
-    monkeypatch.setattr(plannotate_tool, "wsl_problem", lambda: "no_wsl")
+    monkeypatch.setattr(wsl, "problem", lambda: "no_wsl")
     plannotate_tool.forget()
     yield
     plannotate_tool.forget()

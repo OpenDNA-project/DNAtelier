@@ -29,6 +29,7 @@ import plannotate_tool
 import runner
 import theme
 import tutorial
+import wsl
 from annotation import install_wsl
 from add_record import document_records, files_records
 from editor import mono_font
@@ -389,7 +390,7 @@ class Terminal(QWidget):
                                       toolTip="Installs WSL with Ubuntu. Windows asks for an administrator's permission first.")
         self.banner_install = QPushButton("Install", clicked=lambda: self._install(runner.terminal_tools()),
                                           toolTip=f"Installs every pipeline's tools from bioconda into '{runner.ENV}' (several hundred MB).")
-        guide = QPushButton("How to", clicked=lambda: QDesktopServices.openUrl(tutorial.guide_url(plannotate_tool.GUIDE_ANCHOR)),
+        guide = QPushButton("How to", clicked=lambda: QDesktopServices.openUrl(tutorial.guide_url(wsl.GUIDE_ANCHOR)),
                             toolTip="The guide's section on setting up the Optional tools")
         layout.addWidget(self.banner_text, 1)
         for button in (self.banner_wsl, self.banner_install, guide):
@@ -420,7 +421,7 @@ class Terminal(QWidget):
             self.banner.hide()
             return
         self.banner_text.setText(text)
-        self.banner_wsl.setVisible(state.problem in plannotate_tool.FIXED_BY_INSTALL)
+        self.banner_wsl.setVisible(state.problem in wsl.FIXED_BY_INSTALL)
         self.banner_install.setVisible(state.state != "no_wsl")
         self.banner.show()
 

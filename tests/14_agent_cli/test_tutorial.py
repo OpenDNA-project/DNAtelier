@@ -20,9 +20,10 @@ SILENT = 4132               # the base of araC that is G in the clone and A in t
 def no_wsl(monkeypatch):
     """No call reaches a real pLannotate: the answer would depend on the machine."""
     import plannotate_tool
+    import wsl
 
     def gone(*args, **kwargs):
-        raise plannotate_tool.PlannotateError(plannotate_tool.WSL_HELP)
+        raise plannotate_tool.PlannotateError(wsl.HELP)
     monkeypatch.setattr(plannotate_tool, "_run", gone)
     plannotate_tool.forget()
     yield

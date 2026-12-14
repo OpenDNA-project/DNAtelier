@@ -14,6 +14,7 @@ import plannotate_tool
 import runner
 import online
 import tool_settings
+import wsl
 from annotation import InstallDialog, install_wsl
 from uikit import in_background, run_busy
 from user_error import UserError
@@ -61,7 +62,7 @@ def run(parent):
         if state.state == "no_wsl":
             install.setVisible(False)
             tools_note.setText(f"The Optional tools (pLannotate and the Terminal's tools): {state.text}")
-            wsl_button.setVisible(state.problem in plannotate_tool.FIXED_BY_INSTALL)
+            wsl_button.setVisible(state.problem in wsl.FIXED_BY_INSTALL)
             return
         missing.update(plannotate=state.state != "ready", terminal=not all(tools.values()))
         install.setEnabled(any(missing.values()))

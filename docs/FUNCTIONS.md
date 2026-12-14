@@ -843,10 +843,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/plannotate_tool.py
 
 - `env_lookup()` — bash that sets E to the folder of the pLannotate environment and puts its programs first on PATH (blastn, diamond and cmscan are found by name); E stays empty when there is none.
-- `status()` — SimpleNamespace(state, version, text, problem). state: "ready"; "no_database" (installed, `plannotate setupdb` not run); "missing" (WSL works, pLannotate is not installed); "no_wsl" (then `problem` says why: see wsl_problem). Takes a second or two (it starts WSL).
-- `problem_from(listing, probe)` — The key of PROBLEMS (or "" when nothing is wrong that can be named) from what WSL answered. `listing`: the text of `wsl -l -v` with its exit status, (text, code), or None when there is no wsl.exe; `probe`: "ok", "timeout" (the default distribution started nothing: its first-start setup waits for a username), or the text of a failed `wsl -e sh` that looks for bash and curl.
-- `wsl_problem()` — Why WSL cannot run the tools on this computer: a key of PROBLEMS, or "" when it cannot be named (or not on Windows). Starts WSL twice, up to a minute when the distribution hangs.
-- `install_wsl()` — Start the install of WSL with Ubuntu in a console window, as administrator (Windows asks first). False when it did not start (the user said no to the administrator prompt).
+- `status()` — SimpleNamespace(state, version, text, problem). state: "ready"; "no_database" (installed, `plannotate setupdb` not run); "missing" (WSL works, pLannotate is not installed); "no_wsl" (then `problem` says why: see wsl.problem). Takes a second or two (it starts WSL).
 - `tools_state()` — (status(), {tool: installed}) of pLannotate and the Terminal's tools (DNAtelier-cli wsltools, Help > Run Setup Again), asked in one WSL start. Without WSL every tool is False.
 - `install_script(plannotate=True, terminal=True)` — bash that installs pLannotate (conda package, then its databases with `plannotate setupdb`) and/or the Terminal's tools. Each part is tried even when the other failed; the exit status is that of the worst.
 - `install(plannotate=True, terminal=True, out=None)` — Run the install in the foreground, its text going to the file `out` (default: standard error). Returns the exit code.
@@ -1463,6 +1460,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `grouped_views()` — [(group, [view names, or SEPARATOR])]: Views, Annotations as written in GROUPS, then every other view as a Tool.
 - `split(direction, sizes, *children)` — (no description)
 - `pane(view, state=None)` — A pane's layout entry. `state`: what its view says about itself (get_state / set_state of the view: the Digest's ticked enzymes, the Sequence's letter size...), kept in a DNAtelier Project.
+
+## app/wsl.py
+
+- `problem_from(listing, probe)` — The key of PROBLEMS (or "" when nothing is wrong that can be named) from what WSL answered. `listing`: the text of `wsl -l -v` with its exit status, (text, code), or None when there is no wsl.exe; `probe`: "ok", "timeout" (the default distribution started nothing: its first-start setup waits for a username), or the text of a failed `wsl -e sh` that looks for bash and curl.
+- `problem()` — Why WSL cannot run the tools on this computer: a key of PROBLEMS, or "" when it cannot be named (or not on Windows). Starts WSL twice, up to a minute when the distribution hangs.
+- `install()` — Start the install of WSL with Ubuntu in a console window, as administrator (Windows asks first). False when it did not start (the user said no to the administrator prompt).
 
 ## dnatelier_core (the Rust core)
 

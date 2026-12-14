@@ -138,7 +138,8 @@ def test_14_46_terminal_draws_the_tools_colours_and_the_line_still_being_written
 def test_14_47_wsl_check_names_the_problem_and_its_fix():
     """What WSL answers is turned into one named problem, each with its own fix (PROBLEMS), so the Terminal's banner, Run Setup
     Again and wsltools never say only "WSL is not available"."""
-    import plannotate_tool as P
+    import plannotate_tool
+    import wsl as P
     ok = ("  NAME      STATE    VERSION\n* Ubuntu    Stopped  2\n", 0)
     assert P.problem_from(None, "") == "no_wsl"
     assert P.problem_from(("Windows Subsystem for Linux has no installed distributions.", 1), "") == "no_distribution"
@@ -149,5 +150,5 @@ def test_14_47_wsl_check_names_the_problem_and_its_fix():
     assert P.problem_from(ok, "exit code 1") == "no_bash"
     assert P.problem_from(ok, "ok") == ""
     assert set(P.FIXED_BY_INSTALL) <= set(P.PROBLEMS) and all(P.PROBLEMS.values())
-    state = P._state_from("")
-    assert state.state == "no_wsl" and state.problem == "" and state.text == P.WSL_HELP
+    state = plannotate_tool._state_from("")
+    assert state.state == "no_wsl" and state.problem == "" and state.text == P.HELP
