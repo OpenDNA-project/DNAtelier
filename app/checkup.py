@@ -38,6 +38,7 @@ import annotation
 import button_style
 import codon_usage
 import genetic_code
+import plannotate_tool
 import tool_settings
 from editor import COLOR_KEYS, reverse_complement, site_location
 import units
@@ -51,6 +52,9 @@ tool_settings.register(TOOL, [
     tool_settings.Param("predict", "Predict promoters, terminators and RBS from motifs", True,
                         tip="Off: only annotated features and library parts (Detect Features) are used."),
     tool_settings.Param("library", "Use library parts (Detect Features)", True),
+    tool_settings.Param("use_plannotate", "Also search with pLannotate (when installed)", True,
+                        tip="pLannotate's promoters, terminators, RBS, polyA signals and origins are used like library parts. "
+                            "Needs \"Use library parts\"."),
     tool_settings.Param("min_promoter", "Predicted promoter: minimum score", 10, 8, 13,
                         tip="Bases matching the -35 TTGACA and -10 TATAAT boxes (12 = both perfect), +1 for an "
                             "extended -10 (TG), -0.5 per base the spacer is away from 17."),
@@ -186,9 +190,10 @@ class Strand:
 
 
 # ---- elements -----------------------------------------------------------------------------------------------------
-def element(kind, start, end, strand, label, origin, detail="", feature=None, score=None):
+def element(kind, start, end, strand, label, origin, detail="", feature=None, score=None, partial=False):
+    """`partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing."""
     return SimpleNamespace(kind=kind, start=start, end=end, strand=strand, label=label, origin=origin, detail=detail,
-                           feature=feature, score=score)
+                           feature=feature, score=score, partial=partial)
 
 
 def feature_kind(f):
@@ -219,13 +224,31 @@ def annotated_elements(editor):
     return out
 
 
+LIBRARY_KINDS = {PROMOTER, TERMINATOR, RBS, ORIGIN, POLYA}
+PLANNOTATE = "pLannotate"   # the `origin` of an element only pLannotate found
+
+
 def library_elements(editor):
+    """([library elements], [checks]): the known parts found in the sequence by Detect Features' own library and, when the
+    setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is
+    marked `partial`; what happened to pLannotate, when it was not used, is a check."""
+    hits, checks = annotation.detect(editor, LIBRARY_KINDS), []
+    if tool_settings.value(TOOL, "use_plannotate"):
+        try:
+            rows = plannotate_tool.annotate(editor.doc.sequence(), editor.doc.circular)
+            theirs = [h for h in annotation.plannotate_hits(editor, rows) if h.kind in LIBRARY_KINDS]
+            hits = annotation.merge(hits, theirs)
+        except plannotate_tool.PlannotateError as e:   # (not installed, or failed)
+            checks.append(SimpleNamespace(severity="info", text=f"pLannotate was not used: {e}"))
     out = []
-    for h in annotation.detect(editor, {PROMOTER, TERMINATOR, RBS, ORIGIN}):
-        if not h.covered:   # (an annotation that covers most of it: Detect Features marks a part as known only when it is exact)
-            out.append(element(h.kind, h.start, h.end, h.strand, h.name, "library",
-                               f"{h.identity * 100:.0f} % identical to {h.source or 'a library part'}"))
-    return out
+    for h in hits:
+        if h.covered:   # (an annotation that covers most of it: Detect Features marks a part as known only when it is exact)
+            continue
+        found = h.origin == annotation.THEIRS
+        out.append(element(h.kind, h.start, h.end, h.strand, h.name, PLANNOTATE if found else "library",
+                           f"{h.identity * 100:.0f} % identical to {h.source or 'a library part'}",
+                           partial=found and h.name.endswith("(fragment)")))
+    return out, checks
 
 
 def matches(a, b):
@@ -342,12 +365,15 @@ def overlaps_any(el, others, n):
     return False
 
 
-def gather_elements(editor, strands):
-    """Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is)."""
+def gather_elements(editor, strands, checks):
+    """Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is);
+    `checks` gets what the library search has to say."""
     n = editor.length
     known = annotated_elements(editor)
     if tool_settings.value(TOOL, "library"):
-        known += [e for e in library_elements(editor) if not overlaps_any(e, known, n)]
+        found, said = library_elements(editor)
+        known += [e for e in found if not overlaps_any(e, known, n)]
+        checks += said
     predicted = []
     if tool_settings.value(TOOL, "predict") and n <= tool_settings.value(TOOL, "max_predict") * 1000:
         for st in strands.values():
@@ -383,6 +409,8 @@ def regulation_notes(label, cds_labels):
 def ends_unit(t, eukaryotic):
     """Whether `t` ends a unit of a eukaryotic / bacterial promoter. Bacterial RNA polymerase reads through polyA signals
     and eukaryotic terminators (yeast CYC1, ADH1...); the eukaryotic polymerases ignore bacterial terminators."""
+    if t.partial:
+        return False
     if t.kind == POLYA:
         return eukaryotic
     return t.kind == TERMINATOR and is_eukaryotic(t.label) == eukaryotic
@@ -398,7 +426,7 @@ def transcription_units(elements, strands, cds_labels):
     (the promoter's 3' end) ends it."""
     units = []
     for el in elements:
-        if el.kind != PROMOTER:
+        if el.kind != PROMOTER or el.partial:
             continue
         st = strands[el.strand]
         n = st.n
@@ -640,7 +668,7 @@ def find_rbs(cds_a, strand, elements, st, reach):
     element)."""
     n = st.n
     for el in elements:
-        if el.kind == RBS and el.strand == strand:
+        if el.kind == RBS and el.strand == strand and not el.partial:
             ra, rb = oriented_of(el, n)
             gap = st.distance(rb, cds_a)
             if gap is not None and (gap <= reach or gap > n - 3):   # a few bases of overlap are fine
@@ -663,7 +691,7 @@ def blocked_by(cds_a, strand, elements, strands, eukaryotic=False):
     n = st.n
     best = None
     for p in elements:
-        if p.kind == PROMOTER and p.strand == strand and is_eukaryotic(p.label) == eukaryotic:
+        if p.kind == PROMOTER and not p.partial and p.strand == strand and is_eukaryotic(p.label) == eukaryotic:
             d = st.distance(oriented_of(p, n)[1], cds_a)
             if d is not None and d < n and (best is None or d < best[0]):
                 best = (d, p)
@@ -741,7 +769,13 @@ def run(editor):
     note = ""
     if tool_settings.value(TOOL, "predict") and n > tool_settings.value(TOOL, "max_predict") * 1000:
         note = f"Over {tool_settings.value(TOOL, 'max_predict')} kb: elements are not predicted, only annotated / library ones are used."
-    elements = gather_elements(editor, strands) if n else []
+    checks = []
+    elements = gather_elements(editor, strands, checks) if n else []
+    seen = set()
+    for e in elements:   # (a fragment of a part is listed but counted for nothing: one check each)
+        if e.partial and (e.kind, e.start, e.end) not in seen:
+            seen.add((e.kind, e.start, e.end))
+            checks.append(SimpleNamespace(severity="warning", text=f"partial {e.label}: a fragment of a {e.kind} is not counted"))
     every_cds = [f for f in editor.features if f.kind == "CDS"]
     two_a = [f for f in every_cds if re.search(TWO_A, f.label or "", re.IGNORECASE)]
     cds_features = [f for f in every_cds if f not in two_a]   # (a 2A peptide is not a gene)
@@ -761,7 +795,7 @@ def run(editor):
     elements.sort(key=lambda e: (e.start, e.kind))
     origins, origin_notes = check_origins(elements, labels, circ)
     return SimpleNamespace(elements=elements, units=units, cds=cds, strands=strands, note=note, hosts=hosts,
-                           origins=origins, origin_notes=origin_notes)
+                           origins=origins, origin_notes=origin_notes, checks=checks)
 
 
 def origin_kind(label):
@@ -1067,7 +1101,8 @@ class CheckupDialog(ToolDialog):
         counts = {v: sum(c.verdict == v for c in r.cds) for v in VERDICT_COLORS}
         summary = ", ".join(f"{k} {v.lower()}" for v, k in counts.items() if k) or "no CDS annotated"
         self.info.setText(f"{len(r.units)} transcription units · {len(r.cds)} CDS: {summary} (best host). "
-                          f"Shown in the document's views while this panel is. {r.note}")
+                          f"Shown in the document's views while this panel is. {r.note}"
+                          + "".join(f"\n{c.text}" for c in r.checks))
         button_style.set_ready(self.add_units_button, r.units, "No transcription unit was found")
         button_style.set_ready(self.add_elements_button, any(el.origin != "annotated" for el in r.elements),
                                "No library or predicted element was found to add")

@@ -1949,6 +1949,7 @@ on the map or on the sequence — offers the same <strong>Recode CDS…</strong>
 </ul>
 </li>
 <li><strong>The hosts.</strong> <em>Bacteria</em> is always judged; <em>Eukaryotic cells</em> too when the plasmid has a eukaryotic promoter (CMV, EF-1α, CAG, SV40…). A eukaryotic CDS needs a Kozak context instead of an RBS.</li>
+<li><strong>pLannotate.</strong> When <a href="#c18-s1">pLannotate</a> is installed (the same one as Detect Features), its promoters, terminators, RBS, polyA signals and origins are used like library parts (setting <em>Also search with pLannotate</em>, on by default; needs <em>Use library parts</em>). A pLannotate <em>fragment</em> is listed but starts and ends nothing, and is reported as a <em>partial</em> part. Without pLannotate the checkup says so and goes on.</li>
 <li><strong>2A peptides.</strong> A CDS followed by a 2A peptide (T2A, P2A, E2A, F2A) needs no stop, one that follows it needs no start: the two are one protein with one verdict, and the 2A is not judged as a gene.</li>
 <li><strong>Transcription units.</strong> A unit runs from a promoter to the first terminator downstream on the same strand. One tree lists the units, each with the CDSs it carries and their verdict per host, then the CDSs no unit reaches (<em>Not transcribed</em>). Select a row to select it in the file's views.</li>
 <li><strong>How a unit is drawn.</strong> While the checkup is shown, the units are drawn in the file's views as <em>temporary</em> features (not saved, not in the table or the History): a thin line over the promoter and a <strong>T bar</strong> where a terminator stops it.</li>
@@ -1960,7 +1961,7 @@ on the map or on the sequence — offers the same <strong>Recode CDS…</strong>
 <h2>From the command line</h2>
 <ul>
 <li><code>DNAtelier-cli annotate FILE.gb [--no-plannotate] [--add NEW.gb]</code>: the hits as JSON. <code>--add</code> writes a copy with the new features (the reversed ones turned round), never over an existing file.</li>
-<li><code>DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library]</code>: <code>hosts</code>, <code>cds[]</code> (<code>verdict</code>, <code>best_host</code>, <code>reasons</code>, and per host the <code>ending</code> of its unit), <code>units[]</code> (promoter, terminator, <code>ending</code>, <code>ending_detail</code>, the CDSs it carries), <code>elements[]</code> and <code>origins[]</code>, the same verdicts the panel shows. <code>--no-predict</code> leaves out the motif predictions and <code>--no-library</code> the parts library.</li>
+<li><code>DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library] [--no-plannotate]</code>: <code>hosts</code>, <code>cds[]</code> (<code>verdict</code>, <code>best_host</code>, <code>reasons</code>, and per host the <code>ending</code> of its unit), <code>units[]</code> (promoter, terminator, <code>ending</code>, <code>ending_detail</code>, the CDSs it carries), <code>elements[]</code> and <code>origins[]</code> and <code>checks[]</code> (what the run has to say: pLannotate not used, partial parts), the same verdicts the panel shows. <code>--no-predict</code> leaves out the motif predictions and <code>--no-library</code> the parts library.</li>
 </ul>
 <p>Values given here are for that run only.</p>
 </aside>
@@ -2873,7 +2874,7 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <h2>2. The read-only analyses</h2>
 <ul>
 <li>Documented with their chapters: <code>sites</code> (<a href="#c13-s5">chapter 13, section 5</a>), <code>guides</code> (<a href="#chapter-15">chapter 15</a>), <code>search</code> (<a href="#chapter-4">chapter 4</a>), <code>align</code>, <code>msa</code>, <code>repeats</code>, <code>variants</code> (<a href="#c8-s10">chapter 8, section 10</a>), <code>annotate</code> (<a href="#c9-s8">chapter 9, section 8</a>), <code>synthesis</code> (<a href="#c13-s5">chapter 13, section 5</a>).</li>
-<li><strong><code>checkup PLASMID.gb [--min-promoter N] [--min-stem N] [--rbs-reach N] [--no-predict] [--no-library]</code></strong>: the Plasmid Checkup of <a href="#chapter-9">chapter 9</a>; each flag is the setting of Tools &gt; Settings &gt; Plasmid Checkup, for that run.</li>
+<li><strong><code>checkup PLASMID.gb [--min-promoter N] [--min-stem N] [--rbs-reach N] [--no-predict] [--no-library] [--no-plannotate]</code></strong>: the Plasmid Checkup of <a href="#chapter-9">chapter 9</a>; each flag is the setting of Tools &gt; Settings &gt; Plasmid Checkup, for that run.</li>
 </ul>
 <p><a id="ac-s3"></a></p>
 <h2>3. Files, records and the network</h2>

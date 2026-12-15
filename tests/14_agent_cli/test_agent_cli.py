@@ -759,6 +759,7 @@ def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     with tool_settings.override({(checkup.TOOL, "predict"): False, (checkup.TOOL, "library"): False}):
         direct = checkup.run(cli_tools.doc_editor(Document(str(tmp_path / "full.gb"))))
     assert [c.verdict for c in direct.cds] == [c["verdict"] for c in full["cds"]]
+    assert full["checks"] == [] and answer(capsys, "checkup", tmp_path / "full.gb", "--no-predict", "--no-library", "--no-plannotate")["settings"]["checkup"]["use_plannotate"]["value"] is False
     assert [(u.promoter.label, u.ending, u.cds) for u in direct.units] == [(u["promoter"], u["ending"], u["cds"]) for u in full["units"]]
     assert "responsibility" in answer(capsys, "checkup", gb, "--min-promoter", "99")["warnings"][0]
     doc.add_features([("rep_origin", "200..400", [("label", "p15A")])])   # an origin comes out as fields, not as a Python object's text

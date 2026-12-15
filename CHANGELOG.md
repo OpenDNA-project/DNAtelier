@@ -7,6 +7,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
+- Added: Plasmid Checkup also uses pLannotate's promoters, terminators, RBS, polyA signals and origins when it is installed (Settings > Plasmid Checkup, `--no-plannotate` on the command line); its fragments are reported as partial and start or end nothing.
 - Added: Plasmid Checkup (command line): the answer lists the transcription units and how each one ends (intrinsic, rho-dependent?, polyA, runs on), as the window shows them.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 

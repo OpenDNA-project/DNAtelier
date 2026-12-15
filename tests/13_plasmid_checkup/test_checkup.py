@@ -15,6 +15,7 @@ from dnatelier_core import Document
 import checkup as C
 import exports
 import genetic_code
+import plannotate_tool
 import tool_settings
 import units
 from editor import Editor, reverse_complement
@@ -58,7 +59,9 @@ def construct(parts, circular=True):
 
 @pytest.fixture(autouse=True)
 def no_library(request, monkeypatch):
-    """Only what each test builds is used: the library parts are tested once, by the test named so."""
+    """Only what each test builds is used: the library parts are tested once, by the test named so. No test reaches a real
+    pLannotate (the answer would depend on the machine): it is "not installed", unless a test puts canned rows in its place."""
+    monkeypatch.setattr(plannotate_tool, "_missing", [True])
     if "library" not in request.node.name:
         real = tool_settings.value
         monkeypatch.setattr(tool_settings, "value",
@@ -329,10 +332,11 @@ def test_13_04_origins_and_prediction_thresholds():
     assert C.sd_match(C.Strand("AGGAGGTTTTATG" + "GCT" * 20, 1, False), 10, 20) == (6, 0, 6)
 
 
-def test_13_05_library_parts_on_a_real_plasmid():
+def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     """pBAD30 with eilR behind the araBAD promoter (araC on the plasmid). The file annotates its own
     terminator and origins, so the library adds nothing here — it is there for what a file leaves out,
-    and the same sequence without annotations gets its terminator from the library instead."""
+    and the same sequence without annotations gets its terminator from the library instead. pLannotate's parts (canned rows
+    here) are used like library parts, its fragments start and end nothing, and its absence is said, not fatal."""
     path = ROOT / "demo" / "pBAD30_eilR.gb"
     ed = Editor(Document(str(path)), path)
     r = C.run(ed)
@@ -360,6 +364,29 @@ def test_13_05_library_parts_on_a_real_plasmid():
     prom = v["eilR"].unit.promoter
     assert prom.origin == "annotated" and [(prom.start, prom.end)] == [tuple(x) for x in ara.spans] and prom.strand == ara.strand
     assert any("arabinose" in x and "araC on the plasmid" in x for x in v["eilR"].reasons)
+
+    # --- pLannotate's parts ---
+    P, R, G = len(PROMOTER), len(RBS), len(gene())
+    ed = construct([(None, "", PROMOTER, 1), (None, "", RBS, 1), ("g", "CDS", gene(), 1), (None, "", filler(60, 61), 1)])
+    row = lambda name, kind, s, e, fragment=False: {"name": name, "kind": kind, "start": s, "end": e, "strand": 1, "identity": 1.0,   # noqa: E731
+                                                    "match": 1.0, "database": "snapgene", "fragment": fragment, "note": ""}
+    rows = [row("Pcustom", "promoter", 0, P), row("Tshort", "terminator", P + R + G, P + R + G + 60, True)]
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: rows)
+    r = C.run(ed)
+    found = {e.label: e for e in r.elements}
+    assert found["Pcustom"].origin == "pLannotate" and not found["Pcustom"].partial and found["Tshort (fragment)"].partial
+    (u,) = r.units
+    assert u.promoter.label == "Pcustom" and u.terminator is None, "a fragment of a terminator ends nothing"
+    assert [(c.severity, c.text) for c in r.checks] == [("warning", "partial Tshort (fragment): a fragment of a terminator is not counted")]
+    with tool_settings.override({(C.TOOL, "use_plannotate"): False}):
+        assert not any(e.origin == "pLannotate" for e in C.run(ed).elements)
+
+    def gone(*args, **kwargs):
+        raise plannotate_tool.NotInstalled("pLannotate is not installed.")
+    monkeypatch.setattr(plannotate_tool, "annotate", gone)
+    r = C.run(ed)
+    assert [(c.severity, c.text) for c in r.checks] == [("info", "pLannotate was not used: pLannotate is not installed.")]
+    assert [u.promoter.origin for u in r.units] == ["predicted"], "without pLannotate's promoter the motif is what is left"
 
 
 def test_13_06_unit_features_keep_their_geometry_and_survive_a_file_round_trip(tmp_path):

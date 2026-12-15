@@ -166,10 +166,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `to_oriented(start, end, strand, n)` — [start, end) on the sequence (end may pass the origin) -> [a, b) along `strand` read 5'->3'.
 - `to_genomic(a, b, strand, n)` — (no description)
-- `element(kind, start, end, strand, label, origin, detail='', feature=None, score=None)` — (no description)
+- `element(kind, start, end, strand, label, origin, detail='', feature=None, score=None, partial=False)` — `partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing.
 - `feature_kind(f)` — PROMOTER / TERMINATOR / RBS / POLYA for a feature that is one, else None.
 - `annotated_elements(editor)` — (no description)
-- `library_elements(editor)` — (no description)
+- `library_elements(editor)` — ([library elements], [checks]): the known parts found in the sequence by Detect Features' own library and, when the setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is marked `partial`; what happened to pLannotate, when it was not used, is a check.
 - `matches(a, b)` — (no description)
 - `predict_promoters(st, min_score)` — Sigma-70 promoters on one strand: SimpleNamespace(a, b, score, detail) in oriented coordinates, the best one kept where several overlap.
 - `stem_at(seq, e, k, loop)` — Score, G-C pairs and G-T pairs of a stem of `k` pairs whose right arm ends at `e` (exclusive) after a loop of `loop` bases; None if a base does not pair.
@@ -177,7 +177,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `best_of(found)` — The best-scoring of overlapping predictions.
 - `sd_match(st, cds_start, reach)` — Best Shine-Dalgarno match in the `reach` bases before the start codon (ending >= 4 bases before it): (matching bases of AGGAGG, oriented start, end) or None.
 - `overlaps_any(el, others, n)` — `el` covers mostly the same bases as one of `others` (same kind and strand).
-- `gather_elements(editor, strands)` — Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is).
+- `gather_elements(editor, strands, checks)` — Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is); `checks` gets what the library search has to say.
 - `is_eukaryotic(label)` — (no description)
 - `regulation_notes(label, cds_labels)` — Notes on what a promoter needs, naming the repressor / activator when the plasmid carries it.
 - `ends_unit(t, eukaryotic)` — Whether `t` ends a unit of a eukaryotic / bacterial promoter. Bacterial RNA polymerase reads through polyA signals and eukaryotic terminators (yeast CYC1, ADH1...); the eukaryotic polymerases ignore bacterial terminators.

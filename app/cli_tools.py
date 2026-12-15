@@ -552,13 +552,14 @@ def cmd_annotate(args):
     return out
 
 
-CHECKUP_FLAGS = {"min_promoter": "--min-promoter", "min_stem": "--min-stem", "rbs_reach": "--rbs-reach"}
+CHECKUP_FLAGS = {"min_promoter": "--min-promoter", "min_stem": "--min-stem", "rbs_reach": "--rbs-reach", "use_plannotate": "--no-plannotate"}
 
 
 def cmd_checkup(args):
     import checkup
     doc = C.load(args.file)
     args.predict, args.library = (False if args.no_predict else None), (False if args.no_library else None)   # (a switch left alone keeps the saved value)
+    args.use_plannotate = False if args.no_plannotate else None
     with tool_settings_block(checkup.TOOL, {**CHECKUP_FLAGS, "predict": "--no-predict", "library": "--no-library"}, args) as settings:
         res = checkup.run(doc_editor(doc))
     from mutation import arc
@@ -576,7 +577,7 @@ def cmd_checkup(args):
         s, e = checkup.unit_extent(u, n)
         units.append({"promoter": u.promoter.label, "start": s + 1, "end": end1(e, n), "strand": u.strand, "terminator": u.terminator.label if u.terminator else None,
                       "ending": u.ending, "ending_detail": u.ending_detail, "tss_exact": u.tss_exact, "eukaryotic": u.eukaryotic, "pol3": u.pol3, "notes": u.notes, "cds": u.cds})
-    return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds, units=units,
+    return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds, units=units, checks=[{"severity": c.severity, "text": c.text} for c in res.checks],
                   elements=[{"kind": e.kind, "label": e.label, "origin": e.origin, "detail": e.detail, **span(e)} for e in res.elements],
                   origins=[{"label": o.element.label, **span(o.element), "name": o.name, "host": o.host, "copies_per_cell": o.copies, "incompatibility_group": o.group, "note": o.note} for o in res.origins], origin_notes=list(res.origin_notes))
 
@@ -1017,6 +1018,7 @@ def register(sub, cli):
     s.add_argument("--rbs-reach", dest="rbs_reach", type=int, help="an RBS counts within this many bp of the start codon (20)")
     s.add_argument("--no-predict", action="store_true", help="use only annotated features and library parts, no motif prediction")
     s.add_argument("--no-library", action="store_true", help="do not use library parts")
+    s.add_argument("--no-plannotate", action="store_true", help="do not use pLannotate's parts")
     s.set_defaults(run=cmd_checkup)
     s = sub.add_parser("gibson", help="Gibson / HiFi assembly of fragments in a table (source file, region, orientation): primers with overlaps, checks and the assembled plasmid")
     s.add_argument("action", choices=["check", "run"])
