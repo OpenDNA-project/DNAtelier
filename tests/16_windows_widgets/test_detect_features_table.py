@@ -40,6 +40,15 @@ def test_16_30_the_hit_table_ticks_the_defaults_and_applying_them_is_one_undo_st
     row = next(r for r in range(table.rowCount()) if table.item(r, 0).text() == "bla")
     assert "unkgene" in table.item(row, 0).toolTip() and "replaced" in table.item(row, 0).toolTip()
     assert "1 annotated differently" in dialog.info.text()
+    assert "1 not annotated yet (ticked)." in dialog.info.text() and "fragment" not in dialog.info.text()
+    # a new pLannotate fragment is listed unticked: the line counts it apart from the ticked new parts
+    real = annotation.detect_all
+    rows = [{"name": "CmR", "kind": "CDS", "start": len(seq) - 45, "end": len(seq) - 10, "strand": 1, "identity": 1.0, "match": 0.4, "database": "snapgene", "fragment": True, "note": ""}]
+    monkeypatch.setattr(annotation, "detect_all", lambda ed, run=None: (real(ed, run=run)[0] + annotation.plannotate_hits(ed, rows), SimpleNamespace(name="off", text="")))
+    dialog.refresh()
+    assert "1 not annotated yet (ticked), 1 fragment (not ticked)." in dialog.info.text()
+    monkeypatch.setattr(annotation, "detect_all", real)
+    dialog.refresh()
     steps = len(editor.doc.history()[0])
     dialog.add()
     assert len(editor.doc.history()[0]) == steps + 1

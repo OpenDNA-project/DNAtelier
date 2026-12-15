@@ -265,12 +265,19 @@ def place(editor, h):
     h.update, h.exact_bases = (None, False) if h.reversed is not None else update_target(editor, h)
     old = h.reversed or h.update
     h.shared = 0 if old is None else _shared_bases(editor, h, old)
+    h.same_start = old is not None and _same_start(editor, h, old)
 
 
 def _shared_bases(editor, h, f):
     """How many bases of the hit the file's feature `f` covers."""
     s, e = genes.span_of([f], editor.length, editor.circular)
     return overlap(h, SimpleNamespace(start=s, end=e))
+
+
+def _same_start(editor, h, f):
+    """The file's feature `f` starts on the hit's first base on the hit's strand: a reading frame of `f` still fits the hit."""
+    s, e = genes.span_of([f], editor.length, editor.circular)
+    return f.strand == h.strand and (e == h.end if h.strand < 0 else s == h.start)
 
 
 def update_target(editor, h):
@@ -324,9 +331,10 @@ def feature_of(h, n):
 
 def update_feature(h, n):
     """The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), the file feature's colours and, for a CDS,
-    its reading frame (/codon_start) and genetic code (/transl_table), and the old label and notes in one more /note, "Replaced <old label>: <its notes>"."""
+    its genetic code (/transl_table) and, when the hit starts on the same base on the same strand, its reading frame (/codon_start), and the old label and notes in one more /note, "Replaced <old label>: <its notes>"."""
     old, (kind, location, qualifiers) = h.update, feature_of(h, n)
-    kept = [(k, v) for k, v in old.qualifiers if k in COLOR_KEYS or (kind == "CDS" and k in ("codon_start", "transl_table"))]
+    keep = ("codon_start", "transl_table") if h.same_start else ("transl_table",)
+    kept = [(k, v) for k, v in old.qualifiers if k in COLOR_KEYS or (kind == "CDS" and k in keep)]
     notes = "; ".join(v for k, v in old.qualifiers if k == "note")
     return kind, location, qualifiers + kept + [("note", f"Replaced {old.label or old.kind}" + (f": {notes}" if notes else ""))]
 
@@ -336,15 +344,14 @@ def one_per_feature(chosen):
     exactly its bases first, then sharing most bases with it, then found by the Features Database rather than by pLannotate alone (the first listed
     when still equal). The other hits, and the hits that add, are as given."""
     rank = lambda h: (h.exact_bases, h.shared, h.origin != THEIRS)   # noqa: E731
+    which = lambda h: (getattr(h, "record", None), (h.reversed or h.update).index)   # noqa: E731   (a feature's number is its own record's)
     best = {}
     for h in chosen:
-        old = h.reversed or h.update
-        if old is not None and (old.index not in best or rank(h) > rank(best[old.index])):
-            best[old.index] = h
+        if (h.reversed or h.update) is not None and (which(h) not in best or rank(h) > rank(best[which(h)])):
+            best[which(h)] = h
     kept, skipped = [], []
     for h in chosen:
-        old = h.reversed or h.update
-        (kept if old is None or best[old.index] is h else skipped).append(h)
+        (kept if (h.reversed or h.update) is None or best[which(h)] is h else skipped).append(h)
     return kept, skipped
 
 
@@ -522,17 +529,20 @@ class DetectDialog(ToolDialog):
             texts, keys = hit_cells(h, length)
             keys[2] = (h.record or "", h.start, h.end)   # (sorted by record first)
             return texts + ([h.record or self.editor.fasta_record] if self.editor.multi_genbank else []), keys
-        self.table.fill(self.hits, cells, default_choice(self.hits), hit_tip)
+        ticked = default_choice(self.hits)
+        self.table.fill(self.hits, cells, ticked, hit_tip)
         self._can_add()
-        new = sum(not h.known and h.reversed is None and h.update is None for h in self.hits)
+        new = sum(h.reversed is None and h.update is None for h in ticked)
+        fragments = sum(is_fragment(h) and not h.known and h.reversed is None and h.update is None for h in self.hits)
         other_way = sum(h.reversed is not None for h in self.hits)
         differently = sum(h.update is not None for h in self.hits)
         by = {o: sum(h.origin == o for h in self.hits) for o in (OWN, THEIRS, BOTH)}
         who = f" ({by[OWN]} by DNAtelier, {by[THEIRS]} by pLannotate, {by[BOTH]} by both)" if plannotate.name == "ran" else ""
         problem = {"missing": " pLannotate is not installed.", "error": f" pLannotate: {plannotate.text}"}.get(plannotate.name, "")
         turns = f" {other_way} annotated the other way (Add turns the ticked ones round)." if other_way else ""
+        loose = f", {plural(fragments, 'fragment')} (not ticked)" if fragments else ""
         updates = f" {differently} annotated differently (Add replaces the ticked ones, keeping your name and notes in a note)." if differently else ""
-        button_style.set_status(self.info, f"{plural(len(self.hits), 'feature')} found{who}, {new} not annotated yet (ticked).{turns}{updates}{problem}",
+        button_style.set_status(self.info, f"{plural(len(self.hits), 'feature')} found{who}, {new} not annotated yet (ticked){loose}.{turns}{updates}{problem}",
                                 "bad" if plannotate.name == "error" else None)
         self.credit.setVisible(plannotate.name == "ran")
         self.credit.setText(f"pLannotate features: {plannotate_tool.CITATION} <a href='https://doi.org/{plannotate_tool.DOI}'>doi:{plannotate_tool.DOI}</a>")

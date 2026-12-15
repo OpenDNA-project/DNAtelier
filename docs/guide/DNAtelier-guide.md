@@ -384,7 +384,7 @@ one of them; the chapter that owns a function explains it. `F1` lists all the ke
 
 Two things the menus do *not* hold. The tools that open as a pane — Spacer Finder, Local Align, Digest, Detect
 Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view picker (area 10), not from
-**Tools**. And a few actions have a key but no menu entry at all; they are in [Annex A](#annex-a).
+**Tools**; the Plasmid Checkup opens in a tab of its own, with the Map and the Sequence beside it (60 | 40), when picked there (the picker marks such entries with the new-tab icon). And a few actions have a key but no menu entry at all; they are in [Annex A](#annex-a).
 
 
 ### 2 · 🔓 DNA lock and Circular
@@ -1890,11 +1890,11 @@ Detecting needs no network.
     - **Annotations are trusted:** a part the file annotates is taken as the file says, and a mutation inside an annotated part (a dead promoter, a catalytic residue changed) is not checked.
 - **Origins and selection genes.** Phase 4 also holds a table of the replication origins and a table of the selection genes with their verdict in each cell.
 - **Run Checkup and the phases.** **Run Checkup** starts a *temporary copy* of the file (bases and features, in memory); the file itself is not changed until **Add to Document**. The phases appear one at a time, each a box in a scrolling column, and each reads only what the one before accepted:
-    - **1 Annotate**: what Detect Features' parts and pLannotate find, on every type of feature, as a table of rows to tick (the same table as Detect Features: *New*, *annotated the other way*, and *annotated differently* rows, which replace the file's feature on the same bases by the part's type, place and name and keep your old name and notes in a note, with your reading frame, genetic code and colours; ticked at the start only on an exact match, one hit at most per feature; a pLannotate fragment is never ticked at the start). A hit lying inside a feature you already have, or on the same bases as one of its promoters, terminators, RBS or origins, is listed but not ticked. **Apply Ticked and Continue** writes the ticked rows into the copy.
+    - **1 Annotate**: what Detect Features' parts and pLannotate find, on every type of feature, as a table of rows to tick (the same table as Detect Features: *New*, *annotated the other way*, and *annotated differently* rows, which replace the file's feature on the same bases by the part's type, place and name and keep your old name and notes in a note, with your genetic code and colours, and your reading frame when the part starts on the same base; ticked at the start only on an exact match, one hit at most per feature; a pLannotate fragment is never ticked at the start). A hit lying inside a feature you already have, or on the same bases as one of its promoters, terminators, RBS or origins, is listed but not ticked. **Apply Ticked and Continue** writes the ticked rows into the copy.
     - **2 Find Elements**: the promoters, terminators and RBS the motifs find in the copy as phase 1 left it (an RBS only where a bacterial unit reaches a CDS that has none), all ticked; untick what you do not believe (an RBS is predicted for a promoter: unticking the promoter unticks its RBS too). They become ordinary features of the copy, noted as predicted. **Apply Ticked and Continue** goes on.
     - **3 Verdicts** and **4 Plasmid checks, origins and selection genes** appear by themselves after phase 2: they read the copy only, so a part you did not accept does not exist for them.
     A confirmed phase folds to one line saying what it applied (**▸** shows its table again, read-only). **Run Checkup** pressed again starts over. The pane does not refresh by itself when you edit the file. If you change file, record or file tab, or use **View > Reset View Tabs**, while a checkup runs, it asks *Cancel the Plasmid Checkup?* (Yes throws the copy away; the file was never changed). If a phase fails, the pane goes back to its start, the error is shown, and **Run Checkup** starts again.
-- **Add to Document** (phase 4) writes everything accepted in phases 1 and 2 (and, if you tick *Also add each transcription unit as an mRNA feature*, the units) to the file as **one step of Undo**. Nothing changes in the file before. The button is grey when nothing was accepted (unless the units box is ticked and there are units).
+- **Add to Document** (phase 4) writes everything accepted in phases 1 and 2 (and, if you tick *Also add each transcription unit as an mRNA feature*, the units) to the file as **one step of Undo**. Nothing changes in the file before. The button is grey when nothing was accepted (unless the units box is ticked and there are units). If you then Undo the step, the note says so: press **Run Checkup** to run again.
 - **Settings…** opens the page of this tool. From the command line: `checkup` ([chapter 21](#chapter-21)).
 
 <a id="c18-s3"></a>
@@ -2730,8 +2730,8 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Settings…
 
     The other tools — Spacer Finder, Local Align, Restriction Digest, Detect ORFs,
-    Plasmid Checkup, Terminal — are not in this menu: they open as a **pane**, from a pane's view picker
-    (area 10). Local Align keeps a key of its own, `Ctrl+Shift+B`. Detect Common Features is in the **Feature** menu
+    Plasmid Checkup, Terminal — are not in this menu: they open from a pane's view picker (area 10), as a **pane**
+    (the Plasmid Checkup in a tab of its own, with the Map and the Sequence beside it (60 | 40), the entries marked with the new-tab icon). Local Align keeps a key of its own, `Ctrl+Shift+B`. Detect Common Features is in the **Feature** menu
     (`Ctrl+Shift+A`) as well.
 - **Help**:
     - Keyboard Shortcuts

@@ -175,6 +175,10 @@ def test_16_31_add_to_document_writes_every_accepted_change_as_one_undo_step(app
     assert panel.finished and not panel.in_progress and not panel.add_button.isEnabled() and editor.overlay_features == []
     editor.undo()
     assert shown(editor) == before, "one Undo takes back the update and the unit"
+    assert "Undo took the changes back" in panel.add_note.text() and "Run Checkup to run again" in panel.add_note.text() and not panel.add_button.isEnabled()
+    editor.redo()
+    assert "in one step" in panel.add_note.text() and "Undo took" not in panel.add_note.text()
+    editor.undo()
     # nothing accepted (the only row unticked): Add to Document has nothing to write, says so, and wakes with the units' box (never "0 changes")
     with tool_settings.override({(checkup.TOOL, "library"): True, (checkup.TOOL, "predict"): False, (checkup.TOOL, "use_plannotate"): True}):
         panel.run_checkup()

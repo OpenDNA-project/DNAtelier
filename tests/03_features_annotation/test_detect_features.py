@@ -1,6 +1,7 @@
 """Detect Features' own rules (app/annotation.py, app/plannotate_run.py), shared by the window and the `annotate` command: which hits
 of DNAtelier and pLannotate are one thing, where a pLannotate row lies, and when a part is already annotated (also through the origin)."""
 
+import copy
 from types import SimpleNamespace
 
 from dnatelier_core import Document
@@ -44,10 +45,10 @@ def test_03_25_detect_features_calls_a_part_known_only_when_a_feature_covers_exa
 def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_for_an_exact_match(tmp_path, monkeypatch):
     """Detect Features lists a hit on bases the file already annotates differently as an update row that replaces the feature (kind,
     location, label, notes; the user's old label and notes kept in a "Replaced ..." note, the source named; the feature's reading frame,
-    genetic code and colours kept). It is ticked only
+    genetic code and colours kept, the reading frame only when the hit starts on the same base). It is ticked only
     for a hit on exactly the file feature's bases that matches the part's sequence exactly, and not when the file's name is one the rules
     know (AmpR) or the feature is already the part. Applying the ticked rows is one undo step: additions, updates and turns together. Of
-    several hits over one file feature only the best is ticked (and applied if all are ticked); a new fragment is listed, never ticked."""
+    several hits over one file feature only the best is ticked (and applied if all are ticked; the same feature number on two records is two features); a new fragment is listed, never ticked."""
     import annotation
     from editor import Editor
     from made_sequences import dna
@@ -113,5 +114,12 @@ def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_
     assert annotation.default_choice([exact_theirs, library]) == [library] and annotation.default_choice([library, exact_theirs]) == [library]
     assert annotation.default_choice([loose_theirs, exact_theirs]) == [exact_theirs]
     assert annotation.one_per_feature([loose_theirs, exact_theirs, hits["Pnew"]]) == ([exact_theirs, hits["Pnew"]], [loose_theirs])
+    keys = lambda h: {k for k, _ in annotation.update_feature(h, ed.length)[2]}   # noqa: E731
+    assert {"codon_start", "transl_table"} <= keys(exact_theirs) and "codon_start" not in keys(loose_theirs) and {"transl_table", "ApEinfo_fwdcolor"} <= keys(loose_theirs), \
+        "a looser hit starts elsewhere: the file's reading frame no longer fits it, the genetic code and the colours do"
     assert annotation.apply_hits(ed, [loose_theirs, exact_theirs]) == (0, 0, 1)
     assert sorted(f.label for f in ed.doc.features() if f.kind == "CDS") == ["AmpR", "bla"]   # (AmpR: the other CDS of the file, untouched)
+    # two records of a multi-record file: feature 0 of each is a different feature, so both exact updates stay ticked (the record a hit is on tells them apart)
+    other = copy.copy(library)
+    library.record, other.record = None, "chrB"
+    assert annotation.default_choice([library, other]) == [library, other] and annotation.one_per_feature([library, other]) == ([library, other], [])

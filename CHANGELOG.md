@@ -18,7 +18,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: Plasmid Checkup runs in phases on a temporary copy of your file (1 Annotate: what Detect Features and pLannotate find; 2 Find Elements: promoters, terminators and RBS from their motifs; then the verdicts and the plasmid checks), reading only what each phase accepted. Command line: `phases` replaces `annotation_review`; the defaults are accepted and nothing is written.
 - Removed: Plasmid Checkup no longer reads another name silently for a feature of your file (and "the RBS is predicted, not annotated" doubts): a predicted RBS is a feature like another.
 - Changed: Detect Features and Plasmid Checkup: a new pLannotate fragment is listed but not ticked; of several hits over one feature of your file only the best is ticked (and applied, if you tick several).
-- Changed: Detect Features and Plasmid Checkup: an update keeps the file feature's reading frame, genetic code and colours.
+- Changed: Detect Features and Plasmid Checkup: an update keeps the file feature's genetic code and colours, and its reading frame when the part starts on the same base.
+- Changed: the command line `annotate --add` no longer writes new pLannotate fragments: they are listed but not ticked, as in the window.
 - Added: Plasmid Checkup: unticking a predicted promoter in phase 2 unticks the RBS predicted for it.
 
 **Bugfixes**

@@ -205,6 +205,8 @@ class CheckupPanel(ToolDialog):
         # The temporary features go with the panel (closed pane, closed window). A lambda holding the editor only:
         # by the time `destroyed` fires the panel's Python side may be gone.
         self.destroyed.connect(lambda *_: clear_overlay(editor))
+        self.added = None   # (undo steps after Add to Document, its note): Undo and Redo of that step change the note, never the finished run
+        editor.changed.connect(self._history_moved)
 
     # ---- the pane's life -----------------------------------------------------------------------------------------------
     def embed(self, on_accept=None):
@@ -450,6 +452,12 @@ class CheckupPanel(ToolDialog):
         self.add_note.setText("Nothing is in the document yet." if ok else "Nothing to add: no change was accepted in phases 1 and 2"
                               + (" (tick the box above to add the transcription units)." if self.result.units else "."))
 
+    def _history_moved(self):
+        if self.finished and self.added:
+            steps, note = self.added
+            self.add_note.setText(note if len(self.editor.doc.history()[0]) >= steps else
+                                  "Added to the document. Undo took the changes back: press Run Checkup to run again.")
+
     def add_to_document(self):
         """Every accepted change (and the units, if ticked) in the document as ONE undo step; the copy is finished with."""
         if self.copy is None or self.finished:
@@ -463,7 +471,9 @@ class CheckupPanel(ToolDialog):
         self.finished = True
         clear_overlay(self.editor)
         self.add_button.setEnabled(False)
-        self.add_note.setText(f"Added to the document: {plural(len(changes), 'change')} in one step (Edit > Undo takes them back). Run Checkup starts again.")
+        note = f"Added to the document: {plural(len(changes), 'change')} in one step (Edit > Undo takes them back). Run Checkup starts again."
+        self.add_note.setText(note)
+        self.added = len(self.editor.doc.history()[0]), note
         self.info.setText("Done: the changes are in the document.")
 
     # ---- the units tree -------------------------------------------------------------------------------------------------
