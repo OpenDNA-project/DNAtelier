@@ -18,7 +18,7 @@ Expression hosts, bundled by default (a separate host only where the rules diffe
 | AmpR promoter | bacteria |  | bacterial |  | bacterial |  | |
 | AtU6 promoter | plant |  | Pol III |  | bacterial | yes | |
 | AtU6-1 promoter | plant |  | Pol III |  | bacterial | yes | |
-| CMV IE94 promoter | animal | mammalian | Pol II |  | eukaryotic |  | |
+| CMV IE94 promoter | animal | mammalian (simian CMV) | Pol II |  | eukaryotic |  | |
 | CMV promoter | animal | mammalian | Pol II |  | eukaryotic |  | |
 | CMVd1 promoter | animal | mammalian | Pol II | truncated CMV | bacterial | yes | |
 | CMVd2 promoter | animal | mammalian | Pol II | truncated CMV | bacterial | yes | |
@@ -35,7 +35,7 @@ Expression hosts, bundled by default (a separate host only where the rules diffe
 | GAL1 promoter | yeast/fungi |  | Pol II | galactose (Gal4) | eukaryotic |  | |
 | GAL1,10 promoter | yeast/fungi |  | Pol II | galactose, divergent | eukaryotic |  | |
 | GAL10 promoter | yeast/fungi |  | Pol II | galactose (Gal4) | eukaryotic |  | |
-| GAP promoter | yeast/fungi |  | Pol II |  | bacterial | yes | |
+| GAP promoter | yeast/fungi | two entries: S. cerevisiae TDH3 and Pichia GAP | Pol II |  | bacterial | yes | |
 | H1 promoter | animal | mammalian | Pol III |  | Pol III (eukaryotic) |  | |
 | H1-2O2 promoter | animal | mammalian | Pol III | doxycycline (Tet-regulated Pol III) | Pol III (eukaryotic) |  | |
 | HIS3 promoter | yeast/fungi |  | Pol II |  | bacterial | yes | |
@@ -62,8 +62,8 @@ Expression hosts, bundled by default (a separate host only where the rules diffe
 | PLtetO-1 promoter | bacteria |  | bacterial | aTc (TetR) | bacterial |  | |
 | Pc promoter | bacteria |  | bacterial |  | bacterial |  | |
 | Pm promoter | bacteria |  | bacterial | benzoate (XylS) | bacterial |  | |
-| PpADE2 HC promoter | yeast/fungi |  | Pol II | short fragment | bacterial | yes | |
-| PpADE2 LC promoter | yeast/fungi |  | Pol II | short fragment | bacterial | yes | |
+| PpADE2 HC promoter | yeast/fungi |  | Pol II | weak 13-bp fragment: needs high-copy integration | bacterial | yes | |
+| PpADE2 LC promoter | yeast/fungi |  | Pol II | strong 82-bp fragment: low-copy integration is enough | bacterial | yes | |
 | PpTRP2 promoter | yeast/fungi |  | Pol II |  | bacterial | yes | |
 | RPR1 promoter | yeast/fungi |  | Pol III |  | bacterial | yes | |
 | RSV promoter | animal | mammalian | Pol II |  | eukaryotic |  | |
@@ -92,7 +92,7 @@ Expression hosts, bundled by default (a separate host only where the rules diffe
 | Ubi promoter | plant |  | Pol II |  | bacterial | yes | |
 | adh1 promoter | yeast/fungi |  | Pol II |  | eukaryotic |  | |
 | araBAD promoter | bacteria |  | bacterial | arabinose (AraC); glucose-repressed | bacterial; note: arabinose-inducible, glucose-repressed |  | |
-| basic protein promoter | animal | insect | Pol II |  | bacterial | yes | |
+| basic protein promoter | animal | insect | Pol II | late baculovirus promoter (the same p6.9 basic protein gene) | bacterial | yes | |
 | bidirectional TRE promoter | animal | mammalian | Pol II | doxycycline (Tet-On / Tet-Off), bidirectional | bacterial; note: anhydrotetracycline-inducible | yes | |
 | cat promoter | bacteria |  | bacterial |  | bacterial |  | |
 | chicken β-actin promoter | animal | mammalian | Pol II |  | bacterial | yes | |
@@ -127,7 +127,7 @@ Expression hosts, bundled by default (a separate host only where the rules diffe
 | polyhedrin promoter | animal | insect | Pol II | very late baculovirus promoter | eukaryotic |  | |
 | recA (ΔLexA) promoter | bacteria |  | bacterial |  | bacterial |  | |
 | rhaB promoter | bacteria |  | bacterial | rhamnose (RhaS/RhaR) | bacterial; note: rhamnose-inducible |  | |
-| rpsL promoter | bacteria |  | bacterial |  | bacterial |  | |
+| rpsL promoter | bacteria |  | bacterial | Cellulomonas flavigena / Xylanimonas cellulosilytica (actinobacteria), not E. coli | bacterial |  | |
 | rrk1 promoter/leader | yeast/fungi |  | Pol II |  | bacterial | yes | |
 | sacB promoter | bacteria |  | bacterial | sucrose | bacterial |  | |
 | tac promoter | bacteria |  | bacterial | IPTG (LacI) | bacterial; note: IPTG-inducible |  | |
@@ -139,11 +139,11 @@ Expression hosts, bundled by default (a separate host only where the rules diffe
 | trpC promoter | yeast/fungi |  | Pol II |  | bacterial | yes | |
 | urg1 promoter | yeast/fungi |  | Pol II | induced by uracil | bacterial | yes | |
 
-Today's rules judge 77 of 130 promoter names in the wrong host or the wrong polymerase.
+Today's rules judge 77 of 130 promoter names in the wrong host or the wrong polymerase. `Today is wrong?` counts only the host and the polymerase, not a missing note: `T5 promoter` and `PLtetO-1 promoter` land in the right host but lose their inducer (IPTG, aTc), and are not flagged.
 
 ## 2. Terminators and polyA signals
 
-A unit of a host ends only at an ending of that host (a bacterial polymerase reads through polyA signals and yeast terminators; a eukaryotic one ignores bacterial terminators). The phage terminators stop the phage polymerase; whether they also stop E. coli RNA polymerase is for you to decide (column note).
+A unit of a host ends only at an ending of that host (a bacterial polymerase reads through polyA signals and yeast terminators; a eukaryotic one ignores bacterial terminators). Of the three phage names only `T7 terminator` stops the phage polymerase ("transcription terminator for bacteriophage T7 RNA polymerase"); `T7Te` and `T3Te` are those phages' *early* terminators, read by E. coli RNA polymerase, so today's `bacterial` is already right for them.
 
 | pLannotate name | Type | Proposed host | Organism | Today | Your decision |
 |---|---|---|---|---|---|
@@ -161,9 +161,9 @@ A unit of a host ends only at an ending of that host (a bacterial polymerase rea
 | PGK1 terminator | terminator | yeast/fungi |  | bacterial ✗ | |
 | RPR1 terminator | terminator | yeast/fungi (Pol III) |  | bacterial ✗ | |
 | SUP4 terminator | terminator | yeast/fungi (Pol III) |  | bacterial ✗ | |
-| T3Te terminator | terminator | phage |  | bacterial | |
+| T3Te terminator | terminator | bacteria (phage T3 early terminator, read by E. coli RNAP) |  | bacterial | |
 | T7 terminator | terminator | phage |  | bacterial | |
-| T7Te terminator | terminator | phage |  | bacterial | |
+| T7Te terminator | terminator | bacteria (phage T7 early terminator, read by E. coli RNAP) |  | bacterial | |
 | TEF terminator | terminator | yeast/fungi |  | eukaryotic | |
 | bacterial terminator | terminator | bacteria |  | bacterial | |
 | fd terminator | terminator | bacteria |  | bacterial | |
@@ -202,7 +202,7 @@ A unit of a host ends only at an ending of that host (a bacterial polymerase rea
 | ColA ori | ColA | E. coli | ColA | 20-40 ? | pCOLA Duet vectors | pMB1 / ColE1 | yes | |
 | M13 ori | f1 / M13 phage origin | phage |  |  | same | f1 / M13 |  | |
 | N15 ori | N15 (linear prophage) | E. coli | N15 |  | linear plasmid vectors | pMB1 / ColE1 | yes | |
-| R6K γ ori | R6K γ | E. coli (pir+) | R6K | 15-20 | needs the pir protein | R6K |  | |
+| R6K γ ori | R6K γ | E. coli (pir+) | R6K | 15-20 | needs the π initiator protein (the *pir* gene) | R6K |  | |
 | RSF ori | RSF1030 | E. coli | RSF1030 ? | 100 ? | pRSF Duet vectors; not the broad-host-range RSF1010 | pMB1 / ColE1 | yes | |
 | RSF1010 oriV | RSF1010 (IncQ) | broad host range | IncQ | 10-12 | needs RepA, RepB, RepC | RK2 (IncP) | yes | |
 | SV40 ori | SV40 ori | mammalian |  |  | needs SV40 large T (COS-7, HEK293T) | SV40 ori |  | |
@@ -210,17 +210,17 @@ A unit of a host ends only at an ending of that host (a bacterial polymerase rea
 | f1 ori | f1 / M13 phage origin | phage |  |  | single-stranded DNA with a helper phage | f1 / M13 |  | |
 | mini-oriP | EBV oriP (truncated) | mammalian |  |  | needs EBNA1 | EBV oriP |  | |
 | ori | pUC-type (ColE1 / pMB1) | E. coli | ColE1 | high copy |  | pMB1 / ColE1 |  | |
-| ori2 | F plasmid ori2 (also called oriS) | E. coli | IncF | 1 | secondary F origin | not recognised | yes | |
+| ori2 | F plasmid ori2 (also called oriS) | E. coli | IncF | 1 | secondary F origin (pLannotate's own wording; much of the literature calls ori2 the primary mini-F origin and oriS the secondary one) | not recognised | yes | |
 | oriP | EBV oriP | mammalian |  |  | needs EBNA1 | EBV oriP |  | |
 | oriV | F oriV or RK2 oriV (two pLannotate entries share this name) | E. coli / broad host range | IncF or IncP | 1 or 4-7 | the name cannot tell: pLannotate describes one as the F plasmid origin, the other as the incP origin | RK2 (IncP) | ambiguous | |
 | p15A ori | p15A | E. coli | p15A | 10-12 | compatible with ColE1-type | p15A |  | |
 | pBBR1 oriV | pBBR1 | broad host range | pBBR1 | ~30 | needs Rep | RK2 (IncP) | yes | |
-| pRO1600 oriV | pRO1600 | Pseudomonas (and E. coli) | pRO1600 ? |  | needs its rep gene | RK2 (IncP) | yes | |
+| pRO1600 oriV | pRO1600 | broad host range (from Pseudomonas aeruginosa) | pRO1600 ? |  | needs its rep gene | RK2 (IncP) | yes | |
 | pSC101 ori | pSC101 | E. coli | pSC101 | ~5 | needs Rep101 | pSC101 |  | |
 | pSa ori | pSa (IncW) | broad host range ? | IncW ? |  | needs RepA | pMB1 / ColE1 | yes | |
 | pVS1 oriV | pVS1 | Pseudomonas / Agrobacterium ? | pVS1 ? |  | needs its rep gene | RK2 (IncP) | yes | |
 
-11 of 24 origin names are named wrongly or not recognised today. The two oriT entries (origin of transfer) are not replication origins and stay out.
+11 of 24 origin names are named wrongly or not recognised today. The oriT entries (origin of transfer) are not replication origins and stay out: three rows under two names, `RSF1010 oriT` and `oriT`, the latter ambiguous in the same way as `oriV` (one row is the F plasmid's, the other incP's).
 
 ## 4. Selection genes (what counts as one)
 
@@ -266,7 +266,7 @@ Recognised by: the pLannotate / library name below (or its aliases: bla, cat, ap
 | S. pombe his5 | histidine auxotrophy | fission yeast | |
 | S. pombe ura4 | uracil auxotrophy | fission yeast | |
 
-Seen in pLannotate's database and **not** counted: TetR (a repressor whose description says "tetracycline resistance regulatory protein"), mEos4a / mEos4b ("fixation-resistant"), Peredox, SacB (negative selection: sucrose), HSV TK (negative selection: ganciclovir), DHFR / ecDHFR (methotrexate / trimethoprim selection or a destabilisation domain: your call), vermilion (a Drosophila eye-colour marker: your call).
+Seen in pLannotate's database and **not** counted: TetR (a repressor: "TetR binds to the tetracycline operator tetO to inhibit transcription"), mEos4a / mEos4b ("fixation-resistant"), Peredox, SacB (negative selection: sucrose), HSV TK (negative selection: ganciclovir), DHFR / ecDHFR (methotrexate / trimethoprim selection or a destabilisation domain: your call), vermilion (a Drosophila eye-colour marker: your call).
 
 ## 5. Elements for polycistronic and fusion rules
 
@@ -280,7 +280,7 @@ Seen in pLannotate's database and **not** counted: TetR (a repressor whose descr
 | E2A | CDS | same | |
 | F2A | CDS | same | |
 
-(EMCV IRES has no pLannotate name of its own; matched by label only.)
+(pLannotate's `IRES` and `IRES2` are both the EMCV IRES; there is no entry named "EMCV IRES", so that label alone is matched by label.)
 
 ## 6. Inducer notes (what REGULATED becomes)
 
