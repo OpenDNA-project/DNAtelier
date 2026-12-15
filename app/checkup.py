@@ -1,11 +1,11 @@
 """Plasmid Checkup: trace the transcription units of a construct and say, for each CDS, whether it
 should be expressed.
 
-Elements come from three places, in this order of trust:
-- annotated: promoter / terminator / RBS features (or `regulatory` ones with a matching
-  /regulatory_class), and polyA_signal for eukaryotic promoters;
-- library: known parts found by Detect Features (app/parts.tsv and your own parts.tsv);
-- predicted: motifs searched here, in bacterial terms:
+The checkup runs in four phases (checkup_phases.py) on a temporary copy of the document, each reading what the one before left: 1 the
+auto-annotation (the Features Database and pLannotate, annotation.py) proposes features to add or update, 2 motifs propose promoters,
+terminators and RBS, 3 the units and verdicts, 4 the plasmid checks. This module holds the rules of phases 2 to 4 and the pieces that
+run them (judge, plasmid_checks, run). What a verdict reads is the features of the copy: promoter / terminator / RBS features (or
+`regulatory` ones with a matching /regulatory_class), and polyA_signal for eukaryotic promoters. Phase 2 searches motifs, in bacterial terms:
   * sigma-70 promoters: -35 TTGACA, 15-19 bp spacer, -10 TATAAT (consensus of Harley & Reynolds
     1987), the conserved T-A...T of the -10 box required, an extended -10 (TG) counting extra;
   * intrinsic (rho-independent) terminators: a GC-rich hairpin followed by a T tract
@@ -37,10 +37,8 @@ from PySide6.QtWidgets import (
 import annotation
 import button_style
 import codon_usage
-from checkup_names import (ANIMAL, BACTERIA, EUKARYOTES, PLANT, POL3, YEAST, key, knows_promoter, knows_terminator, placeholder_name,
-                           promoter_host, selection, terminator_host)
+from checkup_names import ANIMAL, BACTERIA, EUKARYOTES, PLANT, POL3, YEAST, promoter_host, selection, terminator_host
 import genetic_code
-import plannotate_tool
 import tool_settings
 from editor import COLOR_KEYS, reverse_complement, site_location
 import units
@@ -52,11 +50,12 @@ import theme
 TOOL = "Plasmid Checkup"
 tool_settings.register(TOOL, [
     tool_settings.Param("predict", "Predict promoters, terminators and RBS from motifs", True,
-                        tip="Off: only annotated features and library parts (Detect Features) are used."),
-    tool_settings.Param("library", "Use library parts (Detect Features)", True),
+                        tip="Off: phase 2 (Find Elements) proposes nothing; only the features of the document, with those you accept in phase 1, are used."),
+    tool_settings.Param("library", "Use library parts (Detect Features)", True,
+                        tip="Off: phase 1 (Annotate) proposes nothing."),
     tool_settings.Param("use_plannotate", "Also search with pLannotate (when installed)", True,
-                        tip="pLannotate's promoters, terminators, RBS, polyA signals and origins are used like library parts. "
-                            "Needs \"Use library parts\"."),
+                        tip="Phase 1 also lists pLannotate's features (promoters, terminators, RBS, polyA signals, origins, genes), each ticked or not "
+                            "like a library part. Needs \"Use library parts\"."),
     tool_settings.Param("min_promoter", "Predicted promoter: minimum score", 10, 8, 13,
                         tip="Bases matching the -35 TTGACA and -10 TATAAT boxes (12 = both perfect), +1 for an "
                             "extended -10 (TG), -0.5 per base the spacer is away from 17."),
@@ -192,10 +191,10 @@ class Strand:
 
 # ---- elements -----------------------------------------------------------------------------------------------------
 def element(kind, start, end, strand, label, origin, detail="", feature=None, score=None, partial=False):
-    """`partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing. `rule`: the name the rules look up
-    (the host of a promoter, its inducer, the origin's row...), the label unless annotation_review found a better one."""
+    """`origin`: where the element came from: "annotated" (the file's own), "library", "pLannotate" or "predicted" (see origin_of). `partial`: a
+    fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing."""
     return SimpleNamespace(kind=kind, start=start, end=end, strand=strand, label=label, origin=origin, detail=detail,
-                           feature=feature, score=score, partial=partial, rule=label)
+                           feature=feature, score=score, partial=partial)
 
 
 def feature_kind(f):
@@ -208,7 +207,25 @@ def feature_kind(f):
     return None
 
 
+PLANNOTATE = "pLannotate"   # the `origin` of an element pLannotate found
+
+
+def origin_of(f):
+    """Where a feature came from, as the phases write it in its /note: "pLannotate" (detected by pLannotate), "library" (detected: ... to a library
+    part), "predicted" (predicted: the motifs), else "annotated"."""
+    for k, v in f.qualifiers:
+        if k == "note":
+            if v.startswith("detected by pLannotate"):
+                return PLANNOTATE
+            if v.startswith("detected:"):
+                return "library"
+            if v.startswith("predicted:"):
+                return "predicted"
+    return "annotated"
+
+
 def annotated_elements(editor):
+    """The elements of the document's (or the working copy's) features: promoters, terminators, RBS, polyA signals, IRES, transcription starts and origins."""
     n, circ = editor.length, editor.doc.circular
     out = []
     for f in editor.features:
@@ -224,52 +241,13 @@ def annotated_elements(editor):
             kind = kind or ORIGIN
             s, e = units.extent(f, n, circ)
             for strand in ([f.strand] if f.strand else [1, -1]):   # no direction: acts on both strands
-                out.append(element(kind, s, e, strand, f.label, "annotated", feature=f.index))
+                out.append(element(kind, s, e, strand, f.label, origin_of(f), feature=f.index, partial=(f.label or "").endswith("(fragment)")))
     return out
-
-
-LIBRARY_KINDS = {PROMOTER, TERMINATOR, RBS, ORIGIN, POLYA, "misc_feature", "CDS"}   # (misc_feature: only an IRES is kept; CDS: only for selection genes)
-PLANNOTATE = "pLannotate"   # the `origin` of an element only pLannotate found
 
 
 def check(severity, text, where=None):
     """A plasmid check: severity "warning" or "info", its text, and `where` (0-based start, end on the sequence) when it points at a place."""
     return SimpleNamespace(severity=severity, text=text, where=where)
-
-
-def library_elements(editor, run=None):
-    """([library elements], [checks], [names of the CDS found], [named]): the known parts found in the sequence by Detect Features' own library and,
-    when the setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is
-    marked `partial`; what happened to pLannotate, when it was not used, is a check. A CDS the file does not annotate is not an
-    element: its name is only given, for the selection genes. `named`: the hits the file already annotates (not fragments), for annotation_review:
-    SimpleNamespace(kind, start, end, strand, names [(name, "library" or "pLannotate")]). `run(work)`: how the pLannotate search (WSL, seconds) is run, e.g. in a
-    thread behind a busy dialog; by default, here."""
-    wanted = lambda h: h.kind in LIBRARY_KINDS and (h.kind != "misc_feature" or re.search(IRES_NAME, h.name, re.IGNORECASE))   # noqa: E731
-    hits, checks = [h for h in annotation.detect(editor, LIBRARY_KINDS) if wanted(h)], []
-    if tool_settings.value(TOOL, "use_plannotate"):
-        try:
-            rows = plannotate_tool.annotate(editor.doc.sequence(), editor.doc.circular, run)
-            theirs = [h for h in annotation.plannotate_hits(editor, rows) if wanted(h)]
-            hits = annotation.merge(hits, theirs)
-        except plannotate_tool.PlannotateError as e:   # (not installed, or failed)
-            checks.append(check("info", f"pLannotate was not used: {e}"))
-    out, genes, named = [], [], []
-    for h in hits:
-        if h.covered:   # (an annotation that covers most of it: Detect Features marks a part as known only when it is exact)
-            names = [(h.name, PLANNOTATE if h.origin == annotation.THEIRS else "library")] + ([(h.also.name, PLANNOTATE)] if h.origin == annotation.BOTH else [])
-            names = [x for x in names if not x[0].endswith("(fragment)")]
-            if names:
-                named.append(SimpleNamespace(kind=h.kind, start=h.start, end=h.end, strand=h.strand, names=names))
-            continue
-        if h.kind == "CDS":
-            if not h.name.endswith("(fragment)"):
-                genes.append(h.name)
-            continue
-        found = h.origin == annotation.THEIRS
-        out.append(element(IRES if h.kind == "misc_feature" else h.kind, h.start, h.end, h.strand, h.name, PLANNOTATE if found else "library",
-                           f"{h.identity * 100:.0f} % identical to {h.source or 'a library part'}",
-                           partial=found and h.name.endswith("(fragment)")))
-    return out, checks, genes, named
 
 
 def matches(a, b):
@@ -386,31 +364,6 @@ def overlaps_any(el, others, n):
     return False
 
 
-def gather_elements(editor, strands, checks, library_cds, named, run=None):
-    """Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is);
-    `checks` gets what the library search has to say, `library_cds` the names of the CDS it found and `named` the hits the file already
-    annotates. `run`: see library_elements."""
-    n = editor.length
-    known = annotated_elements(editor)
-    if tool_settings.value(TOOL, "library"):
-        found, said, genes, hits = library_elements(editor, run)
-        known += [e for e in found if not overlaps_any(e, known, n)]
-        checks += said
-        library_cds += genes
-        named += hits
-    predicted = []
-    if tool_settings.value(TOOL, "predict") and n <= tool_settings.value(TOOL, "max_predict") * 1000:
-        for st in strands.values():
-            for kind, hits in ((PROMOTER, predict_promoters(st, tool_settings.value(TOOL, "min_promoter"))),
-                               (TERMINATOR, predict_terminators(st, tool_settings.value(TOOL, "min_stem")))):
-                for h in hits:
-                    s, e = to_genomic(h.a, h.b, st.strand, n)
-                    el = element(kind, s, e, st.strand, f"predicted {kind}", "predicted", h.detail, score=h.score)
-                    if not overlaps_any(el, known, n):
-                        predicted.append(el)
-    return known + predicted
-
-
 # ---- transcription units and verdicts -----------------------------------------------------------------------------
 def regulation_notes(label, cds_labels):
     """Notes on what a promoter needs, naming the repressor / activator when the plasmid carries it."""
@@ -434,7 +387,7 @@ def ends_unit(t, host):
         return False
     if t.kind == POLYA:
         return host != BACTERIA
-    return t.kind == TERMINATOR and terminator_host(t.rule) == host
+    return t.kind == TERMINATOR and terminator_host(t.label) == host
 
 
 def oriented_of(el, n):
@@ -455,7 +408,7 @@ def transcription_units(elements, strands, cds_labels):
         exact = exact_tss(el, st, elements)
         if exact is not None:
             tss = exact
-        host, polymerase = promoter_host(el.rule)
+        host, polymerase = promoter_host(el.label)
         euk = host != BACTERIA
         best = None
         for t in elements:
@@ -470,7 +423,7 @@ def transcription_units(elements, strands, cds_labels):
             b = tss + d + tlen
         else:
             b = start + n if st.circular else n
-        notes = regulation_notes(el.rule, cds_labels)
+        notes = regulation_notes(el.label, cds_labels)
         term = best[1] if best else None
         ending, ending_detail = termination(term, euk, st)
         # The unit starts with its promoter: where transcription starts inside an annotated promoter is not known
@@ -504,8 +457,8 @@ def exact_tss(promoter, st, elements):
 
 
 def termination(term, eukaryotic, st):
-    """(short word, detail) on how a unit ends. For bacteria, an annotated or library terminator is searched for the
-    hairpin + T tract of an intrinsic terminator (with the predicted terminators' settings): found, it is "intrinsic";
+    """(short word, detail) on how a unit ends. For bacteria, the terminator is searched for the
+    hairpin + T tract of an intrinsic terminator (with phase 2's settings): found, it is "intrinsic";
     not found, it may be rho-dependent (or not a terminator at all), which this check cannot tell."""
     if term is None:
         return "runs on", ("no terminator: transcription runs around the whole plasmid" if st.circular
@@ -514,8 +467,6 @@ def termination(term, eukaryotic, st):
         return "polyA", f"polyA signal ({term.label}): cleavage and polyadenylation"
     if eukaryotic:
         return "terminator", f"eukaryotic terminator ({term.label})"
-    if term.origin == "predicted":
-        return "intrinsic", f"intrinsic (rho-independent): {term.detail}"
     a, b = oriented_of(term, st.n)
     piece = Strand(st.slice(a - 10, b + 10), 1, False)
     hits = predict_terminators(piece, tool_settings.value(TOOL, "min_stem"))
@@ -606,6 +557,24 @@ NO_END = {ANIMAL: "no polyA signal downstream: the mRNA is not polyadenylated",
           YEAST: "no terminator downstream: the mRNA is not cleanly ended"}
 
 
+def reaching(units, host, st, a, length):
+    """(covering, partial), each (distance, unit) or None: of the units of `host` on `st`, the closest one that reaches the start of a CDS at oriented `a`
+    and covers all of its `length`, and the closest one that stops inside it."""
+    covering, partial = None, None
+    for u in units:
+        if u.strand != st.strand or u.host != host:
+            continue
+        d = st.distance(u.a, a)
+        if d is None or d >= u.b - u.a:
+            continue
+        if d + length <= u.b - u.a:
+            if covering is None or d < covering[0]:
+                covering = (d, u)
+        elif partial is None or d < partial[0]:
+            partial = (d, u)
+    return covering, partial
+
+
 def check_host(f, host, units, elements, strands, reach, followed=False, others=()):
     """SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters.
     `followed`: a 2A peptide follows the CDS, so it needs no stop. `others`: [(label, oriented start, oriented end)] of
@@ -619,19 +588,7 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
     coding = cds_bases(f, st)
     problems = protein_problems(coding, stop_ok=followed)
     reasons = []   # [(tier, text)]
-    # The closest unit reaching the start codon; one that covers the whole CDS wins over one that stops inside.
-    covering, partial = None, None
-    for u in units:
-        if u.strand != strand or u.host != host:
-            continue
-        d = st.distance(u.a, a)
-        if d is None or d >= u.b - u.a:
-            continue
-        if d + length <= u.b - u.a:
-            if covering is None or d < covering[0]:
-                covering = (d, u)
-        elif partial is None or d < partial[0]:
-            partial = (d, u)
+    covering, partial = reaching(units, host, st, a, length)
     rbs = None
     if covering is None:
         if partial:
@@ -643,7 +600,6 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
             reasons.append((DECIDED, f"no {PROMOTER_OF[host]} promoter upstream on this strand" + (f": {blocked}" if blocked else "")))
         return SimpleNamespace(verdict=NO, unit=None, rbs=None, reasons=ordered(reasons) + problems)
     d, unit = covering
-    guessed = ["promoter"] if unit.promoter.origin == "predicted" else []
     if unit.pol3:
         return SimpleNamespace(verdict=NO, unit=unit, rbs=None, reasons=[
             f"{unit.promoter.label} drives a guide RNA or shRNA (Pol III): it is not translated"])
@@ -680,15 +636,6 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
                 verdict = UNLIKELY
             else:
                 verdict = YES
-                if rbs.weak:
-                    reasons.append((DOUBT, f"weak RBS ({rbs.detail})"))
-                    verdict = LIKELY
-                if rbs.origin == "predicted":
-                    guessed.append("RBS")
-    if verdict == YES and guessed:
-        verdict = LIKELY
-    if guessed:
-        reasons.append((DOUBT, f"the {' and the '.join(guessed)} {'is' if len(guessed) == 1 else 'are'} predicted, not annotated"))
     if not unit.terminator:
         if d > FAR:
             reasons.append((NOTE, f"{d / 1000:.1f} kb downstream of {unit.promoter.label}, with no terminator in between"))
@@ -755,9 +702,8 @@ def check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=Fa
 
 
 def find_rbs(cds_a, strand, elements, st, reach):
-    """The RBS of a CDS starting at oriented `cds_a`: an annotated / library one ending within `reach` bases before it,
-    else a Shine-Dalgarno match (>= 4 of 6 bases; 4 is weak). SimpleNamespace(label, origin, detail, weak, oriented,
-    element)."""
+    """The RBS of a CDS starting at oriented `cds_a`: an RBS element ending within `reach` bases before it, or None.
+    SimpleNamespace(label, origin, detail, weak, oriented, element). (The Shine-Dalgarno motif is searched in phase 2, predicted_rbs.)"""
     n = st.n
     for el in elements:
         if el.kind == RBS and el.strand == strand and not el.partial:
@@ -766,15 +712,26 @@ def find_rbs(cds_a, strand, elements, st, reach):
             if gap is not None and (gap <= reach or gap > n - 3):   # a few bases of overlap are fine
                 return SimpleNamespace(label=el.label, origin=el.origin, detail=el.detail, weak=False, oriented=(ra, rb),
                                        element=el)
-    m = sd_match(st, cds_a, reach) if tool_settings.value(TOOL, "predict") else None   # (off: annotated and library elements only)
-    if m and m[0] >= 4:
-        box = st.slice(m[1], m[2])
-        detail = f"{box} ({m[0]}/6 of AGGAGG), {cds_a - m[2]} bp before the start"
-        s, e = to_genomic(m[1], m[2], strand, n)
-        el = element(RBS, s, e, strand, "predicted RBS", "predicted", detail, score=m[0])
-        return SimpleNamespace(label=el.label, origin="predicted", detail=detail, weak=m[0] < 5, oriented=(m[1], m[2]),
-                               element=el)
     return None
+
+
+def predicted_rbs(cds_features, two_a, units, elements, strands, circ):
+    """The Shine-Dalgarno sites (>= 4 of 6 bases of AGGAGG within the RBS reach before the start; 4 is weak) of the CDSs that a bacterial unit
+    reaches whole and that have no RBS element: [element] (origin "predicted"). A CDS read through a 2A peptide has none to find."""
+    after, _ = two_a_links(cds_features, two_a, strands, circ)
+    reach, out = tool_settings.value(TOOL, "rbs_reach"), []
+    for f in cds_features:
+        strand = f.strand or 1
+        st = strands[strand]
+        a, b = cds_oriented(f, st.n, circ)
+        if id(f) in after or reaching(units, BACTERIA, st, a, b - a)[0] is None or find_rbs(a, strand, elements, st, reach):
+            continue
+        m = sd_match(st, a, reach)
+        if m and m[0] >= 4:
+            detail = f"{st.slice(m[1], m[2])} ({m[0]}/6 of AGGAGG), {a - m[2]} bp before the start"
+            s, e = to_genomic(m[1], m[2], strand, st.n)
+            out.append(element(RBS, s, e, strand, "predicted RBS", "predicted", detail, score=m[0]))
+    return out
 
 
 def blocked_by(cds_a, strand, elements, strands, host=BACTERIA):
@@ -783,7 +740,7 @@ def blocked_by(cds_a, strand, elements, strands, host=BACTERIA):
     n = st.n
     best = None
     for p in elements:
-        if p.kind == PROMOTER and not p.partial and p.strand == strand and promoter_host(p.rule)[0] == host:
+        if p.kind == PROMOTER and not p.partial and p.strand == strand and promoter_host(p.label)[0] == host:
             d = st.distance(oriented_of(p, n)[1], cds_a)
             if d is not None and d < n and (best is None or d < best[0]):
                 best = (d, p)
@@ -855,103 +812,58 @@ def check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, c
     return [judge(f) for f in cds_features]
 
 
-def run(editor, busy=None):
-    """SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks, annotation_review) for the open document; `checks`: the
-    plasmid checks (see check), warnings first; `annotation_review`: see annotation_review. `busy(work)`: how the pLannotate search is run (see library_elements); by default, here."""
+def judge(editor):
+    """Phase 3, the units and the verdicts, from the features of `editor` (the working copy of the phases, or any document): SimpleNamespace(elements,
+    units, cds, strands, hosts). Only what the features say is read: an element is there or it is not."""
     seq, circ = editor.doc.sequence(), editor.doc.circular
     strands = {1: Strand(seq, 1, circ), -1: Strand(seq, -1, circ)}
-    n = editor.length
-    note = ""
-    if tool_settings.value(TOOL, "predict") and n > tool_settings.value(TOOL, "max_predict") * 1000:
-        note = f"Over {tool_settings.value(TOOL, 'max_predict')} kb: elements are not predicted, only annotated / library ones are used."
-    checks, library_cds, named = [], [], []
-    elements = gather_elements(editor, strands, checks, library_cds, named, busy) if n else []
-    seen = set()
-    for e in elements:   # (a fragment of a part is listed but counted for nothing: one check each)
-        if e.partial and (e.kind, e.start, e.end) not in seen:
-            seen.add((e.kind, e.start, e.end))
-            what = "origin" if e.kind == ORIGIN else e.kind
-            checks.append(check("warning", f"partial {e.label}: a fragment of {'an' if what[0] in 'aeiou' else 'a'} {what} is not counted"))
-    every_cds = [f for f in editor.features if f.kind == "CDS"]
-    two_a = [f for f in every_cds if re.search(TWO_A, f.label or "", re.IGNORECASE)]
-    cds_features = [f for f in every_cds if f not in two_a]   # (a 2A peptide is not a gene)
+    elements = annotated_elements(editor) if editor.length else []
+    cds_features, two_a = split_cds(editor)
     labels = [f.label for f in cds_features]
-    review, auto_cds = annotation_review(editor, elements, cds_features, named)   # (before the rules read the names)
-    checks += [check("info", f"{x.label} ({'origin' if x.kind == ORIGIN else x.kind}) is {x.auto} in {x.source if x.source == PLANNOTATE else 'the ' + x.source}: "
-                             f"the checkup used that name", (x.start, x.end)) for x in review if x.used]
     units = transcription_units(elements, strands, labels)
     reach = tool_settings.value(TOOL, "rbs_reach")
     # A cell is a host of its own only when the plasmid has a promoter of it.
     hosts = (BACTERIA,) + tuple(h for h in EUKARYOTES if any(u.host == h for u in units))
     cds = check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, circ)
-    # RBS predicted for a CDS become elements too (so they can be added as features).
-    for c in cds:
-        rbs = c.hosts[BACTERIA].rbs
-        if rbs and rbs.origin == "predicted" and not any(e is rbs.element for e in elements):
-            elements.append(rbs.element)
     for u in units:
         u.cds = [c.feature.label for c in cds if any(h.unit is u for h in c.hosts.values())]
     elements.sort(key=lambda e: (e.start, e.kind))
-    origins, origin_notes = check_origins(elements, labels, circ)
+    return SimpleNamespace(elements=elements, units=units, cds=cds, strands=strands, hosts=hosts)
+
+
+def split_cds(editor):
+    """([the CDS features], [the 2A peptides]) of the features of `editor`: a 2A peptide is not a gene, so it is not in the first list, and neither is
+    a fragment of a gene (pLannotate's "(fragment)": not a protein the plasmid makes)."""
+    every_cds = [f for f in editor.features if f.kind == "CDS" and not (f.label or "").endswith("(fragment)")]
+    two_a = [f for f in every_cds if re.search(TWO_A, f.label or "", re.IGNORECASE)]
+    return [f for f in every_cds if f not in two_a], two_a
+
+
+def plasmid_checks(editor, r, said=()):
+    """Phase 4, the replication origins and the plasmid checks (see check), warnings first, from the verdicts `r` (judge) of `editor`:
+    (origins, origin_notes, checks). `said`: checks already made (what happened to pLannotate in phase 1)."""
+    checks = list(said)
+    seen = set()
+    for e in r.elements:   # (a fragment of a part is listed but counted for nothing: one check each)
+        if e.partial and (e.kind, e.start, e.end) not in seen:
+            seen.add((e.kind, e.start, e.end))
+            what = "origin" if e.kind == ORIGIN else e.kind
+            checks.append(check("warning", f"partial {e.label}: a fragment of {'an' if what[0] in 'aeiou' else 'a'} {what} is not counted"))
+    circ = editor.doc.circular
+    origins, origin_notes = check_origins(r.elements, [c.feature.label for c in r.cds], circ)
     checks += [check("info" if x.startswith("origins of different groups") else "warning", x) for x in origin_notes]
-    checks += selection_checks(cds, library_cds, origins, hosts, auto_cds) + interference_checks(units, elements, cds, strands, circ)
+    checks += selection_checks(r.cds, origins, r.hosts) + interference_checks(r.units, r.elements, r.cds, r.strands, circ)
     checks.sort(key=lambda c: c.severity != "warning")   # (warnings first, the order kept inside each)
-    return SimpleNamespace(elements=elements, units=units, cds=cds, strands=strands, note=note, hosts=hosts,
-                           origins=origins, origin_notes=origin_notes, checks=checks, annotation_review=review)
+    return origins, origin_notes, checks
 
 
-def selected(qualifiers):
-    """What selection() says of a CDS as a value to compare (its drug and cells), or None."""
-    s = selection(qualifiers)
-    return s and (s.drug, s.cells)
-
-
-# What each rule makes of a name (see annotation_review): the kinds whose names the rules look up; None when the name means nothing to them.
-NAME_RULE = {PROMOTER: lambda name: promoter_host(name) if knows_promoter(name) else None,
-             TERMINATOR: lambda name: terminator_host(name) if knows_terminator(name) else None,
-             ORIGIN: lambda name: (origin_kind(name) or (None, None))[1], "CDS": lambda name: selected([("label", name)])}
-
-
-def annotation_review(editor, elements, cds_features, named):
-    """([SimpleNamespace(kind, label, auto, source, used, start, end)], {CDS feature index: name}): the file's promoters, terminators, origins
-    and CDS whose name differs from the one the auto-annotation (`named`, see library_elements) gives the same bases, when the rules know that
-    name. The file stays the source of place, strand and type; only the name the rules look up changes: `used` is True when the file's own
-    name is not one the rules know, so the element's `rule` (the CDS's, in the dict) becomes the auto name; when both are known and the rules
-    make something else of them (another cell, drug or origin), the file's name rules and `used` is False; two names they read alike
-    ("AmpR" and "AmpR (bla, TEM-1)") are not listed. A name that differs only by case or by the word promoter / terminator is the same name.
-    A hit names a feature only when the two cover most of each other, and a feature takes the hit that covers it best. A CDS with a real name
-    that the rules do not read ("gfp") is not listed and keeps it; only an empty or placeholder name ("unkgene", "orf12") is replaced."""
-    n, rows, auto_cds, told, listed = editor.length, [], {}, set(), set()
-    own = [SimpleNamespace(kind=e.kind, start=e.start, end=e.end, strand=e.strand, label=e.label, id=e.feature, el=e, read=NAME_RULE[e.kind](e.label), can_rename=True)
-           for e in elements if e.origin == "annotated" and e.kind in NAME_RULE and not e.partial]
-    for f in cds_features:
-        if f.spans:
-            s, e = units.extent(f, n, editor.doc.circular)
-            own.append(SimpleNamespace(kind="CDS", start=s, end=e, strand=f.strand, label=f.label, id=f.index, el=f,
-                                       read=selected(f.qualifiers), can_rename=placeholder_name(f.label)))   # (a CDS with a real name is never renamed)
-    pairs = []   # (overlap, the name does not differ, the hit's auto name, the hit, the file's element)
-    for h in named:
-        auto = next(((name, source) for name, source in h.names if NAME_RULE[h.kind](name)), None) if h.kind in NAME_RULE else None
-        if auto is None:
-            continue
-        there = {f.index for f in annotation.covering(editor, h.kind, h.start, h.end, h.strand, exact=False, of=max)}   # (the file's features that are this hit)
-        pairs += [(-annotation.overlap(h, o), not (key(auto[0]) == key(o.label) or NAME_RULE[h.kind](auto[0]) == o.read), auto, o)
-                  for o in own if o.kind == h.kind and o.id in there and (o.can_rename or o.read is not None)]
-    for _, differs, auto, o in sorted(pairs, key=lambda p: p[:2]):   # (each file element takes the hit that covers it best, the one that agrees with its name first)
-        if (o.kind, o.id, o.strand) in told:
-            continue
-        told.add((o.kind, o.id, o.strand))
-        if not differs:
-            continue
-        if (o.kind, o.id) not in listed:   # (a feature with no direction is an element on each strand: one row, both get the name)
-            listed.add((o.kind, o.id))
-            rows.append(SimpleNamespace(kind=o.kind, label=o.label, auto=auto[0], source=auto[1], used=o.read is None, start=o.start, end=o.end))
-        if o.read is None:
-            if o.kind == "CDS":
-                auto_cds[o.id] = auto[0]
-            else:
-                o.el.rule = auto[0]
-    return rows, auto_cds
+def run(editor, busy=None):
+    """The checkup as its defaults run it: the four phases (checkup_phases.run_chain) on a copy of the document, every proposal of phases 1 and 2
+    that is ticked at the start accepted. SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks, phases): the
+    document is not changed; `phases`: what phases 1 and 2 proposed. `busy(work)`: how the pLannotate search is run (a thread behind a busy
+    dialog); by default, here."""
+    import checkup_phases   # (it imports this module)
+    return checkup_phases.run_chain(editor, busy)
 
 
 def origin_kind(label):
@@ -967,7 +879,7 @@ def check_origins(elements, cds_labels, circular):
         if el.kind != ORIGIN or (el.start, el.end) in seen:
             continue   # an origin without direction is listed once, not per strand
         seen.add((el.start, el.end))
-        row = origin_kind(el.rule)
+        row = origin_kind(el.label)
         _, name, host, copies, group, note = row or (None, el.label, "?", "?", "", "origin not recognised by name")
         if name == "R6K" and any(re.search(r"\bpir\b", c, re.IGNORECASE) for c in cds_labels):
             note = "pir is on the plasmid"
@@ -994,24 +906,25 @@ def check_origins(elements, cds_labels, circular):
     return origins, notes
 
 
-def selection_checks(cds, library_cds, origins, hosts, auto_cds):
-    """Checks on how the plasmid is kept in each cell: the selection genes are the CDS recognised by their text (checkup_names.selection)
-    and the CDS the library found by their name. A gene selects in a cell only where it is Expressed or Likely there (a library hit
-    has no verdict: it counts); an auxotrophy gene only in a yeast the plasmid has a promoter for (`hosts`). `auto_cds`: {feature index: the
-    auto-annotation's name} for the CDS whose own name is not recognised (annotation_review)."""
-    genes = []   # (name, {cell: verdict or None})
+def selection_genes(cds, hosts):
+    """[SimpleNamespace(name, drug, cells, verdicts)] the selection genes: the CDS recognised by their text (checkup_names.selection); `verdicts`:
+    {cell: the verdict of the CDS there} for the cells of `hosts` the gene selects in."""
+    out = []
     for c in cds:
-        s = selection(c.feature.qualifiers) or selection([("label", auto_cds.get(c.feature.index, ""))])
+        s = selection(c.feature.qualifiers)
         if s:
-            genes.append((c.feature.label, {h: c.hosts[h].verdict for h in hosts if h in s.cells}))
-    for name in library_cds:
-        s = selection([("label", name)])
-        if s:
-            genes.append((name, {h: None for h in hosts if h in s.cells}))
+            out.append(SimpleNamespace(name=c.feature.label, drug=s.drug, cells=s.cells, verdicts={h: c.hosts[h].verdict for h in hosts if h in s.cells}))
+    return out
+
+
+def selection_checks(cds, origins, hosts):
+    """Checks on how the plasmid is kept in each cell: the selection genes (selection_genes). A gene selects in a cell only where it is Expressed
+    or Likely there; an auxotrophy gene only in a yeast the plasmid has a promoter for (`hosts`)."""
+    genes = [(g.name, g.verdicts) for g in selection_genes(cds, hosts)]
     out = []
     for cell in hosts:
         seen = [(name, cells[cell]) for name, cells in genes if cell in cells]
-        works = [name for name, v in seen if v in (None, YES, LIKELY)]
+        works = [name for name, v in seen if v in (YES, LIKELY)]
         severity = "warning" if cell == BACTERIA else "info"
         if cell == BACTERIA and not any(o.host == BACTERIA and not o.element.partial for o in origins):
             pass   # (no bacterial origin: nothing to keep in bacteria)
@@ -1037,8 +950,6 @@ def interference_checks(unit_list, elements, cds, strands, circular):
     n = strands[1].n
     out, told = [], set()
     for u in unit_list:
-        if u.promoter.origin == "predicted":
-            continue   # (a promoter guessed from its motifs is too uncertain to build a note on)
         st = strands[u.strand]
         a, b = u.tss, min(u.b, u.tss + n)   # the transcribed part
         own = oriented_of(u.promoter, n)
@@ -1254,12 +1165,10 @@ class CheckupDialog(ToolDialog):
 
     Above the tables: a summary line and the plasmid checks (warnings first, in bold). Tables: the transcription units with the
     CDSs each one carries (verdict per expression host) and those no unit carries, the replication origins, and the elements used
-    (library / predicted ones ticked, to add to the document). An empty table says why it is empty. Under them, when there are any: the
-    annotations of the file that the auto-annotation names differently (annotation_review)."""
+    (library / predicted ones ticked, to add to the document). An empty table says why it is empty."""
     follows_primers = False
     ORIGIN_COLUMNS = ["Origin", "Location", "Replicates in", "Copies", "Notes"]
     ELEMENT_COLUMNS = ["Element", "Type", "Location", "Source", "Details"]
-    REVIEW_COLUMNS = ["Your annotation", "Type", "Auto-annotation", "Source", "Used by the checkup"]
     NONE = "Not transcribed"
     KIND_WORDS = {POLYA: "polyA signal", ORIGIN: "origin"}   # the element types as a biologist writes them (the table only)
     CHECKING = "Checking the plasmid…"
@@ -1273,7 +1182,6 @@ class CheckupDialog(ToolDialog):
         self.units_tree.setRootIsDecorated(True)
         self.origin_table = _table(self.ORIGIN_COLUMNS, ["Replicates in", "Copies"])   # right-click a header or a cell: filter; click a header: sort
         self.element_table = _table(self.ELEMENT_COLUMNS, ["Type", "Source"])
-        self.review_table = _table(self.REVIEW_COLUMNS, ["Type", "Source", "Used by the checkup"])
         # what an empty table means (the text changes once the answer is in)
         self.hints = [empty_hint(v, self.CHECKING) for v in (self.units_tree, self.origin_table, self.element_table)]
         _fit(self.origin_table, self.ORIGIN_COLUMNS.index("Notes"))
@@ -1281,7 +1189,6 @@ class CheckupDialog(ToolDialog):
         self.units_tree.currentItemChanged.connect(self._select_tree)
         self.origin_table.currentCellChanged.connect(lambda row, *_: self._select_origin(self.origin_table.data_row(row)))
         self.element_table.currentCellChanged.connect(lambda row, *_: self._select_element(self.element_table.data_row(row)))
-        self.review_table.currentCellChanged.connect(lambda row, *_: self._select_review(self.review_table.data_row(row)))
         self.info = QLabel(wordWrap=True)
         self.info.setFont(small_font(self.info))
         # the plasmid checks: above the tables, hidden when there are none (the remarks on the origins are among them)
@@ -1297,9 +1204,7 @@ class CheckupDialog(ToolDialog):
         tables.addWidget(_box("Replication origins", self.origin_table))
         tables.addWidget(_box("Elements used: promoters, terminators, RBS, polyA signals, origins", self.element_table,
                               self.add_elements_button))
-        self.review_box = _box("Your annotations the auto-annotation names differently", self.review_table)   # (hidden when there are none)
-        tables.addWidget(self.review_box)
-        tables.setSizes([340, 130, 220, 90])   # (the origins: room for three rows; a plasmid rarely has more)
+        tables.setSizes([340, 130, 220])   # (the origins: room for three rows; a plasmid rarely has more)
         # (no Settings button: it is always a pane, whose cog opens the same page)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -1363,12 +1268,6 @@ class CheckupDialog(ToolDialog):
                     if col == 0 and el.origin != "annotated":
                         item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
                         item.setCheckState(Qt.Checked)
-        with self.review_table.refilling(len(r.annotation_review)):
-            for i, x in enumerate(r.annotation_review):
-                for col, v in enumerate([x.label, self.KIND_WORDS.get(x.kind, x.kind), x.auto, x.source, "Yes" if x.used else "No"]):
-                    self.review_table.put(i, col, v, tip=v)
-        self.review_box.setVisible(bool(r.annotation_review))
-        _fit(self.review_table, self.REVIEW_COLUMNS.index("Auto-annotation"))
         _fit(self.units_tree, self.units_tree.columnCount() - 1, cap=360)   # (its columns change with the hosts: fitted again)
         for view, (row, scroll) in zip(views, kept):
             _restore(view, row, scroll)
@@ -1482,11 +1381,6 @@ class CheckupDialog(ToolDialog):
         if self.result and 0 <= row < len(self.result.elements):
             el = self.result.elements[row]
             self._show(el.start, el.end, feature=el.feature)
-
-    def _select_review(self, row):
-        if self.result and 0 <= row < len(self.result.annotation_review):
-            x = self.result.annotation_review[row]
-            self._show(x.start, x.end)
 
     def ticked(self):
         table = self.element_table

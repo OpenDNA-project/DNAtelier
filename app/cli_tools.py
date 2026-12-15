@@ -556,6 +556,17 @@ def cmd_annotate(args):
 CHECKUP_FLAGS = {"min_promoter": "--min-promoter", "min_stem": "--min-stem", "rbs_reach": "--rbs-reach", "use_plannotate": "--no-plannotate"}
 
 
+def phases_json(res, n):
+    """What phases 1 and 2 of the checkup proposed and which of the proposals the defaults kept (`applied`): phase 1's rows are those of `annotate`."""
+    one, two = res.phases
+    ticked = lambda phase, row: any(row is x for x in phase.ticked)   # noqa: E731
+    return [{"phase": 1, "name": one.name, "plannotate": one.plannotate.name,
+             "proposals": [{**hit_fields(h, n), "applied": ticked(one, h)} for h in one.rows]},
+            {"phase": 2, "name": two.name, "note": two.note,
+             "proposals": [{"kind": e.kind, "label": e.label, "detail": e.detail, "start": e.start + 1, "end": end1(e.end, n), "strand": e.strand,
+                            "applied": ticked(two, e)} for e in two.rows]}]
+
+
 def cmd_checkup(args):
     import checkup
     doc = C.load(args.file)
@@ -585,7 +596,7 @@ def cmd_checkup(args):
         units.append({"promoter": u.promoter.label, "start": s + 1, "end": end1(e, n), "strand": u.strand, "terminator": u.terminator.label if u.terminator else None,
                       "ending": u.ending, "ending_detail": u.ending_detail, "tss_exact": u.tss_exact, "host": u.host, "eukaryotic": u.eukaryotic, "pol3": u.pol3, "notes": u.notes, "cds": u.cds})
     return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds, units=units, checks=[{"severity": c.severity, "text": c.text, **({"start": c.where[0] % n + 1, "end": end1(c.where[1], n)} if c.where else {})} for c in res.checks],
-                  annotation_review=[{"kind": x.kind, "label": x.label, "auto": x.auto, "source": x.source, "used": x.used, "start": x.start % n + 1, "end": end1(x.end, n)} for x in res.annotation_review],
+                  phases=phases_json(res, n),
                   elements=[{"kind": e.kind, "label": e.label, "origin": e.origin, "detail": e.detail, **span(e)} for e in res.elements],
                   origins=[{"label": o.element.label, **span(o.element), "name": o.name, "host": o.host, "copies_per_cell": o.copies, "incompatibility_group": o.group, "note": o.note} for o in res.origins], origin_notes=list(res.origin_notes))
 

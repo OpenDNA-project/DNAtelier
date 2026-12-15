@@ -15,7 +15,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: Plasmid Checkup (command line): every host entry of a CDS has the same keys, with the number of its unit; what a promoter needs (inducer, T7 polymerase) is in the unit's notes only.
 - Added: Detect Features lists a hit on bases the file already annotates under another name or type as an update, which replaces the feature with the part (your old label and notes kept in a note); it is ticked only for an exact match. One Add Ticked Features is one undo step.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
-- Added: Plasmid Checkup reads the library's and pLannotate's names for your promoters, terminators, origins and unnamed genes ("unkgene" that pLannotate calls AmpR is a selection gene); your file is not changed. Command line: `annotation_review`.
+- Changed: Plasmid Checkup runs in phases on a temporary copy of your file (1 Annotate: what Detect Features and pLannotate find; 2 Find Elements: promoters, terminators and RBS from their motifs; then the verdicts and the plasmid checks), reading only what each phase accepted. Command line: `phases` replaces `annotation_review`; the defaults are accepted and nothing is written.
+- Removed: Plasmid Checkup no longer reads another name silently for a feature of your file (and "the RBS is predicted, not annotated" doubts): a predicted RBS is a feature like another.
 
 **Bugfixes**
 - Plasmid Checkup: a gene joined to its neighbour by a 2A peptide (T2A, P2A, E2A, F2A) is no longer reported as missing its stop or start codon, and the 2A peptide is not judged as a gene.
@@ -34,7 +35,6 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Plasmid Checkup: the plasmid checks have a title with their count, warnings in bold; the remarks on the origins are no longer shown twice.
 - Plasmid Checkup: an empty table says why it is empty, the panel says "Checking the plasmid…" until the first answer, and the column headers and the reasons of a gene have tooltips.
 - Plasmid Checkup: plainer titles and summary line; element types read "polyA signal" and "origin"; the button is "Add Ticked Elements to the Document"; Ctrl+C copies a row of the units tree.
-- Plasmid Checkup: a table under the elements lists your annotations the auto-annotation names differently, and whether the checkup used its name (hidden when there are none).
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.

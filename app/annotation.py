@@ -156,12 +156,13 @@ def merge(own, theirs):
     return sorted(out + alone, key=lambda h: (h.start, h.end))
 
 
-def detect_all(editor, kinds=None, run=None, plannotate=None):
+def detect_all(editor, kinds=None, run=None, plannotate=None, own_run=None):
     """(hits, state): detect()'s hits merged with pLannotate's (merge) when the setting is on and pLannotate is installed. `state.text` says
     what happened to pLannotate: not asked for (`state.name` "off"), not installed ("missing"), failed ("error", with the reason), or
     ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect().
-    `plannotate`: whether to ask pLannotate, True or False (the Plasmid Checkup has a setting of its own); None: Detect Features' setting."""
-    own = detect(editor, kinds, run)
+    `plannotate`: whether to ask pLannotate, True or False (the Plasmid Checkup has a setting of its own); None: Detect Features' setting.
+    `own_run`: how the Features Database search is run, when that is not `run` (the checkup hands only pLannotate to its busy dialog)."""
+    own = detect(editor, kinds, own_run or run)
     if not (tool_settings.value(TOOL, "use_plannotate") if plannotate is None else plannotate):
         return own, SimpleNamespace(name="off", text="")
     try:

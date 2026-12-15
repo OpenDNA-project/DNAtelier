@@ -11,7 +11,9 @@ ROOT = Path(__file__).resolve().parents[2]
 
 import pytest
 from dnatelier_core import Document
+import annotation
 import checkup as C
+import checkup_phases as PH
 import checkup_names as N
 import exports
 import genetic_code
@@ -118,7 +120,7 @@ def test_13_01_bacterial_cds_verdicts():
         assert {("promoter", "predicted", strand), ("terminator", "predicted", strand),
                 ("RBS", "predicted", strand)} <= kinds, f"strand {strand}"
         c = r.cds[0]
-        assert c.verdict == C.LIKELY and "the promoter and the RBS are predicted, not annotated" in c.reasons, (strand, c.reasons)
+        assert c.verdict == C.YES and c.hosts[C.BACTERIA].rbs.origin == "predicted" and not any("predicted" in x for x in c.reasons), (strand, c.reasons)
         # prediction switched off: nothing is predicted, the RBS included (it was still looked for)
         with pytest.MonkeyPatch.context() as m:
             real = tool_settings.value
@@ -182,11 +184,11 @@ def test_13_01_bacterial_cds_verdicts():
 
     # --- the reasons of a CDS: what decided the verdict, then the doubts, then the notes ---
     assert C.ordered([(C.NOTE, "n1"), (C.DOUBT, "d1"), (C.DECIDED, "a1"), (C.NOTE, "n2"), (C.DECIDED, "a2")]) == ["a1", "a2", "d1", "n1", "n2"]
-    # a broken CDS after a weak, predicted RBS (4 of 6 bases of AGGAGG, 4 bp before the start): the truncation first, then the two doubts
-    ed = construct([("Pcons", "promoter", PROMOTER, 1), (None, "", "AAAAGGTTTT", 1), ("w", "CDS", broken, 1), ("T1", "terminator", T1, 1)])
-    texts = verdicts(ed)["w"].reasons
-    place = [next(i for i, x in enumerate(texts) if key in x) for key in ("truncated protein", "weak RBS", "is predicted, not annotated")]
-    assert place == sorted(place) and len(set(place)) == 3, texts
+    # a broken CDS in an animal-cell unit with a weak start codon context: the truncation first, then the doubt
+    ed = construct([("CMV promoter", "promoter", filler(200, 79), 1), (None, "", "TTTTTT", 1), ("w", "CDS", "ATGACT" + broken[6:], 1), ("pA", "polyA_signal", POLYA, 1)])
+    texts = verdicts(ed)["w"].hosts[C.ANIMAL].reasons
+    place = [next(i for i, x in enumerate(texts) if key in x) for key in ("truncated protein", "start codon context")]
+    assert place == sorted(place) and len(set(place)) == 2, texts
 
 
 def test_13_02_eukaryotic_hosts_and_unit_ends():
@@ -680,11 +682,11 @@ def test_13_09_interference_notes_and_the_order_of_the_plasmid_checks():
     # --- over genes of the other strand: one note per unit, listing them (also those the unit reaches by going round the origin) ---
     ed = construct([("a0", "CDS", gene(seed=7), -1), ("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), ("a1", "CDS", gene(seed=2), -1),
                     ("a2", "CDS", gene(seed=3), -1), ("T1", "terminator", T1, 1), ("b", "CDS", gene(seed=4), -1), (None, "", filler(60, 5), 1)])
-    (note,) = [c for c in C.run(ed).checks if "antisense" in c.text]
+    (note,) = [c for c in C.run(ed).checks if "antisense" in c.text and c.text.startswith("P transcribes")]   # (the promoters predicted in the genes are units too)
     assert note.severity == "info" and "a1, a2" in note.text and "a0" not in note.text and "b," not in note.text and note.where is not None, note
     assert [c for c in C.run(ed).cds if c.feature.label == "g"][0].verdict == C.YES
     ed = construct([("a0", "CDS", gene(seed=7), -1), ("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1)])
-    assert "a0" in said(ed, "antisense")[0][1], "no terminator: the transcript goes round the plasmid to the gene before its promoter"
+    assert "a0" in said(ed, "P transcribes over", "antisense")[0][1], "no terminator: the transcript goes round the plasmid to the gene before its promoter"
 
     # --- out of a terminator that is not intrinsic into a promoter or a gene: the only barrier before it ---
     rho = ("Trho", "terminator", filler(60, 99), 1)
@@ -726,80 +728,164 @@ def prow(name, kind, s, e, fragment=False, strand=1):
     return {"name": name, "kind": kind, "start": s, "end": e, "strand": strand, "identity": 1.0, "match": 1.0, "database": "snapgene", "fragment": fragment, "note": ""}
 
 
-def review(ed):
-    return [(x.kind, x.label, x.auto, x.source, x.used) for x in C.run(ed).annotation_review]
+def phase_one(ed, choose=lambda proposal: proposal.ticked):
+    """(the chain's result, its phase 1 proposal): the checkup run as its phases run it, `choose` picking what each phase applies."""
+    r = PH.run_chain(ed, choose=choose)
+    return r, r.phases[0]
 
 
-def test_13_10_library_and_pLannotate_names_stand_in_for_names_the_rules_do_not_know(monkeypatch):
-    """A file's own annotation is trusted for where a part is, its strand and its type, but its name may be one the rules do not know ("unkgene"
-    for what pLannotate calls AmpR): the standardized auto-annotation's name is then used for the rules, never written to the file, and the
-    plasmid says which annotations it read that way. Two names the rules both know and that disagree keep the file's; the same name in another
-    case, a fragment, or an auto name the rules do not know change nothing."""
+def test_13_10_phase_1_proposes_the_library_and_pLannotate_parts_and_what_is_ticked_is_what_the_verdicts_read(monkeypatch):
+    """The names the rules look up are the features of the working copy, never a silent substitution: phase 1 lists what the library and
+    pLannotate find as rows (a new feature, or an update of the file's feature on the same bases), the ticked rows are applied to the copy only,
+    and the units and verdicts read the copy. A hit that is not ticked is invisible to them; the document is never changed."""
     P, R, G = len(PROMOTER), len(RBS), len(gene(seed=40))
     ori = ("ori", "rep_origin", filler(300, 90), 1)
     parts = lambda label: [ori, ("P0", "promoter", PROMOTER, 1), (None, "", RBS, 1), (label, "CDS", gene(seed=40), 1), ("T0", "terminator", T1, 1), (None, "", filler(60, 95), 1)]   # noqa: E731
     cds_at = 300 + P + R
-    # --- a CDS the file calls "unkgene" that pLannotate calls AmpR over the same bases: it is the selection gene ---
+    selected = lambda r: [c for c in r.checks if "selection" in c.text]   # noqa: E731
+    # --- pLannotate is not installed: no row, and one info check says so ---
     ed = construct(parts("unkgene"))
-    assert said(ed, "selection") == [("warning", NO_SELECTION)] and review(ed) == []
-    kept = [(f.kind, f.label, tuple(f.spans)) for f in ed.features]
+    r, one = phase_one(ed)
+    assert one.rows == [] and (one.plannotate.name, one.applied) == ("missing", (0, 0, 0))
+    assert [(c.severity, c.text) for c in r.checks if "pLannotate" in c.text] == [("info", "pLannotate was not used: pLannotate is not installed.")]
+    assert [(c.severity, c.text) for c in selected(r)] == [("warning", NO_SELECTION)]
+    # --- a CDS the file calls "unkgene" that pLannotate calls AmpR over the same bases: an update row, ticked; the copy has AmpR, the file is untouched ---
+    kept = [(f.kind, f.label, tuple(f.spans), tuple(f.qualifiers)) for f in ed.features]
     canned(monkeypatch, prow("AmpR", "CDS", cds_at, cds_at + G))
-    r = C.run(ed)
-    assert not said(ed, "selection") and review(ed) == [("CDS", "unkgene", "AmpR", "pLannotate", True)]
-    assert (r.annotation_review[0].start, r.annotation_review[0].end) == (cds_at, cds_at + G)
-    (note,) = [c for c in r.checks if "the checkup used that name" in c.text]
-    assert (note.severity, note.text, note.where) == ("info", "unkgene (CDS) is AmpR in pLannotate: the checkup used that name", (cds_at, cds_at + G))
-    assert [(f.kind, f.label, tuple(f.spans)) for f in ed.features] == kept and not any(e.label == "AmpR" for e in r.elements), "the file is untouched, no extra element"
-    # --- the same gene with no promoter: the auto name is a selection gene, and that gene is not expressed ---
+    r, one = phase_one(ed)
+    (row,) = one.rows
+    assert (row.name, row.update.label, row in one.ticked, one.applied) == ("AmpR", "unkgene", True, (0, 0, 1))
+    assert not selected(r) and not [c for c in r.checks if "pLannotate" in c.text]
+    copy_cds = [f for f in r.copy.features if f.kind == "CDS"]
+    assert [f.label for f in copy_cds] == ["AmpR"] and ("note", "Replaced unkgene") in copy_cds[0].qualifiers
+    assert [(f.kind, f.label, tuple(f.spans), tuple(f.qualifiers)) for f in ed.features] == kept and [e.label for e in r.elements if e.kind == "CDS"] == [], "the file is untouched"
+    # --- the user unticks the row: the copy keeps unkgene and the verdicts read it ---
+    r, one = phase_one(ed, choose=lambda proposal: [])
+    assert one.applied == (0, 0, 0) and [(c.severity, c.text) for c in selected(r)] == [("warning", NO_SELECTION)]
+    # --- the same gene with no promoter: the AmpR the rows give is a selection gene, and that gene is not expressed ---
     dead = construct([ori, (None, "", filler(60, 1), 1), ("unkgene", "CDS", gene(seed=5), 1), (None, "", filler(60, 2), 1)])
     canned(monkeypatch, prow("AmpR", "CDS", 360, 360 + G))
-    assert said(dead, "selection") == [("warning", f"unkgene is a selection gene but is {C.NO} in bacteria")]
-    # --- both names known and different: the file's stays for the rules, and it is listed as not used (no check says so) ---
+    assert [c.text for c in selected(PH.run_chain(dead))] == [f"AmpR is a selection gene but is {C.NO} in bacteria"]
+    # --- a fragment of a gene pLannotate finds is a row (ticked, like Detect Features) but no gene the plasmid makes: it has no verdict ---
+    canned(monkeypatch, prow("CmR", "CDS", 300, 360, fragment=True))
+    r = PH.run_chain(dead)
+    assert [f.label for f in r.copy.features if f.kind == "CDS"] == ["unkgene", "CmR (fragment)"] and [c.feature.label for c in r.cds] == ["unkgene"]
+    # --- both names known and different: the row is listed but not ticked, and the file's name stays ---
     canned(monkeypatch, prow("KanR", "CDS", cds_at, cds_at + G))
-    assert review(construct(parts("AmpR"))) == [("CDS", "AmpR", "KanR", "pLannotate", False)]
-    assert not said(construct(parts("AmpR")), "selection") and not said(construct(parts("AmpR")), "used that name")
-    # --- the same name in another case, or an auto name the rules do not know: nothing to say ---
+    r, one = phase_one(construct(parts("AmpR")))
+    assert [(x.name, x.update.label, x in one.ticked) for x in one.rows] == [("KanR", "AmpR", False)] and one.applied == (0, 0, 0)
+    assert not selected(r) and [f.label for f in r.copy.features if f.kind == "CDS"] == ["AmpR"]
+    # --- the same name in another case is the same feature; a name the rules read alike is not a change either ---
     canned(monkeypatch, prow("ampr", "CDS", cds_at, cds_at + G))
-    assert review(construct(parts("AmpR"))) == []
+    assert phase_one(construct(parts("AmpR")))[1].ticked == []
     canned(monkeypatch, prow("AmpR (bla, TEM-1)", "CDS", cds_at, cds_at + G))
-    assert review(construct(parts("AmpR"))) == [], "two names the rules read alike (the same drug) are not a difference"
-    canned(monkeypatch, prow("gfp", "CDS", cds_at, cds_at + G))
-    assert review(construct(parts("unkgene"))) == [] and said(construct(parts("unkgene")), "selection") == [("warning", NO_SELECTION)]
-    # --- a CDS the file names with a real name is never renamed, even by a hit on the same bases; a placeholder name ("unkgene", "orf12", "CDS 1") or none is ---
+    assert phase_one(construct(parts("AmpR")))[1].ticked == [], "two names the rules read alike (the same drug) are not a difference"
+    # --- a real name the rules do not read ("gfp") over the very sequence of a part is replaced all the same: the old name and notes are kept in a note ---
     canned(monkeypatch, prow("AmpR", "CDS", cds_at, cds_at + G))
-    assert review(construct(parts("gfp"))) == [] and said(construct(parts("gfp")), "selection") == [("warning", NO_SELECTION)]
-    for placeholder in ("orf12", "CDS 1", "Feature 3", "hypothetical protein"):
-        assert review(construct(parts(placeholder))) == [("CDS", placeholder, "AmpR", "pLannotate", True)], placeholder
-    # --- a promoter: an unknown name over "CMV promoter" puts the unit in animal cells; a fragment is never a source ---
+    r, one = phase_one(construct(parts("gfp")))
+    assert one.applied == (0, 0, 1) and not selected(r)
+    assert ("note", "Replaced gfp") in [f for f in r.copy.features if f.kind == "CDS"][0].qualifiers
+    # --- a promoter: an unknown name over "CMV promoter" puts the unit in animal cells under the new name; a fragment is never ticked ---
     plain = construct([("my_prom", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1)])
+    canned(monkeypatch)
     assert [u.host for u in C.run(plain).units] == [C.BACTERIA]
     canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100))
-    assert [u.host for u in C.run(plain).units] == [C.ANIMAL] and review(plain) == [("promoter", "my_prom", "CMV promoter", "pLannotate", True)]
-    assert [u.promoter.label for u in C.run(plain).units] == ["my_prom"], "shown under the file's name"
+    r, one = phase_one(plain)
+    assert [(u.host, u.promoter.label, u.promoter.origin) for u in r.units] == [(C.ANIMAL, "CMV promoter", "pLannotate")] and one.applied == (0, 0, 1)
+    assert [u.host for u in phase_one(plain, choose=lambda proposal: [])[0].units] == [C.BACTERIA], "not ticked: the rules never see it"
     canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100, fragment=True))
-    assert [u.host for u in C.run(plain).units] == [C.BACTERIA] and review(plain) == []
-    # a small hit inside a much larger file promoter is another part, not a name for it; of two hits the one that covers the file's feature best names it
+    r, one = phase_one(plain)
+    assert [u.host for u in r.units] == [C.BACTERIA] and one.ticked == [] and len(one.rows) == 1
+    # a small hit inside a much larger file promoter is another part, not a name for it: a row of its own, not an update, not ticked
     canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100))
     big = construct([("my_prom", "promoter", filler(1000, 70), 1), (None, "", filler(30, 71), 1)])
-    assert [u.host for u in C.run(big).units] == [C.BACTERIA] and review(big) == []
+    r, one = phase_one(big)
+    assert [(x.update, x in one.ticked) for x in one.rows] == [(None, False)] and [u.host for u in r.units] == [C.BACTERIA]
+    # two hits that cover most of the file's feature but not its very bases are both update rows, unticked; the one the user ticks is the one applied
     canned(monkeypatch, prow("trc promoter", "promoter", 0, 85), prow("CMV promoter", "promoter", 5, 100))
-    assert review(plain) == [("promoter", "my_prom", "CMV promoter", "pLannotate", True)] and [u.host for u in C.run(plain).units] == [C.ANIMAL]
-    # both known and different (a bacterial promoter name over a CMV promoter): the file's name rules, and it is listed as not used
-    canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100))
-    both = construct([("trc promoter", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1)])
-    assert [u.host for u in C.run(both).units] == [C.BACTERIA] and review(both) == [("promoter", "trc promoter", "CMV promoter", "pLannotate", False)]
-    canned(monkeypatch, prow("CMV Promoter", "promoter", 0, 100))
-    assert review(construct([("CMV promoter", "promoter", filler(100, 70), 1)])) == [], "case alone is no difference"
-    # --- an origin and a terminator: the origin table and the unit's ending read the auto name ---
+    r, one = phase_one(plain)
+    assert [(x.name, x.update.label) for x in one.rows] == [("trc promoter", "my_prom"), ("CMV promoter", "my_prom")] and one.ticked == []
+    r, one = phase_one(plain, choose=lambda proposal: proposal.rows[1:])
+    assert [(u.host, u.promoter.label) for u in r.units] == [(C.ANIMAL, "CMV promoter")] and one.applied == (0, 0, 1)
+    # --- an origin and a terminator are updated the same way: the origin table and the unit's ending read the new names ---
     canned(monkeypatch, prow("pUC ori", "rep_origin", 0, 300), prow("NOS terminator", "terminator", 340, 389))
     nos = construct([("ori2x", "rep_origin", filler(300, 90), 1), (None, "", filler(40, 91), 1), ("tt", "terminator", T1, 1),
                      ("CaMV 35S promoter", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1), ("tt", "terminator", T1, 1)])
-    assert [(o.name) for o in C.run(nos).origins] == ["pUC"] and review(nos) == [("rep_origin", "ori2x", "pUC ori", "pLannotate", True), ("terminator", "tt", "NOS terminator", "pLannotate", True)]
-    assert [u.terminator.label if u.terminator else None for u in C.run(nos).units] == ["tt"], "a plant terminator ends the plant promoter's unit"
+    r, one = phase_one(nos)
+    assert [o.name for o in r.origins] == ["pUC"] and one.applied == (0, 0, 2)
+    assert [u.terminator.label if u.terminator else None for u in r.units] == ["NOS terminator"], "a plant terminator ends the plant promoter's unit"
     # --- the built-in library alone (pLannotate off) is a source too ---
     ara = [r_[2].upper() for r_ in (line.rstrip("\n").split("\t") for line in (ROOT / "app" / "parts" / "ncbi_vectors.tsv").open(encoding="utf-8")) if r_[0] == "araBAD promoter"][0]
     lib = construct([("my_prom", "promoter", ara, 1), (None, "", filler(60, 73), 1)])
     with tool_settings.override({(C.TOOL, "use_plannotate"): False}):
-        assert review(lib) == [("promoter", "my_prom", "araBAD promoter", "library", True)]
-        assert C.run(lib).units[0].notes == ["arabinose-inducible, glucose-repressed (the host must provide the regulator)"]
+        r, one = phase_one(lib)
+        assert [(x.name, x.update.label) for x in one.ticked] == [("araBAD promoter", "my_prom")] and one.plannotate.name == "off"
+        assert r.units[0].notes == ["arabinose-inducible, glucose-repressed (the host must provide the regulator)"]
+        assert r.phases[0].rows[0].origin == annotation.OWN
+    # --- "Use library parts" off: phase 1 proposes nothing ---
+    with tool_settings.override({(C.TOOL, "library"): False}):
+        assert phase_one(lib)[1].rows == []
 
+
+def test_13_11_phase_2_proposes_the_motifs_ticked_and_the_copy_carries_what_is_accepted():
+    """Promoters, terminators and RBS predicted from their motifs are proposals of phase 2 (all ticked), written into the working copy as
+    features with a note saying they are predicted; the verdicts read them like any feature and no longer carry a doubt for them. An RBS is
+    looked for only where a bacterial unit reaches a CDS with none; nothing is proposed where a feature already is. Unticked, they do not exist for
+    the verdicts. What the phases did to the copy is what Add to Document replays on the document."""
+    g = gene()
+    whole = PROMOTER + "AAAC" + RBS + g + "AAAC" + T1
+    ed = construct([(None, "", filler(150, 3), 1), (None, "", whole, 1), (None, "", filler(150, 4), 1)])
+    s = 150 + len(PROMOTER + "AAAC" + RBS)
+    ed.add_features([("CDS", f"{s + 1}..{s + len(g)}", [("label", "g")])])
+    before = [(f.kind, f.label, tuple(f.spans)) for f in ed.features]
+    r = PH.run_chain(ed)
+    two = r.phases[1]
+    assert sorted(e.kind for e in two.rows) == ["RBS", "promoter", "terminator"] and two.ticked == two.rows and two.applied == 3
+    assert [(f.kind, f.label) for f in r.copy.features if f.kind != "CDS"] == [("promoter", "predicted promoter"), ("RBS", "predicted RBS"), ("terminator", "predicted terminator")] or \
+        sorted(f.kind for f in r.copy.features) == ["CDS", "RBS", "promoter", "terminator"]
+    note = lambda f: dict(f.qualifiers)["note"]   # noqa: E731
+    assert all(note(f).startswith("predicted: ") for f in r.copy.features if f.kind != "CDS")
+    (c,) = r.cds
+    assert c.verdict == C.YES and not any("predicted" in x for x in c.reasons) and c.hosts[C.BACTERIA].rbs.origin == "predicted"
+    assert [(f.kind, f.label, tuple(f.spans)) for f in ed.features] == before, "the document is not changed"
+    # --- unticked: nothing exists for the verdicts ---
+    r = PH.run_chain(ed, choose=lambda proposal: proposal.ticked if proposal.number == 1 else [])
+    assert r.phases[1].applied == 0 and r.cds[0].verdict == C.NO and r.units == []
+    # --- the RBS only where a bacterial unit reaches a CDS that has none; a promoter that is annotated stops the prediction of its own ---
+    bare = construct([("Pcons", "promoter", PROMOTER, 1), (None, "", "AAAC" + RBS, 1), ("g", "CDS", g, 1), ("T1", "terminator", T1, 1)])
+    assert [e.kind for e in PH.run_chain(bare).phases[1].rows] == ["RBS"]
+    nothing = construct([(None, "", filler(300, 5), 1), ("g", "CDS", g, 1), (None, "", filler(100, 6), 1)])
+    assert PH.run_chain(nothing).phases[1].rows == []
+    annotated = construct([("Pcons", "promoter", PROMOTER, 1), ("rbs", "RBS", "AAAC" + RBS, 1), ("g", "CDS", g, 1), ("T1", "terminator", T1, 1)])
+    assert PH.run_chain(annotated).phases[1].rows == [], "everything is annotated: nothing to find"
+    # --- the setting off: phase 2 proposes nothing; too long a sequence: it says so ---
+    with tool_settings.override({(C.TOOL, "predict"): False}):
+        assert PH.run_chain(ed).phases[1].rows == []
+    with tool_settings.override({(C.TOOL, "max_predict"): 0}):
+        r = PH.run_chain(ed)
+        assert r.phases[1].rows == [] and r.note.startswith("Over 0 kb")
+    # --- what the phases did to the copy, replayed on the document, gives the document the copy's features in one undo step ---
+    r = PH.run_chain(ed)
+    ed.edit_features(r.copy.changes)
+    assert [(f.kind, f.label, tuple(f.spans)) for f in ed.features] == [(f.kind, f.label, tuple(f.spans)) for f in r.copy.features]
+    ed.undo()
+    assert [(f.kind, f.label, tuple(f.spans)) for f in ed.features] == before
+
+
+def test_13_12_a_checkup_with_the_library_is_the_same_whether_the_phases_are_chained_or_run_one_by_one():
+    """checkup.run is the phases chained with their defaults: the same verdicts as phase 1, phase 2, then conclude on a copy, step by step
+    (what the window does); the working copy has the document's features at the same indexes (so a feature a verdict names is the document's)."""
+    path = ROOT / "demo" / "pBAD30_eilR.gb"
+    ed = Editor(Document(str(path)), path)
+    chained = C.run(ed)
+    copy = PH.WorkingCopy(ed)
+    assert [(f.index, f.kind, f.label) for f in copy.features] == [(f.index, f.kind, f.label) for f in ed.features] and copy.length == ed.length
+    first = PH.annotate(copy)
+    PH.apply_annotation(copy, first.ticked)
+    second = PH.find_elements(copy)
+    PH.apply_elements(copy, second.ticked)
+    by_hand = PH.conclude(copy, first)
+    shown = lambda r: ([(c.feature.label, c.verdict) for c in r.cds], [(u.promoter.label, u.terminator and u.terminator.label) for u in r.units],  # noqa: E731
+                       [(c.severity, c.text) for c in r.checks], [(o.element.label, o.name) for o in r.origins])
+    assert shown(chained) == shown(by_hand)
+    assert [x.name for x in chained.phases[0].rows] == [x.name for x in first.rows]

@@ -84,9 +84,10 @@ def test_16_28_the_checkup_panel_runs_the_pLannotate_search_behind_the_busy_dial
     assert panel.result is not None
 
 
-def test_16_29_the_checkup_panel_lists_your_annotations_the_auto_annotation_names_differently_only_when_there_are_some(app, monkeypatch):
-    """A promoter the file calls "my_prom" that pLannotate calls "CMV promoter": the table under the elements has its row (the file's name,
-    its type, the auto name, where it came from, and that the checkup used it); with nothing to say the table is hidden."""
+def test_16_29_the_checkup_panel_reads_the_name_phase_1_proposes_for_a_feature_of_the_file(app, monkeypatch):
+    """A promoter the file calls "my_prom" that pLannotate calls "CMV promoter" over the same bases: the panel's unit is the CMV promoter's (the
+    default of phase 1 was applied to the copy), and nothing is said under the tables any more (the old table of renamed annotations is gone);
+    with pLannotate finding nothing the file's own name is the unit's."""
     monkeypatch.setattr(checkup, "run_busy", lambda parent, text, work: work())
     row = {"name": "CMV promoter", "kind": "promoter", "start": 0, "end": 100, "strand": 1, "identity": 1.0, "match": 1.0, "database": "snapgene", "fragment": False, "note": ""}
     rows = [row]
@@ -100,12 +101,10 @@ def test_16_29_the_checkup_panel_lists_your_annotations_the_auto_annotation_name
         panel.show()
         for _ in range(10):
             QApplication.processEvents()
-        table = panel.review_table
-        assert not panel.review_box.isHidden() and table.rowCount() == 1
-        assert [table.item(0, c).text() for c in range(5)] == ["my_prom", "promoter", "CMV promoter", "pLannotate", "Yes"]
-        assert [table.horizontalHeaderItem(c).text() for c in range(5)] == ["Your annotation", "Type", "Auto-annotation", "Source", "Used by the checkup"]
+        assert panel.units_tree.topLevelItem(0).text(0).startswith("CMV promoter") and not hasattr(panel, "review_table")
+        assert [f.label for f in editor.features] == ["my_prom"], "the document is not changed"
         rows.clear()
         panel.refresh()
         for _ in range(10):
             QApplication.processEvents()
-        assert panel.review_box.isHidden() and table.rowCount() == 0
+        assert panel.units_tree.topLevelItem(0).text(0).startswith("my_prom")
