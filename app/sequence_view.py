@@ -28,6 +28,8 @@ from PySide6.QtWidgets import (
 )
 
 from cut_sites import CAS9_KEY, feature_layout, runs
+from domains import DOMAIN_KEY
+import domain_style   # (a temporary display trial)
 import genetic_code
 import tool_settings
 from editor import arrow, complement, label_font, mono_font, reverse_complement, text_color_on
@@ -1268,6 +1270,15 @@ class SequenceView(QAbstractScrollArea):
         color = self.editor.colors[f.index]
         h = self.lane_h
         parts = units.pieces(f, self.editor.length, self.editor.circular)   # (cut at the origin: a row lies inside the sequence)
+        trial = domain_style.style() if any(k == DOMAIN_KEY for k, _ in f.qualifiers) else ""
+        if trial:   # (the temporary display trial of domains)
+            for fs, fe in parts:
+                a, b = max(fs, base0), min(fe, base0 + n)
+                if a < b:
+                    pal = self.palette()
+                    domain_style.paint(p, QRectF(self.left + (a - base0) * self.cw, y, (b - a) * self.cw, h), color, pal.color(QPalette.Text),
+                                       pal.color(QPalette.Base), f.label, trial, self.labels, 3 * self.cw, domain_style.range_of(f))
+            return
         for i, (fs, fe) in enumerate(parts):
             a, b = max(fs, base0), min(fe, base0 + n)
             if a >= b:

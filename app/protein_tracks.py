@@ -31,6 +31,7 @@ import button_style
 import domains
 import structure
 import theme
+import domain_style   # (a temporary display trial)
 from editor import text_color_on
 from storage import window_state
 from structure_view import KYTE_DOOLITTLE, PROPERTY, SS_COLOURS, VOLUME
@@ -312,6 +313,11 @@ class TrackText(QTextEdit):
                 continue
             r = QRectF(xs[lo], y + bar.lane * (ROW + GAP), xs[hi] + w - xs[lo] - 0.5, ROW)
             color = QColor(domains.COLORS[bar.color])
+            trial = domain_style.style()
+            if trial:   # (the temporary display trial of domains)
+                pal = self.palette()
+                domain_style.paint(p, r, color, pal.color(QPalette.Text), pal.color(QPalette.Base), bar.label, trial, font, w, (bar.domain.start, bar.domain.end))
+                continue
             p.setPen(QPen(color.darker(140), 1))
             p.setBrush(color)
             p.drawRoundedRect(r, 2, 2)

@@ -410,6 +410,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `annotations_shown(ed)` — Is any annotation type drawn (with no type in the file: is nothing hidden)?
 - `field_width(widget)` — The width of every criteria field: FIELD, or more when the font is larger (125-200 % text, a bigger system font), so that "999" or "any" and the slim arrows both fit (a fixed 64 px crushed the arrows to a sliver).
 
+## app/domain_style.py
+
+- `style()` — "B", "C" or "D" when the trial is on, else "" (read at each drawing: the variable may be set after the start).
+- `range_of(f)` — (first, last) amino acid a domain feature says, or None.
+- `paint(p, r, color, text, base, label, trial, font, codon=0.0, aa=None)` — One bar (the piece of a domain in one row) in rectangle `r`: `color` the source's, `text` and `base` the view's text and background colours (so the label reads on a light and on a dark theme), `label` its name, `codon` the width of one codon in px (for D's ticks), `aa` (first, last) the amino acids (D shows them in the label).
+
 ## app/domains.py
 
 - `enabled()` — The sources switched on in Settings, in SOURCES' order.
