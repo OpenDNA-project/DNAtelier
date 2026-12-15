@@ -176,7 +176,7 @@ class ProteinView(QWidget):
         for key, label in LETTERS.items():
             self.letters.addItem(label, key)
         self.letters.setCurrentIndex(self.letters.findData(tool_settings.value(TOOL, "letters")))
-        self.letters.setToolTip("How each amino acid is written: one letter or three (also Settings > Views > Protein)")
+        self.letters.setToolTip("How each amino acid is written: one letter or three (also Settings > Protein)")
         self.letters.currentIndexChanged.connect(self._letters_chosen)
         self.text = TrackText(offset_of, index_at, self._relayout, PER_LINE, BLOCK, MARGIN, cell_width())
         self.text.setFont(mono_font(max(9, round(self.font().pointSizeF()))))   # (the system's fixed font is a thin Courier on Windows)
@@ -191,7 +191,8 @@ class ProteinView(QWidget):
         self.features.itemClicked.connect(lambda item: self.editor.select_feature(item.data(Qt.UserRole)))
         self.features.hide()   # shown when the CDS has features inside (see _features)
         self.fold = QPushButton("3D Structure…", clicked=self.show_structure, enabled=False,
-                                toolTip="Look up or predict the 3D structure of this protein")
+                                toolTip="Look up or predict the 3D structure of this protein. The window says which service gets the sequence (only an accession for AlphaFold DB); "
+                                        "nothing is sent until you press its button.")
         self.get_domains_button = QPushButton("Domains…", clicked=self.get_domains, enabled=False,
                                               toolTip=domains.TIP)
         self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, enabled=False,

@@ -92,6 +92,7 @@ ENTRIES = {
     "Features": entry(
         "Every feature of the file as a table: name, type, where it is, how long, which strand.",
         ["One row per feature, with a box that shows or hides it in the other views.",
+         "A CDS whose domains were added to the file (Protein view) has a small arrow that folds and unfolds them, listed under it.",
          "The filter box above the list, and a ▼ on a column whose values you narrowed."],
         ["Click a row to select the feature everywhere (Ctrl or Shift+click for several); double-click to edit it.",
          "Delete removes the features you picked, as one undo step.",
@@ -121,17 +122,31 @@ ENTRIES = {
          *SORT_AND_FILTER],
         "c10-s3"),
     "Protein": entry(
-        "The protein of the selected CDS, or of the DNA you selected, in the frame you choose.",
-        ["The amino acids in blocks of ten, numbered, with tracks under them (hydrophobicity, size, charge, property).",
+        "The protein of the selected CDS, or of the DNA you selected, in the frame you choose, and what is known about it online.",
+        ["The amino acids in blocks of ten, numbered, written with one letter or three (the Letters box), with tracks under them: "
+         "Domains, Structure and Confidence (when there is something to show), hydrophobicity, size, charge, property.",
+         "Domains are labelled bars drawn as a dashed outline with no fill, in the colour of their source (UniProt or Pfam): "
+         "hover one for its details, click it to select its codons.",
          "Length, mass, isoelectric point and charge under the letters, computed up to the first stop."],
         ["Click a CDS in any view to show it, or select DNA and pick a frame (+1 to −3).",
          "Select letters to select their codons in the DNA; what you select in the DNA is marked here.",
-         "3D structure… finds a model (AlphaFold, PDB, ESMFold or your own command) and says which service gets the sequence "
-         "before it asks."],
-        ["The genetic code is the one in the toolbar; a CDS with its own /transl_table keeps it.",
+         "<b>Match to UniProt ▾</b> finds the UniProt entry with exactly this sequence and stores it on the CDS as a db_xref "
+         "(This Protein, or Every CDS of the File). With no exact match, <b>Find Similar Proteins…</b> lists the closest "
+         "Swiss-Prot proteins; your pick is stored as a “similar to” note.",
+         "<b>Domains…</b> fetches the domains of the protein from UniProt and Pfam; <b>Add Domains as Features</b> writes them to "
+         "the file, and they are recognised again when it is reopened.",
+         "<b>3D Structure…</b> finds a model (AlphaFold, PDB, ESMFold or your own command)."],
+        ["Nothing is sent until you press a button, and no question comes first: the button's tooltip says what it sends. "
+         "Match to UniProt sends only a checksum of the protein; Domains… only a UniProt accession (a checksum first, when "
+         "the CDS has none); 3D Structure… says which service gets the sequence before you press Get Structure; "
+         "Find Similar Proteins… sends the sequence and a contact email address to EMBL-EBI.",
+         "The genetic code is the one in the toolbar; a CDS with its own /transl_table keeps it. "
+         "The Letters choice, the domain sources and the contact email are in Settings &gt; Protein.",
          "This view is work in progress."],
         [("Click a CDS", "Show that protein"),
-         ("Select letters", "Select their codons in the DNA")],
+         ("Select letters", "Select their codons in the DNA"),
+         ("Letters box", "Write the amino acids with one letter or three (Ala, Ter for a stop)"),
+         ("Click a domain bar", "Select its codons in the DNA")],
         "c11-s2"),
     "PCR": entry(
         "A PCR in three panes: the template on the left, the primers in the middle, the product on the right.",

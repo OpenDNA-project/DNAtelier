@@ -1,6 +1,6 @@
 # match: the UniProt entry of a protein
 
-**Use when:** the user wants the UniProt accession of a CDS (to annotate it, or to give AlphaFold DB the accession it needs), for one CDS or for a whole file. Same as the Protein view's **Match to UniProt**: the entry that has **exactly** the protein's sequence. It needs the network (rest.uniprot.org); `structure` is the other command that does. With `--similar` it instead lists the proteins that merely **resemble** the CDS's protein (BLAST against Swiss-Prot), for when there is no exact match.
+**Use when:** the user wants the UniProt accession of a CDS (to annotate it, or to give AlphaFold DB the accession it needs), for one CDS or for a whole file. Same as the Protein view's **Match to UniProt**: the entry that has **exactly** the protein's sequence. It needs the network (rest.uniprot.org; as do `ncbi`, `structure` and `domains`). With `--similar` it instead lists the proteins that merely **resemble** the CDS's protein (BLAST against Swiss-Prot), for when there is no exact match.
 
 ## Privacy: tell the user what is sent
 

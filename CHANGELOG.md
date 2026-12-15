@@ -32,6 +32,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Find Similar Proteins and Match to UniProt: the progress window wraps its text (at least 480 px wide), the contact address is asked in a small window, and links (the accession of a table, the links of labels) are a lighter blue on the dark theme.
 - Protein view: a Domains track under the letters (labelled bars drawn as a dashed outline, no fill, in the colour of their source, in extra lines where domains overlap; hover for the details, click to select the codons), and the same bars under the CDS in the sequence view.
 - Match to UniProt: the list of identical entries shows accession (a link to its UniProt page), protein, organism, Swiss-Prot or TrEMBL, gene and length, reviewed entries first; the result is plain sentences and a table of each CDS.
+- Protein view: its quick guide (?) describes Letters, Match to UniProt, Domains… and Find Similar Proteins…, and what each sends; the tooltip of 3D Structure… says what its window sends.
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.

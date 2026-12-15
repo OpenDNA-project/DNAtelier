@@ -83,7 +83,7 @@
 - **[11. The Protein view](#chapter-11)**
     - [1. What this chapter covers](#c11-s1)
     - [2. The Protein view](#c11-s2)
-    - [3. 3D structure](#c11-s3)
+    - [3. 3D structure, UniProt and domains](#c11-s3)
     - [4. The genetic code](#c11-s4)
     - [5. Keeping `/translation` in step](#c11-s5)
 
@@ -473,7 +473,7 @@ Each pane has one.
 
 - **Everything is undoable** ([chapter 3, section 5](#c3-s5)). Autosave keeps a recovery copy if the program stops ([chapter 2, section 3](#c2-s3)).
 - **The layout is yours to change.** Split a pane (10), pick another view in it, or add a tab (5). View > Reset View Tabs brings the default back. Only a `.dnatelier` project saves your layout and tracks with the file.
-- **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, UniProt match (only a checksum of the protein), Find Similar Proteins (the protein sequence itself and an email address go to EMBL-EBI's BLAST service), Domains (only a UniProt accession, or that checksum), update check (which also sends one anonymous count: the version number only).
+- **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download (the protein sequence goes to the PDB and ESMFold, only an accession to AlphaFold DB), UniProt match (only a checksum of the protein), Find Similar Proteins (the protein sequence itself and an email address go to EMBL-EBI's BLAST service), Domains (only a UniProt accession, or that checksum), update check (which also sends one anonymous count: the version number only). Nothing is sent before you press the button, and no question comes first: each says what it sends ([chapter 11, section 3](#c11-s3)).
 - **Every table works the same way.** Click a column title to sort. Right-click a title to keep only some of its values, and a cell for *Show only X = V* / *Hide X = V* / *Show All Rows*. Right-click anywhere in a result table for **Copy Rows** (tab-separated, ready for a spreadsheet).
 
 <a id="chapter-2"></a>
@@ -825,7 +825,7 @@ Items that change the bases are greyed while the DNA is locked.
 
 ## 3. Translation on the sequence
 
-- A **CDS** feature shows its protein under its arrow: one letter per codon, small ticks between codons, **stops as red blocks**. One-letter codes only.
+- A **CDS** feature shows its protein under its arrow: one letter per codon, small ticks between codons, **stops as red blocks**. One-letter codes only (the Protein view's **Letters** choice, [chapter 11](#c11-s2), does not apply here).
 - **Display panel** switches:
     - **CDS translations** (on by default)
     - **3-frame translation** (off)
@@ -1315,7 +1315,7 @@ A progress window (**Background Genome**, with Cancel) shows while it runs. A ge
 ## 1. What this chapter covers
 
 - **How DNA is read as protein**: the translation drawn on the sequence, and the **genetic code** that decides it.
-- **The Protein view**: one protein, its letters, its mass and charge, and tracks under it.
+- **The Protein view**: one protein, its letters (one or three), its mass and charge, and tracks under it; and the buttons that ask online services about it: its **3D Structure…**, its **UniProt** entry and its **domains** ([section 3](#c11-s3)).
 - **Detect ORFs**: finding the open reading frames of a sequence, annotated or not.
 - **Codon tools**: codon usage tables, **Recode** a gene for a host, and **Recode** it into another genetic code (the same window).
 - DNAtelier ships **no** codon usage table (the published ones carry no licence): you import or make your own.
@@ -1329,60 +1329,74 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
 ![The Protein view of the Ampicilin CDS, with 5 numbered areas](images/protein_view_annotated.png)
 
 - **1 · The title.** The CDS, its location and length (`Translation of S–E in frame +1` for a selection).
-- **2 · Match to UniProt, Domains…, 3D structure… and Frame.**
-    - **Match to UniProt ▾** finds the UniProt entry of the protein and stores it on the CDS; its menu also has **Find Similar Proteins…**, for a protein with no exact match ([section 3](#c11-s3)).
-    - **Domains…** fetches the domains of the protein from UniProt and Pfam and draws them ([section 3](#c11-s3)); **Add Domains as Features** writes them to the file.
-    - **3D structure…** looks up or predicts a structure ([section 3](#c11-s3)). It is greyed with no amino acid before the first stop.
-    - **Letters**: one letter (`A`) or three (`Ala`; `Ter` for a stop, `Xaa` for an unknown residue, `Sec` and `Pyl` when the protein has them). One letter is the default. The same choice is on **Tools > Settings > Views > Protein**, and the two follow each other; it is remembered.
+- **2 · The boxes and buttons**, from left to right:
+    - **Letters**: one letter (`A`) or three (`Ala`; `Ter` for a stop, `Xaa` for an unknown residue, `Sec` and `Pyl` when the protein has them). One letter is the default. The same choice is on **Tools > Settings > Protein**, and the two follow each other; it is remembered.
     - **Frame**: `+1 +2 +3 −1 −2 −3`, only for a DNA selection (a CDS has its own frame).
+    - **Match to UniProt ▾** finds the UniProt entry of the protein and stores it on the CDS. Its menu: **This Protein**, **Every CDS of the File**, and **Find Similar Proteins…** for a protein with no exact match ([section 3](#c11-s3)).
+    - **Domains…** fetches the domains of the protein from UniProt and Pfam and draws them; **Add Domains as Features** writes them to the file ([section 3](#c11-s3)). The two and **This Protein** need a CDS, not a stretch of DNA.
+    - **3D Structure…** looks up or predicts a structure ([section 3](#c11-s3)). It is greyed with no amino acid before the first stop.
 - **3 · The letters.** Blocks of 10, rows as wide as the pane; the number of each row's first residue at the left, the end of each block numbered above. `*` is a stop (`Ter` with three letters). Fewer residues fit on a row with three letters; the tracks stay under each residue.
     - **Select letters** with the mouse: their codons are selected in the sequence, and every view scrolls there. What you select in the sequence is marked here (a blue bar and `[ ]`).
     - A selection inside the shown CDS keeps it shown; selecting another CDS switches to it.
-- **4 · The track legend.** One check box per track: **Selection**, **Domains** (greyed until you press **Domains…**), **Structure** and **Confidence** (these two need a 3D model), **Hydrophobicity**, **Size**, **Charge** and **Property**. Each ticked track is drawn under every line of letters; your choice is remembered. The **Domains** track draws one labelled bar per domain under the residues it covers, as a dashed outline with no fill in the colour of its source (UniProt green, Pfam purple), in extra lines where domains overlap; hover a bar for its name, accession, source, type and range, click it to select its codons in the sequence.
+- **4 · The track legend.** One check box per track: **Selection**, **Domains** (greyed while the protein has none: press **Domains…**), **Structure** and **Confidence** (these two need a 3D model), **Hydrophobicity**, **Size**, **Charge** and **Property**. Each ticked track is drawn under every line of letters; your choice is remembered. The **Domains** track draws one labelled bar per domain under the residues it covers, as a dashed outline with no fill in the colour of its source (UniProt teal, Pfam purple), in extra lines where domains overlap; hover a bar for its name, accession, source, type and range, click it to select its codons in the sequence.
 - **5 · The properties line**, **below** the letters: `286 aa · 31.52 kDa · pI 5.92 · charge −4.4 at pH 7`.
 - When the CDS contains features, a small list of them sits under the letters: click one to select it.
 - A wide pane puts the 3D view beside the letters; a tall one puts it below.
 
 <a id="c11-s3"></a>
 
-## 3. 3D structure
+## 3. 3D structure, UniProt and domains
 
-**3D structure…** (a button of the Protein view) opens a window that finds a structure for the protein. Pick the source, then press **Get structure**. The window **says which service the sequence goes to before it asks**, and nothing is sent until you press the button. The sequence leaves your computer only for the PDB, ESMFold and *Auto* sources.
+Four things of the Protein view ask an online service about the protein. **Pressing a button is the consent: no question comes first, and nothing is sent before you press it.** The tooltip of each button, and the window that opens or the progress window that runs, say what it sends. The list of every service is in `PRIVACY.md`.
+
+| You press | What leaves your computer | To |
+|---|---|---|
+| **3D Structure…** | the protein sequence (PDB, ESMFold, *Auto*) or only the UniProt accession (AlphaFold DB) | RCSB PDB, the ESM Atlas (Meta), AlphaFold DB |
+| **Match to UniProt ▾**, *This Protein* or *Every CDS of the File* | **only the MD5 checksum** of each protein (32 letters and digits), never the sequence | UniProt |
+| **Match to UniProt ▾**, *Find Similar Proteins…* | **the protein sequence and a contact email address** | EMBL-EBI (BLAST) |
+| **Domains…** | **only a UniProt accession**; with none on the CDS, first the checksum of the protein, as the exact match does | UniProt, and InterPro for Pfam |
+
+**If a connection fails** with *certificate verify failed*: every online feature trusts the certificates of your operating system, so a site your computer trusts works here. **Help > Troubleshooting > Self-Test… > Check Online Certificates** tries each service and says which one fails and why ([chapter 5, section 2](#c5-s2)).
+
+### 3D structure
+
+**3D Structure…** (a button of the Protein view) opens a window that finds a structure for the protein. Pick the source, then press **Get Structure** (it reads **Search PDB** with the PDB source and **List Entries** with Linked entries). Under the source, the window says which service the sequence goes to. The sequence leaves your computer only for the PDB, ESMFold and *Auto* sources.
 
 - **Sources**
     - **Auto**: your cache first, then AlphaFold DB (when the CDS has a UniProt accession in its `db_xref`, or you type one), then the PDB, then ESMFold.
-    - **PDB**: **Search PDB** lists the entries that have a chain like your protein, the closest first. Pick one and press **Show this entry**.
-    - **Linked entries**: **List entries** lists the PDB entries the CDS links in its `db_xref` and those the PDB maps to its UniProt accession. Only the codes and the accession are sent.
-    - **AlphaFold DB**: by UniProt accession (only the accession is sent).
+    - **PDB**: **Search PDB** lists the entries that have a chain like your protein, the closest first. Pick one and press **Show This Entry**.
+    - **Linked entries**: **List Entries** lists the PDB entries the CDS links in its `db_xref` and those the PDB maps to its UniProt accession. Only the codes and the accession are sent.
+    - **AlphaFold DB**: by UniProt accession (only the accession is sent). **Match to UniProt** gives the CDS one.
     - **ESMFold**: a prediction from the sequence alone, up to 400 amino acids, on Meta's ESM Atlas server.
-    - **Local command**: your own AlphaFold / ColabFold / Boltz, as a command with `{fasta}` and `{pdb}` in it.
-- **The model.** It shows in the Protein view beside the letters (under them in a tall pane): a tube through the backbone, coloured by confidence, rainbow, chain or secondary structure. The residues you select in the sequence are highlighted on it. Above it, what the database says about the structure (name, entry, method, resolution, identity, coverage, mean pLDDT).
-- **Open 3D view in the browser** shows a self-contained page (3Dmol.js): cartoon, sticks or surface, coloured by confidence (pLDDT, as AlphaFold DB does), rainbow or chain. **Save PDB…** keeps the file.
+    - **Local command**: your own AlphaFold / ColabFold / Boltz, as a command with `{fasta}` and `{pdb}` in it. Nothing leaves your computer.
+- **The model.** It shows in the Protein view beside the letters (under them in a tall pane): a tube through the backbone, coloured by confidence, rainbow, chain or secondary structure. The residues you select in the sequence are highlighted on it. Above it, what the database says about the structure (name, entry, method, resolution, identity, coverage, mean pLDDT). Its **✕** hides it.
+- **Open 3D View in the Browser** shows a self-contained page (3Dmol.js): cartoon, sticks or surface, coloured by confidence (pLDDT, as AlphaFold DB does), rainbow or chain. **Save PDB…** keeps the file.
 - A prediction is a model, not a measurement: the low-confidence (orange) parts are not reliable.
 - **Import > Proteins > Protein FASTA (3D Structure)…** and **From NCBI (Protein)…** open this window on a protein with no DNA.
 
 ### Match to UniProt
 
-**Match to UniProt ▾** (a button of the Protein view) finds the UniProt entry that has **exactly** the sequence of the CDS and stores it on the CDS as a `db_xref` (`UniProtKB/Swiss-Prot:P62593` for a reviewed entry, `UniProtKB/TrEMBL:…` for an unreviewed one). It is the key to AlphaFold DB: with an accession, the **Auto** source of the 3D structure window finds the model.
+**Match to UniProt ▾** finds the UniProt entry that has **exactly** the sequence of the CDS and stores it on the CDS as a `db_xref` (`UniProtKB/Swiss-Prot:P62593` for a reviewed entry, `UniProtKB/TrEMBL:…` for an unreviewed one). It is the key to AlphaFold DB (with an accession, the **Auto** source of the 3D structure window finds the model) and to **Domains…**.
 
-- **What is sent.** Pressing the button is the consent: it asks nothing before it looks up. **Only the MD5 checksum of the protein** (32 letters and digits, not the sequence) goes to UniProt (`rest.uniprot.org`: UniParc, then UniProtKB). The button's tooltip says so, and so does the progress window while it runs (*Looking up the checksum of Ampicilin at UniProt…*). Nothing is sent until you press the button.
-- **This Protein** matches the CDS shown. **Every CDS of the File** matches each CDS that has no UniProt `db_xref` yet, in file order, with a progress bar, **Cancel** and a short pause between requests; **Cancel** stores nothing.
-- **Which entry.** One entry: it is stored. Several identical entries (a conserved enzyme can have dozens): the reviewed (Swiss-Prot) ones come first; if several are reviewed, the one whose organism is the file's source organism. If it is still ambiguous, a table lists them (its columns are as wide as their text, the dialog opens wide enough to show them): **accession** (looks like a link: click it to open the entry on uniprot.org in your browser), **protein** name, **organism**, **status** (*Swiss-Prot, reviewed* or *TrEMBL, not reviewed*), gene, length, and whether the organism is the file's. Reviewed entries and those of the file's organism come first. **Pick one, or leave it empty**: DNAtelier never guesses among many. In a batch, these lists come one by one at the end, each skippable.
+- **What is sent**: the MD5 checksum of the protein, to UniProt (`rest.uniprot.org`: UniParc, then UniProtKB). The progress window says so while it runs (*Looking up the checksum of Ampicilin at UniProt…*).
+- **This Protein** matches the CDS shown (it needs a CDS, not a stretch of DNA). **Every CDS of the File** matches each CDS that has no UniProt `db_xref` yet, in file order, with a progress bar, **Cancel** and a short pause between requests; **Cancel** stores nothing.
+- **Which entry.** One entry: it is stored. Several identical entries (a conserved enzyme can have dozens): the reviewed (Swiss-Prot) ones come first; if several are reviewed, the one whose organism is the file's source organism. If it is still ambiguous, a table lists them, reviewed entries and those of the file's organism first: **accession** (click it to open the entry on uniprot.org), **protein** name, **organism**, **status** (*Swiss-Prot, reviewed* or *TrEMBL, not reviewed*), gene, length, and whether the organism is the file's. **Pick one, or leave it empty**: DNAtelier never guesses among many. In a batch, these lists come one by one at the end, each skippable.
 - **Nothing stored** when there is no exact match, when the sequence is known to UniParc but to no active UniProtKB entry (an obsolete record), or when UniProt cannot be reached (one line says why). A CDS with an internal stop codon or unknown residues is skipped, with its reason. A CDS that already has a UniProt `db_xref` is never overwritten.
 - **Undo.** One **Ctrl+Z** takes back everything one press stored, a whole batch included. A last window says in plain sentences what happened (for example *3 CDS matched exactly one UniProt entry…*, *1 CDS has no exact match in UniProt*) and lists every CDS with its result and the entry stored: accession, protein, organism and status.
 
-- **No exact match? Find Similar Proteins….** A variant, a codon-optimised and mutated design, a truncated or uncharacterised protein has no exact match, but a close relative can still tell you what it is. The result window of **This Protein** has a **Find Similar Proteins…** button when nothing matched, and the **Match to UniProt ▾** menu has the same entry (for the CDS shown) to search at any time. It searches **Swiss-Prot** (the reviewed UniProt entries) with **BLAST at EMBL-EBI** (`blastp`), keeping matches whose e-value is 0.001 or better.
-- **What is sent: this one sends the sequence and an email address.** Pressing the button is the consent: no question comes first. Unlike the exact match, **the protein sequence itself** (not a checksum) goes to the BLAST service of EMBL-EBI (`www.ebi.ac.uk`), together with a **contact email address**, which EBI requires with every search (it is used only to reach you if a search misbehaves). DNAtelier asks for the address the first time you search and keeps it in **Settings > Protein** (*Contact email address*); it sends nothing else about you. The menu entry's tooltip and the progress window say what is sent. Do not use it on a protein you must keep confidential. Nothing is sent until you press the button.
+**No exact match? Find Similar Proteins….** A variant, a codon-optimised and mutated design, a truncated or uncharacterised protein has no exact match, but a close relative can still tell you what it is. The result window of **This Protein** has a **Find Similar Proteins…** button when nothing matched, and the **Match to UniProt ▾** menu has the same entry (for the CDS shown) to search at any time. It searches **Swiss-Prot** (the reviewed UniProt entries) with **BLAST at EMBL-EBI** (`blastp`), keeping matches whose e-value is 0.001 or better.
+
+- **What is sent: the sequence and an email address.** Unlike the exact match, **the protein sequence itself** (not a checksum) goes to the BLAST service of EMBL-EBI (`www.ebi.ac.uk`), together with a **contact email address**, which EBI requires with every search (it is used only to reach you if a search misbehaves). DNAtelier asks for the address, in a small window, the first time you search and keeps it in **Settings > Protein** (*Contact email address*); it sends nothing else about you. Do not use it on a protein you must keep confidential.
 - **It runs in the background.** It usually takes **under a minute** (longer when the service is busy), and the progress window says so. It says what happens (*Sent to the EBI BLAST service*, *still searching…*, *Reading the results…*) and has **Cancel**; it does not block the program, so you can keep working (the status bar also shows that a search is running). Only one search runs at a time, and DNAtelier asks for the answer every 5 seconds. A busy or failing service, or a search that has not finished after 10 minutes, gives one line saying so and stores nothing. If you edit the CDS meanwhile, nothing is stored.
 - **The table.** The best 10 matches, best first: **accession** (click to open the entry on uniprot.org), **protein** name, **organism**, **identity** (the same amino acids in the alignment), **coverage** (the part of your protein inside the alignment) and **e-value** (the chance of such a match by luck: the smaller, the better). A 95 % identity over 100 % of the protein is a close relative; 30 % over half of it is a distant one.
 - **Storing a pick.** **Store as Similar Protein** writes `/inference="similar to AA sequence:UniProtKB:ACCESSION"` on the CDS: the file says *similar to*, never *is*. It is **not** a `db_xref`, so it gives no accession to AlphaFold DB or to **Domains…** (domains are not fetched for a similar protein), and it does not stop a later exact match from storing its own `db_xref` beside it. A second pick replaces the first. It is one undo step (**Ctrl+Z**). Closing the table without picking changes nothing.
 
 ### Domains
 
-**Domains…** (a button of the Protein view) shows where the known domains of the protein lie, on the letters and on the DNA.
+**Domains…** shows where the known domains of the protein lie, on the letters and on the DNA. Like **Match to UniProt**, it needs a CDS.
 
-- **What is fetched.** From **UniProt**: Domain, Repeat, Zinc finger, DNA binding, Motif, Signal peptide, Transit peptide and Transmembrane features (not Region, Coiled coil, Compositional bias or single-residue sites). From **Pfam**, through the EBI's InterPro: the entries of type domain, repeat or motif (not families). Both are on by default; **Tools > Settings > Views > Protein** has a check box for each (**UniProt domains**, **Pfam domains**).
-- **What is sent.** Pressing the button is the consent: it asks nothing before it fetches. The button's tooltip says what is sent, and the progress window says what is being asked. It uses the UniProt accession in the CDS's `db_xref`: **only the accession** goes to UniProt (`rest.uniprot.org`) and, for Pfam, to InterPro (`www.ebi.ac.uk/interpro`). With none, the exact-match search of **Match to UniProt** runs first and sends only the MD5 checksum of the protein; if it finds one entry, that is used and stored on the CDS as `db_xref` (one undo step), and if several are identical, you choose. Answers are kept 30 days on this computer; nothing is sent until you press the button.
+- **What is fetched.** From **UniProt**: Domain, Repeat, Zinc finger, DNA binding, Motif, Signal peptide, Transit peptide and Transmembrane features (not Region, Coiled coil, Compositional bias or single-residue sites). From **Pfam**, through the EBI's InterPro: the entries of type domain, repeat or motif (not families). Both are on by default; **Tools > Settings > Protein** has a check box for each (**UniProt domains**, **Pfam domains**).
+- **What is sent**: the UniProt accession in the CDS's `db_xref`, to UniProt (`rest.uniprot.org`) and, for Pfam, to InterPro (`www.ebi.ac.uk/interpro`). With none, the exact-match search of **Match to UniProt** runs first and sends only the MD5 checksum of the protein; if it finds one entry, that is used and stored on the CDS as `db_xref` (one undo step), and if several are identical, you choose. The progress window says what is being asked. Answers are kept 30 days on this computer.
 - **To use another entry** than the CDS's own (a related protein, an isoform), put its accession in the CDS's `db_xref` first (`UniProtKB/Swiss-Prot:P62593`), or give `--accession` to `DNAtelier-cli domains`. An entry that is not this protein is mapped onto it residue by residue, with its identity said, and a warning when the two differ much: check what lands where. Domains that fall outside the protein are left out.
 - **Where it shows.** In the **Domains** track of the Protein view, and as labelled bars in the sequence view (the same dashed outline, no fill, so they are told from the filled bars of regular features), in lanes under the CDS where they overlap (hover for the details, click to select the bases). They follow the strand and the joins of the CDS, and a CDS across the origin of a circle. The fetched domains are a **preview**: held by the open file, not saved in a `.dnatelier` project. If the protein of the CDS changes (an edit of its bases), the preview is hidden and the view says **out of date, press Domains… again**. With no network, one line says so and the file is not changed.
 - **Add Domains as Features** writes the fetched domains to the file as `misc_feature`s, one undo step, each with a `/label` (the domain's name), a plain `/note` (source, type, accession, amino acids, which CDS), the standard `/db_xref` (`PFAM:PF13354` and `InterPro:IPR…` for Pfam) and DNAtelier's own `/DNAtelier_domain` qualifier, which lets the program recognise the feature as a domain of that CDS when the file is opened again (it draws it in the same colour and in the Domains track). Other programs see a plain `misc_feature`, and the NCBI table and GFF3 exports leave that qualifier out. The **Features** list shows them as sub-features of their CDS ([chapter 9, section 4](#c9-s4)). A second **Domains…** does not add the domains already written.
@@ -1837,7 +1851,7 @@ on the map or on the sequence — offers the same **Recode CDS…**.
 
 ## 3. Good to know
 
-- **Detect ORFs** has no options of its own: its Settings page leads to the genetic code. The **Protein view** has three, the **Letters** (one or three) and which sources **Domains…** uses (UniProt, Pfam), and its page also leads to the genetic code.
+- **Detect ORFs** has no options of its own: its Settings page leads to the genetic code. The **Protein** page has its own: the **Letters** (one or three), the sources **Domains…** uses (UniProt, Pfam) and the contact email address of **Find Similar Proteins…** ([chapter 11](#c11-s2)); it also leads to the genetic code.
 - The code is **not saved in a GenBank file**: open a file made for a special code with that code selected (a CDS with `/transl_table` is fine).
 - **CDS across the origin** of a circular sequence: an ORF there is translated only up to the origin and is never shown as annotated; the Protein view treats such a CDS as linear.
 
@@ -2001,7 +2015,7 @@ An install that stopped half way is safe to run again: it picks up what is there
 
 ## 3. From the command line
 
-- `DNAtelier-cli ncbi search|get QUERY [--db nuccore|protein] [--limit N] [--out FILE]`: **the only command that uses the network.** Say which words it will send before sending them.
+- `DNAtelier-cli ncbi search|get QUERY [--db nuccore|protein] [--limit N] [--out FILE]`: **uses the network** (so do `hub get`, `structure`, `match` and `domains`). Say which words it will send before sending them.
 - `DNAtelier-cli wsltools status|install`: the optional tools that run beside DNAtelier. `install` downloads several hundred megabytes, so run it only when asked.
 
 <a id="chapter-21"></a>
@@ -2063,8 +2077,8 @@ The full list is in `skills show index`. These are the ones that matter most.
 | `export` | write genbank, fasta, gff3, bed, tbl or proteins | Export menu | 2, 9 |
 | `order` | a primer table as an IDT plate or a plain list | Primer Database | 10, 12 |
 | `split`, `merge` | one file per record, or join into one | | 2 |
-| `structure` | a CDS's 3D structure as a PDB file, with what the database says about it | 3D structure… | 11 |
-| `match` | the UniProt entry with exactly a CDS's protein; `--write` saves a copy with it as a cross-reference | Match to UniProt | 11 |
+| `structure` | a CDS's 3D structure as a PDB file, with what the database says about it | 3D Structure… | 11 |
+| `match` | the UniProt entry with exactly a CDS's protein; `--write` saves a copy with it as a cross-reference; `--similar` lists the most similar Swiss-Prot proteins instead | Match to UniProt, Find Similar Proteins… | 11 |
 | `domains` | the UniProt and Pfam domains of a CDS's protein, on its amino acids and its bases; `--write` saves a copy with them as features | Domains… | 11 |
 | `ncbi` | search NCBI, or fetch one record | Import from NCBI | 20 |
 | `wsltools` | status and install of pLannotate and the Terminal's tools | Run Setup Again | 20 |
@@ -2384,8 +2398,8 @@ Two points that apply to all: a mutation always carries what it expects to find 
 - **`ncbi search WORDS [--db nuccore|protein] [--limit N]`** and **`ncbi get ACCESSION --out NEW_FILE [--db …] [--allow-large]`**. Tell the user which words `ncbi` sends before the first call (what leaves the computer, and the size limits: [chapter 20, section 1](#c20-s1)). A gene name often lists whole genomes first, so show the list and ask which record. `--allow-large` is needed over 20 million bases: ask first.
 - **`hub list|get SOURCE`**: [chapter 8, section 10](#c8-s10). `hub list` first says how many files; `hub get` downloads a remote hub's files.
 - **`wsltools status`** and **`wsltools install [--only plannotate|terminal]`**: `install` downloads several hundred MB into the user's WSL home and never installs WSL itself. **Only when the user asks.**
-- **`structure FILE --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]`** and **`match FILE --cds NAME | --all [--pick ACCESSION] [--write NEW_FILE]`**: [chapter 11, section 6](#c11-s6). `structure` sends the protein sequence to RCSB PDB or the ESM Atlas for the `pdb`, `esmfold` and `auto` sources (an accession only, for `alphafold`; nothing when the cache answers): tell the user before the first call, and do not use them on a confidential protein without asking. `match` sends only checksums, except with `--similar`: that sends the protein sequence and a contact email address to EMBL-EBI's BLAST service (tell the user first, and ask which address to use: never invent one). A `choose` answer, or a `similar` table, lists candidates: show them and ask, never pick one yourself.
-- **`domains FILE --cds NAME [--accession P12345] [--write NEW_FILE]`**: [chapter 11, section 6](#c11-s6). It sends only a UniProt accession (to UniProt and InterPro), or the checksum of the protein to find it first; an ambiguous match gives no domains until `--accession`: ask the user which entry.
+- **`structure FILE --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]`** and **`match FILE --cds NAME | --all [--pick ACCESSION] [--write NEW_FILE]`**, or **`match FILE --cds NAME --similar [--email ADDRESS]`**: [chapter 11, section 6](#c11-s6). `structure` sends the protein sequence to RCSB PDB or the ESM Atlas for the `pdb`, `esmfold` and `auto` sources (an accession only, for `alphafold`; nothing when the cache answers): tell the user before the first call, and do not use them on a confidential protein without asking. `match` sends only checksums, except with `--similar`: that sends the protein sequence and a contact email address to EMBL-EBI's BLAST service (tell the user first, and ask which address to use: never invent one). A `choose` answer, or a `similar` table, lists candidates: show them and ask, never pick one yourself.
+- **`domains FILE --cds NAME [--accession P12345] [--no-uniprot] [--no-pfam] [--write NEW_FILE]`**: [chapter 11, section 6](#c11-s6). It sends only a UniProt accession (to UniProt and InterPro), or the checksum of the protein to find it first; an ambiguous match gives no domains until `--accession`: ask the user which entry.
 - Commands that use the network: `ncbi`, `hub get`, `structure`, `match`, `domains`, `wsltools install`. Nothing else does.
 
 <a id="ac-s4"></a>
@@ -2436,7 +2450,7 @@ settings of its own says so, and names the page its values come from. The chapte
 [settings](#chapter-5) explains the pages you are most likely to change.
 
 Two boxes are not rows in a table, so they are not listed here: the **codon usage table**
-([the Protein view](#c11-s4)) and the **Features Database sources**
+([the genetic code](#c11-s4)) and the **Features Database sources**
 ([Detect Features](#chapter-18)). A value given on the command line is for that run only and is never saved.
 
 ### Views
@@ -2459,7 +2473,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 
 **Map** — no options of its own; it leads to **Display**.
 
-**Protein** — also uses **Genetic code**.
+**Protein** — also uses **Genetic code**. The page has three boxes: the Protein view's **Letters**, the **Domains** sources and the **Similar proteins** contact address ([chapter 11, section 3](#c11-s3)).
 
 | Setting | Default | Range or choices |
 |---|---|---|
@@ -2579,7 +2593,7 @@ Two boxes are not rows in a table, so they are not listed here: the **codon usag
 
 | Setting | Default | Range or choices |
 |---|---|---|
-| Genetic code | `1 – Standard` | 27 tables, NCBI's plus Syn61 and Syn57 (see [the Protein view](#c11-s4)) |
+| Genetic code | `1 – Standard` | 27 tables, NCBI's plus Syn61 and Syn57 (see [the genetic code](#c11-s4)) |
 | Allow alternative start codons | `off` |  |
 | Show the genetic code in the toolbar | `on` |  |
 | Keep /translation up to date | `on` |  |

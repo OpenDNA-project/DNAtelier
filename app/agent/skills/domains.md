@@ -1,6 +1,6 @@
 # domains: the UniProt and Pfam domains of a CDS
 
-**Use when:** the user wants to know where the domains of a protein lie (a kinase domain, a zinc finger, a signal peptide, a Pfam domain), on the protein and on the DNA, or wants them written into the file as features. Same as the Protein view's **Domains…** button and **Add Domains as Features**. It needs the network (rest.uniprot.org and www.ebi.ac.uk/interpro); `structure` and `match` are the other commands that do.
+**Use when:** the user wants to know where the domains of a protein lie (a kinase domain, a zinc finger, a signal peptide, a Pfam domain), on the protein and on the DNA, or wants them written into the file as features. Same as the Protein view's **Domains…** button and **Add Domains as Features**. It needs the network (rest.uniprot.org and www.ebi.ac.uk/interpro); `ncbi`, `structure` and `match` are other commands that do.
 
 ## Privacy: tell the user what is sent
 

@@ -57,7 +57,7 @@ In the data folder:
 
 | File or folder | What it holds |
 |---|---|
-| `settings.ini` | Every choice you made: the tool settings (including the PCR conditions and the path of the reference genome you chose), the theme, Open Files in Tabs, whether the welcome window opens at every start, the codon usage table in use. |
+| `settings.ini` | Every choice you made: the tool settings (including the PCR conditions and the path of the reference genome you chose), the theme, Open Files in Tabs, whether the welcome window opens at every start, the codon usage table in use, and the contact email address you gave for Find Similar Proteins… (as typed, in plain text). |
 | `window.ini` | What the interface remembers: window size and place, side-panel widths, View switches, column widths, the last choices of the search bar and of the image-export and 3D windows (including the text of a *Local command*, if you typed one), the date the welcome window last opened, when the last update check ran and which version you chose to skip, your answer to the file-association question. |
 | `recent.ini` | Recently opened file paths, recent background genomes, the Terminal's last commands. |
 | `primers.tsv` | Your primer database (name, sequence, note, date added). |

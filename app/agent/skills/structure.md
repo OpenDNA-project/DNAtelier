@@ -1,6 +1,6 @@
 # structure: a 3D structure for a CDS
 
-**Use when:** the user wants a protein's 3D structure as a PDB file (to open in a viewer, or to judge a model) and what the database says about it. Same as the **3D structure** window of the Protein view, with the same sources and the same cache. It needs the network; `match` is the other command that does.
+**Use when:** the user wants a protein's 3D structure as a PDB file (to open in a viewer, or to judge a model) and what the database says about it. Same as the **3D structure** window of the Protein view, with the same sources and the same cache. It needs the network (as do `ncbi`, `match` and `domains`).
 
 ## Privacy: tell the user what is sent
 
