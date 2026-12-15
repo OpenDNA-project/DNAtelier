@@ -428,7 +428,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `bars(domains, places, strand, length=0)` — The `Bar`s of `domains` on a CDS whose codons are `places` (see codon_places) of a sequence of `length` bases: each domain cut to the protein, overlapping ones in extra lanes (the first lane that is free where it starts), longer ones first among those that start together.
 - `lane_count(bar_list)` — How many lanes the bars of `bars` fill.
 - `qualifier_value(d, cds='')` — The value of the /DNAtelier_domain qualifier: what is needed to draw the domain again, `key=value` pairs.
-- `parse_qualifier(value)` — {source, acc, type, start, end, cds} a /DNAtelier_domain value says, or None if it is not a usable one (damaged by hand).
+- `parse_qualifier(value)` — {source, acc, type, start, end, cds (a word, see _word)} a /DNAtelier_domain value says, or None if it is not a usable one (damaged by hand).
 - `qualifiers(d, cds='')` — The qualifiers of the feature that writes domain `d` of the CDS labelled `cds`.
 - `location(runs, strand, length)` — GenBank location text of `runs` (see runs_of; a run may go on past `length`: it is cut at the origin of a circle).
 - `features_of(bar_list, cds, length)` — [(kind, location, qualifiers)] that write `bar_list` (the bars of one CDS, labelled `cds`) as features (Document.add_features).

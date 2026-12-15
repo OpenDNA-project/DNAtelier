@@ -153,9 +153,14 @@ def round_trip(tmp_path, strand):
     # --- a domain of another CDS, and a damaged qualifier, are not this CDS's
     f = next(f for f in ed2.features if f.label == "Kinase")
     assert dm.feature_domain(f, places, back.length, "other") is None and dm.feature_domain(f, places, back.length, "cdsX").start == 2
+    named = [("misc_feature", "1..3", [("label", "k"), (dm.DOMAIN_KEY, "source=UniProt;acc=P1;type=domain;aa=1-1;cds=eilR_x_1")])]
+    back.add_features(named)
+    (k,) = [g for g in back.features() if g.label == "k"]
+    assert dm.feature_domain(k, [(1, 2, 3)], back.length, "eilR_x_1") is not None and dm.feature_domain(k, [(1, 2, 3)], back.length, "eilR_x 1") is not None
+    assert dm.feature_domain(k, [(1, 2, 3)], back.length, "eilR_x") is None, "a CDS label with an underscore is found again (the qualifier holds it as one word)"
     for bad in ("nonsense", "", "source=Foo;acc=X;type=d;aa=1-2", "source=UniProt;acc=X;type=d;aa=5-2", "source=UniProt;acc=X;type=d;aa=0-2", "source=UniProt;type=d;aa=1-2"):
         assert dm.parse_qualifier(bad) is None, bad
-    assert dm.parse_qualifier("source=UniProt;acc=P1;type=Zinc_finger;aa=3-9;cds=my_cds") == {"source": "UniProt", "acc": "P1", "type": "Zinc finger", "start": 3, "end": 9, "cds": "my cds"}
+    assert dm.parse_qualifier("source=UniProt;acc=P1;type=Zinc_finger;aa=3-9;cds=my_cds") == {"source": "UniProt", "acc": "P1", "type": "Zinc finger", "start": 3, "end": 9, "cds": "my_cds"}
 
     # --- a source switched off in Settings hides its fetched domains (the written ones stay)
     with tool_settings.override({(dm.TOOL, dm.KEY["Pfam"]): False}):

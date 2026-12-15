@@ -8140,6 +8140,70 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    ]
   },
   {
+   "id": "tests/03_features_annotation/test_feature_table_domains.py::test_03_26_written_domains_are_listed_under_their_cds_whatever_the_sort",
+   "file": "tests/03_features_annotation/test_feature_table_domains.py",
+   "name": "test_03_26_written_domains_are_listed_under_their_cds_whatever_the_sort",
+   "line": 15,
+   "suite": "py",
+   "category": 3,
+   "number": 26,
+   "result": "passed",
+   "seconds": 0.3,
+   "message": "",
+   "described": true,
+   "doc": "Each written domain is a row directly under the CDS its qualifier names (the CDS's label may hold an underscore), after any sort,\nwith the CDS's arrow folding them; a filter shows what it finds; a domain whose CDS is not in the file is an ordinary row.",
+   "checks": [
+    "assert model.parent_of == {kids['late']: parent, kids['early']: parent} and model.kids == {parent: [kids['late'], kids['early']]}, \"the CDS's label is found again, the domain of a CDS that is not there is not a child\"",
+    "assert [r[3] for r in model.shown][:1] == [next((f.index for f in ed.features if f.label == 'pro'))]",
+    "assert listed(model)[:4] == ['  pro', '▾ bla_1', '      early', '      late'], 'the arrow, the indent; the others line up with the names'",
+    "assert listed(model)[-1] == '  stray'",
+    "assert [r[0][0] for r in model.shown] == ['pro', 'bla_1', 'stray'] and model.data(model.index(1, 0)) == '▸ bla_1'",
+    "assert model.is_folded(parent) and len(model.shown) == 3",
+    "assert [r[0][0] for r in model.shown] == ['bla_1', 'early']",
+    "assert len(model.shown) == 5",
+    "assert plain.parent_of == {} and plain.rowCount() == 0",
+    "assert set(rows[at + 1:at + 3]) == {kids['late'], kids['early']} and len(rows) == 5, (name, order)"
+   ],
+   "area": "Features list: domains under their CDS",
+   "role": "The domains a user wrote to the file could be lost among the other rows, split from their CDS by a sort, or stay under a CDS that was folded, a filter that hides what it finds, or a CDS that is gone.",
+   "summary": "The Features table model puts each written domain directly under the CDS its qualifier names, whatever the sort, with the arrow, the indent, the fold and the filter.",
+   "setup": "A linear sequence with a CDS labelled `bla_1` (an underscore), a promoter, two domains of that CDS and one of a CDS that is not in the file; no window.",
+   "purpose": "Sub-features in a flat table are the model's job: sorting, folding and filtering must never separate a domain from its CDS.",
+   "cases": [
+    {
+     "input": "The rows of the file",
+     "expected": "the two domains of `bla_1` are its children (its label holds an underscore); the one of `gone_cds` is not"
+    },
+    {
+     "input": "Every column sorted ascending and descending",
+     "expected": "the two domains are always the two rows after the CDS (5 rows)"
+    },
+    {
+     "input": "Location, ascending",
+     "expected": "`pro`, then `▾ bla_1`, then the two domains indented, the stray one last, the plain rows lined up with the names that have an arrow"
+    },
+    {
+     "input": "Fold the CDS, reload",
+     "expected": "the domains leave the list and the arrow turns (▸); the fold survives a reload"
+    },
+    {
+     "input": "Filter `early` (CDS folded), then clear and unfold",
+     "expected": "the CDS and that domain; then the 5 rows"
+    },
+    {
+     "input": "A file with no domain",
+     "expected": "no parent, no child"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "fixed": [],
+   "verdict": "sound",
+   "issues": [
+    "The model only: the arrow's click, the Left / Right keys, the menu entry and the look of the indent are checked by eye (no widget test)."
+   ]
+  },
+  {
    "id": "tests/04_genetic_code_codons/test_codons.py::test_04_01_recoding_preserves_the_protein_and_obeys_the_constraints",
    "file": "tests/04_genetic_code_codons/test_codons.py",
    "name": "test_04_01_recoding_preserves_the_protein_and_obeys_the_constraints",
@@ -10480,8 +10544,8 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
      "expected": "the four are shown once each; for the shorter protein the written ones stay and the fetched one is hidden and flagged out of date"
     },
     {
-     "input": "A domain of another CDS, damaged qualifiers, a typed one with `_` for spaces",
-     "expected": "not this CDS's; six damaged values are ignored; the typed one is read back with its spaces"
+     "input": "A domain of another CDS, damaged qualifiers, a CDS label that holds an underscore or spaces",
+     "expected": "not this CDS's; six damaged values are ignored; the label with an underscore (`eilR_x_1`) is found again, `eilR_x` is not it"
     },
     {
      "input": "The Pfam source switched off in Settings",

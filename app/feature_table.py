@@ -5,6 +5,8 @@ Qt's QSortFilterProxyModel would call data() ~70 times per row while sorting, wh
 seconds on a 10k-feature genome.
 
 Right-click a header (Type, Strand, and the database's Source) to show only some of its values (value_filter.py).
+The domains written to the file ("Add Domains as Features", domains.py) are listed under their CDS, indented, whatever the sort; the arrow
+of the CDS (click it, or Left / Right) folds them. The table stays a flat list of rows: the arrow and the indent are part of the Name text.
 The Features Database tab (db_tabs.py) uses this same table on a document made of the library's features: its editor names
 the columns (`feature_columns`, e.g. Source and From instead of Location) and their texts (`feature_extra`), and
 `database` makes the right-click menu the database's own.
@@ -13,11 +15,12 @@ import heapq
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, Qt
-from PySide6.QtGui import QGuiApplication, QKeySequence
+from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QLineEdit, QMenu, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget,
 )
 
+import domains
 import genes
 import runner
 import value_filter
@@ -43,7 +46,10 @@ class FeatureModel(QAbstractTableModel):
         self.sort_column = self.columns.index("Location") if "Location" in self.columns else 0
         self.sort_order, self.filter_text = Qt.AscendingOrder, ""
         self.rows = []      # every feature: (texts, sort keys, search, index)
-        self.shown = []     # rows after filter + sort
+        self.shown = []     # rows after filter + sort (a CDS's domains directly under it, see _families)
+        self.parent_of = {}   # written domain's index -> the index of its CDS
+        self.kids = {}        # CDS index -> the indexes of its domains
+        self.folded = set()   # feature_key of the CDS whose domains are hidden (stays through an edit: an index does not)
         self.reload()
 
     def _row(self, f):
@@ -60,15 +66,75 @@ class FeatureModel(QAbstractTableModel):
     def reload(self):
         self.beginResetModel()
         self.rows = [self._row(f) for f in self.editor.features]
+        self._families()
         self._arrange()
         self.endResetModel()
+
+    def _families(self):
+        """The written domains that lie on a CDS of the file, with that CDS (domains.feature_domain: the qualifier names the CDS and the bases
+        say where): a domain whose CDS is gone, renamed or moved is an ordinary row."""
+        self.parent_of, self.kids = {}, {}
+        ed = self.editor
+        marked = [(f, domains.parse_qualifier(v)) for f in ed.features for k, v in f.qualifiers if k == domains.DOMAIN_KEY]
+        if not marked:
+            return
+        cds, places = {}, {}
+        for f in ed.features:
+            if f.kind == "CDS":
+                cds.setdefault(domains._word(f.label), []).append(f)
+        for f, said in marked:
+            for c in cds.get(said["cds"], []) if said else []:
+                if c.index not in places:
+                    places[c.index] = domains.places_of(ed.doc, c)
+                if domains.feature_domain(f, places[c.index], ed.length, c.label):
+                    self.parent_of[f.index] = c.index
+                    self.kids.setdefault(c.index, []).append(f.index)
+                    break
 
     def _arrange(self):
         needle = self.filter_text
         c = self.sort_column
         key = (lambda r: not self._hidden(r[3])) if self.columns[c] == "Visible" else (lambda r: r[1][c])   # (changes without a reload)
         top = sorted(self.rows, key=key, reverse=self.sort_order == Qt.DescendingOrder)
-        self.shown = [r for r in top if needle in r[2]]
+        if not self.parent_of:
+            self.shown = [r for r in top if needle in r[2]]
+            return
+        match = {r[3] for r in top if needle in r[2]}
+        under = {}
+        for r in top:   # (sorted like the rest, but kept under their CDS)
+            if r[3] in self.parent_of:
+                under.setdefault(self.parent_of[r[3]], []).append(r)
+        self.shown = []
+        for r in top:
+            mine = [k for k in under.get(r[3], []) if not needle or k[3] in match]
+            if r[3] in self.parent_of or (needle and r[3] not in match and not mine):
+                continue
+            self.shown.append(r)
+            if needle or not self.is_folded(r[3]):   # (a filter shows what it finds, folded or not)
+                self.shown += mine
+
+    def is_folded(self, feature_index):
+        f = self.editor.by_index.get(feature_index)
+        return f is not None and feature_key(f) in self.folded
+
+    def fold(self, feature_index, folded):
+        """Hide (or show again) the domains under CDS `feature_index`."""
+        f = self.editor.by_index.get(feature_index)
+        if f is None or feature_index not in self.kids or self.is_folded(feature_index) == folded:
+            return
+        self.beginResetModel()
+        (self.folded.add if folded else self.folded.discard)(feature_key(f))
+        self._arrange()
+        self.endResetModel()
+
+    def text_of(self, row):
+        """The Name of a row as it is shown: a CDS with domains has the arrow (▾ shown, ▸ folded) and a domain is indented."""
+        text, i = row[0][0], row[3]
+        if not self.parent_of or self.columns[0] != "Name":
+            return text
+        if i in self.kids:
+            return ("▸ " if self.is_folded(i) else "▾ ") + text
+        return "      " + text if i in self.parent_of else "  " + text   # (the others line up with the names that have an arrow)
 
     def set_filter(self, text):
         self.beginResetModel()
@@ -100,7 +166,7 @@ class FeatureModel(QAbstractTableModel):
     def data(self, index, role=Qt.DisplayRole):
         texts, _, _, feature_index = self.shown[index.row()]
         if role == Qt.DisplayRole:
-            return texts[index.column()]
+            return self.text_of(self.shown[index.row()]) if index.column() == 0 else texts[index.column()]
         if role == Qt.ToolTipRole and len(str(texts[index.column()])) > 24:   # what an elided cell holds, in full
             return str(texts[index.column()])
         if role == Qt.TextAlignmentRole and self.columns[index.column()] == "Length":   # numbers line up on their last digit
@@ -188,6 +254,7 @@ class FeatureTable(QWidget):
 
         self.view.selectionModel().currentRowChanged.connect(self._row_changed)
         self.view.doubleClicked.connect(self._double_clicked)
+        self.view.clicked.connect(self._clicked)
         # The Delete key deletes the selected features: read from the table's own key presses (a window-wide shortcut fired
         # only in the active window, and the key belongs to the table only while it has the keyboard anyway)
         self.view.installEventFilter(self)
@@ -199,6 +266,22 @@ class FeatureTable(QWidget):
     def _double_clicked(self, index):
         if not getattr(self.editor, "database", None):   # the database's features are not edited here
             self.editor.edit_feature_requested.emit(self.model.shown[index.row()][3])
+
+    ARROW = 22   # px from the left of a Name cell: a click there is on the arrow of a CDS with domains
+
+    def _clicked(self, index):
+        """A click on the arrow of a CDS folds or unfolds its domains."""
+        if index.column() != 0 or index.row() >= len(self.model.shown):
+            return
+        i = self.model.shown[index.row()][3]
+        x = self.view.viewport().mapFromGlobal(QCursor.pos()).x() - self.view.visualRect(index).left()
+        if i in self.model.kids and 0 <= x < self.ARROW:
+            self._fold(i, not self.model.is_folded(i))
+
+    def _fold(self, feature_index, folded):
+        """Fold or unfold the domains of CDS `feature_index`, the selected row staying selected."""
+        self.model.fold(feature_index, folded)
+        self._follow_selection(force=True)
 
     def selected_indices(self):
         rows = sorted({i.row() for i in self.view.selectionModel().selectedRows()})
@@ -213,6 +296,18 @@ class FeatureTable(QWidget):
         if obj is self.view and event.type() == QEvent.KeyPress and event.matches(QKeySequence.Delete):
             self._delete()
             return True
+        if obj is self.view and event.type() == QEvent.KeyPress and event.key() in (Qt.Key_Left, Qt.Key_Right) and not event.modifiers():
+            row = self.view.currentIndex().row()   # Left folds the domains of the CDS (or, on a domain, goes up to it), Right unfolds
+            if 0 <= row < len(self.model.shown):
+                i = self.model.shown[row][3]
+                parent = self.model.parent_of.get(i, i)
+                if parent in self.model.kids:
+                    if event.key() == Qt.Key_Right and i in self.model.kids:
+                        self._fold(i, False)
+                    elif event.key() == Qt.Key_Left:
+                        self.editor.select_feature(parent)
+                        self._fold(parent, True)
+                    return True
         return super().eventFilter(obj, event)
 
     def _delete(self):
@@ -238,6 +333,10 @@ class FeatureTable(QWidget):
             return
         if len(chosen) == 1:
             feature_actions(menu, self, ed, chosen[0])
+            if chosen[0] in self.model.kids:
+                folded = self.model.is_folded(chosen[0])
+                menu.addAction("Show Domains" if folded else "Hide Domains", lambda: self._fold(chosen[0], not folded)).setToolTip(
+                    "Fold or unfold the domains listed under this CDS")
             menu.addSeparator()
         elif len(chosen) > 1:   # the same actions, applied to every selected feature
             features_actions(menu, self, ed, chosen)
@@ -256,12 +355,16 @@ class FeatureTable(QWidget):
                       (f" {left} left out: a gene, a feature in several parts, one the database already has, or one it cannot hold." if left else ""))
         return added
 
-    def _follow_selection(self):
-        """Highlight the row of a feature selected from another view (map/sequence)."""
+    def _follow_selection(self, force=False):
+        """Highlight the row of a feature selected from another view (map/sequence): a domain under a folded CDS unfolds it."""
         if self.editor.current_feature is None:
             return
         row = self.model.row_of(self.editor.current_feature)
-        if row is None or row == self.view.currentIndex().row():
+        parent = self.model.parent_of.get(self.editor.current_feature)
+        if row is None and parent is not None and self.model.is_folded(parent):
+            self.model.fold(parent, False)
+            row = self.model.row_of(self.editor.current_feature)
+        if row is None or (row == self.view.currentIndex().row() and not force):
             return
         self._syncing = True
         index = self.model.index(row, 0)

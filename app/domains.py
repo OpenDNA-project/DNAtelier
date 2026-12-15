@@ -361,14 +361,14 @@ def qualifier_value(d, cds=""):
 
 
 def parse_qualifier(value):
-    """{source, acc, type, start, end, cds} a /DNAtelier_domain value says, or None if it is not a usable one (damaged by hand)."""
+    """{source, acc, type, start, end, cds (a word, see _word)} a /DNAtelier_domain value says, or None if it is not a usable one (damaged by hand)."""
     try:
         d = dict(part.split("=", 1) for part in (value or "").split(";"))
         start, end = (int(x) for x in d["aa"].split("-"))
         if d["source"] not in SOURCES or not d["acc"] or start < 1 or end < start:
             return None
         return {"source": d["source"], "acc": d["acc"], "type": d.get("type", "domain").replace("_", " "), "start": start, "end": end,
-                "cds": d.get("cds", "").replace("_", " ")}
+                "cds": d.get("cds", "")}   # (the CDS's label as `_word` wrote it: compare with _word(label), never turn "_" back into spaces: a label may hold one)
     except (KeyError, ValueError):
         return None
 
@@ -412,7 +412,7 @@ def feature_domain(f, places, length, cds=""):
     covers, so an edit that moves the CDS keeps the domain right."""
     value = next((v for k, v in f.qualifiers if k == DOMAIN_KEY), None)
     said = parse_qualifier(value)
-    if said is None or (said["cds"] and cds and said["cds"] != cds):
+    if said is None or (said["cds"] and cds and said["cds"] != _word(cds)):
         return None
     index = {p % length: k for k, cod in enumerate(places) for p in cod}   # (a part across the origin goes on past the length: read modulo it)
     covered = {index[p] for s, e in units.pieces(f, length, True) for p in range(s, e) if p in index}
