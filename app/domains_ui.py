@@ -43,20 +43,24 @@ class Fetcher(QObject):
         got = self.editor.cds_domains(f)
         sources = domains.enabled()   # (read here: the worker thread must not read the Settings)
         sent = f"UniProt{' and InterPro' if 'Pfam' in sources else ''}"
-        self.bar = progress_window(self.view.window(), TITLE, f"Fetching the domains of {escape(accession)} from {sent} (only the accession is sent)…", Qt.WindowModal)
+        self.bar = progress_window(self.view.window(), TITLE, f"Fetching the domains of {escape(accession)} from {sent} (only the accession is sent)…", Qt.WindowModal,
+                                   name=f"{TITLE}: {accession}", owner=self.view)
         self.bar.canceled.connect(self._cancel)
         self.bar.show()
         self.protein = got.protein
         in_background("Domains", lambda: uniprot_ui.answer(lambda: domains.find(self.protein, accession, sources)),   # (the error becomes the text _done shows)
-                      lambda result: self._done(*result))
+                      lambda result: self._done(*result), pill=False)
 
     def _cancel(self):
         self.cancelled = True
 
     def _done(self, found, error):
-        if self.bar is not None:
-            close_progress(self.bar)
-            self.bar = None
+        bar, self.bar = self.bar, None
+        process = bar.process
+        close_progress(bar)
+        process.finish("failed" if error else "done", lambda: self._show(found, error))   # (hidden: waits for a click)
+
+    def _show(self, found, error):
         try:
             parent = self.view.window()
         except RuntimeError:   # the Protein view was closed meanwhile

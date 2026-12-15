@@ -46,6 +46,7 @@ import button_style
 import project
 import tool_settings
 from storage import local_dir, window_state
+from uikit import Process
 
 def release_asset(tag, system=None):
     """The file this system installs, in the release of `tag` (what release.yml publishes); its checksum is a line of CHECKSUMS.
@@ -701,6 +702,7 @@ class UpdateDialog(QDialog):
         self._quit, self._confirm = quit or QApplication.quit, confirm
         self.blocker = None if install else install_blocker()
         self.busy = self.installed = False
+        self.process = None   # its pill in the status bar while the download runs (Show, Cancel; the window has no Hide: closing it cancels)
         self.setWindowTitle("Update Available")
         self.setMinimumWidth(480)
 
@@ -756,15 +758,22 @@ class UpdateDialog(QDialog):
         self.bar.setRange(0, 0)
         self.bar.show()
         self.status.setText("Downloading…")
+        self.process = Process("Update download", show=self._bring, cancel=self.reject)
         def work(progress):
             self.folder.mkdir(parents=True, exist_ok=True)
             return download_update(self.update, self.folder, progress, self._fetch, self.cancel)
         _Job(work, self._downloaded, self._on_progress)
 
+    def _bring(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
     def _on_progress(self, done, total):
         if total:
             self.bar.setRange(0, total)
             self.bar.setValue(min(done, total))
+            self.process.progress(min(done, total), total, percent=True)
         self.status.setText(f"Downloading… {done / 1e6:.1f} of {total / 1e6:.1f} MB" if total else f"Downloading… {done / 1e6:.1f} MB")
 
     def _failed(self, message):
@@ -774,6 +783,7 @@ class UpdateDialog(QDialog):
         self.status.setText(html.escape(message))
 
     def _downloaded(self, result):
+        self.process.drop()
         if self.cancel.is_set():
             self._set_busy(False)
             self.bar.hide()

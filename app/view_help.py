@@ -135,7 +135,9 @@ ENTRIES = {
          "Swiss-Prot proteins; your pick is stored as a “similar to” note.",
          "<b>Domains…</b> fetches the domains of the protein from UniProt and Pfam; <b>Add Domains as Features</b> writes them to "
          "the file, and they are recognised again when it is reopened.",
-         "<b>3D Structure…</b> finds a model (AlphaFold, PDB, ESMFold or your own command)."],
+         "<b>3D Structure…</b> finds a model (AlphaFold, PDB, ESMFold or your own command).",
+         "A lookup's window has <b>Hide</b> (Esc too): it goes away, the work goes on, and its pill at the right of the status bar "
+         "has <b>Show</b> and a cancelling ✕. A result that arrives meanwhile waits on the pill (“Done, click to see”, “Choose a match”)."],
         ["Nothing is sent until you press a button, and no question comes first: the button's tooltip says what it sends. "
          "Match to UniProt sends only a checksum of the protein; Domains… only a UniProt accession (a checksum first, when "
          "the CDS has none); 3D Structure… says which service gets the sequence before you press Get Structure; "

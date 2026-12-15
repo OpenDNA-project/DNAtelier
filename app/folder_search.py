@@ -25,7 +25,7 @@ from reference import is_fasta_file
 from sourcefiles import FASTA_EXT
 from tools import empty_hint
 from data_table import DataTable
-from uikit import fit_columns, plural
+from uikit import Process, fit_columns, plural
 
 SEQUENCE_EXT = multigb.GENBANK_EXT | FASTA_EXT | {".dna"}
 PER_FILE = 5          # hits kept per file: one repetitive genome must not flood the list
@@ -115,7 +115,7 @@ class FolderSearchPanel(QWidget):
         # say(text, level=None): the status line, a level as in button_style.set_status ("warn", "bad")
         super().__init__()
         self.win, self.get_query, self.say, self.on_start, self.on_busy, self.hits, self.notes = win, get_query, say, on_start, on_busy, [], []
-        self.thread, self.state = None, None
+        self.thread, self.state, self.process = None, None, None   # (process: its pill in the status bar while a search runs)
         self.folder = QLineEdit(str(window_state().value(FOLDER_KEY, "")),
                                 placeholderText="Folder of sequence files")
         self.bar = QProgressBar(maximumWidth=160, visible=False)
@@ -163,6 +163,7 @@ class FolderSearchPanel(QWidget):
 
         self.thread = threading.Thread(target=work, daemon=True)
         self.thread.start()
+        self.process = Process("Align Folder", show=lambda: self.win.open_pane(TOOL), cancel=self.cancel)   # (no Hide: it lives in its tab)
         self.on_busy(True)
         self.cancel_button.setVisible(True)
         self.bar.setVisible(True)
@@ -179,9 +180,11 @@ class FolderSearchPanel(QWidget):
         s = self.state
         self.bar.setMaximum(max(s.total, 1))
         self.bar.setValue(s.done)
+        self.process.progress(s.done, s.total)
         if self.thread.is_alive():
             return
         self.timer.stop()
+        self.process.drop()
         self.on_busy(False)
         self.cancel_button.setVisible(False)
         self.bar.setVisible(False)
@@ -198,6 +201,8 @@ class FolderSearchPanel(QWidget):
 
     def stop(self):
         """The dialog is closing: stop the search too."""
+        if self.process is not None:
+            self.process.drop()
         if self.thread and self.thread.is_alive():
             self.state.cancel = True
             # Waited for, but never for long: a stop inside one `align` call is only seen when it returns, and the window must

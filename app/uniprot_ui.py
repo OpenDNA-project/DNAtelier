@@ -2,6 +2,7 @@
 in a worker thread (a progress window with Cancel that says what is being asked), the entries to choose among are offered one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
 The lookup itself is uniprot_match.py (no window code), which the command line calls too."""
 import threading
+from dataclasses import replace
 from html import escape
 
 from PySide6.QtCore import QObject, QTimer, QUrl, Qt, Signal
@@ -247,7 +248,8 @@ class Matcher(QObject):
         relay.progress.connect(self._progress)
         relay.done.connect(self._done)
         self.what = (f"the checksum of {escape(search[0].feature.label or 'the protein')}" if len(ask) == 1 else f"the checksums of {len(ask)} proteins")
-        self.bar = progress_window(self.view.window(), TITLE, f"Looking up {self.what} at UniProt (only the checksum is sent)…", Qt.WindowModal)
+        self.bar = progress_window(self.view.window(), TITLE, f"Looking up {self.what} at UniProt (only the checksum is sent)…", Qt.WindowModal,
+                                   name=f"{TITLE}: {search[0].feature.label or 'CDS' if len(ask) == 1 else f'{len(ask)} proteins'}", owner=self.view)
         self.bar.setMaximum(0 if len(ask) == 1 else len(ask))
         self.bar.canceled.connect(self._cancel)
         self.bar.show()
@@ -269,9 +271,17 @@ class Matcher(QObject):
         self.cancelled = True
 
     def _done(self, matches, error):
-        if self.bar is not None:
-            close_progress(self.bar)
-            self.bar = None
+        bar, self.bar = self.bar, None
+        if bar is None:   # (nothing was asked: the answer is the reasons)
+            self._show(matches, error)
+            return
+        process = bar.process
+        close_progress(bar)
+        # a window that was hidden keeps the answer behind its pill until it is clicked; else it shows now
+        kind = "failed" if error else "choose" if matches and any(m.status == "choose" for m in matches) else "done"
+        process.finish(kind, lambda: self._show(matches, error))
+
+    def _show(self, matches, error):
         parent = self.view.window()
         if error:
             QMessageBox.warning(parent, TITLE, f"UniProt could not be searched: {error}\n\nNothing was stored.")
@@ -280,6 +290,20 @@ class Matcher(QObject):
         else:
             self._store(matches)
         self.deleteLater()
+
+    def _current(self, rows):
+        """`rows` with each matched CDS as it is now: the window can be edited while a lookup runs (hidden), so a CDS whose protein changed or
+        went is not written to (skipped, with the reason), and the others are written from their current qualifiers."""
+        out = []
+        for t, m in rows:
+            f = self.editor.by_index.get(t.feature.index) if m.status == "matched" else None
+            if m.status != "matched":
+                out.append((t, m))
+            elif f is None or uniprot_match.query(self.editor.doc, f)[0] != t.protein:
+                out.append((t, uniprot_match.Match("skipped", reason="the CDS changed while it was looked up")))
+            else:
+                out.append((replace(t, feature=f), m))
+        return out
 
     def _store(self, matches):
         parent = self.view.window()
@@ -294,6 +318,7 @@ class Matcher(QObject):
                     m.status, m.entry = "matched", dialog.chosen()
                 elif result == SKIP_REST:
                     break
+        rows = self._current(rows)
         changes = uniprot_match.changes(rows)
         shown = self.view.src["feature"] if self.view.src and self.view.src["kind"] == "CDS" else None
         if changes:
@@ -370,16 +395,17 @@ class Similar(QObject):
             return
         self.said.connect(self._text)
         self.bar = progress_window(parent, SIMILAR_TITLE, self._label(f"Sending the protein sequence of {escape(self.name)} and your contact email address to the "
-                                                                       "BLAST service of EMBL-EBI (www.ebi.ac.uk)…"), Qt.NonModal)
+                                                                       "BLAST service of EMBL-EBI (www.ebi.ac.uk)…"), Qt.NonModal,
+                                   name=f"{SIMILAR_TITLE}: {self.name}", owner=self.view)
         self.bar.canceled.connect(self._cancel)
         self.bar.show()
 
         Similar.busy = True   # (in_background would raise an error on the GUI thread: `answer` turns it into the text _done shows instead)
         in_background(SIMILAR_TITLE, lambda: answer(lambda: blast.search(self.protein, email, self.said.emit, lambda: self.cancelled)),
-                      lambda result: self._done(*result))
+                      lambda result: self._done(*result), pill=False)
 
     def _label(self, text):
-        return f"<p><b>{text}</b></p><p>Usually under a minute, longer when the service is busy. You can keep working; Cancel stops the search.</p>"
+        return f"<p><b>{text}</b></p><p>Usually under a minute, longer when the service is busy. Hide puts this window away and you can keep working; Cancel stops the search.</p>"
 
     def _text(self, text):
         if self.bar is not None:
@@ -388,14 +414,14 @@ class Similar(QObject):
     def _cancel(self):
         self.cancelled = True   # (the worker stops asking within a fraction of a second, and _done closes the bar)
 
-    def _close_bar(self):
-        if self.bar is not None:
-            close_progress(self.bar)
-            self.bar = None
-
     def _done(self, hits, error):
         Similar.busy = False
-        self._close_bar()
+        bar, self.bar = self.bar, None
+        process = bar.process
+        close_progress(bar)
+        process.finish("failed" if error else "choose" if hits else "done", lambda: self._show(hits, error))   # (hidden: waits for a click)
+
+    def _show(self, hits, error):
         try:
             parent = self.view.window()
         except RuntimeError:   # the Protein view was closed meanwhile

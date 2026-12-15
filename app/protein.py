@@ -40,6 +40,7 @@ from sequence_view import cds_codons, codons
 from structure_dialog import StructureDialog
 from protein_tracks import TrackLegend, TrackText
 from structure_view import StructureView
+from uikit import find_process
 
 PER_LINE, BLOCK, MARGIN = 50, 10, 8          # amino acids per line (to begin with: then as the width allows), per block, and the width of the number column
 MAX_BASES = 300_000                          # a longer selection is not translated here
@@ -441,6 +442,10 @@ class ProteinView(QWidget):
     def show_structure(self):
         """The 3D structure window for the protein shown (it stays open while you go on selecting)."""
         chain = self._chain()
+        running = find_process(("structure", self.src["name"], chain))   # (its request runs, the window hidden: that window comes back)
+        if running is not None:
+            running.show()
+            return
         dialog = StructureDialog(page_of(self) or self.window(), self.src["name"], chain, self.src["accession"], self.src["links"])
         dialog.found.connect(self._got_structure)
         self.dialogs = [d for d in self.dialogs if d.isVisible()] + [dialog]

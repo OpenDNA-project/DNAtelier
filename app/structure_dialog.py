@@ -20,6 +20,7 @@ from storage import window_state
 import wip
 from data_table import DataTable
 from editor import clean_pasted_protein
+from uikit import Process
 
 HIT_COLUMNS = ["Entry", "Identity", "Covers", "Title", "Organism", "Method", "Resolution", "Chains"]
 
@@ -40,6 +41,7 @@ class StructureDialog(QDialog):
         self.name, self.protein, self.result, self.token = name, protein, None, None
         self.links = list(links)   # the PDB codes the feature links (structure.pdb_links)
         self.job = None   # the request under way: its local command can be stopped (see cancel)
+        self.process = None   # its pill in the status bar while a request runs (uikit.Process)
         self.settings = window_state("structure")
         self.setWindowTitle(f"3D Structure of {name}")
         self.resize(560, 330)
@@ -73,6 +75,7 @@ class StructureDialog(QDialog):
         self.table.itemDoubleClicked.connect(lambda _: self.show_hit())
         self.pick = QPushButton("Show This Entry", clicked=self.show_hit, enabled=False, visible=False)
         self.cancel_button = QPushButton("Cancel", clicked=self.cancel, visible=False)
+        self.hide_button = QPushButton("Hide", clicked=self.hide_work, visible=False, toolTip="Put this window away: the work goes on, and the status bar has its button")
         form = QFormLayout()
         title = QHBoxLayout()   # the protein, and the "WIP" tag while the protein interface is unfinished (wip.FEATURES)
         title.addWidget(QLabel(f"{name} · {len(protein):,} amino acids", textFormat=Qt.PlainText))
@@ -84,6 +87,7 @@ class StructureDialog(QDialog):
         form.addRow("Local command", self.command)
         working = QHBoxLayout()
         working.addWidget(self.busy, 1)
+        working.addWidget(self.hide_button)
         working.addWidget(self.cancel_button)
         layout = QVBoxLayout(self)
         layout.addLayout(form)
@@ -152,6 +156,7 @@ class StructureDialog(QDialog):
         """Run `task(job)` in a worker thread; its answer (a Structure, or the [PdbHit] of a search) comes to _done."""
         self.token = token = object()
         self.job = job = SimpleNamespace(proc=None, cancelled=False)
+        self.process = Process(f"3D Structure: {self.name}", self, ("structure", self.name, self.protein), self._bring, self.hide, self.cancel)
         self.get.setEnabled(False)
         self.pick.setEnabled(False)
         self._working(True)
@@ -173,10 +178,25 @@ class StructureDialog(QDialog):
     def _working(self, on):
         self.busy.setVisible(on)
         self.cancel_button.setVisible(on)
+        self.hide_button.setVisible(on)
+
+    def _bring(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def hide_work(self):
+        """Hide, Escape and the window's X while a request runs: the window goes away, the request goes on (its pill, in the status bar,
+        brings the window back; the answer waits there for a click)."""
+        if self.process is not None:
+            self.process.hide()
 
     def cancel(self):
         """Stop waiting: a local command is stopped, the answer of a request to a service is not used when it comes."""
         job, self.job, self.token = self.job, None, None
+        process, self.process = self.process, None
+        if process is not None:
+            process.drop()
         if job is not None:
             job.cancelled = True
             if job.proc is not None and job.proc.poll() is None:
@@ -187,17 +207,24 @@ class StructureDialog(QDialog):
         self.status.setText("Cancelled.")
 
     def done(self, result):   # every way to close (Esc, the window's X, accept) ends here
-        if self.job is not None:   # a local command does not run on for an hour behind a closed window
-            self.cancel()
+        if self.job is not None:   # a request under way is not stopped by closing: the window is put away (Cancel stops it)
+            self.hide_work()
+            return
         super().done(result)
 
     def _done(self, token, found, error):
         if token is not self.token:
             return
         self.job = None
+        process, self.process = self.process, None
         self.get.setEnabled(True)
         self.pick.setEnabled(bool(self.table.selectedItems()))
         self._working(False)
+        kind = "failed" if found is None else "choose" if isinstance(found, list) and found else "done"
+        process.finish(kind, lambda: self._show_answer(found, error))   # (hidden: the answer waits for a click on the pill)
+
+    def _show_answer(self, found, error):
+        self._bring()
         if isinstance(found, list):
             self._list_hits(found)
             return

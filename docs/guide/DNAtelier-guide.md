@@ -465,7 +465,7 @@ Each pane has one.
 ### 14 · Status bar
 
 - At the left: messages ("Saved", "7 primers added…").
-- At the right: where the cursor is (or the size of the selection) and the length of the sequence.
+- At the right: where the cursor is (or the size of the selection) and the length of the sequence, and before them one **pill** for each process running in the background ([chapter 11, section 3](#c11-bg)). The grey tip at the left gives way while a pill shows.
 
 <a id="c1-s3"></a>
 
@@ -1374,6 +1374,18 @@ Four things of the Protein view ask an online service about the protein. **Press
 - A prediction is a model, not a measurement: the low-confidence (orange) parts are not reliable.
 - **Import > Proteins > Protein FASTA (3D Structure)…** and **From NCBI (Protein)…** open this window on a protein with no DNA.
 
+<a id="c11-bg"></a>
+
+### Background processes
+
+A lookup or a download that takes a while does not have to hold the window. At the right end of the status bar, **each running process has a pill**: its name, its progress (*3 of 12*, a percentage, or a moving bar when the end is unknown), **Show** and a **✕** that cancels it. It covers Match to UniProt, Domains…, Find Similar Proteins, the 3D structure window (its fetch and its PDB search), the update download, **Align Folder** and **Synthesis** runs. Three processes or more fold into one **N running ▾** button whose menu lists them with the same **Show** and **Cancel**.
+
+- **Hide.** The progress window of a lookup has **Hide**; **Esc** and the window's ✕ do the same. The window goes away, **the work goes on**, and a window that blocked the main window (Match to UniProt, Domains…) stops blocking it: edit, open files and switch tabs meanwhile. **Show** on the pill brings the window back. Only **Cancel** (in the window, or the pill's ✕) cancels. The 3D structure window hides the same way; the update download has no **Hide** (closing its window cancels the download), and Align Folder and Synthesis live in their tab (**Show** switches to it).
+- **A result waits for you.** When a process whose window you hid ends, **nothing pops up**: its pill says *Done, click to see*, *Failed, click to see* (in red) or, when you must choose, *Choose a match* (the UniProt pick list, the similar proteins). Click it to open the result; the small ✕ dismisses it (a dismissed pick list stores nothing). A window you never hid behaves as it always did: its result appears at once. A result is stored on the CDS as it is *when you click*: a CDS that changed meanwhile is skipped.
+- **Closing the file or the Protein tab** cancels, without a word, the lookups that belong to it. Downloads and the update go on.
+- **One at a time.** Find Similar Proteins still runs one search at a time; the other lookups can run side by side, each with its pill. A tool opened again while its process runs hidden (the 3D structure of the same protein) shows the window it already has.
+- **Grey pills.** A job with no window (the recovery copy being written, the check of the Optional tools, an analysis of a sequence over 50 kbp) is a grey pill with no button, shown after a second.
+
 ### Match to UniProt
 
 **Match to UniProt ▾** finds the UniProt entry that has **exactly** the sequence of the CDS and stores it on the CDS as a `db_xref` (`UniProtKB/Swiss-Prot:P62593` for a reviewed entry, `UniProtKB/TrEMBL:…` for an unreviewed one). It is the key to AlphaFold DB (with an accession, the **Auto** source of the 3D structure window finds the model) and to **Domains…**.
@@ -1387,7 +1399,7 @@ Four things of the Protein view ask an online service about the protein. **Press
 **No exact match? Find Similar Proteins….** A variant, a codon-optimised and mutated design, a truncated or uncharacterised protein has no exact match, but a close relative can still tell you what it is. The result window of **This Protein** has a **Find Similar Proteins…** button when nothing matched, and the **Match to UniProt ▾** menu has the same entry (for the CDS shown) to search at any time. It searches **Swiss-Prot** (the reviewed UniProt entries) with **BLAST at EMBL-EBI** (`blastp`), keeping matches whose e-value is 0.001 or better.
 
 - **What is sent: the sequence and an email address.** Unlike the exact match, **the protein sequence itself** (not a checksum) goes to the BLAST service of EMBL-EBI (`www.ebi.ac.uk`), together with a **contact email address**, which EBI requires with every search (it is used only to reach you if a search misbehaves). DNAtelier asks for the address, in a small window, the first time you search and keeps it in **Settings > Protein** (*Contact email address*); it sends nothing else about you. Do not use it on a protein you must keep confidential.
-- **It runs in the background.** It usually takes **under a minute** (longer when the service is busy), and the progress window says so. It says what happens (*Sent to the EBI BLAST service*, *still searching…*, *Reading the results…*) and has **Cancel**; it does not block the program, so you can keep working (the status bar also shows that a search is running). Only one search runs at a time, and DNAtelier asks for the answer every 5 seconds. A busy or failing service, or a search that has not finished after 10 minutes, gives one line saying so and stores nothing. If you edit the CDS meanwhile, nothing is stored.
+- **It runs in the background.** It usually takes **under a minute** (longer when the service is busy), and the progress window says so. It says what happens (*Sent to the EBI BLAST service*, *still searching…*, *Reading the results…*) and has **Cancel**; it does not block the program, so you can keep working (**Hide** puts its window away; the status bar keeps its pill). Only one search runs at a time, and DNAtelier asks for the answer every 5 seconds. A busy or failing service, or a search that has not finished after 10 minutes, gives one line saying so and stores nothing. If you edit the CDS meanwhile, nothing is stored.
 - **The table.** The best 10 matches, best first: **accession** (click to open the entry on uniprot.org), **protein** name, **organism**, **identity** (the same amino acids in the alignment), **coverage** (the part of your protein inside the alignment) and **e-value** (the chance of such a match by luck: the smaller, the better). A 95 % identity over 100 % of the protein is a close relative; 30 % over half of it is a distant one.
 - **Storing a pick.** **Store as Similar Protein** writes `/inference="similar to AA sequence:UniProtKB:ACCESSION"` on the CDS: the file says *similar to*, never *is*. It is **not** a `db_xref`, so it gives no accession to AlphaFold DB or to **Domains…** (domains are not fetched for a similar protein), and it does not stop a later exact match from storing its own `db_xref` beside it. A second pick replaces the first. It is one undo step (**Ctrl+Z**). Closing the table without picking changes nothing.
 

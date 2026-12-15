@@ -15,6 +15,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Help > Troubleshooting > Self-Test… has a Check Online Certificates button: it tries the secure connection to each online service (PDB, AlphaFold DB, UniProt, InterPro, NCBI) and says which fail and why.
 - Added: Protein view: Domains… fetches the UniProt and Pfam domains of the protein (domain, repeat, zinc finger, signal peptide, transmembrane...) and draws them; Add Domains as Features writes them to the file, recognised again when it is reopened. Only a UniProt accession is sent; Settings > Protein chooses the sources.
 - Added: Command line: `DNAtelier-cli domains` gives the domains of a CDS's protein as the Domains… button does; `--write` saves a new file with them as features.
+- Added: Hide a running lookup (Match to UniProt, Domains…, Find Similar Proteins, 3D Structure) and keep working: the work goes on, the window comes back from its pill in the status bar, and a result that arrives meanwhile waits there ("Done, click to see", "Choose a match") instead of popping up.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
@@ -27,6 +28,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
 
 **UI/UX**
+- Status bar: every background process (lookups, the structure fetch, the update download, Align Folder, Synthesis) is a small pill at the right with its progress, Show and Cancel (✕); three or more fold into "N running ▾". The grey tip gives way while a pill shows, and "Running in the background: …" is gone (a job with no window is a grey pill).
+- Progress windows of Match to UniProt, Domains… and Find Similar Proteins: a Hide button (Esc and the window's ✕ hide too; only Cancel cancels), and Match to UniProt and Domains… no longer block the main window once hidden.
 - Features list: a tree of rows with no grid lines, like the Primers view: the CDS's small arrow opens its domains (Left and Right keys too).
 - Features list: the domains written to the file are listed as sub-features under their CDS (a small arrow, as in the Primers view, folds and unfolds them, whatever the sort); they hide, show, select, delete and undo like any feature.
 - Match to UniProt and Domains…: pressing the button looks the protein up with no question first; the button's tooltip and the progress window say what is sent. The pick list and the results table of Match to UniProt fit their columns to their text, and the window opens wide enough to show them.

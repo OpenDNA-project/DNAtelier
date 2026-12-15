@@ -28,6 +28,7 @@ from feature_dialog import edit_feature
 from feature_table import FeatureTable, reverse_primer_dialog
 from map_view import MapView
 from primer_db import add_primers, db
+from process_bar import ProcessBar
 from perf import PerfWindow
 from primer_panel import PrimerDialog, PrimerPanel, export_file, export_for_ordering, import_file, melting_temp
 from assembly_panel import AssemblyPanel, RecombineeringPanel
@@ -90,7 +91,7 @@ from autosave import autosave_path
 from add_record import AddRecordsDialog
 import msa
 import multigb
-from uikit import ask, background_jobs, in_background, limit_tall_boxes, plural, run_busy
+from uikit import ask, in_background, limit_tall_boxes, plural, run_busy
 
 tool_settings.register_page(genetic_code.TOOL, codon_dialog.UsageBox)   # the codon usage line of the Genetic code page
 tool_settings.register_page(colors.TOOL, color_dialog.KindList)   # the standard colour of each annotation type
@@ -220,6 +221,10 @@ class MainWindow(QMainWindow):
         self.assembly, self.recombineering, self.tool_host = None, None, None
         self.tool_tabs = {}   # title -> widget of the tabs that are tools (Assembly, the databases): kept when their tab closes
         self.status = QLabel()
+        # The background processes (uikit.Process: lookups, downloads, the analyses running for over a second) as pills at the right end,
+        # before the selection readout; the grey tip at the left gives way while any shows.
+        self.process_bar = ProcessBar()
+        self.statusBar().addPermanentWidget(self.process_bar)
         # permanent: the selection readout stays while a message (saved, searched...) is shown, instead of being hidden by it
         self.statusBar().addPermanentWidget(self.status)
         # A tip in grey at the left of the status bar (hidden while a message is shown), a new one every TIP_MS. It takes the room
@@ -230,15 +235,14 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(self.tip_label, 1)
         # Qt hides the tip under a message only when the tip is visible: a message that reached a file tab in the background left
         # both drawn on top of each other once that tab was shown. Follow the message itself instead.
-        self.statusBar().messageChanged.connect(lambda message: self.tip_label.setVisible(not message))
+        self.statusBar().messageChanged.connect(lambda message: self._place_tip())
+        self.process_bar.shown.connect(lambda shown: self._place_tip())
+        self._place_tip()
         self.next_tip()
         self.tip_timer = QTimer(self, interval=TIP_MS, timeout=self.next_tip)
         self.tip_timer.start()
-        # Analyses still running in the background for over a second (uikit.in_background), so the user knows a result is coming.
-        self.jobs_label = QLabel(styleSheet="color: gray")
-        self.jobs_label.hide()
-        self.statusBar().addPermanentWidget(self.jobs_label)   # (the first permanent widget: insert at 0 only warned)
-        self.jobs_timer = QTimer(self, interval=500, timeout=self._show_jobs)
+        # A job with no window (uikit.in_background) shows after a second: the bar looks again twice a second.
+        self.jobs_timer = QTimer(self, interval=500, timeout=self.process_bar.refresh)
         self.jobs_timer.start()
         # Display filter in a side panel (its content is made per document, in show_document).
         self.display_dock = QDockWidget("Display", self, objectName="display")
@@ -1994,10 +1998,9 @@ class MainWindow(QMainWindow):
         self.editor.select(start, end)
         self.editor.reveal.emit(start)
 
-    def _show_jobs(self):
-        jobs = background_jobs()
-        self.jobs_label.setText(f"Running in the background: {', '.join(jobs)}…" if jobs else "")
-        self.jobs_label.setVisible(bool(jobs))
+    def _place_tip(self):
+        """The grey tip shows when no message and no process pill takes the status bar."""
+        self.tip_label.setVisible(not self.statusBar().currentMessage() and not self.process_bar.has_pills)
 
     def autosave(self):
         """Write a recovery copy if there are changes since the last one. Never touches
