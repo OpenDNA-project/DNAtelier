@@ -709,3 +709,80 @@ def test_13_09_interference_notes_and_the_order_of_the_plasmid_checks():
     assert texts[next(x for x in r.origin_notes if "ColE1 group" in x)] == "warning"
     levels = [c.severity for c in r.checks]
     assert "warning" in levels and "info" in levels and levels == sorted(levels, key={"warning": 0, "info": 1}.get)
+
+
+def canned(monkeypatch, *rows):
+    """pLannotate answers with these rows (never the real one)."""
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: list(rows))
+
+
+def prow(name, kind, s, e, fragment=False, strand=1):
+    return {"name": name, "kind": kind, "start": s, "end": e, "strand": strand, "identity": 1.0, "match": 1.0, "database": "snapgene", "fragment": fragment, "note": ""}
+
+
+def review(ed):
+    return [(x.kind, x.label, x.auto, x.source, x.used) for x in C.run(ed).annotation_review]
+
+
+def test_13_10_library_and_pLannotate_names_stand_in_for_names_the_rules_do_not_know(monkeypatch):
+    """A file's own annotation is trusted for where a part is, its strand and its type, but its name may be one the rules do not know ("unkgene"
+    for what pLannotate calls AmpR): the standardized auto-annotation's name is then used for the rules, never written to the file, and the
+    plasmid says which annotations it read that way. Two names the rules both know and that disagree keep the file's; the same name in another
+    case, a fragment, or an auto name the rules do not know change nothing."""
+    P, R, G = len(PROMOTER), len(RBS), len(gene(seed=40))
+    ori = ("ori", "rep_origin", filler(300, 90), 1)
+    parts = lambda label: [ori, ("P0", "promoter", PROMOTER, 1), (None, "", RBS, 1), (label, "CDS", gene(seed=40), 1), ("T0", "terminator", T1, 1), (None, "", filler(60, 95), 1)]   # noqa: E731
+    cds_at = 300 + P + R
+    # --- a CDS the file calls "unkgene" that pLannotate calls AmpR over the same bases: it is the selection gene ---
+    ed = construct(parts("unkgene"))
+    assert said(ed, "selection") == [("warning", NO_SELECTION)] and review(ed) == []
+    kept = [(f.kind, f.label, tuple(f.spans)) for f in ed.features]
+    canned(monkeypatch, prow("AmpR", "CDS", cds_at, cds_at + G))
+    r = C.run(ed)
+    assert not said(ed, "selection") and review(ed) == [("CDS", "unkgene", "AmpR", "pLannotate", True)]
+    assert (r.annotation_review[0].start, r.annotation_review[0].end) == (cds_at, cds_at + G)
+    (note,) = [c for c in r.checks if "the checkup used that name" in c.text]
+    assert (note.severity, note.text, note.where) == ("info", "unkgene (CDS) is AmpR in pLannotate: the checkup used that name", (cds_at, cds_at + G))
+    assert [(f.kind, f.label, tuple(f.spans)) for f in ed.features] == kept and not any(e.label == "AmpR" for e in r.elements), "the file is untouched, no extra element"
+    # --- the same gene with no promoter: the auto name is a selection gene, and that gene is not expressed ---
+    dead = construct([ori, (None, "", filler(60, 1), 1), ("unkgene", "CDS", gene(seed=5), 1), (None, "", filler(60, 2), 1)])
+    canned(monkeypatch, prow("AmpR", "CDS", 360, 360 + G))
+    assert said(dead, "selection") == [("warning", f"unkgene is a selection gene but is {C.NO} in bacteria")]
+    # --- both names known and different: the file's stays for the rules, and it is listed as not used (no check says so) ---
+    canned(monkeypatch, prow("KanR", "CDS", cds_at, cds_at + G))
+    assert review(construct(parts("AmpR"))) == [("CDS", "AmpR", "KanR", "pLannotate", False)]
+    assert not said(construct(parts("AmpR")), "selection") and not said(construct(parts("AmpR")), "used that name")
+    # --- the same name in another case, or an auto name the rules do not know: nothing to say ---
+    canned(monkeypatch, prow("ampr", "CDS", cds_at, cds_at + G))
+    assert review(construct(parts("AmpR"))) == []
+    canned(monkeypatch, prow("AmpR (bla, TEM-1)", "CDS", cds_at, cds_at + G))
+    assert review(construct(parts("AmpR"))) == [], "two names the rules read alike (the same drug) are not a difference"
+    canned(monkeypatch, prow("gfp", "CDS", cds_at, cds_at + G))
+    assert review(construct(parts("unkgene"))) == [] and said(construct(parts("unkgene")), "selection") == [("warning", NO_SELECTION)]
+    # --- a promoter: an unknown name over "CMV promoter" puts the unit in animal cells; a fragment is never a source ---
+    plain = construct([("my_prom", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1)])
+    assert [u.host for u in C.run(plain).units] == [C.BACTERIA]
+    canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100))
+    assert [u.host for u in C.run(plain).units] == [C.ANIMAL] and review(plain) == [("promoter", "my_prom", "CMV promoter", "pLannotate", True)]
+    assert [u.promoter.label for u in C.run(plain).units] == ["my_prom"], "shown under the file's name"
+    canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100, fragment=True))
+    assert [u.host for u in C.run(plain).units] == [C.BACTERIA] and review(plain) == []
+    # both known and different (a bacterial promoter name over a CMV promoter): the file's name rules, and it is listed as not used
+    canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100))
+    both = construct([("trc promoter", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1)])
+    assert [u.host for u in C.run(both).units] == [C.BACTERIA] and review(both) == [("promoter", "trc promoter", "CMV promoter", "pLannotate", False)]
+    canned(monkeypatch, prow("CMV Promoter", "promoter", 0, 100))
+    assert review(construct([("CMV promoter", "promoter", filler(100, 70), 1)])) == [], "case alone is no difference"
+    # --- an origin and a terminator: the origin table and the unit's ending read the auto name ---
+    canned(monkeypatch, prow("pUC ori", "rep_origin", 0, 300), prow("NOS terminator", "terminator", 340, 389))
+    nos = construct([("ori2x", "rep_origin", filler(300, 90), 1), (None, "", filler(40, 91), 1), ("tt", "terminator", T1, 1),
+                     ("CaMV 35S promoter", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1), ("tt", "terminator", T1, 1)])
+    assert [(o.name) for o in C.run(nos).origins] == ["pUC"] and review(nos) == [("rep_origin", "ori2x", "pUC ori", "pLannotate", True), ("terminator", "tt", "NOS terminator", "pLannotate", True)]
+    assert [u.terminator.label if u.terminator else None for u in C.run(nos).units] == ["tt"], "a plant terminator ends the plant promoter's unit"
+    # --- the built-in library alone (pLannotate off) is a source too ---
+    ara = [r_[2].upper() for r_ in (line.rstrip("\n").split("\t") for line in (ROOT / "app" / "parts" / "ncbi_vectors.tsv").open(encoding="utf-8")) if r_[0] == "araBAD promoter"][0]
+    lib = construct([("my_prom", "promoter", ara, 1), (None, "", filler(60, 73), 1)])
+    with tool_settings.override({(C.TOOL, "use_plannotate"): False}):
+        assert review(lib) == [("promoter", "my_prom", "araBAD promoter", "library", True)]
+        assert C.run(lib).units[0].notes == ["arabinose-inducible, glucose-repressed (the host must provide the regulator)"]
+

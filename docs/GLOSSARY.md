@@ -104,6 +104,18 @@ A feature the file names as a promoter, terminator or CDS is taken as working. T
 elements are arranged, never whether an annotated one carries a mutation.
 _Avoid_: validated feature
 
+**Auto-annotation**:
+What the Features Database (the library) and pLannotate name in a sequence, whether or not the file already annotates it. Its names are
+standardized, so where the file's own name for a promoter, terminator, origin or CDS is one the checkup does not know and the
+auto-annotation's is, the checkup reads that name; the file is never changed, and keeps its place, strand and type. Where both names are
+known and differ, the file's name rules and the difference is only reported.
+_Avoid_: automatic annotation, suggested name
+
+**Annotation review**:
+The list of the file's annotations that the auto-annotation names differently, each saying whether the checkup read the auto-annotation's
+name. It shows which annotations are poorly named.
+_Avoid_: annotation audit
+
 **Transcription unit**:
 A promoter and the transcript running from it, on its strand, to the first terminator or polyA signal
 that stops it (all round the plasmid when nothing does), with the CDSs it carries.

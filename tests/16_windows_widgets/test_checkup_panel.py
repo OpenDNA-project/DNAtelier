@@ -82,3 +82,30 @@ def test_16_28_the_checkup_panel_runs_the_pLannotate_search_behind_the_busy_dial
     assert len(ran) == 1 and ran[0] is not None, "pLannotate was called with the busy wrapper"
     assert asked == [(panel, "Searching with pLannotate…")]
     assert panel.result is not None
+
+
+def test_16_29_the_checkup_panel_lists_your_annotations_the_auto_annotation_names_differently_only_when_there_are_some(app, monkeypatch):
+    """A promoter the file calls "my_prom" that pLannotate calls "CMV promoter": the table under the elements has its row (the file's name,
+    its type, the auto name, where it came from, and that the checkup used it); with nothing to say the table is hidden."""
+    monkeypatch.setattr(checkup, "run_busy", lambda parent, text, work: work())
+    row = {"name": "CMV promoter", "kind": "promoter", "start": 0, "end": 100, "strand": 1, "identity": 1.0, "match": 1.0, "database": "snapgene", "fragment": False, "note": ""}
+    rows = [row]
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: rows)
+    rnd = random.Random(4)
+    editor = Editor(Document.new_sequence("t", "".join(rnd.choice("ACG") for _ in range(200)), True), Path("t.gb"))
+    editor.add_features([("promoter", "1..100", [("label", "my_prom")])])
+    with tool_settings.override({(checkup.TOOL, "library"): True, (checkup.TOOL, "predict"): False, (checkup.TOOL, "use_plannotate"): True}):
+        panel = checkup.CheckupDialog(None, editor)
+        panel.resize(1000, 700)
+        panel.show()
+        for _ in range(10):
+            QApplication.processEvents()
+        table = panel.review_table
+        assert not panel.review_box.isHidden() and table.rowCount() == 1
+        assert [table.item(0, c).text() for c in range(5)] == ["my_prom", "promoter", "CMV promoter", "pLannotate", "Yes"]
+        assert [table.horizontalHeaderItem(c).text() for c in range(5)] == ["Your annotation", "Type", "Auto-annotation", "Source", "Used by the checkup"]
+        rows.clear()
+        panel.refresh()
+        for _ in range(10):
+            QApplication.processEvents()
+        assert panel.review_box.isHidden() and table.rowCount() == 0

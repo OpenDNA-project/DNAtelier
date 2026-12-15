@@ -37,7 +37,8 @@ from PySide6.QtWidgets import (
 import annotation
 import button_style
 import codon_usage
-from checkup_names import ANIMAL, BACTERIA, EUKARYOTES, PLANT, POL3, YEAST, promoter_host, selection, terminator_host
+from checkup_names import (ANIMAL, BACTERIA, EUKARYOTES, PLANT, POL3, YEAST, key, knows_promoter, knows_terminator, promoter_host,
+                           selection, terminator_host)
 import genetic_code
 import plannotate_tool
 import tool_settings
@@ -191,9 +192,10 @@ class Strand:
 
 # ---- elements -----------------------------------------------------------------------------------------------------
 def element(kind, start, end, strand, label, origin, detail="", feature=None, score=None, partial=False):
-    """`partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing."""
+    """`partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing. `rule`: the name the rules look up
+    (the host of a promoter, its inducer, the origin's row...), the label unless annotation_review found a better one."""
     return SimpleNamespace(kind=kind, start=start, end=end, strand=strand, label=label, origin=origin, detail=detail,
-                           feature=feature, score=score, partial=partial)
+                           feature=feature, score=score, partial=partial, rule=label)
 
 
 def feature_kind(f):
@@ -236,10 +238,11 @@ def check(severity, text, where=None):
 
 
 def library_elements(editor, run=None):
-    """([library elements], [checks], [names of the CDS found]): the known parts found in the sequence by Detect Features' own library and,
+    """([library elements], [checks], [names of the CDS found], [named]): the known parts found in the sequence by Detect Features' own library and,
     when the setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is
     marked `partial`; what happened to pLannotate, when it was not used, is a check. A CDS the file does not annotate is not an
-    element: its name is only given, for the selection genes. `run(work)`: how the pLannotate search (WSL, seconds) is run, e.g. in a
+    element: its name is only given, for the selection genes. `named`: the hits the file already annotates (not fragments), for annotation_review:
+    SimpleNamespace(kind, start, end, strand, names [(name, "library" or "pLannotate")]). `run(work)`: how the pLannotate search (WSL, seconds) is run, e.g. in a
     thread behind a busy dialog; by default, here."""
     wanted = lambda h: h.kind in LIBRARY_KINDS and (h.kind != "misc_feature" or re.search(IRES_NAME, h.name, re.IGNORECASE))   # noqa: E731
     hits, checks = [h for h in annotation.detect(editor, LIBRARY_KINDS) if wanted(h)], []
@@ -250,9 +253,13 @@ def library_elements(editor, run=None):
             hits = annotation.merge(hits, theirs)
         except plannotate_tool.PlannotateError as e:   # (not installed, or failed)
             checks.append(check("info", f"pLannotate was not used: {e}"))
-    out, genes = [], []
+    out, genes, named = [], [], []
     for h in hits:
         if h.covered:   # (an annotation that covers most of it: Detect Features marks a part as known only when it is exact)
+            names = [(h.name, PLANNOTATE if h.origin == annotation.THEIRS else "library")] + ([(h.also.name, PLANNOTATE)] if h.origin == annotation.BOTH else [])
+            names = [x for x in names if not x[0].endswith("(fragment)")]
+            if names:
+                named.append(SimpleNamespace(kind=h.kind, start=h.start, end=h.end, strand=h.strand, names=names))
             continue
         if h.kind == "CDS":
             if not h.name.endswith("(fragment)"):
@@ -262,7 +269,7 @@ def library_elements(editor, run=None):
         out.append(element(IRES if h.kind == "misc_feature" else h.kind, h.start, h.end, h.strand, h.name, PLANNOTATE if found else "library",
                            f"{h.identity * 100:.0f} % identical to {h.source or 'a library part'}",
                            partial=found and h.name.endswith("(fragment)")))
-    return out, checks, genes
+    return out, checks, genes, named
 
 
 def matches(a, b):
@@ -379,16 +386,18 @@ def overlaps_any(el, others, n):
     return False
 
 
-def gather_elements(editor, strands, checks, library_cds, run=None):
+def gather_elements(editor, strands, checks, library_cds, named, run=None):
     """Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is);
-    `checks` gets what the library search has to say and `library_cds` the names of the CDS it found. `run`: see library_elements."""
+    `checks` gets what the library search has to say, `library_cds` the names of the CDS it found and `named` the hits the file already
+    annotates. `run`: see library_elements."""
     n = editor.length
     known = annotated_elements(editor)
     if tool_settings.value(TOOL, "library"):
-        found, said, genes = library_elements(editor, run)
+        found, said, genes, hits = library_elements(editor, run)
         known += [e for e in found if not overlaps_any(e, known, n)]
         checks += said
         library_cds += genes
+        named += hits
     predicted = []
     if tool_settings.value(TOOL, "predict") and n <= tool_settings.value(TOOL, "max_predict") * 1000:
         for st in strands.values():
@@ -425,7 +434,7 @@ def ends_unit(t, host):
         return False
     if t.kind == POLYA:
         return host != BACTERIA
-    return t.kind == TERMINATOR and terminator_host(t.label) == host
+    return t.kind == TERMINATOR and terminator_host(t.rule) == host
 
 
 def oriented_of(el, n):
@@ -446,7 +455,7 @@ def transcription_units(elements, strands, cds_labels):
         exact = exact_tss(el, st, elements)
         if exact is not None:
             tss = exact
-        host, polymerase = promoter_host(el.label)
+        host, polymerase = promoter_host(el.rule)
         euk = host != BACTERIA
         best = None
         for t in elements:
@@ -461,7 +470,7 @@ def transcription_units(elements, strands, cds_labels):
             b = tss + d + tlen
         else:
             b = start + n if st.circular else n
-        notes = regulation_notes(el.label, cds_labels)
+        notes = regulation_notes(el.rule, cds_labels)
         term = best[1] if best else None
         ending, ending_detail = termination(term, euk, st)
         # The unit starts with its promoter: where transcription starts inside an annotated promoter is not known
@@ -774,7 +783,7 @@ def blocked_by(cds_a, strand, elements, strands, host=BACTERIA):
     n = st.n
     best = None
     for p in elements:
-        if p.kind == PROMOTER and not p.partial and p.strand == strand and promoter_host(p.label)[0] == host:
+        if p.kind == PROMOTER and not p.partial and p.strand == strand and promoter_host(p.rule)[0] == host:
             d = st.distance(oriented_of(p, n)[1], cds_a)
             if d is not None and d < n and (best is None or d < best[0]):
                 best = (d, p)
@@ -847,16 +856,16 @@ def check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, c
 
 
 def run(editor, busy=None):
-    """SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks) for the open document; `checks`: the
-    plasmid checks (see check), warnings first. `busy(work)`: how the pLannotate search is run (see library_elements); by default, here."""
+    """SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks, annotation_review) for the open document; `checks`: the
+    plasmid checks (see check), warnings first; `annotation_review`: see annotation_review. `busy(work)`: how the pLannotate search is run (see library_elements); by default, here."""
     seq, circ = editor.doc.sequence(), editor.doc.circular
     strands = {1: Strand(seq, 1, circ), -1: Strand(seq, -1, circ)}
     n = editor.length
     note = ""
     if tool_settings.value(TOOL, "predict") and n > tool_settings.value(TOOL, "max_predict") * 1000:
         note = f"Over {tool_settings.value(TOOL, 'max_predict')} kb: elements are not predicted, only annotated / library ones are used."
-    checks, library_cds = [], []
-    elements = gather_elements(editor, strands, checks, library_cds, busy) if n else []
+    checks, library_cds, named = [], [], []
+    elements = gather_elements(editor, strands, checks, library_cds, named, busy) if n else []
     seen = set()
     for e in elements:   # (a fragment of a part is listed but counted for nothing: one check each)
         if e.partial and (e.kind, e.start, e.end) not in seen:
@@ -867,6 +876,9 @@ def run(editor, busy=None):
     two_a = [f for f in every_cds if re.search(TWO_A, f.label or "", re.IGNORECASE)]
     cds_features = [f for f in every_cds if f not in two_a]   # (a 2A peptide is not a gene)
     labels = [f.label for f in cds_features]
+    review, auto_cds = annotation_review(editor, elements, cds_features, named)   # (before the rules read the names)
+    checks += [check("info", f"{x.label} ({'origin' if x.kind == ORIGIN else x.kind}) is {x.auto} in {x.source if x.source == PLANNOTATE else 'the ' + x.source}: "
+                             f"the checkup used that name", (x.start, x.end)) for x in review if x.used]
     units = transcription_units(elements, strands, labels)
     reach = tool_settings.value(TOOL, "rbs_reach")
     # A cell is a host of its own only when the plasmid has a promoter of it.
@@ -882,10 +894,58 @@ def run(editor, busy=None):
     elements.sort(key=lambda e: (e.start, e.kind))
     origins, origin_notes = check_origins(elements, labels, circ)
     checks += [check("info" if x.startswith("origins of different groups") else "warning", x) for x in origin_notes]
-    checks += selection_checks(cds, library_cds, origins, hosts) + interference_checks(units, elements, cds, strands, circ)
+    checks += selection_checks(cds, library_cds, origins, hosts, auto_cds) + interference_checks(units, elements, cds, strands, circ)
     checks.sort(key=lambda c: c.severity != "warning")   # (warnings first, the order kept inside each)
     return SimpleNamespace(elements=elements, units=units, cds=cds, strands=strands, note=note, hosts=hosts,
-                           origins=origins, origin_notes=origin_notes, checks=checks)
+                           origins=origins, origin_notes=origin_notes, checks=checks, annotation_review=review)
+
+
+def selected(qualifiers):
+    """What selection() says of a CDS as a value to compare (its drug and cells), or None."""
+    s = selection(qualifiers)
+    return s and (s.drug, s.cells)
+
+
+# What each rule makes of a name (see annotation_review): the kinds whose names the rules look up; None when the name means nothing to them.
+NAME_RULE = {PROMOTER: lambda name: promoter_host(name) if knows_promoter(name) else None,
+             TERMINATOR: lambda name: terminator_host(name) if knows_terminator(name) else None,
+             ORIGIN: lambda name: (origin_kind(name) or (None, None))[1], "CDS": lambda name: selected([("label", name)])}
+
+
+def annotation_review(editor, elements, cds_features, named):
+    """([SimpleNamespace(kind, label, auto, source, used, start, end)], {CDS feature index: name}): the file's promoters, terminators, origins
+    and CDS whose name differs from the one the auto-annotation (`named`, see library_elements) gives the same bases, when the rules know that
+    name. The file stays the source of place, strand and type; only the name the rules look up changes: `used` is True when the file's own
+    name is not one the rules know, so the element's `rule` (the CDS's, in the dict) becomes the auto name; when both are known and the rules
+    make something else of them (another cell, drug or origin), the file's name rules and `used` is False; two names they read alike
+    ("AmpR" and "AmpR (bla, TEM-1)") are not listed. A name that differs only by case or by the word promoter / terminator is the same name."""
+    n, rows, auto_cds, told, listed = editor.length, [], {}, set(), set()
+    own = [SimpleNamespace(kind=e.kind, start=e.start, end=e.end, strand=e.strand, label=e.label, id=e.feature, el=e, read=NAME_RULE[e.kind](e.label))
+           for e in elements if e.origin == "annotated" and e.kind in NAME_RULE and not e.partial]
+    for f in cds_features:
+        if f.spans:
+            s, e = units.extent(f, n, editor.doc.circular)
+            own.append(SimpleNamespace(kind="CDS", start=s, end=e, strand=f.strand, label=f.label, id=f.index, el=f,
+                                       read=selected(f.qualifiers)))
+    for h in named:
+        if h.kind not in NAME_RULE:
+            continue
+        there = {f.index for f in annotation.covering(editor, h.kind, h.start, h.end, h.strand, exact=False)}   # (the file's features at this hit)
+        mine = [o for o in own if o.kind == h.kind and o.id in there]
+        for o in mine:
+            auto = next(((name, source) for name, source in h.names if NAME_RULE[h.kind](name)), None)
+            if auto is None or (o.kind, o.id, o.strand) in told or key(auto[0]) == key(o.label) or NAME_RULE[h.kind](auto[0]) == o.read:
+                continue
+            told.add((o.kind, o.id, o.strand))
+            if (o.kind, o.id) not in listed:   # (a feature with no direction is an element on each strand: one row, both get the name)
+                listed.add((o.kind, o.id))
+                rows.append(SimpleNamespace(kind=o.kind, label=o.label, auto=auto[0], source=auto[1], used=o.read is None, start=o.start, end=o.end))
+            if o.read is None:
+                if o.kind == "CDS":
+                    auto_cds[o.id] = auto[0]
+                else:
+                    o.el.rule = auto[0]
+    return rows, auto_cds
 
 
 def origin_kind(label):
@@ -901,7 +961,7 @@ def check_origins(elements, cds_labels, circular):
         if el.kind != ORIGIN or (el.start, el.end) in seen:
             continue   # an origin without direction is listed once, not per strand
         seen.add((el.start, el.end))
-        row = origin_kind(el.label)
+        row = origin_kind(el.rule)
         _, name, host, copies, group, note = row or (None, el.label, "?", "?", "", "origin not recognised by name")
         if name == "R6K" and any(re.search(r"\bpir\b", c, re.IGNORECASE) for c in cds_labels):
             note = "pir is on the plasmid"
@@ -928,13 +988,14 @@ def check_origins(elements, cds_labels, circular):
     return origins, notes
 
 
-def selection_checks(cds, library_cds, origins, hosts):
+def selection_checks(cds, library_cds, origins, hosts, auto_cds=None):
     """Checks on how the plasmid is kept in each cell: the selection genes are the CDS recognised by their text (checkup_names.selection)
     and the CDS the library found by their name. A gene selects in a cell only where it is Expressed or Likely there (a library hit
-    has no verdict: it counts); an auxotrophy gene only in a yeast the plasmid has a promoter for (`hosts`)."""
+    has no verdict: it counts); an auxotrophy gene only in a yeast the plasmid has a promoter for (`hosts`). `auto_cds`: {feature index: the
+    auto-annotation's name} for the CDS whose own name is not recognised (annotation_review)."""
     genes = []   # (name, {cell: verdict or None})
     for c in cds:
-        s = selection(c.feature.qualifiers)
+        s = selection(c.feature.qualifiers) or selection([("label", (auto_cds or {}).get(c.feature.index, ""))])
         if s:
             genes.append((c.feature.label, {h: c.hosts[h].verdict for h in hosts if h in s.cells}))
     for name in library_cds:
@@ -1187,10 +1248,12 @@ class CheckupDialog(ToolDialog):
 
     Above the tables: a summary line and the plasmid checks (warnings first, in bold). Tables: the transcription units with the
     CDSs each one carries (verdict per expression host) and those no unit carries, the replication origins, and the elements used
-    (library / predicted ones ticked, to add to the document). An empty table says why it is empty."""
+    (library / predicted ones ticked, to add to the document). An empty table says why it is empty. Under them, when there are any: the
+    annotations of the file that the auto-annotation names differently (annotation_review)."""
     follows_primers = False
     ORIGIN_COLUMNS = ["Origin", "Location", "Replicates in", "Copies", "Notes"]
     ELEMENT_COLUMNS = ["Element", "Type", "Location", "Source", "Details"]
+    REVIEW_COLUMNS = ["Your annotation", "Type", "Auto-annotation", "Source", "Used by the checkup"]
     NONE = "Not transcribed"
     KIND_WORDS = {POLYA: "polyA signal", ORIGIN: "origin"}   # the element types as a biologist writes them (the table only)
     CHECKING = "Checking the plasmid…"
@@ -1204,6 +1267,7 @@ class CheckupDialog(ToolDialog):
         self.units_tree.setRootIsDecorated(True)
         self.origin_table = _table(self.ORIGIN_COLUMNS, ["Replicates in", "Copies"])   # right-click a header or a cell: filter; click a header: sort
         self.element_table = _table(self.ELEMENT_COLUMNS, ["Type", "Source"])
+        self.review_table = _table(self.REVIEW_COLUMNS, ["Type", "Source", "Used by the checkup"])
         # what an empty table means (the text changes once the answer is in)
         self.hints = [empty_hint(v, self.CHECKING) for v in (self.units_tree, self.origin_table, self.element_table)]
         _fit(self.origin_table, self.ORIGIN_COLUMNS.index("Notes"))
@@ -1211,6 +1275,7 @@ class CheckupDialog(ToolDialog):
         self.units_tree.currentItemChanged.connect(self._select_tree)
         self.origin_table.currentCellChanged.connect(lambda row, *_: self._select_origin(self.origin_table.data_row(row)))
         self.element_table.currentCellChanged.connect(lambda row, *_: self._select_element(self.element_table.data_row(row)))
+        self.review_table.currentCellChanged.connect(lambda row, *_: self._select_review(self.review_table.data_row(row)))
         self.info = QLabel(wordWrap=True)
         self.info.setFont(small_font(self.info))
         # the plasmid checks: above the tables, hidden when there are none (the remarks on the origins are among them)
@@ -1226,7 +1291,9 @@ class CheckupDialog(ToolDialog):
         tables.addWidget(_box("Replication origins", self.origin_table))
         tables.addWidget(_box("Elements used: promoters, terminators, RBS, polyA signals, origins", self.element_table,
                               self.add_elements_button))
-        tables.setSizes([340, 130, 220])   # (the origins: room for three rows; a plasmid rarely has more)
+        self.review_box = _box("Your annotations the auto-annotation names differently", self.review_table)   # (hidden when there are none)
+        tables.addWidget(self.review_box)
+        tables.setSizes([340, 130, 220, 90])   # (the origins: room for three rows; a plasmid rarely has more)
         # (no Settings button: it is always a pane, whose cog opens the same page)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -1290,9 +1357,15 @@ class CheckupDialog(ToolDialog):
                     if col == 0 and el.origin != "annotated":
                         item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
                         item.setCheckState(Qt.Checked)
+        with self.review_table.refilling(len(r.annotation_review)):
+            for i, x in enumerate(r.annotation_review):
+                for col, v in enumerate([x.label, self.KIND_WORDS.get(x.kind, x.kind), x.auto, x.source, "Yes" if x.used else "No"]):
+                    self.review_table.put(i, col, v, tip=v)
+        self.review_box.setVisible(bool(r.annotation_review))
+        _fit(self.review_table, self.REVIEW_COLUMNS.index("Auto-annotation"))
         _fit(self.units_tree, self.units_tree.columnCount() - 1, cap=360)   # (its columns change with the hosts: fitted again)
-        for view, (key, scroll) in zip(views, kept):
-            _restore(view, key, scroll)
+        for view, (row, scroll) in zip(views, kept):
+            _restore(view, row, scroll)
         for hint, text in zip(self.hints, [
                 "No promoter and no CDS found. A transcription unit starts at a promoter: annotate promoters and CDSs "
                 "(or use Detect Features) and they are listed here.",
@@ -1403,6 +1476,11 @@ class CheckupDialog(ToolDialog):
         if self.result and 0 <= row < len(self.result.elements):
             el = self.result.elements[row]
             self._show(el.start, el.end, feature=el.feature)
+
+    def _select_review(self, row):
+        if self.result and 0 <= row < len(self.result.annotation_review):
+            x = self.result.annotation_review[row]
+            self._show(x.start, x.end)
 
     def ticked(self):
         table = self.element_table

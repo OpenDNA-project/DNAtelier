@@ -121,6 +121,16 @@ _PROMOTER = {key(n): (host, pol) for host, pol, names in PROMOTERS for n in name
 _TERMINATOR = {key(n): host for host, names in TERMINATORS for n in names}
 
 
+def knows_promoter(label):
+    """Whether a promoter's name is one promoter_host knows (a table name or a family), not its default of a bacterial promoter."""
+    return key(label) in _PROMOTER or any(re.search(pattern, label or "", re.IGNORECASE) for pattern, _, _ in FAMILIES)
+
+
+def knows_terminator(label):
+    """Whether a terminator's name is one terminator_host knows."""
+    return key(label) in _TERMINATOR or knows_promoter(label)
+
+
 def promoter_host(label):
     """(host, polymerase) of a promoter by its name: the cell it works in (BACTERIA when it is not known) and its polymerase."""
     if key(label) in _PROMOTER:

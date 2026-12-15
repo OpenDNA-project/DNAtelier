@@ -782,6 +782,18 @@ def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     with tool_settings.override({(checkup.TOOL, "predict"): False, (checkup.TOOL, "library"): False}):
         direct = checkup.run(cli_tools.doc_editor(Document(str(tmp_path / "thru.gb"))))
     assert [c["text"] for c in checks] == [c.text for c in direct.checks]
+    # a file name the rules do not know over a library part they know: listed in `annotation_review` (fixed keys, 1-based), and said once as an info check
+    import annotation
+    ara = next(p.sequence.upper() for p in annotation.load_parts() if p.name == "araBAD promoter")
+    doc = Document.new_sequence("a", ara + "ACG" * 20, True)
+    doc.add_features([("promoter", f"1..{len(ara)}", [("label", "my_prom")])])
+    doc.write_genbank(str(tmp_path / "auto.gb"), None)
+    auto = answer(capsys, "checkup", tmp_path / "auto.gb", "--no-predict", "--no-plannotate")
+    assert auto["annotation_review"] == [{"kind": "promoter", "label": "my_prom", "auto": "araBAD promoter", "source": "library", "used": True, "start": 1, "end": len(ara)}]
+    assert list(auto["annotation_review"][0]) == ["kind", "label", "auto", "source", "used", "start", "end"]
+    assert [(c["severity"], c["text"], c["start"], c["end"]) for c in auto["checks"] if "used that name" in c["text"]] == [
+        ("info", "my_prom (promoter) is araBAD promoter in the library: the checkup used that name", 1, len(ara))]
+    assert answer(capsys, "checkup", tmp_path / "auto.gb", "--no-predict", "--no-library")["annotation_review"] == []
 
 
 def test_14_21_annotate_command_finds_library_parts_and_adds_only_new_ones(tmp_path, capsys):

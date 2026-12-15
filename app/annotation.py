@@ -195,18 +195,23 @@ def same_place(a, b, share=0.9):
     return overlap(a, b) >= share * max(a.end - a.start, b.end - b.start)
 
 
-def already_there(editor, kind, s, e, strand, exact=True):
-    """An existing feature covers exactly the bases of this hit (a part that only overlaps one is not annotated: it may be another
-    part); with `exact` False, it covers most of them or lies mostly inside them (a shorter annotation of the same thing).
+def covering(editor, kind, s, e, strand, exact=True):
+    """The file's features that cover exactly the bases of this hit (a part that only overlaps one is not annotated: it may be another
+    part); with `exact` False, that cover most of them or lie mostly inside them (a shorter annotation of the same thing), of any type.
     Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand."""
-    probe = SimpleNamespace(start=s, end=e)
+    probe, found = SimpleNamespace(start=s, end=e), []
     for f in annotations(editor.doc.features_in(s, e)):   # the file's: hiding one, or a tool's temporary ones, changes nothing
         if f.kind == genes.GENE or (kind == "CDS" and f.strand != strand) or units.is_site(f):   # (a site between two bases covers none)
             continue
         fs, fe = genes.span_of([f], editor.length, editor.circular)
         if (fs, fe) == (s, e) if exact else overlap(probe, SimpleNamespace(start=fs, end=fe)) >= 0.8 * min(e - s, fe - fs):
-            return True
-    return False
+            found.append(f)
+    return found
+
+
+def already_there(editor, kind, s, e, strand, exact=True):
+    """An existing feature covers this hit (see covering)."""
+    return bool(covering(editor, kind, s, e, strand, exact))
 
 
 # Types whose direction is their function: a hit found the other way round from the file's feature is ticked to turn that feature round.
