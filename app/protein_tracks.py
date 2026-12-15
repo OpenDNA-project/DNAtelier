@@ -31,8 +31,7 @@ import button_style
 import domains
 import structure
 import theme
-import domain_style   # (a temporary display trial)
-from editor import text_color_on
+import domain_style
 from storage import window_state
 from structure_view import KYTE_DOOLITTLE, PROPERTY, SS_COLOURS, VOLUME
 
@@ -304,27 +303,15 @@ class TrackText(QTextEdit):
 
     def _draw_domains(self, p, xs, w, y, font):
         """The bars of the Domains track over the residues of one row: each in its lane, the label inside when it fits; a bar that goes on
-        into the next row has no outline on that side."""
+        into the next row is cut at the row's edge."""
         first, last = min(xs), max(xs)
-        fm = QFontMetricsF(font)
         for bar in self.domains:
             lo, hi = max(bar.first, first), min(bar.last, last)
             if lo > hi:
                 continue
             r = QRectF(xs[lo], y + bar.lane * (ROW + GAP), xs[hi] + w - xs[lo] - 0.5, ROW)
             color = QColor(domains.COLORS[bar.color])
-            trial = domain_style.style()
-            if trial:   # (the temporary display trial of domains)
-                pal = self.palette()
-                domain_style.paint(p, r, color, pal.color(QPalette.Text), pal.color(QPalette.Base), bar.label, trial, font, w, (bar.domain.start, bar.domain.end))
-                continue
-            p.setPen(QPen(color.darker(140), 1))
-            p.setBrush(color)
-            p.drawRoundedRect(r, 2, 2)
-            if r.width() > 14:
-                p.setFont(font)
-                p.setPen(text_color_on(color))
-                p.drawText(r.adjusted(2, 0, -2, 0), Qt.AlignCenter, fm.elidedText(bar.label, Qt.ElideRight, r.width() - 4))
+            domain_style.paint(p, r, color, self.palette().color(QPalette.Text), bar.label, font)
 
     def block_of_tracks(self, pos):
         """The line of letters whose tracks lie under the viewport point `pos` (or the nearest line, over the letters). Qt's cursorForPosition

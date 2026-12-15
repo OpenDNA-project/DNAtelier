@@ -412,9 +412,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/domain_style.py
 
-- `style()` — "B", "C" or "D" when the trial is on, else "" (read at each drawing: the variable may be set after the start).
-- `range_of(f)` — (first, last) amino acid a domain feature says, or None.
-- `paint(p, r, color, text, base, label, trial, font, codon=0.0, aa=None)` — One bar (the piece of a domain in one row) in rectangle `r`: `color` the source's, `text` and `base` the view's text and background colours (so the label reads on a light and on a dark theme), `label` its name, `codon` the width of one codon in px (for D's ticks), `aa` (first, last) the amino acids (D shows them in the label).
+- `paint(p, r, color, text, label, font)` — One bar (the piece of a domain in one row) in rectangle `r`: `color` the source's, `text` the view's text colour, `label` its name.
 
 ## app/domains.py
 

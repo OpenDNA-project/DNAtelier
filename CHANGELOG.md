@@ -25,7 +25,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 **UI/UX**
 - Features list: the domains written to the file are listed as sub-features under their CDS (indented, folded and unfolded with the CDS's arrow, whatever the sort); they hide, show, select, delete and undo like any feature.
 - Match to UniProt and Domains…: pressing the button looks the protein up with no question first; the button's tooltip and the progress window say what is sent. The pick list and the results table of Match to UniProt fit their columns to their text, and the window opens wide enough to show them.
-- Protein view: a Domains track under the letters (labelled bars coloured by source, in extra lines where domains overlap; hover for the details, click to select the codons), and the same bars under the CDS in the sequence view.
+- Protein view: a Domains track under the letters (labelled bars drawn as a dashed outline, no fill, in the colour of their source, in extra lines where domains overlap; hover for the details, click to select the codons), and the same bars under the CDS in the sequence view.
 - Match to UniProt: the list of identical entries shows accession (a link to its UniProt page), protein, organism, Swiss-Prot or TrEMBL, gene and length, reviewed entries first; the result is plain sentences and a table of each CDS.
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
