@@ -7,6 +7,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
+- Added: Protein view: Match to UniProt finds the UniProt entry with exactly the protein's sequence (by its checksum; the sequence is not sent) and stores it on the CDS as a db_xref, for one CDS or for every CDS of the file, in one undo step.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
@@ -16,6 +17,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
 
 **UI/UX**
+- Match to UniProt: the list of identical entries shows accession (a link to its UniProt page), protein, organism, Swiss-Prot or TrEMBL, gene and length, reviewed entries first; the result is plain sentences and a table of each CDS.
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.

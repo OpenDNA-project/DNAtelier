@@ -1355,6 +1355,23 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `background_jobs(after=1.0)` — The labels of the `in_background` jobs running for more than `after` seconds, oldest first, each once.
 - `ask(parent, title, text, choices, default=None, detail='')` — A question whose buttons say what they do ("Delete Gene and Parts", "Delete Gene Only", Cancel) instead of Yes / No / Cancel with their meaning spelled out in the text. `choices`: [(key, button text)]; returns the key clicked, None for Cancel (and Escape). `default`: the key of the button Enter presses (None: Cancel).
 
+## app/uniprot_match.py
+
+- `checksum(protein)` — The MD5 UniParc searches by: of the upper-case amino acids, in capitals.
+- `protein_problem(protein)` — Why `protein` (a translation, its final stop already removed) is not searched, or ''.
+- `targets(doc, features)` — A `Target` for each CDS of `features`, in order.
+- `source_organism(doc)` — The organism the file's source feature names, or ''.
+- `readable(name)` — A protein name in readable words: underscores and doubled spaces gone, no trailing punctuation, a capital first letter ("beta-lactamase" -> "Beta-lactamase"); '' stays ''.
+- `species(name)` — The first two words of an organism's name without the parenthesised part, in lower case ("Escherichia coli (strain K12)" and "Escherichia coli str. K-12 substr. MG1655" are both "escherichia coli").
+- `same_organism(entry, organism)` — The entry's organism is the file's (same genus and species).
+- `ordered(entries, organism='')` — `entries` for a list the user reads: reviewed first, then those of the file's organism, then by accession.
+- `choose(entries, organism='')` — Apply the selection rule to the active `entries` of a UniParc record: a `Match`.
+- `lookup(protein, organism='', wait=0)` — The `Match` of `protein` (clean, see protein_problem); `organism` is the file's. `wait`: seconds before each request after the first. StructureError when UniProt cannot be reached or answers badly.
+- `run(items, organism='', progress=None, cancelled=None, wait=PAUSE)` — The `Match` of each `Target` of `items`, in order (a protein met twice is asked once); the skipped and the linked ones are not sent. `progress(done, total)` is called before each request; `cancelled()` true stops it: None is returned. StructureError as lookup.
+- `summary(matches)` — "12 matched, 3 to choose, 5 with no exact match, 2 skipped" for the `Match`es of a batch (a part with none is left out).
+- `sentences(matches)` — What a batch did, in plain sentences (one per kind of outcome that occurred), for the `Match`es of its CDS.
+- `with_xref(qualifiers, entry)` — `qualifiers` of a CDS with the db_xref of `entry` added.
+
 ## app/units.py
 
 - `tu_qualifier(tss, ending, stopped, exact=False)` — (no description)

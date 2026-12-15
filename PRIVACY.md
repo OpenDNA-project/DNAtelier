@@ -17,6 +17,7 @@ report it as a bug (see [CONTRIBUTING.md](.github/CONTRIBUTING.md)); if it is a 
 | 3D structure, source *PDB* | `search.rcsb.org` and `files.rcsb.org` (RCSB PDB) | **The protein sequence** (to search for a matching structure), then the PDB code of a hit. |
 | 3D structure, source *ESMFold* | `api.esmatlas.com` (the ESM Metagenomic Atlas, run by Meta) | **The protein sequence** (up to 400 amino acids), to be predicted. |
 | 3D structure, source *Auto* | In this order: your local cache, AlphaFold DB (only if there is an accession), PDB, ESMFold, stopping at the first that works | As each row above, so the sequence may go to RCSB PDB and to the ESM Atlas. |
+| **Protein view > Match to UniProt** (This Protein, or Every CDS of the File), only after you confirm the question | `rest.uniprot.org` (UniProt: UniParc, then UniProtKB) | **The MD5 checksum of the protein** (32 letters and digits), then the UniParc identifier UniProt returns for it. **Not the sequence**: UniParc only searches by checksum. A batch sends them one protein after another with a short pause, and a protein met twice is asked once. Nothing is sent before you confirm. |
 | 3D structure, source *Local command* | Nothing, from DNAtelier | The command you typed runs on your own computer with a temporary FASTA file. What that command does on its own (some predictors download data) is up to it. |
 | **Open 3D view in the browser** | Nothing | It opens a local HTML file in your default browser. The page contains the 3Dmol.js viewer and your structure inside itself and loads nothing from the internet. |
 | **Tools > Synthesis > Install ViennaRNA…** (only when you press it) | `pypi.org` and `files.pythonhosted.org` (the Python Package Index) | **No sequence.** A request for the ViennaRNA package list, then its file for your Python and system (2 to 14 MB), checked against the checksum PyPI lists, and unpacked into `vendor\viennarna\` in the data folder. The Synthesis Success Calculator itself runs on your computer and sends nothing. |
@@ -34,7 +35,7 @@ The 3D structure window tells you, before you press *Get structure*, which servi
 button. If a sequence is confidential (an unpublished protein, for example), use *Local command*, or do not use the PDB / ESMFold / Auto sources: those
 services' own privacy terms apply to what you send them.
 
-Everything else works without a connection: editing, features, primers, PCR, Cas9 / Cas12a, digest, assembly, local alignment, protein view, search, tracks,
+Everything else works without a connection: editing, features, primers, PCR, Cas9 / Cas12a, digest, assembly, local alignment, protein view (except its Match to UniProt button), search, tracks,
 read mapping with local tools.
 
 ## What is stored on your computer

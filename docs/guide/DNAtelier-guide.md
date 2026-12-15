@@ -473,7 +473,7 @@ Each pane has one.
 
 - **Everything is undoable** ([chapter 3, section 5](#c3-s5)). Autosave keeps a recovery copy if the program stops ([chapter 2, section 3](#c2-s3)).
 - **The layout is yours to change.** Split a pane (10), pick another view in it, or add a tab (5). View > Reset View Tabs brings the default back. Only a `.dnatelier` project saves your layout and tracks with the file.
-- **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, update check (which also sends one anonymous count: the version number only).
+- **Nothing leaves your computer** unless you use a feature that needs the network: NCBI import, structure download, UniProt match (only a checksum of the protein), update check (which also sends one anonymous count: the version number only).
 - **Every table works the same way.** Click a column title to sort. Right-click a title to keep only some of its values, and a cell for *Show only X = V* / *Hide X = V* / *Show All Rows*. Right-click anywhere in a result table for **Copy Rows** (tab-separated, ready for a spreadsheet).
 
 <a id="chapter-2"></a>
@@ -1328,7 +1328,8 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
 ![The Protein view of the Ampicilin CDS, with 5 numbered areas](images/protein_view_annotated.png)
 
 - **1 · The title.** The CDS, its location and length (`Translation of S–E in frame +1` for a selection).
-- **2 · 3D structure… and Frame.**
+- **2 · Match to UniProt, 3D structure… and Frame.**
+    - **Match to UniProt ▾** finds the UniProt entry of the protein and stores it on the CDS ([section 3](#c11-s3)).
     - **3D structure…** looks up or predicts a structure ([section 3](#c11-s3)). It is greyed with no amino acid before the first stop.
     - **Letters**: one letter (`A`) or three (`Ala`; `Ter` for a stop, `Xaa` for an unknown residue, `Sec` and `Pyl` when the protein has them). One letter is the default. The same choice is on **Tools > Settings > Views > Protein**, and the two follow each other; it is remembered.
     - **Frame**: `+1 +2 +3 −1 −2 −3`, only for a DNA selection (a CDS has its own frame).
@@ -1357,6 +1358,16 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
 - **Open 3D view in the browser** shows a self-contained page (3Dmol.js): cartoon, sticks or surface, coloured by confidence (pLDDT, as AlphaFold DB does), rainbow or chain. **Save PDB…** keeps the file.
 - A prediction is a model, not a measurement: the low-confidence (orange) parts are not reliable.
 - **Import > Proteins > Protein FASTA (3D Structure)…** and **From NCBI (Protein)…** open this window on a protein with no DNA.
+
+### Match to UniProt
+
+**Match to UniProt ▾** (a button of the Protein view) finds the UniProt entry that has **exactly** the sequence of the CDS and stores it on the CDS as a `db_xref` (`UniProtKB/Swiss-Prot:P62593` for a reviewed entry, `UniProtKB/TrEMBL:…` for an unreviewed one). It is the key to AlphaFold DB: with an accession, the **Auto** source of the 3D structure window finds the model.
+
+- **What is sent.** The button asks first. **Only the MD5 checksum of the protein** (32 letters and digits, not the sequence) goes to UniProt (`rest.uniprot.org`: UniParc, then UniProtKB). Nothing is sent before you confirm.
+- **This Protein** matches the CDS shown. **Every CDS of the File** matches each CDS that has no UniProt `db_xref` yet, in file order, with a progress bar, **Cancel** and a short pause between requests; **Cancel** stores nothing.
+- **Which entry.** One entry: it is stored. Several identical entries (a conserved enzyme can have dozens): the reviewed (Swiss-Prot) ones come first; if several are reviewed, the one whose organism is the file's source organism. If it is still ambiguous, a table lists them: **accession** (looks like a link: click it to open the entry on uniprot.org in your browser), **protein** name, **organism**, **status** (*Swiss-Prot, reviewed* or *TrEMBL, not reviewed*), gene, length, and whether the organism is the file's. Reviewed entries and those of the file's organism come first. **Pick one, or leave it empty**: DNAtelier never guesses among many. In a batch, these lists come one by one at the end, each skippable.
+- **Nothing stored** when there is no exact match, when the sequence is known to UniParc but to no active UniProtKB entry (an obsolete record), or when UniProt cannot be reached (one line says why). A CDS with an internal stop codon or unknown residues is skipped, with its reason. A CDS that already has a UniProt `db_xref` is never overwritten.
+- **Undo.** One **Ctrl+Z** takes back everything one press stored, a whole batch included. A last window says in plain sentences what happened (for example *3 CDS matched exactly one UniProt entry…*, *1 CDS has no exact match in UniProt*) and lists every CDS with its result and the entry stored: accession, protein, organism and status.
 
 <a id="c11-s4"></a>
 

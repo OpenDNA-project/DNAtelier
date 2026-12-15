@@ -530,7 +530,7 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 <ul>
 <li><strong>Everything is undoable</strong> (<a href="#c3-s5">chapter 3, section 5</a>). Autosave keeps a recovery copy if the program stops (<a href="#c2-s3">chapter 2, section 3</a>).</li>
 <li><strong>The layout is yours to change.</strong> Split a pane (10), pick another view in it, or add a tab (5). View &gt; Reset View Tabs brings the default back. Only a <code>.dnatelier</code> project saves your layout and tracks with the file.</li>
-<li><strong>Nothing leaves your computer</strong> unless you use a feature that needs the network: NCBI import, structure download, update check (which also sends one anonymous count: the version number only).</li>
+<li><strong>Nothing leaves your computer</strong> unless you use a feature that needs the network: NCBI import, structure download, UniProt match (only a checksum of the protein), update check (which also sends one anonymous count: the version number only).</li>
 <li><strong>Every table works the same way.</strong> Click a column title to sort. Right-click a title to keep only some of its values, and a cell for <em>Show only X = V</em> / <em>Hide X = V</em> / <em>Show All Rows</em>. Right-click anywhere in a result table for <strong>Copy Rows</strong> (tab-separated, ready for a spreadsheet).</li>
 </ul>
 </aside>
@@ -1414,7 +1414,8 @@ you hid, the display switches and the pane layout.</p>
 <p>Open it with the pane view picker (<strong>Protein</strong>, Views column). <strong>Click a CDS</strong> in any view, or <strong>select a stretch of DNA</strong> (1 to 300,000 bases), and its protein appears. The picker shows a <strong>WIP</strong> badge on this view.</p>
 <figure class=lg style="--w:1688px"><figcaption class=legend><ul>
 <li><strong>1 · The title.</strong> The CDS, its location and length (<code>Translation of S–E in frame +1</code> for a selection).</li>
-<li><strong>2 · 3D structure… and Frame.</strong><ul>
+<li><strong>2 · Match to UniProt, 3D structure… and Frame.</strong><ul>
+<li><strong>Match to UniProt ▾</strong> finds the UniProt entry of the protein and stores it on the CDS (<a href="#c11-s3">section 3</a>).</li>
 <li><strong>3D structure…</strong> looks up or predicts a structure (<a href="#c11-s3">section 3</a>). It is greyed with no amino acid before the first stop.</li>
 <li><strong>Letters</strong>: one letter (<code>A</code>) or three (<code>Ala</code>; <code>Ter</code> for a stop, <code>Xaa</code> for an unknown residue, <code>Sec</code> and <code>Pyl</code> when the protein has them). One letter is the default. The same choice is on <strong>Tools &gt; Settings &gt; Views &gt; Protein</strong>, and the two follow each other; it is remembered.</li>
 <li><strong>Frame</strong>: <code>+1 +2 +3 −1 −2 −3</code>, only for a DNA selection (a CDS has its own frame).</li>
@@ -1448,6 +1449,15 @@ you hid, the display switches and the pane layout.</p>
 <li><strong>Open 3D view in the browser</strong> shows a self-contained page (3Dmol.js): cartoon, sticks or surface, coloured by confidence (pLDDT, as AlphaFold DB does), rainbow or chain. <strong>Save PDB…</strong> keeps the file.</li>
 <li>A prediction is a model, not a measurement: the low-confidence (orange) parts are not reliable.</li>
 <li><strong>Import &gt; Proteins &gt; Protein FASTA (3D Structure)…</strong> and <strong>From NCBI (Protein)…</strong> open this window on a protein with no DNA.</li>
+</ul>
+<h3>Match to UniProt</h3>
+<p><strong>Match to UniProt ▾</strong> (a button of the Protein view) finds the UniProt entry that has <strong>exactly</strong> the sequence of the CDS and stores it on the CDS as a <code>db_xref</code> (<code>UniProtKB/Swiss-Prot:P62593</code> for a reviewed entry, <code>UniProtKB/TrEMBL:…</code> for an unreviewed one). It is the key to AlphaFold DB: with an accession, the <strong>Auto</strong> source of the 3D structure window finds the model.</p>
+<ul>
+<li><strong>What is sent.</strong> The button asks first. <strong>Only the MD5 checksum of the protein</strong> (32 letters and digits, not the sequence) goes to UniProt (<code>rest.uniprot.org</code>: UniParc, then UniProtKB). Nothing is sent before you confirm.</li>
+<li><strong>This Protein</strong> matches the CDS shown. <strong>Every CDS of the File</strong> matches each CDS that has no UniProt <code>db_xref</code> yet, in file order, with a progress bar, <strong>Cancel</strong> and a short pause between requests; <strong>Cancel</strong> stores nothing.</li>
+<li><strong>Which entry.</strong> One entry: it is stored. Several identical entries (a conserved enzyme can have dozens): the reviewed (Swiss-Prot) ones come first; if several are reviewed, the one whose organism is the file's source organism. If it is still ambiguous, a table lists them: <strong>accession</strong> (looks like a link: click it to open the entry on uniprot.org in your browser), <strong>protein</strong> name, <strong>organism</strong>, <strong>status</strong> (<em>Swiss-Prot, reviewed</em> or <em>TrEMBL, not reviewed</em>), gene, length, and whether the organism is the file's. Reviewed entries and those of the file's organism come first. <strong>Pick one, or leave it empty</strong>: DNAtelier never guesses among many. In a batch, these lists come one by one at the end, each skippable.</li>
+<li><strong>Nothing stored</strong> when there is no exact match, when the sequence is known to UniParc but to no active UniProtKB entry (an obsolete record), or when UniProt cannot be reached (one line says why). A CDS with an internal stop codon or unknown residues is skipped, with its reason. A CDS that already has a UniProt <code>db_xref</code> is never overwritten.</li>
+<li><strong>Undo.</strong> One <strong>Ctrl+Z</strong> takes back everything one press stored, a whole batch included. A last window says in plain sentences what happened (for example <em>3 CDS matched exactly one UniProt entry…</em>, <em>1 CDS has no exact match in UniProt</em>) and lists every CDS with its result and the entry stored: accession, protein, organism and status.</li>
 </ul>
 <p><a id="c11-s4"></a></p>
 <h2>4. The genetic code</h2>

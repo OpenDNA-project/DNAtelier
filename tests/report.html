@@ -10210,6 +10210,166 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "evidence": "Read only. Exact hit list, exact info dict, exact similarity values, ordering by best chain with exact coverage, exact ligands and secondary structure strings from synthetic geometry, exact residue map."
   },
   {
+   "id": "tests/05_proteins/test_uniprot_match.py::test_05_05_uniprot_match_rule_and_lookup_with_canned_replies",
+   "file": "tests/05_proteins/test_uniprot_match.py",
+   "name": "test_05_05_uniprot_match_rule_and_lookup_with_canned_replies",
+   "line": 45,
+   "suite": "py",
+   "category": 5,
+   "number": 5,
+   "result": "passed",
+   "seconds": 0.001,
+   "message": "",
+   "described": true,
+   "doc": "The selection rule (one entry; reviewed first; the file's organism among several reviewed; else a list to pick from) and\nthe lookup by checksum: the stored cross-reference, what is sent, and the reasons for storing nothing.",
+   "checks": [
+    "assert um.choose(trembl[:1]).entry.xref == 'UniProtKB/TrEMBL:Q1'",
+    "assert um.choose(swiss + trembl).entries == swiss, 'reviewed entries first, and only they are offered'",
+    "assert um.choose([trembl[0], swiss[1]]).entry.xref == 'UniProtKB/Swiss-Prot:P2', 'one reviewed among unreviewed ones is the one'",
+    "assert um.choose(swiss + trembl, 'Escherichia coli str. K-12 substr. MG1655').entry.accession == 'P1', \"the file's organism breaks the tie\"",
+    "assert um.choose(swiss, 'Bacillus subtilis').status == 'choose' and um.choose(swiss).status == 'choose'",
+    "assert um.choose(trembl, 'Klebsiella pneumoniae').status == 'choose', 'no tie-break among unreviewed entries'",
+    "assert um.species('Escherichia coli (strain K12)') == um.species('Escherichia coli str. K-12') == 'escherichia coli'",
+    "assert um.checksum(PROTEIN.lower()) == um.checksum(PROTEIN) and len(um.checksum(PROTEIN)) == 32",
+    "assert um.protein_problem('MK*A') == 'an internal stop codon' and um.protein_problem('MKXA').startswith('unknown residues (X')",
+    "assert um.protein_problem('') == 'no amino acids' and um.protein_problem('MKA') == ''",
+    "assert found.status == 'matched' and found.entry.xref == 'UniProtKB/Swiss-Prot:P62593' and (found.entry.name == 'Beta-lactamase TEM')",
+    "assert len(net.calls) == 2 and all((u.startswith('https://rest.uniprot.org/') for u in net.calls))",
+    "assert PROTEIN not in ''.join(net.calls), 'only the checksum is sent, never the sequence'",
+    "assert structure.accession_of(um.with_xref([('label', 'bla')], found.entry)) == 'P62593'",
+    "assert found.status == 'choose' and [e.accession for e in found.entries] == ['Q5QJI7', 'Q7B899'] and (len(net.calls) == 3)",
+    "assert um.lookup(PROTEIN[:-1]).status == 'none', 'another sequence has another checksum: UniParc has no such record'",
+    "assert um.lookup(PROTEIN).status == 'obsolete', 'a UniParc record with no active UniProtKB entry'",
+    "pytest.raises(StructureError, match='not understood')"
+   ],
+   "area": "Exact UniProt match by checksum",
+   "role": "Without it the Protein view's Match to UniProt could store the wrong accession (TrEMBL over Swiss-Prot, the wrong species, a guess among many identical entries), send the sequence instead of its checksum, or store something when there is no exact match.",
+   "summary": "A protein is looked up by its MD5 checksum only, and the entry stored is the single one, else the reviewed one, else the reviewed one of the file's organism; with several candidates left the user is offered the list, and an unknown or obsolete sequence stores nothing.",
+   "setup": "Entries made in the test, a TEM-1 beta-lactamase sequence, and a fake of the network (UniParc by checksum, UniProtKB for the reviewed search and for all active entries) that remembers the addresses asked.",
+   "purpose": "The selection rule of issue #72 and the lookup flow, with canned replies for the two services (no real network).",
+   "cases": [
+    {
+     "step": "A. The selection rule",
+     "input": "One TrEMBL entry",
+     "expected": "Matched, `UniProtKB/TrEMBL:Q1`."
+    },
+    {
+     "step": "A. The selection rule",
+     "input": "Two reviewed and two unreviewed entries",
+     "expected": "No automatic choice; only the two reviewed ones are offered."
+    },
+    {
+     "step": "A. The selection rule",
+     "input": "One reviewed among unreviewed entries",
+     "expected": "The reviewed one, `UniProtKB/Swiss-Prot:P2`."
+    },
+    {
+     "step": "A. The selection rule",
+     "input": "Two reviewed entries, the file's organism `Escherichia coli str. K-12 substr. MG1655`",
+     "expected": "The *E. coli (strain K12)* one: the organism breaks the tie."
+    },
+    {
+     "step": "A. The selection rule",
+     "input": "Two reviewed entries with another or no organism; two unreviewed entries of the file's organism",
+     "expected": "To choose: no tie-break outside the reviewed entries."
+    },
+    {
+     "step": "B. What is searched",
+     "input": "Checksum of the lower-case and upper-case protein; `MK*A`, `MKXA`, empty, `MKA`",
+     "expected": "The same 32-character checksum; an internal stop, unknown residues (X) and no amino acids are refused with a reason; `MKA` is accepted."
+    },
+    {
+     "step": "C. The lookup",
+     "input": "The TEM-1 protein, UniProtKB reviewing one entry P62593",
+     "expected": "Matched `UniProtKB/Swiss-Prot:P62593`; two requests, all to rest.uniprot.org, none containing the sequence; `structure.accession_of` reads the new db_xref as P62593."
+    },
+    {
+     "step": "C. The lookup",
+     "input": "No reviewed entry, two unreviewed ones",
+     "expected": "To choose, the two listed; three requests."
+    },
+    {
+     "step": "C. The lookup",
+     "input": "The protein minus its last residue; a UniParc record with no active entry; an answer that is not JSON",
+     "expected": "No exact match; obsolete; a StructureError saying the answer was not understood."
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "The window (button, confirmation, pick list, progress and Cancel) is checked by hand; the command line tests of the next ticket will repeat the flow through the batch code."
+   ]
+  },
+  {
+   "id": "tests/05_proteins/test_uniprot_match.py::test_05_06_entries_read_cleanly_from_the_real_shape_of_the_answer",
+   "file": "tests/05_proteins/test_uniprot_match.py",
+   "name": "test_05_06_entries_read_cleanly_from_the_real_shape_of_the_answer",
+   "line": 100,
+   "suite": "py",
+   "category": 5,
+   "number": 6,
+   "result": "passed",
+   "seconds": 0.001,
+   "message": "",
+   "described": true,
+   "doc": "The entries of a real UniProtKB answer (reviewed with alternative names and several genes, a lower-case submitted name, a strain in\nbrackets, a name with underscores, a gene given only as an ORF, an inactive entry) are read into readable words, listed reviewed first\nand the file's organism first, and a batch is told in plain sentences.",
+   "checks": [
+    "assert found.status == 'matched' and found.entry.accession == 'P62593', 'one reviewed entry among unreviewed ones is the one'",
+    "assert sorted(entries) == ['A0AAP5VH30', 'B7L3U1', 'P62593'], 'the inactive entry is left out'",
+    "assert (swiss.name, swiss.entry_name, swiss.gene, swiss.length) == ('Beta-lactamase TEM', 'BLAT_ECOLX', 'bla', 286)",
+    "assert swiss.status == 'Swiss-Prot, reviewed' and swiss.xref == 'UniProtKB/Swiss-Prot:P62593'",
+    "assert swiss.url == 'https://www.uniprot.org/uniprotkb/P62593/entry'",
+    "assert strain.name == 'Beta-lactamase', 'a lower-case name starts with a capital'",
+    "assert strain.species == 'Escherichia fergusonii' and strain.organism.startswith('Escherichia fergusonii (strain ATCC')",
+    "assert strain.status == 'TrEMBL, not reviewed' and strain.xref == 'UniProtKB/TrEMBL:B7L3U1'",
+    "assert (odd.name, odd.gene) == ('Beta lactamase class A', 'ORF1'), 'underscores, doubled spaces and trailing punctuation are gone'",
+    "assert um.readable('  ABC_def;  ') == 'ABC def' and um.readable('') == ''",
+    "assert [e.accession for e in um.ordered(found.entries, 'Escherichia fergusonii')] == ['P62593', 'B7L3U1', 'A0AAP5VH30'], \"reviewed first, then the file's organism\"",
+    "assert [e.accession for e in um.ordered(found.entries)] == ['P62593', 'A0AAP5VH30', 'B7L3U1'], 'then by accession'",
+    "assert um.same_organism(swiss, 'Escherichia coli (strain K12)') and (not um.same_organism(strain, 'Escherichia coli')) and (not um.same_organism(swiss, ''))",
+    "assert um.Match('matched', swiss).outcome() == 'Stored' and um.Match('none').outcome() == 'Not stored: no exact match in UniProt'",
+    "assert um.Match('skipped', reason='an internal stop codon').outcome() == 'Skipped: an internal stop codon'",
+    "assert one == ['1 CDS has several identical entries and none was chosen, so nothing was stored for it.', '1 CDS has no exact match in UniProt.']",
+    "assert many[0].startswith('3 CDS matched') and many[1] == '1 CDS was skipped because its translation cannot be searched (the table says why).'",
+    "assert many[2].startswith('2 CDS already had a UniProt cross-reference and were left') and um.sentences([]) == ['There was nothing to match.']"
+   ],
+   "area": "Exact UniProt match: how entries read",
+   "role": "Without it the entries offered to the user could show raw UniProt text (lower-case or underscored names, a long strain in the organism, a missing gene), the lists could put unreviewed or other-species entries first, and the batch summary could be wrong grammar or miss a kind of outcome.",
+   "summary": "Entries of a real UniProt answer are read into readable names, gene, length, organism without its strain, and Swiss-Prot or TrEMBL status; they are ordered reviewed first then the file's organism; the outcomes are told in plain sentences.",
+   "setup": "A reply shaped like the real rest.uniprot.org answer for the TEM-1 beta-lactamase (UniParc UPI00000000E4): a reviewed entry with alternative names and several genes, a lower-case submitted name with a long strain in the organism, a name with underscores and a gene given only as an ORF, and an inactive entry.",
+   "purpose": "The Match to UniProt dialogs show UniProt's fields; this pins how they are read and sorted.",
+   "cases": [
+    {
+     "step": "A. Reading the entries",
+     "input": "The reviewed entry P62593",
+     "expected": "Name `Beta-lactamase TEM`, entry name `BLAT_ECOLX`, gene `bla`, 286 aa, status `Swiss-Prot, reviewed`, `UniProtKB/Swiss-Prot:P62593`, page https://www.uniprot.org/uniprotkb/P62593/entry."
+    },
+    {
+     "step": "A. Reading the entries",
+     "input": "The entry B7L3U1 (lower-case name, strain in brackets)",
+     "expected": "Name `Beta-lactamase`; species `Escherichia fergusonii` (full organism kept); `TrEMBL, not reviewed`."
+    },
+    {
+     "step": "A. Reading the entries",
+     "input": "A0AAP5VH30 (`Beta_lactamase  class A; `, gene only as an ORF) and the inactive entry",
+     "expected": "Name `Beta lactamase class A`, gene `ORF1`; the inactive entry is left out."
+    },
+    {
+     "step": "B. Order",
+     "input": "The three entries, the file's organism `Escherichia fergusonii`, or none",
+     "expected": "Reviewed first, then the file's organism, then by accession."
+    },
+    {
+     "step": "C. Sentences",
+     "input": "A lookup in a list of one match to choose and one with none; three matched, two linked and one skipped",
+     "expected": "One sentence per outcome, with the singular or plural verb, and the right counts; no outcome: `There was nothing to match.`"
+    }
+   ],
+   "oracle": "regression value",
+   "strength": "adequate",
+   "issues": "The shape is copied from a real answer of the service (checked on the day), not fetched by the test; the dialogs that show the fields are checked by hand."
+  },
+  {
    "id": "tests/06_primers/test_melting_hairpins.py::test_06_01_melting_temperature_matches_santalucia_and_biopython",
    "file": "tests/06_primers/test_melting_hairpins.py",
    "name": "test_06_01_melting_temperature_matches_santalucia_and_biopython",

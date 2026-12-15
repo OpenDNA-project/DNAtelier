@@ -19,7 +19,7 @@ from html import escape
 from PySide6.QtCore import QTimer, Qt
 from PySide6.QtGui import QPainter, QPalette, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
+    QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
 )
 
 import button_style
@@ -30,6 +30,7 @@ from mutation import LETTER3
 import structure
 import tool_settings
 import units
+import uniprot_ui
 from sequence_view import cds_codons, codons
 from structure_dialog import StructureDialog
 from protein_tracks import TrackLegend, TrackText
@@ -183,6 +184,11 @@ class ProteinView(QWidget):
         self.features.hide()   # shown when the CDS has features inside (see _features)
         self.fold = QPushButton("3D Structure…", clicked=self.show_structure, enabled=False,
                                 toolTip="Look up or predict the 3D structure of this protein")
+        self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref)")
+        menu = QMenu(self.match)
+        self.match_this = menu.addAction("This Protein", self.match_protein)
+        menu.addAction("Every CDS of the File", self.match_file)
+        self.match.setMenu(menu)
         self.tracks = TrackLegend(self._update_tracks)
         letters = QWidget()   # the letters and, on their right, the buttons of the tracks
         row = QHBoxLayout(letters)
@@ -195,6 +201,7 @@ class ProteinView(QWidget):
         top.addWidget(self.letters)
         top.addWidget(QLabel("Frame"))
         top.addWidget(self.frame)
+        top.addWidget(self.match)
         top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
         self.view3d = StructureView()
         self.view3d.picked.connect(self._picked)
@@ -304,6 +311,7 @@ class ProteinView(QWidget):
         self.protein = ""
         self.title.setText(message)
         button_style.set_ready(self.fold, False, "Select a CDS (click it) or a stretch of DNA first")
+        self.match_this.setEnabled(False)
         self.view3d.hide()
         self.text.protein = ""
         self.text.setPlainText("")
@@ -322,6 +330,7 @@ class ProteinView(QWidget):
         # A stop codon is not an amino acid: count the residues before it, like the properties line below.
         self.title.setText(f"{src['title']} · {len(chain):,} aa" + (" + stop" if len(chain) < len(protein) else ""))
         button_style.set_ready(self.fold, chain, "No amino acids before the first stop codon")
+        self.match_this.setEnabled(src["kind"] == "CDS")
         self._show_3d(chain)
         if not chain:
             self.props.setText("No amino acids before the first stop codon.")
@@ -407,6 +416,20 @@ class ProteinView(QWidget):
         dialog.found.connect(self._got_structure)
         self.dialogs = [d for d in self.dialogs if d.isVisible()] + [dialog]
         dialog.show()
+
+    def match_protein(self):
+        """Match the CDS shown to UniProt by its sequence's checksum (uniprot_ui)."""
+        f = self.editor.by_index.get(self.src["feature"]) if self.src and self.src["kind"] == "CDS" else None
+        if f is not None:
+            uniprot_ui.Matcher(self, [f]).start()
+
+    def match_file(self):
+        """Match every CDS of the file that has no UniProt cross-reference yet."""
+        cds = [f for f in self.editor.features if f.kind == "CDS"]
+        if cds:
+            uniprot_ui.Matcher(self, cds).start()
+        else:
+            QMessageBox.information(self.window(), uniprot_ui.TITLE, "This file has no CDS.")
 
     def _got_structure(self, chain, found):
         self.structures.pop(chain, None)
