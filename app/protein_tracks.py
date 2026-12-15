@@ -12,19 +12,15 @@ its last with that position below the tracks. Under the letters, one track per r
   Property         Zappo colour blocks: aliphatic, aromatic, positive, negative, polar, P and G, C
 The legend (TrackLegend) shows each track with samples drawn by the same code (draw_cell), and a check box to switch it (remembered in
 window.ini). Rows hold as many groups of ten as the width allows (wanted_per_line). Hover a cell for its value. A residue is one
-letter or a three-letter name (`cell` characters wide) and the small gap after it: its track cell is as wide as both.
+letter or a three-letter name (`cell` characters wide): its track cell is as wide as the name.
 
 The text is a QTextEdit (a QPlainTextEdit ignores the room asked for above and under its lines): each line gets margins as tall as the
 numbers and tracks need, and paintEvent draws them there.
 """
 import math
-import re
 
 from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
-from PySide6.QtGui import (
-    QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPalette, QPen, QPolygonF, QSyntaxHighlighter, QTextBlockFormat, QTextCharFormat,
-    QTextCursor,
-)
+from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPalette, QPen, QPolygonF, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import (
     QCheckBox, QGridLayout, QLabel, QScrollArea, QSizePolicy, QTextEdit, QToolTip, QVBoxLayout, QWidget,
 )
@@ -53,8 +49,6 @@ POSITIVE, PARTLY, NEGATIVE = "#2F63D8", "#8FAAF0", "#D83A3A"
 GROUPS = [("ILVAM", "aliphatic"), ("FWY", "aromatic"), ("KRH", "positive"), ("DE", "negative"), ("STNQ", "polar"), ("PG", "P and G"),
           ("C", "cysteine")]
 SS_NAMES = {"H": "helix", "E": "strand", "-": "neither helix nor strand"}
-GAP_SCALE = 0.3   # the space after a three-letter name is drawn at this part of the font's size (the text layout has no fractional gap)
-AFTER_NAME = re.compile(r"(?<=[a-z]) ")   # (a name ends in a lower-case letter: a number, a letter or the space between blocks does not)
 
 
 def _settings():
@@ -153,20 +147,6 @@ def describe(name, aa, i, info=None, selected=False):
     return head + "–"
 
 
-class _SmallGaps(QSyntaxHighlighter):
-    """Draws the space after each three-letter name small (see TrackText.gap_font)."""
-
-    def __init__(self, text):
-        super().__init__(text.document())
-        self.text = text
-
-    def highlightBlock(self, line):
-        fmt = QTextCharFormat()
-        fmt.setFont(self.text.gap_font())
-        for m in AFTER_NAME.finditer(line):
-            self.setFormat(m.start(), 1, fmt)
-
-
 class TrackText(QTextEdit):
     """The numbered letters (protein.layout, `per_line` amino acids a row) with numbers, brackets and tracks. Set `protein`, `model`
     ({index: (ss, pLDDT)} of the residues in the 3D model) and `marked` (the residues selected), then call set_tracks. `relayout`
@@ -177,28 +157,15 @@ class TrackText(QTextEdit):
         self.document().setUndoRedoEnabled(False)
         self.offset_of, self.index_at, self.relayout = offset_of, index_at, relayout
         self.per_line, self.block, self.margin, self.cell = per_line, block, margin, cell
-        self.gaps = _SmallGaps(self)
         self.protein, self.model, self.marked, self.tracks = "", {}, set(), ["Selection"]
 
     # ---- the rows ---------------------------------------------------------------------------------------------------------------------
-    def gap_font(self):
-        """The font of the space after a three-letter name."""
-        font = QFont(self.font())
-        font.setPointSizeF(font.pointSizeF() * GAP_SCALE)
-        return font
-
-    def residue_width(self):
-        """The width in pixels of one residue's cell: a letter, or a three-letter name with the gap after it."""
-        return QFontMetricsF(self.font()).horizontalAdvance("M") * self.cell + (
-            QFontMetricsF(self.gap_font()).horizontalAdvance(" ") if self.cell == 3 else 0)
-
     def wanted_per_line(self):
         """As many groups of ten as fit in the width (one at least). The width counts a vertical scroll bar even when there is none:
         else a row more or less could show or hide the bar and change the count again."""
         room = self.width() - 2 * self.frameWidth() - self.verticalScrollBar().sizeHint().width() - 2 * self.document().documentMargin() - 6
         chars = room / max(1.0, QFontMetricsF(self.font()).horizontalAdvance("M"))
-        cell = self.residue_width() / max(1.0, QFontMetricsF(self.font()).horizontalAdvance("M"))   # (in letters: 1 for a letter)
-        return max(1, int((chars - self.margin + 1) // (self.block * cell + 1))) * self.block
+        return max(1, int((chars - self.margin + 1) // (self.block * self.cell + 1))) * self.block
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -238,7 +205,7 @@ class TrackText(QTextEdit):
         line = block.layout().lineAt(0)
         origin = block.layout().position()
         dx, dy = -self.horizontalScrollBar().value(), -self.verticalScrollBar().value()
-        width = self.residue_width()
+        width = QFontMetricsF(self.font()).horizontalAdvance("M") * self.cell
         first = block.blockNumber() * self.per_line
         xs = {}
         for i in range(first, min(first + self.per_line, len(self.protein))):
