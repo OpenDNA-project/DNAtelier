@@ -22,8 +22,8 @@ def _words(process):
     if process.state != "running":
         return f"{process.name}: {Process.WAITING[process.state]}"
     if process.cancelled:
-        return f"{process.name}: Cancellingâ€¦"
-    return f"{process.name}â€¦" if process.plain else process.name
+        return f"{process.name}: Cancelling…"
+    return f"{process.name}…" if process.plain else process.name
 
 
 class Pill(QFrame):
@@ -36,7 +36,7 @@ class Pill(QFrame):
         self.bar = QProgressBar()
         self.bar.setFixedSize(90, 14)
         self.show_button = QToolButton(text="Show", autoRaise=True, toolTip="Bring the window back", clicked=process.show)
-        self.close_button = QToolButton(text="âœ•", autoRaise=True, clicked=self._close)
+        self.close_button = QToolButton(text="✕", autoRaise=True, clicked=self._close)
         row = QHBoxLayout(self)
         row.setContentsMargins(8, 0, 2, 0)
         row.setSpacing(4)
@@ -100,7 +100,7 @@ class ProcessBar(QWidget):
             self.pills[p].setVisible(not folded)
         self.fold.setVisible(folded)
         if folded:
-            self.fold.setText(f"{len(listed)} running â–¾" if all(p.state == "running" for p in listed) else f"{len(listed)} processes â–¾")
+            self.fold.setText(f"{len(listed)} running ▾" if all(p.state == "running" for p in listed) else f"{len(listed)} processes ▾")
             worst = "failed" if any(p.state == "failed" for p in listed) else "done" if any(p.state != "running" for p in listed) else "running"
             self.fold.setStyleSheet(f"QToolButton {{ color: {_colour(worst)} }}")
         self.setVisible(bool(listed))

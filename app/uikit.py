@@ -377,8 +377,8 @@ def progress_window(parent, title, text, modality, name=None, owner=None, key=No
         bar.activateWindow()
 
     def hide():
-        bar.setWindowModality(Qt.NonModal)   # (hiding a window-modal window ends its block: later it stays out of the way)
-        bar.hide()
+        bar.hide()   # (first: Qt lifts a window's block only when it hides while still modal; switched before, the main window stayed blocked for good)
+        bar.setWindowModality(Qt.NonModal)   # (shown again later, it stays out of the way)
 
     bar.process = Process(name or title, owner, key, show, hide, bar.cancel, lambda: close_progress(bar))
     bar.hide_asked.connect(bar.process.hide)
@@ -740,7 +740,10 @@ class Process:
             self.removed = True
             if self in _processes:
                 _processes.remove(self)
-            process_changes.changed.emit()
+            try:
+                process_changes.changed.emit()
+            except RuntimeError:   # the program is closing: the signal's object is gone
+                pass
 
 
 def processes(after=SHOW_AFTER):
