@@ -251,7 +251,7 @@ Recognised by: the pLannotate / library name below (or its aliases: bla, cat, ap
 | natMX6 | nourseothricin (yeast cassette) | yeast | |
 | bleMX6 | phleomycin (yeast cassette) | yeast | |
 | patMX4 | bialaphos (yeast cassette) | yeast | |
-| ptrA | pyrithiamine | Aspergillus | |
+| (product "pyrithiamine..." only: the E. coli gene ptrA is protease III) | pyrithiamine | Aspergillus | |
 | URA3 | uracil auxotrophy | yeast | |
 | LEU2 | leucine auxotrophy | yeast | |
 | HIS3 | histidine auxotrophy | yeast | |

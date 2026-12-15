@@ -107,7 +107,7 @@ _Avoid_: validated feature
 **Auto-annotation**:
 What the Features Database (the library) and pLannotate name in a sequence, whether or not the file already annotates it. Its names are
 standardized, so where the file's own name for a promoter, terminator, origin or CDS is one the checkup does not know and the
-auto-annotation's is, the checkup reads that name; the file is never changed, and keeps its place, strand and type. Where both names are
+auto-annotation's is (a CDS counts as unnamed only when its name is empty or a placeholder like "unkgene" or "orf12"), the checkup reads that name; the file is never changed, and keeps its place, strand and type. Where both names are
 known and differ, the file's name rules and the difference is only reported.
 _Avoid_: automatic annotation, suggested name
 

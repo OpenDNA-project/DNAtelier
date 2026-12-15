@@ -195,16 +195,17 @@ def same_place(a, b, share=0.9):
     return overlap(a, b) >= share * max(a.end - a.start, b.end - b.start)
 
 
-def covering(editor, kind, s, e, strand, exact=True):
+def covering(editor, kind, s, e, strand, exact=True, of=min):
     """The file's features that cover exactly the bases of this hit (a part that only overlaps one is not annotated: it may be another
-    part); with `exact` False, that cover most of them or lie mostly inside them (a shorter annotation of the same thing), of any type.
+    part); with `exact` False, that cover most of them or lie mostly inside them (a shorter annotation of the same thing), of any type
+    (`of`: min lets a short hit inside a long feature pass; max asks that they cover most of each other).
     Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand."""
     probe, found = SimpleNamespace(start=s, end=e), []
     for f in annotations(editor.doc.features_in(s, e)):   # the file's: hiding one, or a tool's temporary ones, changes nothing
         if f.kind == genes.GENE or (kind == "CDS" and f.strand != strand) or units.is_site(f):   # (a site between two bases covers none)
             continue
         fs, fe = genes.span_of([f], editor.length, editor.circular)
-        if (fs, fe) == (s, e) if exact else overlap(probe, SimpleNamespace(start=fs, end=fe)) >= 0.8 * min(e - s, fe - fs):
+        if (fs, fe) == (s, e) if exact else overlap(probe, SimpleNamespace(start=fs, end=fe)) >= 0.8 * of(e - s, fe - fs):
             found.append(f)
     return found
 

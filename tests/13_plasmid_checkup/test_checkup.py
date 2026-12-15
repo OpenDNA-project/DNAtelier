@@ -594,7 +594,8 @@ def test_13_08_selection_genes_are_recognised_by_name_and_counted_per_cell():
                   ("other", "fixation-resistant protein"), ("other", "tetracycline repressor: binds tetO, resistance to nothing"),
                   ("mygene", "kanamycin resistance"), ("mygene", "confers resistance to something"), ("mCherry", "chloramphenicol"),
                   ("lacZα", "ampicillin"), ("mRFP", "resistant to acid"), ("ccdB", "toxin; resistant gyrase"),
-                  ("X", "Methicillin-resistant protein"), ("dksA", "suppresses ampicillin sensitivity")):
+                  ("X", "Methicillin-resistant protein"), ("dksA", "suppresses ampicillin sensitivity"),
+                  "Ampicillin resistance", "kanamycin resistance", "tetracycline repressor", "tetR"):
         assert said(with_genes(label), "selection") == [("warning", NO_SELECTION)], label
     # --- by product: the spelled-out names only, in the product qualifier; the same words in a note or another product do not count ---
     chosen = lambda *qualifiers: N.selection(list(qualifiers))   # noqa: E731
@@ -602,7 +603,9 @@ def test_13_08_selection_genes_are_recognised_by_name_and_counted_per_cell():
                           ("chloramphenicol acetyltransferase", "chloramphenicol"), ("neomycin phosphotransferase", "neomycin, kanamycin, G418"),
                           ("puromycin N-acetyltransferase", "puromycin"), ("hygromycin B phosphotransferase", "hygromycin B"),
                           ("blasticidin S deaminase", "blasticidin"), ("tetracycline efflux/resistance protein", "tetracycline"),
-                          ("streptomycin 3''-adenylyltransferase", "spectinomycin, streptomycin")):
+                          ("streptomycin 3''-adenylyltransferase", "spectinomycin, streptomycin"),
+                  ("chloramphenicol acetyl transferase", "chloramphenicol"), ("puromycin N-acetyl transferase", "puromycin"),
+                  ("neomycin phospho-transferase", "neomycin, kanamycin, G418"), ("streptomycin 3''-adenylyl transferase", "spectinomycin, streptomycin")):
         assert chosen(("label", "x"), ("product", product)).drug == drug, product
         assert chosen(("label", "x"), ("note", product)) is None, product
     for qualifiers in ([("label", "mdtQ"), ("product", "multidrug resistance protein")], [("label", "capture"), ("product", "capture protein")],
@@ -612,6 +615,11 @@ def test_13_08_selection_genes_are_recognised_by_name_and_counted_per_cell():
                        [("gene", "tpr"), ("product", "protamine-like protein")]):
         assert N.selection(qualifiers) is None, qualifiers
     assert chosen(("label", "x"), ("product", "Beta-lactamase TEM")).drug == "ampicillin" and chosen(("gene", "TpR")).drug == "trimethoprim"
+    for label in ("tetA", "tet(A)", "tetA(C)", "HygroR", "BlastR", "ZeoR", "BleoR"):
+        assert chosen(("label", label)) is not None, label
+    assert chosen(("label", "tet(A)")).drug == "tetracycline" and chosen(("label", "Ampicilin")).drug == "ampicillin"   # (the one misspelling a file carries)
+    assert chosen(("label", "ptrA"), ("product", "protease III")) is None, "E. coli's ptrA is protease III, not the Aspergillus marker"
+    assert chosen(("label", "x"), ("product", "pyrithiamine resistance protein")).cells == (C.YEAST,)
     assert N.selection([("label", "AmpR"), ("note", "x")]).cells == (C.BACTERIA,) and N.selection([("gene", "bla")]).drug == "ampicillin"
     assert not said(with_genes("gfp", ori=False), "selection"), "no origin in bacteria: no need to select there"
 
@@ -757,6 +765,11 @@ def test_13_10_library_and_pLannotate_names_stand_in_for_names_the_rules_do_not_
     assert review(construct(parts("AmpR"))) == [], "two names the rules read alike (the same drug) are not a difference"
     canned(monkeypatch, prow("gfp", "CDS", cds_at, cds_at + G))
     assert review(construct(parts("unkgene"))) == [] and said(construct(parts("unkgene")), "selection") == [("warning", NO_SELECTION)]
+    # --- a CDS the file names with a real name is never renamed, even by a hit on the same bases; a placeholder name ("unkgene", "orf12", "CDS 1") or none is ---
+    canned(monkeypatch, prow("AmpR", "CDS", cds_at, cds_at + G))
+    assert review(construct(parts("gfp"))) == [] and said(construct(parts("gfp")), "selection") == [("warning", NO_SELECTION)]
+    for placeholder in ("orf12", "CDS 1", "Feature 3", "hypothetical protein"):
+        assert review(construct(parts(placeholder))) == [("CDS", placeholder, "AmpR", "pLannotate", True)], placeholder
     # --- a promoter: an unknown name over "CMV promoter" puts the unit in animal cells; a fragment is never a source ---
     plain = construct([("my_prom", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1)])
     assert [u.host for u in C.run(plain).units] == [C.BACTERIA]
@@ -765,6 +778,12 @@ def test_13_10_library_and_pLannotate_names_stand_in_for_names_the_rules_do_not_
     assert [u.promoter.label for u in C.run(plain).units] == ["my_prom"], "shown under the file's name"
     canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100, fragment=True))
     assert [u.host for u in C.run(plain).units] == [C.BACTERIA] and review(plain) == []
+    # a small hit inside a much larger file promoter is another part, not a name for it; of two hits the one that covers the file's feature best names it
+    canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100))
+    big = construct([("my_prom", "promoter", filler(1000, 70), 1), (None, "", filler(30, 71), 1)])
+    assert [u.host for u in C.run(big).units] == [C.BACTERIA] and review(big) == []
+    canned(monkeypatch, prow("trc promoter", "promoter", 0, 85), prow("CMV promoter", "promoter", 5, 100))
+    assert review(plain) == [("promoter", "my_prom", "CMV promoter", "pLannotate", True)] and [u.host for u in C.run(plain).units] == [C.ANIMAL]
     # both known and different (a bacterial promoter name over a CMV promoter): the file's name rules, and it is listed as not used
     canned(monkeypatch, prow("CMV promoter", "promoter", 0, 100))
     both = construct([("trc promoter", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1)])

@@ -9,19 +9,16 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
 - Changed: Plasmid Checkup judges each gene in the cell its promoter belongs to: animal, yeast / fungi or plant cells (by the promoter's name, from pLannotate's names), each with its own terminators and start-codon context; "Eukaryotic cells" is now "Animal cells".
 - Added: Plasmid Checkup: a second CDS on a eukaryotic mRNA with no IRES or 2A is Unlikely; an ATG with a good Kozak context before the first CDS is noted; IRES elements are recognised.
-- Added: Plasmid Checkup also uses pLannotate's promoters, terminators, RBS, polyA signals and origins when it is installed (Settings > Plasmid Checkup, `--no-plannotate` on the command line); its fragments are reported as partial and start or end nothing.
-- Added: Plasmid Checkup: plasmid checks, warnings first: no selection gene recognised in a plasmid with a bacterial origin, several selection genes in one cell, and notes on a transcript running through an origin, over genes of the other strand, or out of a terminator that may not stop it.
+- Added: Plasmid Checkup also uses pLannotate's promoters, terminators, RBS, polyA signals and origins when it is installed (Settings > Plasmid Checkup, `--no-plannotate` on the command line); its fragments are listed as partial: they start, end and count as nothing.
+- Added: Plasmid Checkup: plasmid checks, warnings first: no selection gene recognised (from a curated list of gene and product names, never from a note or a drug's name) in a plasmid with a bacterial origin, several selection genes in one cell, and notes on a transcript running through an origin, over genes of the other strand, or out of a terminator that may not stop it.
 - Added: Plasmid Checkup (command line): the answer lists the transcription units and how each one ends (intrinsic, rho-dependent?, polyA, runs on), as the window shows them.
 - Changed: Plasmid Checkup (command line): every host entry of a CDS has the same keys, with the number of its unit; what a promoter needs (inducer, T7 polymerase) is in the unit's notes only.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
-- Added: Plasmid Checkup reads the library's and pLannotate's names for your promoters, terminators, origins and genes whose own name it does not know (a gene called "unkgene" that pLannotate calls AmpR is a selection gene), and lists the annotations named differently; your file is not changed. Command line: `annotation_review`.
+- Added: Plasmid Checkup reads the library's and pLannotate's names for your promoters, terminators, origins and unnamed genes ("unkgene" that pLannotate calls AmpR is a selection gene); your file is not changed. Command line: `annotation_review`.
 
 **Bugfixes**
 - Plasmid Checkup: a gene joined to its neighbour by a 2A peptide (T2A, P2A, E2A, F2A) is no longer reported as missing its stop or start codon, and the 2A peptide is not judged as a gene.
 - Plasmid Checkup: the lacI and lacIq promoters no longer say "IPTG-inducible"; T5, PLtetO-1 and the TRE promoters now name their inducer.
-- Plasmid Checkup: the window no longer freezes while pLannotate searches; a busy message is shown instead.
-- Plasmid Checkup: a pLannotate fragment of an origin is no longer counted as an origin (no "origins of different groups" note, no "transcribes through" note), and its warning says "origin".
-- Plasmid Checkup: a gene is a selection gene only when its label, gene or product names it (AmpR, KmR, NatR, beta-lactamase...); a note naming a drug, or saying "resistant", no longer makes one (a genome no longer reports hundreds).
 - Plasmid Checkup: the Pol III promoters of plants, worms, flies and yeast (AtU6, OsU3, CeU6, dU6, SNR52, RPR1) are recognised.
 - Plasmid Checkup: origins such as CloDF13, ColA, RSF, N15, pSa, pBBR1, pRO1600 and pVS1 are named correctly instead of ColE1 or RK2; an unknown origin is "not recognised" instead of ColE1.
 - Online features (PDB search, structure downloads, NCBI, updates) no longer fail with "certificate verify failed" on a Windows computer that has not met the site's certificate before.

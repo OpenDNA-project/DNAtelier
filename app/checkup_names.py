@@ -68,7 +68,7 @@ FAMILIES = [
 # Selection genes (docs/checkup_review_tables.md, section 4): only a curated list. Each row is (names matched in the label / gene
 # qualifier, product names matched in the product qualifier, the drug, the cells it selects in); the first row that matches wins, so
 # the specific rows (kanMX, NeoR/KanR) come before the plain ones. A note is never read, and neither is the word "resistance" or a drug's
-# name on its own: a gene that none of these names calls by its label, gene or product (a product only from its first words) is not found (the checkup then warns that none was
+# name on its own (the names are gene symbols and enzyme or protein names, plus the one misspelling "Ampicilin" that a file carries): a gene that none of these names calls by its label, gene or product (a product only from its first words) is not found (the checkup then warns that none was
 # recognised, which is the cue to look). Auxotrophy genes select in yeast only.
 ALL = (BACTERIA, ANIMAL, YEAST, PLANT)
 SELECTION = [
@@ -78,18 +78,18 @@ SELECTION = [
     (r"\bAurR\b|\baur1-R\b|\baurA-R\b", "", "aureobasidin A", (YEAST,)),
     (r"\bbleMX\d*\b", "", "phleomycin", (YEAST,)),
     (r"\bpatMX\d*\b", "", "bialaphos", (YEAST,)),
-    (r"\bptrA\b", "", "pyrithiamine", (YEAST,)),
-    (r"\bNeoR\b|\bnptII\b|\bneo\b", r"\bneomycin phosphotransferase\b", "neomycin, kanamycin, G418", ALL),
-    (r"\bBSD\b|\bbsr\b|\bBsdR\b", r"\bblasticidin S[- ]deaminase\b", "blasticidin", (ANIMAL,)),
+    (r"(?!)", r"\bpyrithiamine\b", "pyrithiamine", (YEAST,)),   # (by product only: the E. coli gene ptrA is protease III)
+    (r"\bNeoR\b|\bnptII\b|\bneo\b", r"\bneomycin phospho[- ]?transferase\b", "neomycin, kanamycin, G418", ALL),
+    (r"\bBSD\b|\bbsr\b|\bBsdR\b|\bBlastR\b", r"\bblasticidin S[- ]deaminase\b", "blasticidin", (ANIMAL,)),
     (r"\bBleoR\b|\bble\b|\bZeoR\b", "", "bleomycin, phleomycin, zeocin", (BACTERIA, ANIMAL, YEAST)),
-    (r"\bHygR\b|\bhph\b|\bhyg\b", r"\bhygromycin(?: B)? phosphotransferase\b", "hygromycin B", ALL),
-    (r"\bPuroR\b|\bpac\b", r"\bpuromycin N-acetyltransferase\b", "puromycin", (ANIMAL,)),
+    (r"\bHygR\b|\bHygroR\b|\bhph\b|\bhyg\b", r"\bhygromycin(?: B)? phospho[- ]?transferase\b", "hygromycin B", ALL),
+    (r"\bPuroR\b|\bpac\b", r"\bpuromycin N-acetyl[- ]?transferase\b", "puromycin", (ANIMAL,)),
     (r"\bBlpR\b|\bbar\b|\bpat\b", "", "bialaphos, phosphinothricin", (PLANT,)),
-    (r"\bAmpR\b|\bbla\b|\bblaTEM-?\d*\b|\bApR\b|\bAmpicill?in\b", r"\b(?:beta|β)-lactamase\b", "ampicillin", (BACTERIA,)),
-    (r"\bKanR\b|\bKmR\b|\bkan\b|\baph\b|\bnptI\b", r"\baminoglycoside\W.{0,12}phosphotransferase\b", "kanamycin", (BACTERIA,)),
-    (r"\bCmR\b|\bCm\(R\)|\bCamR\b|\bcat\b", r"\bchloramphenicol (?:O-)?acetyltransferase\b", "chloramphenicol", (BACTERIA,)),
-    (r"\bTcR\b|\btetA\b", r"\btetracycline (?:efflux|resistance)(?:/(?:efflux|resistance))? protein\b", "tetracycline", (BACTERIA,)),
-    (r"\bSmR\b|\bSpcR\b|\bSpecR\b|\bStrR\b|\baadA\d*\b", r"\bstreptomycin 3(?:''|\")?-adenylyltransferase\b", "spectinomycin, streptomycin", (BACTERIA,)),
+    (r"\bAmpR\b|\bbla\b|\bblaTEM-?\d*\b|\bApR\b|\bAmpicilin\b", r"\b(?:beta|β)-lactamase\b", "ampicillin", (BACTERIA,)),
+    (r"\bKanR\b|\bKmR\b|\bkan\b|\baph\b|\bnptI\b", r"\baminoglycoside\W.{0,12}phospho[- ]?transferase\b", "kanamycin", (BACTERIA,)),
+    (r"\bCmR\b|\bCm\(R\)|\bCamR\b|\bcat\b", r"\bchloramphenicol (?:O-)?acetyl[- ]?transferase\b", "chloramphenicol", (BACTERIA,)),
+    (r"\bTcR\b|\btetA\b|\btet\(A\)", r"\btetracycline (?:efflux|resistance)(?:/(?:efflux|resistance))? protein\b", "tetracycline", (BACTERIA,)),
+    (r"\bSmR\b|\bSpcR\b|\bSpecR\b|\bStrR\b|\baadA\d*\b", r"\bstreptomycin 3(?:''|\")?-adenylyl[- ]?transferase\b", "spectinomycin, streptomycin", (BACTERIA,)),
     (r"\bGmR\b|\bGentR\b|\baacC1\b", "", "gentamicin", (BACTERIA,)),
     (r"(?-i:\bTpR\b)|\bdfrA\d*\b", "", "trimethoprim", (BACTERIA,)),   # (case matters: the E. coli gene tpr is a protamine-like protein)
     (r"\bApmR\b", "", "apramycin", (BACTERIA,)),
@@ -110,6 +110,11 @@ def selection(qualifiers):
         if re.search(names, named, re.IGNORECASE) or (products and re.match(products, product.strip(), re.IGNORECASE)):
             return SimpleNamespace(drug=drug, cells=cells)
     return None
+
+
+def placeholder_name(label):
+    """True for the name of a CDS that names nothing: empty, or "unkgene", "unknown protein", "hypothetical protein", "orf12", "CDS 1", "Feature 3"."""
+    return not label or bool(re.fullmatch(r"unk\w*|(?:unknown|hypothetical|putative)(?: \w+)?|(?:orf|cds|gene|feature|misc[_ ]?feature|protein)[ _-]?\d*", label.strip(), re.IGNORECASE))
 
 
 def key(label):

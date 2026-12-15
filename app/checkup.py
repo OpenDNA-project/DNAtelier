@@ -37,8 +37,8 @@ from PySide6.QtWidgets import (
 import annotation
 import button_style
 import codon_usage
-from checkup_names import (ANIMAL, BACTERIA, EUKARYOTES, PLANT, POL3, YEAST, key, knows_promoter, knows_terminator, promoter_host,
-                           selection, terminator_host)
+from checkup_names import (ANIMAL, BACTERIA, EUKARYOTES, PLANT, POL3, YEAST, key, knows_promoter, knows_terminator, placeholder_name,
+                           promoter_host, selection, terminator_host)
 import genetic_code
 import plannotate_tool
 import tool_settings
@@ -918,33 +918,39 @@ def annotation_review(editor, elements, cds_features, named):
     name. The file stays the source of place, strand and type; only the name the rules look up changes: `used` is True when the file's own
     name is not one the rules know, so the element's `rule` (the CDS's, in the dict) becomes the auto name; when both are known and the rules
     make something else of them (another cell, drug or origin), the file's name rules and `used` is False; two names they read alike
-    ("AmpR" and "AmpR (bla, TEM-1)") are not listed. A name that differs only by case or by the word promoter / terminator is the same name."""
+    ("AmpR" and "AmpR (bla, TEM-1)") are not listed. A name that differs only by case or by the word promoter / terminator is the same name.
+    A hit names a feature only when the two cover most of each other, and a feature takes the hit that covers it best. A CDS with a real name
+    that the rules do not read ("gfp") is not listed and keeps it; only an empty or placeholder name ("unkgene", "orf12") is replaced."""
     n, rows, auto_cds, told, listed = editor.length, [], {}, set(), set()
-    own = [SimpleNamespace(kind=e.kind, start=e.start, end=e.end, strand=e.strand, label=e.label, id=e.feature, el=e, read=NAME_RULE[e.kind](e.label))
+    own = [SimpleNamespace(kind=e.kind, start=e.start, end=e.end, strand=e.strand, label=e.label, id=e.feature, el=e, read=NAME_RULE[e.kind](e.label), can_rename=True)
            for e in elements if e.origin == "annotated" and e.kind in NAME_RULE and not e.partial]
     for f in cds_features:
         if f.spans:
             s, e = units.extent(f, n, editor.doc.circular)
             own.append(SimpleNamespace(kind="CDS", start=s, end=e, strand=f.strand, label=f.label, id=f.index, el=f,
-                                       read=selected(f.qualifiers)))
+                                       read=selected(f.qualifiers), can_rename=placeholder_name(f.label)))   # (a CDS with a real name is never renamed)
+    pairs = []   # (overlap, the name does not differ, the hit's auto name, the hit, the file's element)
     for h in named:
-        if h.kind not in NAME_RULE:
+        auto = next(((name, source) for name, source in h.names if NAME_RULE[h.kind](name)), None) if h.kind in NAME_RULE else None
+        if auto is None:
             continue
-        there = {f.index for f in annotation.covering(editor, h.kind, h.start, h.end, h.strand, exact=False)}   # (the file's features at this hit)
-        mine = [o for o in own if o.kind == h.kind and o.id in there]
-        for o in mine:
-            auto = next(((name, source) for name, source in h.names if NAME_RULE[h.kind](name)), None)
-            if auto is None or (o.kind, o.id, o.strand) in told or key(auto[0]) == key(o.label) or NAME_RULE[h.kind](auto[0]) == o.read:
-                continue
-            told.add((o.kind, o.id, o.strand))
-            if (o.kind, o.id) not in listed:   # (a feature with no direction is an element on each strand: one row, both get the name)
-                listed.add((o.kind, o.id))
-                rows.append(SimpleNamespace(kind=o.kind, label=o.label, auto=auto[0], source=auto[1], used=o.read is None, start=o.start, end=o.end))
-            if o.read is None:
-                if o.kind == "CDS":
-                    auto_cds[o.id] = auto[0]
-                else:
-                    o.el.rule = auto[0]
+        there = {f.index for f in annotation.covering(editor, h.kind, h.start, h.end, h.strand, exact=False, of=max)}   # (the file's features that are this hit)
+        pairs += [(-annotation.overlap(h, o), not (key(auto[0]) == key(o.label) or NAME_RULE[h.kind](auto[0]) == o.read), auto, o)
+                  for o in own if o.kind == h.kind and o.id in there and (o.can_rename or o.read is not None)]
+    for _, differs, auto, o in sorted(pairs, key=lambda p: p[:2]):   # (each file element takes the hit that covers it best, the one that agrees with its name first)
+        if (o.kind, o.id, o.strand) in told:
+            continue
+        told.add((o.kind, o.id, o.strand))
+        if not differs:
+            continue
+        if (o.kind, o.id) not in listed:   # (a feature with no direction is an element on each strand: one row, both get the name)
+            listed.add((o.kind, o.id))
+            rows.append(SimpleNamespace(kind=o.kind, label=o.label, auto=auto[0], source=auto[1], used=o.read is None, start=o.start, end=o.end))
+        if o.read is None:
+            if o.kind == "CDS":
+                auto_cds[o.id] = auto[0]
+            else:
+                o.el.rule = auto[0]
     return rows, auto_cds
 
 
