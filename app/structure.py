@@ -254,14 +254,21 @@ def pdb_links(qualifiers):
     return codes
 
 
+def aligned_blocks(a, b):
+    """(op, a1, a2, b1, b2) of the stretches of sequences `a` and `b` that line up: identical ones ("equal") and ones replaced letter for letter
+    ("replace"); the rest (an insertion, a deletion, a replacement of another length) does not line up and is left out."""
+    for op, a1, a2, b1, b2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal" or (op == "replace" and a2 - a1 == b2 - b1):
+            yield op, a1, a2, b1, b2
+
+
 def similarity(protein, other):
     """(identity, covered) of the amino acids `other` against `protein`: identity over the stretch of the protein they line up with
     (the same letters / its length), covered = that stretch / the protein."""
     same, ends = 0, []
-    for op, a1, a2, b1, b2 in SequenceMatcher(None, protein, other, autojunk=False).get_opcodes():
-        if op == "equal" or (op == "replace" and a2 - a1 == b2 - b1):
-            same += (a2 - a1) if op == "equal" else 0
-            ends += [a1, a2]
+    for op, a1, a2, _, _ in aligned_blocks(protein, other):
+        same += (a2 - a1) if op == "equal" else 0
+        ends += [a1, a2]
     if not ends:
         return 0.0, 0.0
     span = max(ends) - min(ends)
@@ -647,9 +654,8 @@ def residue_map(protein, residues):
     found = []
     for ks in chains.values():
         pairs = []
-        for op, a1, a2, b1, b2 in SequenceMatcher(None, protein, "".join(residues[k].aa for k in ks), autojunk=False).get_opcodes():
-            if op == "equal" or (op == "replace" and a2 - a1 == b2 - b1):   # a substitution keeps its place
-                pairs += [(a1 + d, ks[b1 + d]) for d in range(a2 - a1)]
+        for _, a1, a2, b1, _ in aligned_blocks(protein, "".join(residues[k].aa for k in ks)):   # (a substitution keeps its place)
+            pairs += [(a1 + d, ks[b1 + d]) for d in range(a2 - a1)]
         found.append(pairs)
     best = max(map(len, found), default=0)
     out = {}

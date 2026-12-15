@@ -27,7 +27,7 @@ from PySide6.QtWidgets import (
     QAbstractScrollArea, QApplication, QLabel, QMenu, QSlider, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
 
-from cut_sites import CAS9_KEY, feature_layout, runs
+from cut_sites import CAS9_KEY, feature_layout
 from domains import DOMAIN_KEY
 import domain_style
 import genetic_code
@@ -1180,7 +1180,7 @@ class SequenceView(QAbstractScrollArea):
             p.setBrush(color)
             for a, b in clip(parts):
                 p.drawRect(QRectF(x(a), y, x(b) - x(a), hb))
-        bars = clip(runs(layout.cells))   # one bar, or two where the site crosses the origin
+        bars = clip(units.runs(layout.cells))   # one bar, or two where the site crosses the origin
         p.setPen(label.darker(140))
         p.setBrush(label)
         for a, b in bars:

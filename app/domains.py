@@ -27,7 +27,6 @@ import json
 import re
 import time
 from dataclasses import dataclass, field, replace
-from difflib import SequenceMatcher
 from html import escape
 
 import genetic_code
@@ -228,9 +227,8 @@ def position_map(reference, protein):
     if reference == protein:
         return None
     places = {}
-    for op, a1, a2, b1, b2 in SequenceMatcher(None, reference, protein, autojunk=False).get_opcodes():
-        if op == "equal" or (op == "replace" and a2 - a1 == b2 - b1):
-            places.update({a1 + k + 1: b1 + k + 1 for k in range(a2 - a1)})
+    for _, a1, a2, b1, _ in structure.aligned_blocks(reference, protein):
+        places.update({a1 + k + 1: b1 + k + 1 for k in range(a2 - a1)})
     return places
 
 
@@ -297,13 +295,7 @@ def runs_of(places, first, last, length=0):
     bases of amino acids `first` to `last` (0-based, inclusive) of a CDS whose codons are `places`: one run for a CDS in one piece, several
     for a join."""
     cells = sorted(p for cod in places[first:last + 1] for p in cod)
-    out = []
-    for p in cells:
-        if out and out[-1][1] == p:
-            out[-1][1] = p + 1
-        else:
-            out.append([p, p + 1])
-    return [(s - length, e - length) if length and s >= length else (s, e) for s, e in out]
+    return [(s - length, e - length) if length and s >= length else (s, e) for s, e in units.runs(cells)]
 
 
 @dataclass
@@ -378,19 +370,9 @@ def qualifiers(d, cds=""):
     return out + [(DOMAIN_KEY, qualifier_value(d, cds))]
 
 
-def location(runs, strand, length):
-    """GenBank location text of `runs` (see runs_of; a run may go on past `length`: it is cut at the origin of a circle)."""
-    parts = []
-    for s, e in runs:
-        parts += [(s, length), (0, e - length)] if e > length else [(s, e)]
-    text = ",".join(f"{s + 1}..{e}" for s, e in parts)
-    text = f"join({text})" if len(parts) > 1 else text
-    return f"complement({text})" if strand < 0 else text
-
-
 def features_of(bar_list, cds, length):
     """[(kind, location, qualifiers)] that write `bar_list` (the bars of one CDS, labelled `cds`) as features (Document.add_features)."""
-    return [("misc_feature", location(b.runs, b.strand, length), qualifiers(b.domain, cds)) for b in bar_list]
+    return [("misc_feature", units.location_text(b.runs, b.strand, length), qualifiers(b.domain, cds)) for b in bar_list]
 
 
 def overlay_of(bar_list, cds):

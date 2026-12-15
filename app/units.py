@@ -87,6 +87,34 @@ def pieces(f, n, circular):
     return out
 
 
+def runs(cells):
+    """[(start, end)] of the consecutive stretches of a sorted list of positions."""
+    out = []
+    for c in cells:
+        if out and out[-1][1] == c:
+            out[-1][1] = c + 1
+        else:
+            out.append([c, c + 1])
+    return [tuple(r) for r in out]
+
+
+def location_text(spans, strand, length):
+    """GenBank location text of the base ranges `spans` [(start, end)] (0-based, end excluded) on `strand`, when the part of a range past
+    base `length` carries on at the start of a circle that long (a range may go on past it, or start past it). Written from the ranges: a
+    fuzzy `<` or `>` mark is lost, which only matters for a feature that wraps."""
+    parts = []
+    for s, e in spans:
+        if e <= length:
+            parts.append((s, e))
+        elif s >= length:
+            parts.append((s - length, e - length))
+        else:
+            parts += [(s, length), (0, e - length)]
+    where = ",".join(f"{s + 1}..{e}" for s, e in parts)
+    where = f"join({where})" if len(parts) > 1 else where
+    return f"complement({where})" if strand < 0 else where
+
+
 def extent(f, n, circular):
     """(start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)). A feature with no part on this
     record (a remote location like J00194.1:100..202) has the empty extent (0, 0): safe to read, nothing to draw or select."""

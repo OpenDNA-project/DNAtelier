@@ -83,17 +83,6 @@ def cas9_of(feature):
     return None
 
 
-def runs(cells):
-    """[(start, end)] of the consecutive stretches of a list of positions."""
-    out = []
-    for c in cells:
-        if out and out[-1][1] == c:
-            out[-1][1] = c + 1
-        else:
-            out.append([c, c + 1])
-    return [tuple(r) for r in out]
-
-
 def site_cells(feature, length):
     """The bases of a feature in top-strand order, left to right (a site across the origin of a circle: the end, then the start)."""
     spans = units.pieces(feature, length, True)   # (a site across the origin is one range in memory)
@@ -120,7 +109,7 @@ def cas9_layout(nuclease, cells, strand, length):
     top, bottom = cut_places(nuclease, 0, strand)
     gaps = [gap(top)] if top == bottom else [gap(top), gap(bottom)]
     return SimpleNamespace(nuclease=nuclease, strand=strand, cells=cells, proto_cells=proto, pam_cells=pam,
-                           proto=runs(proto), pam=runs(pam), gaps=gaps, top_gap=gap(top), bottom_gap=gap(bottom))
+                           proto=units.runs(proto), pam=units.runs(pam), gaps=gaps, top_gap=gap(top), bottom_gap=gap(bottom))
 
 
 def feature_layout(feature, length):
@@ -144,7 +133,7 @@ def _after(q, n, circular):
 def cas9_tip(layout, fetch, length, label=None):
     """Tooltip (rich text) for a guide site. `fetch(a, b)` returns the bases [a, b) of the sequence."""
     nuc = layout.nuclease
-    read = lambda cells: "".join(fetch(a, b) for a, b in runs(cells))
+    read = lambda cells: "".join(fetch(a, b) for a, b in units.runs(cells))
     guide, pam = read(layout.proto_cells), read(layout.pam_cells)
     if layout.strand < 0:   # the guide reads along the bottom strand
         guide, pam = reverse_complement(guide), reverse_complement(pam)

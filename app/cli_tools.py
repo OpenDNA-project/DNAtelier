@@ -845,7 +845,7 @@ def cmd_domains(args):
     shown = DM.bars(fresh, places, f.strand, doc.length)
     if found and (nothing := DM.nothing_new(found, fresh, sources)):
         warnings.append(nothing)
-    rows = [{**r, "lane": b.lane + 1, "location": DM.location(b.runs, b.strand, doc.length)} for r, b in zip(DM.rows([b.domain for b in shown]), shown)]
+    rows = [{**r, "lane": b.lane + 1, "location": units.location_text(b.runs, b.strand, doc.length)} for r, b in zip(DM.rows([b.domain for b in shown]), shown)]
     out = answer(out_settings, caps=warnings, cds=f.label, index=f.index, amino_acids=len(chain), accession=accession or None,
                  **({"entry": found.entry, "identity": round(found.identity, 4), "from_cache": found.cached} if found else {}),
                  in_file=DM.rows(in_file), domains=rows)

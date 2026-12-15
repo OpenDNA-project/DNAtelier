@@ -12,6 +12,7 @@ import domains as dm
 import exports
 import structure
 import tool_settings
+import units
 from editor import Editor, reverse_complement as rc
 
 # Biopython warns about the width of the LOCUS line we write for short names; the parse itself is right.
@@ -32,13 +33,13 @@ def test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids():
     assert len(places) == 11 and places[0] == (30, 31, 32) and places[10] == (60, 61, 62)
     (bar,) = dm.bars([domain(3, 5)], places, 1)
     assert (bar.first, bar.last, bar.lane, bar.runs) == (2, 4, 0, [(36, 45)])
-    assert dm.location(bar.runs, 1, 200) == "37..45"
+    assert units.location_text(bar.runs, 1, 200) == "37..45"
 
     # --- the same CDS on the reverse strand: the first amino acid is at the high end, so amino acids 3 to 5 are at 48..56
     places = dm.codon_places([(30, 63)], -1)
     assert places[0] == (62, 61, 60) and places[2] == (56, 55, 54)
     (bar,) = dm.bars([domain(3, 5)], places, -1)
-    assert bar.runs == [(48, 57)] and dm.location(bar.runs, -1, 200) == "complement(49..57)"
+    assert bar.runs == [(48, 57)] and units.location_text(bar.runs, -1, 200) == "complement(49..57)"
 
     # --- /codon_start 2: one base before the first codon
     places = dm.codon_places([(30, 64)], 1, 1)
@@ -47,20 +48,20 @@ def test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids():
     # --- a join: amino acids 2 and 3 are in two pieces; and a codon split between two exons
     places = dm.codon_places([(0, 6), (10, 16)], 1)
     assert dm.bars([domain(2, 3)], places, 1)[0].runs == [(3, 6), (10, 13)]
-    assert dm.location([(3, 6), (10, 13)], 1, 100) == "join(4..6,11..13)"
+    assert units.location_text([(3, 6), (10, 13)], 1, 100) == "join(4..6,11..13)"
     places = dm.codon_places([(0, 4), (10, 15)], 1)
     assert places[1] == (3, 10, 11) and dm.bars([domain(2, 2)], places, 1)[0].runs == [(3, 4), (10, 12)]
 
     # --- across the origin of a 100-base circle: a part goes on past 100; one run is cut at the origin, one that starts past it moves back
     places = dm.codon_places([(90, 106)], 1)
     (bar,) = dm.bars([domain(4, 5)], places, 1, 100)
-    assert bar.runs == [(99, 105)] and dm.location(bar.runs, 1, 100) == "join(100..100,1..5)"
+    assert bar.runs == [(99, 105)] and units.location_text(bar.runs, 1, 100) == "join(100..100,1..5)"
     (bar,) = dm.bars([domain(5, 5)], places, 1, 100)
-    assert bar.runs == [(2, 5)] and dm.location(bar.runs, 1, 100) == "3..5"
+    assert bar.runs == [(2, 5)] and units.location_text(bar.runs, 1, 100) == "3..5"
     places = dm.codon_places([(90, 106)], -1)
     (bar,) = dm.bars([domain(1, 2)], places, -1, 100)
     assert bar.runs == [(0, 6)], "bases 100..105 of the turned frame are 0..5 of the circle"
-    assert dm.location([(99, 105)], -1, 100) == "complement(join(100..100,1..5))"
+    assert units.location_text([(99, 105)], -1, 100) == "complement(join(100..100,1..5))"
 
     # --- a domain is cut to the protein, and one that starts after its end (or before its first amino acid) is left out
     places = dm.codon_places([(0, 60)], 1)    # 20 codons
