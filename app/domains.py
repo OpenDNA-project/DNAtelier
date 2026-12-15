@@ -11,8 +11,8 @@ keeps its numbering; a typed accession that is not an exact match is mapped resi
 Answers are kept `CACHE_DAYS` days in the `domains` folder of the local data folder.
 
 A domain (`Domain`) lies on the amino acids of one CDS. `codon_places` gives the bases of each codon of a CDS (a join, the strand, the origin
-of a circle are handled there and nowhere else), `bars` turns domains into bars (lane, first and last amino acid, label, colour key, and the
-DNA runs they cover) so both views draw from one answer.
+of a circle are handled there and nowhere else), `bars` turns domains into bars (lane, first and last amino acid, and the DNA
+runs they cover) so both views draw from one answer.
 
 How a written domain is stored (so any GenBank reader accepts it): a `misc_feature` over the codons of the domain, on the CDS's strand,
 joined where the CDS is, with
@@ -117,7 +117,7 @@ class Found:
 
 @dataclass
 class Preview:
-    """The domains fetched for one CDS and not written to the file (held by the editor, see Editor.domain_previews): `protein` is what they
+    """The domains fetched for the CDS of a label and not written to the file (held by the editor, see Editor.domain_previews): `protein` is what they
     were fetched for; once the CDS's protein is another they are hidden."""
     protein: str
     domains: list
@@ -426,11 +426,11 @@ def written_on(features, f, places, length, cds=""):
 
 def of_cds(features, f, places, length, protein, previews, cds=""):
     """(domains, stale) to show for CDS `f` of a sequence of `length` bases whose codons are `places` and whose protein (up to the first stop) is `protein`: the written ones
-    (the features of `features` that are domains lying on it), then the preview of `previews` ({feature index: Preview}) without those already
+    (the features of `features` that are domains lying on it), then the preview of `previews` ({CDS label: Preview}) without those already
     written; `stale` is True when a preview was fetched for this CDS and its protein is not the one shown any more (hidden: it would be wrong)."""
     written = written_on(features, f, places, length, cds)
     shown = {d.key for d in written}
-    preview = previews.get(f.index)
+    preview = previews.get(f.label)
     stale = preview is not None and preview.protein != protein
     on = enabled()
     fresh = [] if preview is None or stale else [d for d in preview.domains if d.key not in shown and d.source in on]

@@ -195,7 +195,7 @@ class Matcher(QObject):
         relay = _Relay(self)
         relay.progress.connect(self._progress)
         relay.done.connect(self._done)
-        self.what = (f"the checksum of {search[0].feature.label or 'the protein'}" if len(ask) == 1 else f"the checksums of {len(ask)} proteins")
+        self.what = (f"the checksum of {escape(search[0].feature.label or 'the protein')}" if len(ask) == 1 else f"the checksums of {len(ask)} proteins")
         self.bar = QProgressDialog(f"Looking up {self.what} at UniProt (only the checksum is sent)…", "Cancel", 0, 0 if len(ask) == 1 else len(ask),
                                    self.view.window())
         self.bar.setWindowTitle(TITLE)

@@ -10437,7 +10437,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "id": "tests/05_proteins/test_domains.py::test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids",
    "file": "tests/05_proteins/test_domains.py",
    "name": "test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids",
-   "line": 25,
+   "line": 26,
    "suite": "py",
    "category": 5,
    "number": 7,
@@ -10507,7 +10507,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "id": "tests/05_proteins/test_domains.py::test_05_08_a_written_domain_is_a_plain_feature_and_is_recognised_again",
    "file": "tests/05_proteins/test_domains.py",
    "name": "test_05_08_a_written_domain_is_a_plain_feature_and_is_recognised_again",
-   "line": 89,
+   "line": 93,
    "suite": "py",
    "category": 5,
    "number": 8,
@@ -10554,6 +10554,10 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
     {
      "input": "The Pfam source switched off in Settings",
      "expected": "the fetched Pfam domain is not shown"
+    },
+    {
+     "input": "Fetch domains for a CDS that comes second in the list, delete the feature before it, undo, redo, undo; then write them",
+     "expected": "after every step the CDS still shows its 2 fetched domains (not stale, 2 temporary features), and writing them adds 2 features"
     }
    ],
    "oracle": "round-trip/self-consistency",

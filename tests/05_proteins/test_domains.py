@@ -1,6 +1,7 @@
 """Protein domains (app/domains.py): where a domain of amino acids lies on the DNA, and how one is written to a GenBank file and read back."""
 
 import os
+from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -70,8 +71,9 @@ def test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids():
     assert dm.lane_count([]) == 0
 
 
-def circle(protein, strand, turn=30):
-    """(Document, the CDS's label) of a circular plasmid with one CDS for `protein` on `strand`, joined across the origin."""
+def circle(protein, strand, turn=30, early=False):
+    """The circular plasmid Document with one CDS (labelled cdsX) for `protein` on `strand`, joined across the origin; `early`: a feature
+    "early" is added first, so it comes before the CDS in the list (the CDS's index is 1 then)."""
     cds = "".join(CODON[a] for a in protein) + "TAA"
     line = "ATATTATAATTATATA" + (cds if strand > 0 else rc(cds)) + "TTAATATAATTATAAT"
     n = len(line)
@@ -79,6 +81,8 @@ def circle(protein, strand, turn=30):
     stop = start + len(cds)
     seq = line[turn:] + line[:turn]
     doc = Document.new_sequence("c", seq, True)
+    if early:
+        doc.add_features([("misc_feature", "1..3", [("label", "early")])])
     start %= n
     stop %= n
     where = f"join({start + 1}..{n},1..{stop})" if start > stop else f"{start + 1}..{stop}"
@@ -93,6 +97,27 @@ def test_05_08_a_written_domain_is_a_plain_feature_and_is_recognised_again(tmp_p
     for strand in (1, -1):
         (tmp_path / str(strand)).mkdir()
         round_trip(tmp_path / str(strand), strand)
+    previews_follow_their_cds()
+
+
+def previews_follow_their_cds():
+    """Deleting a feature before the CDS, and undoing or redoing that, renumbers the features: the fetched domains stay on their CDS (they
+    were kept by its index: they then vanished, or an 'out of date' note appeared on the neighbour), and writing them still works."""
+    protein = "MKLAGVSTDEKLAGV"
+    ed = Editor(circle(protein, 1, early=True), Path("early.gb"))
+    cds = lambda: next(f for f in ed.features if f.kind == "CDS")
+    assert [f.label for f in ed.features] == ["early", "cdsX"] and cds().index == 1
+    ed.set_domain_preview(cds().index, dm.Preview(protein, [domain(2, 5, "Kinase"), domain(1, 3, "Signal x", type="Signal peptide")]))
+    shown = lambda: (len(ed.cds_domains(cds()).domains), ed.cds_domains(cds()).stale, len([i for i in ed.overlay_index if i < 0]))
+    assert shown() == (2, False, 2)
+    ed.delete_feature(0)
+    assert cds().index == 0 and shown() == (2, False, 2), "the CDS is feature 0 now: its domains are still shown"
+    ed.undo()
+    assert cds().index == 1 and shown() == (2, False, 2)
+    ed.redo()
+    assert cds().index == 0 and shown() == (2, False, 2)
+    ed.undo()
+    assert ed.write_domains(cds().index) == 2 and sorted(f.label for f in ed.features) == ["Kinase", "Signal x", "cdsX", "early"] and not ed.domain_previews
 
 
 def round_trip(tmp_path, strand):
@@ -115,7 +140,7 @@ def round_trip(tmp_path, strand):
         assert {p % n for p in range(ed.start, ed.end)} == {p % n for cod in places[d.start - 1:d.end] for p in cod} and ed.current_feature is None, over.label
 
     # --- written: one undo step, three features, the preview is gone and the CDS stays the selected feature (the Protein view stays on it)
-    assert ed.write_domains(cds.index) == 3 and cds.index not in ed.domain_previews and ed.current_feature == cds.index
+    assert ed.write_domains(cds.index) == 3 and cds.label not in ed.domain_previews and ed.current_feature == cds.index
     marks = [f for f in ed.features if f.kind == "misc_feature"]
     assert sorted(f.label for f in marks) == ["Kinase", "Pfam name", "Signal x"] and all(f.strand == strand for f in marks)
     pf = next(f for f in marks if f.label == "Pfam name")
@@ -155,7 +180,7 @@ def round_trip(tmp_path, strand):
     got = ed2.cds_domains(cds2)
     assert sorted(d.name for d in got.domains) == ["Kinase", "New one", "Pfam name", "Signal x"] and not got.stale
     places = dm.places_of(back, cds2)
-    shown, stale = dm.of_cds(ed2.features, cds2, places, back.length, protein[:-1], {cds2.index: again_fetched}, "cdsX")
+    shown, stale = dm.of_cds(ed2.features, cds2, places, back.length, protein[:-1], {cds2.label: again_fetched}, "cdsX")
     assert stale and sorted(d.name for d in shown) == ["Kinase", "Pfam name", "Signal x"], "the written ones stay, the fetched one is hidden"
 
     # --- a domain of another CDS, and a damaged qualifier, are not this CDS's
@@ -172,4 +197,4 @@ def round_trip(tmp_path, strand):
 
     # --- a source switched off in Settings hides its fetched domains (the written ones stay)
     with tool_settings.override({(dm.TOOL, dm.KEY["Pfam"]): False}):
-        assert [d.name for d in dm.of_cds([], cds2, places, back.length, protein, {cds2.index: again_fetched}, "cdsX")[0]] == ["Kinase", "Signal x", "New one"]
+        assert [d.name for d in dm.of_cds([], cds2, places, back.length, protein, {cds2.label: again_fetched}, "cdsX")[0]] == ["Kinase", "Signal x", "New one"]

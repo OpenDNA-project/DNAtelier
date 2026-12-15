@@ -15,6 +15,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
+- Protein view: the domains fetched for a CDS stay on it when a feature before it is deleted or an edit is undone (they vanished, or the note "out of date" appeared on the next CDS).
 - Protein view: the 3D view hidden with its ✕ stays hidden (it came back a moment later when the letters were laid out again).
 - Protein view: a domain bar in the Domains track reacts to a click (it selects exactly its residues and bases) and to hover on every line of letters, not only the last; Add Domains as Features no longer moves the Protein view off the CDS.
 - Online features (PDB search, structure downloads, NCBI, updates) no longer fail with "certificate verify failed" on a Windows computer that has not met the site's certificate before.

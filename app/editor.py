@@ -501,7 +501,8 @@ class Editor(QObject):
         self.search_spans, self._search_reach = [], 0   # [(start, end)] the search bar found, sorted (see set_search_hits)
         self.cut_marks = {}          # owner ->[SimpleNamespace(top, bottom, label, tip)]: cuts the views draw (digest, Cas9...)
         self.show_cds_translation = True
-        self.domain_previews = {}    # CDS feature index -> domains.Preview: domains fetched and not written to the file (gone with the file)
+        self.domain_previews = {}    # CDS label -> domains.Preview: domains fetched and not written to the file (gone with the file). Not the
+                                     # feature's index: that changes when features are deleted or an edit is undone (a written domain names its CDS by label too)
         self.untranslated = set()    # (location, label) of CDSs whose translation is off
         self.primer_sites, self.site_by_key, self.primer_lanes = [], {}, {}
         # Primers of the database not drawn on this file (still in the database, still listed greyed in the Primers view).
@@ -1218,28 +1219,29 @@ class Editor(QObject):
     def _domain_overlay(self):
         """The fetched domains of the CDSs (domain_previews) as temporary features: only those not in the file as features yet."""
         out = []
-        for index in self.domain_previews:
-            f = self.by_index.get(index)
-            if f is not None and f.kind == "CDS":
+        for f in self.features:
+            if f.kind == "CDS" and f.label in self.domain_previews:
                 out += domains.overlay_of(self._new_bars(f), f.label)
         return out
 
     def set_domain_preview(self, index, preview):
         """Show the domains of `preview` (a domains.Preview) for CDS `index` in every view, or forget its preview (None)."""
-        if preview is None:
-            self.domain_previews.pop(index, None)
-        else:
-            self.domain_previews[index] = preview
+        f = self.by_index.get(index)
+        if f is not None:
+            if preview is None:
+                self.domain_previews.pop(f.label, None)
+            else:
+                self.domain_previews[f.label] = preview
         self.set_overlay(DOMAINS_OWNER, self._domain_overlay())
 
     def write_domains(self, index):
         """Write the fetched domains of CDS `index` to the file as features (one undo step) and drop the preview: they are the file's now.
         Returns how many were written."""
         f = self.by_index.get(index)
-        if f is None or index not in self.domain_previews:
+        if f is None or f.label not in self.domain_previews:
             return 0
         made = self._new_bars(f)
-        self.domain_previews.pop(index)
+        self.domain_previews.pop(f.label)
         if made:
             self.doc.add_features(domains.features_of(made, f.label, self.length))
             self._changed()

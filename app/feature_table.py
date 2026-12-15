@@ -15,7 +15,7 @@ import heapq
 from pathlib import Path
 
 from PySide6.QtCore import QAbstractTableModel, QEvent, QModelIndex, Qt
-from PySide6.QtGui import QCursor, QGuiApplication, QKeySequence
+from PySide6.QtGui import QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QLineEdit, QMenu, QStyleOptionViewItem, QTableView, QVBoxLayout, QWidget,
 )
@@ -254,10 +254,10 @@ class FeatureTable(QWidget):
 
         self.view.selectionModel().currentRowChanged.connect(self._row_changed)
         self.view.doubleClicked.connect(self._double_clicked)
-        self.view.clicked.connect(self._clicked)
         # The Delete key deletes the selected features: read from the table's own key presses (a window-wide shortcut fired
         # only in the active window, and the key belongs to the table only while it has the keyboard anyway)
         self.view.installEventFilter(self)
+        self.view.viewport().installEventFilter(self)   # (a release on the arrow of a CDS folds its domains)
         editor.changed.connect(self.model.reload)
         editor.display_changed.connect(self.model.repaint_rows)
         editor.selection_changed.connect(self._follow_selection)
@@ -267,15 +267,14 @@ class FeatureTable(QWidget):
         if not getattr(self.editor, "database", None):   # the database's features are not edited here
             self.editor.edit_feature_requested.emit(self.model.shown[index.row()][3])
 
-    ARROW = 22   # px from the left of a Name cell: a click there is on the arrow of a CDS with domains
-
-    def _clicked(self, index):
-        """A click on the arrow of a CDS folds or unfolds its domains."""
-        if index.column() != 0 or index.row() >= len(self.model.shown):
+    def _arrow_released(self, event):
+        """A left click released on the arrow of a CDS (the first characters of its Name cell) folds or unfolds its domains."""
+        index = self.view.indexAt(event.position().toPoint())
+        if index.column() != 0 or not 0 <= index.row() < len(self.model.shown):
             return
         i = self.model.shown[index.row()][3]
-        x = self.view.viewport().mapFromGlobal(QCursor.pos()).x() - self.view.visualRect(index).left()
-        if i in self.model.kids and 0 <= x < self.ARROW:
+        x = event.position().x() - self.view.visualRect(index).left()
+        if i in self.model.kids and 0 <= x < self.view.fontMetrics().horizontalAdvance("\u25be ") + 8:   # (the arrow's text, and the cell's margin)
             self._fold(i, not self.model.is_folded(i))
 
     def _fold(self, feature_index, folded):
@@ -293,6 +292,9 @@ class FeatureTable(QWidget):
         self.editor.select_feature(self.model.shown[current.row()][3])
 
     def eventFilter(self, obj, event):
+        if obj is self.view.viewport() and event.type() == QEvent.MouseButtonRelease and event.button() == Qt.LeftButton:
+            self._arrow_released(event)
+            return False
         if obj is self.view and event.type() == QEvent.KeyPress and event.matches(QKeySequence.Delete):
             self._delete()
             return True

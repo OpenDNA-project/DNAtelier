@@ -39,10 +39,16 @@ class Fetcher(QObject):
 
     def _fetch(self, accession):
         """Ask the services for the domains of `accession`, in a worker thread (the protein is read now: it is what they are placed on)."""
-        got = self.editor.cds_domains(self.editor.by_index[self.feature.index])
+        f = self.editor.by_index.get(self.feature.index)
+        if f is None:
+            QMessageBox.information(self.view.window(), TITLE, "The CDS changed: nothing was fetched. Press Domains… again.")
+            self.deleteLater()
+            return
+        got = self.editor.cds_domains(f)
+        sources = domains.enabled()   # (read here: the worker thread must not read the Settings)
         relay = _Relay(self)
         relay.done.connect(self._done)
-        sent = f"UniProt{' and InterPro' if 'Pfam' in domains.enabled() else ''}"
+        sent = f"UniProt{' and InterPro' if 'Pfam' in sources else ''}"
         self.bar = QProgressDialog(f"Fetching the domains of {accession} from {sent} (only the accession is sent)…", "Cancel", 0, 0, self.view.window())
         self.bar.setWindowTitle(TITLE)
         self.bar.setWindowModality(Qt.WindowModal)
@@ -55,7 +61,7 @@ class Fetcher(QObject):
 
         def work():
             try:
-                found, error = domains.find(self.protein, accession), None
+                found, error = domains.find(self.protein, accession, sources), None
             except StructureError as e:
                 found, error = None, str(e)
             except Exception as e:   # a bug must not leave the window locked
