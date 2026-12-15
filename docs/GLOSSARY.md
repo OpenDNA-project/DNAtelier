@@ -94,27 +94,33 @@ The tool that judges the design of a construct: for each CDS, whether it should 
 whether the plasmid as a whole holds together. It never predicts expression levels.
 _Avoid_: expression predictor, plasmid validator
 
+**Checkup phase**:
+One of the four steps the checkup takes, in order, on a temporary copy of the document: 1 Annotate (what the auto-annotation finds,
+as rows to add or update), 2 Find Elements (promoters, terminators and RBS predicted from their motifs), 3 the transcription units and
+verdicts, 4 the plasmid checks, origins and selection genes. Each reads only what the one before accepted. The user ticks what a proposing phase applies;
+nothing reaches the document until Add to Document.
+_Avoid_: step, stage, pass
+
+**Working copy**:
+The temporary copy in memory of the document's bases and features that the phases read and write. It is thrown away when the pane closes or the
+run is cancelled; the map and the sequence draw it while it lives.
+_Avoid_: draft, preview
+
 **Element**:
-A promoter, terminator, polyA signal, ribosome binding site or replication origin the checkup works
-with, whether the file annotates it, a parts library or pLannotate finds it, or its motif predicts it.
+A promoter, terminator, polyA signal, ribosome binding site or replication origin the verdicts work with: a feature of the working copy, whether the file
+annotated it or a phase added it (its note says where it came from: the library, pLannotate or its motif).
 _Avoid_: part (the Features Database's word), signal
 
 **Trusted annotation**:
-A feature the file names as a promoter, terminator or CDS is taken as working. The checkup judges how
-elements are arranged, never whether an annotated one carries a mutation.
+A feature of the working copy named as a promoter, terminator or CDS is taken as working. The checkup judges how elements are arranged,
+never whether one carries a mutation. A feature the user did not accept in phase 1 or 2 is not there for the verdicts.
 _Avoid_: validated feature
 
 **Auto-annotation**:
-What the Features Database (the library) and pLannotate name in a sequence, whether or not the file already annotates it. Its names are
-standardized, so where the file's own name for a promoter, terminator, origin or CDS is one the checkup does not know and the
-auto-annotation's is (a CDS counts as unnamed only when its name is empty or a placeholder like "unkgene" or "orf12"), the checkup reads that name; the file is never changed, and keeps its place, strand and type. Where both names are
-known and differ, the file's name rules and the difference is only reported.
+What the Features Database (the library) and pLannotate name in a sequence. In phase 1 each hit is a row: a new feature, or an update of the
+file's feature on the same bases (replacing its type, place and name, the old name and notes kept in a note). No name is ever read in place of another
+without being applied to the working copy.
 _Avoid_: automatic annotation, suggested name
-
-**Annotation review**:
-The list of the file's annotations that the auto-annotation names differently, each saying whether the checkup read the auto-annotation's
-name. It shows which annotations are poorly named.
-_Avoid_: annotation audit
 
 **Transcription unit**:
 A promoter and the transcript running from it, on its strand, to the first terminator or polyA signal

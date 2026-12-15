@@ -18,8 +18,8 @@ Result of the checkup as of 2026-12-15 (branch claude/site-open-source). CAUGHT 
 | CmR cloned backwards behind its promoter | CAUGHT | Not expressed: no promoter on its strand |
 | KanR with its RBS 45 bp away | CAUGHT | Unlikely: no RBS before the start codon |
 | araC behind a trc promoter with both boxes destroyed (still annotated "promoter") | MISSED | Expressed, no warning |
-| AmpR Ser70 -> Ala (dead beta-lactamase) | MISSED | Likely (weak RBS), no hint of the mutation |
-| Three resistance genes (AmpR, KanR, CmR) on one plasmid | not reachable | the other planted errors leave only AmpR Likely (KanR Unlikely, CmR Not expressed), and only genes that are Expressed or Likely count: no "3 selection genes" info |
+| AmpR Ser70 -> Ala (dead beta-lactamase) | MISSED | Expressed (its RBS is predicted in phase 2 and is a feature like another), no hint of the mutation |
+| Three resistance genes (AmpR, KanR, CmR) on one plasmid | not reachable | the other planted errors leave only AmpR Expressed (KanR Unlikely, CmR Not expressed), and only genes that are Expressed or Likely count: no "3 selection genes" info |
 
 ## pTEST2_mammalian.gb (8,166 bp, CMV / SV40 cassettes + AmpR / ori)
 
@@ -47,4 +47,4 @@ Result of the checkup as of 2026-12-15 (branch claude/site-open-source). CAUGHT 
 
 - `lacI` (constitutive promoter) gets "IPTG-inducible": the pattern `\blac` also matches "lacI promoter".
 - Real terminators flagged "rho-dependent?": the T7 terminator (48 bp) and rrnB T2 alone, because only perfect hairpins are found.
-- Native AmpR / lacI ribosome binding sites come out as "weak RBS ... relies on predicted elements" (4 of 6 bases of AGGAGG is accepted).
+- Native AmpR / lacI ribosome binding sites are found in phase 2 (Find Elements) as predicted RBS (4 of 6 bases of AGGAGG is accepted) and, accepted, give an Expressed verdict with no doubt (before the phases: Likely, "weak RBS ... relies on predicted elements").
