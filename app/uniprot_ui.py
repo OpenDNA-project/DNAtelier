@@ -1,10 +1,10 @@
-"""The Protein view's "Match to UniProt" button: say what is sent and ask, look the proteins up in a worker thread (a progress bar with
-Cancel), offer the entries to choose among one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
+"""The Protein view's "Match to UniProt" button: pressing it is the consent (the button's tooltip says what is sent), the proteins are looked up
+in a worker thread (a progress window with Cancel that says what is being asked), the entries to choose among are offered the entries to choose among one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
 The lookup itself is uniprot_match.py (no window code), which the command line calls too."""
 import threading
 from html import escape
 
-from PySide6.QtCore import QObject, QUrl, Qt, Signal
+from PySide6.QtCore import QObject, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QMessageBox, QProgressDialog, QPushButton, QVBoxLayout,
@@ -14,6 +14,7 @@ import button_style
 import uniprot_match
 from data_table import DataTable
 from structure import StructureError
+from uikit import fit_columns
 
 TITLE = "Match to UniProt"
 SKIP_REST = 2   # what PickDialog returns for "Skip the Rest"
@@ -35,12 +36,25 @@ def _table(columns):
     return table
 
 
-def _fit(table):
-    """Each column as wide as its text, up to 340 pixels (a long organism name is cut: its tooltip has it all), the last one takes the rest."""
-    table.resizeColumnsToContents()
-    for column in range(table.columnCount()):
-        table.setColumnWidth(column, min(table.columnWidth(column), 340))
-    table.horizontalHeader().setStretchLastSection(True)
+def _fit(dialog, table, stretch):
+    """Each column as wide as its text (at most 320 px: a long organism name is cut, its tooltip has it all), column `stretch` taking the room
+    left (fit_columns); and the dialog opens as wide as the columns need, so nothing is cut (at most 90 % of the screen's width)."""
+    fit_columns(table, stretch=stretch, fill=True)
+    fitter = table._fitter
+    screen = dialog.screen().availableGeometry().width() if dialog.screen() else 1200
+
+    def needed():
+        widths = [min(fitter.content_width(c), fitter.cap) for c in range(table.columnCount())]
+        widths[stretch] = max(widths[stretch], fitter.min_stretch)
+        return sum(widths)
+
+    dialog.resize(min(max(needed() + 2 * table.frameWidth() + 56, 560), int(screen * 0.9)), dialog.height())
+
+    def widen():   # (once shown, with the real measures: what the table still lacks is added to the dialog)
+        lack = needed() + 2 * table.frameWidth() - table.viewport().width()
+        if lack > 0:
+            dialog.resize(min(dialog.width() + lack, int(screen * 0.9)), dialog.height())
+    dialog.widen = widen
 
 
 def _put_entry(table, row, first, entry):
@@ -59,14 +73,24 @@ def _open(entry):
     QDesktopServices.openUrl(QUrl(entry.url))
 
 
-class PickDialog(QDialog):
+class _Fitted(QDialog):
+    """A dialog around one table fitted by _fit: once it is on screen, and the columns have their real widths, it takes what they lack."""
+    widen = None
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        if self.widen:
+            QTimer.singleShot(80, self.widen)
+
+
+class PickDialog(_Fitted):
     """The entries that match a protein exactly, to pick one from (never a guess), or to leave the CDS without."""
 
     def __init__(self, parent, name, entries, more=False, organism=""):
         super().__init__(parent)
         self.entries = uniprot_match.ordered(entries, organism)
         self.setWindowTitle(f"{TITLE}: {name}")
-        self.resize(940, 400)
+        self.resize(940, 400)   # (the width: see _fit)
         n, reviewed = len(entries), sum(e.reviewed for e in entries)
         listed = f" (UniProt has more: the first {n} are listed)" if n >= uniprot_match.LISTED else ""
         if reviewed == n:
@@ -85,7 +109,7 @@ class PickDialog(QDialog):
                 self.table.put(row, 4, e.gene)
                 self.table.put(row, 5, f"{e.length:,} aa" if e.length else "", right=True)
                 self.table.put(row, 6, "✓ same species" if uniprot_match.same_organism(e, organism) else "")
-        _fit(self.table)
+        _fit(self, self.table, 1)
         buttons = QDialogButtonBox()
         self.store = buttons.addButton("Store This Entry", QDialogButtonBox.AcceptRole)
         self.store.setEnabled(False)
@@ -114,7 +138,7 @@ class PickDialog(QDialog):
         return self.entries[self.table.selected_data_rows()[0]]
 
 
-class ResultDialog(QDialog):
+class ResultDialog(_Fitted):
     """What a press of the button did: sentences, then a table with a row for each CDS."""
 
     def __init__(self, parent, rows, intro, stored):
@@ -135,7 +159,7 @@ class ResultDialog(QDialog):
                     _put_entry(self.table, row, 2, m.entry)
                 elif m.status == "linked":
                     self.table.put(row, 2, m.reason)
-        _fit(self.table)
+        _fit(self, self.table, 3)
         self.table.cellClicked.connect(self._clicked)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok)
         button_style.dialog(buttons)
@@ -153,8 +177,7 @@ class ResultDialog(QDialog):
 
 class Matcher(QObject):
     """One press of the button: `features` are the CDS to match (one for "This Protein"), in `view`'s editor. `then(accession)`: the Domains…
-    button's first step: the question has been asked already (by that button), and the accession of a match goes to `then` instead of
-    to a window of results (any other outcome is shown as usual)."""
+    button's first step: the accession of a match goes to `then` instead of to a window of results (any other outcome is shown as usual)."""
 
     def __init__(self, view, features, then=None):
         super().__init__(view)
@@ -169,19 +192,12 @@ class Matcher(QObject):
         if not ask:   # nothing to send: the answer is the reasons
             self._done(uniprot_match.run(self.items), None)
             return
-        if self.then is None:
-            what = "this protein" if self.single else f"{len(ask)} different protein{'s' if len(ask) > 1 else ''}"
-            box = QMessageBox(QMessageBox.Question, TITLE, f"Look up {what} in UniProt?", QMessageBox.Ok | QMessageBox.Cancel, self.view.window())
-            box.button(QMessageBox.Ok).setText("Look Up")
-            left_out = len(self.items) - len(search)
-            box.setInformativeText(uniprot_match.NOTICE.format(what="each protein" if len(ask) > 1 else "the protein")
-                                   + (f"\n\n{left_out} other CDS (already linked to UniProt, or not searchable) will be left out." if left_out else ""))
-            if button_style.dialog(box).exec() != QMessageBox.Ok:
-                return
         relay = _Relay(self)
         relay.progress.connect(self._progress)
         relay.done.connect(self._done)
-        self.bar = QProgressDialog("Looking up UniProt…", "Cancel", 0, 0 if len(ask) == 1 else len(ask), self.view.window())
+        self.what = (f"the checksum of {search[0].feature.label or 'the protein'}" if len(ask) == 1 else f"the checksums of {len(ask)} proteins")
+        self.bar = QProgressDialog(f"Looking up {self.what} at UniProt (only the checksum is sent)…", "Cancel", 0, 0 if len(ask) == 1 else len(ask),
+                                   self.view.window())
         self.bar.setWindowTitle(TITLE)
         self.bar.setWindowModality(Qt.WindowModal)
         self.bar.setMinimumDuration(0)
@@ -205,7 +221,7 @@ class Matcher(QObject):
 
     def _progress(self, done, total):
         if self.bar is not None and total > 1:
-            self.bar.setLabelText(f"Looking up UniProt… protein {done + 1} of {total}")
+            self.bar.setLabelText(f"Looking up {self.what} at UniProt (only the checksums are sent)… protein {done + 1} of {total}")
             self.bar.setValue(done)
 
     def _cancel(self):

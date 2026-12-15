@@ -33,6 +33,7 @@ from mutation import LETTER3
 import structure
 import tool_settings
 import units
+import uniprot_match
 import uniprot_ui
 from sequence_view import cds_codons, codons
 from structure_dialog import StructureDialog
@@ -191,10 +192,11 @@ class ProteinView(QWidget):
         self.fold = QPushButton("3D Structure…", clicked=self.show_structure, enabled=False,
                                 toolTip="Look up or predict the 3D structure of this protein")
         self.get_domains_button = QPushButton("Domains…", clicked=self.get_domains, enabled=False,
-                                              toolTip="Fetch the domains of this protein from UniProt and Pfam (asks first; only its UniProt accession is sent)")
+                                              toolTip=domains.TIP)
         self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, enabled=False,
                                        toolTip="Write the fetched domains to the file as features (one undo step): they are drawn as domains again when the file is opened")
-        self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref)")
+        self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref). "
+                                 + uniprot_match.NOTICE.format(what="each protein"))
         menu = QMenu(self.match)
         self.match_this = menu.addAction("This Protein", self.match_protein)
         menu.addAction("Every CDS of the File", self.match_file)

@@ -21,6 +21,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
 
 **UI/UX**
+- Match to UniProt and Domains…: pressing the button looks the protein up with no question first; the button's tooltip and the progress window say what is sent. The pick list and the results table of Match to UniProt fit their columns to their text, and the window opens wide enough to show them.
 - Protein view: a Domains track under the letters (labelled bars coloured by source, in extra lines where domains overlap; hover for the details, click to select the codons), and the same bars under the CDS in the sequence view.
 - Match to UniProt: the list of identical entries shows accession (a link to its UniProt page), protein, organism, Swiss-Prot or TrEMBL, gene and length, reviewed entries first; the result is plain sentences and a table of each CDS.
 - Recode CDS: Draw Again is a blue button.

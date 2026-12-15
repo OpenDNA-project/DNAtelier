@@ -61,7 +61,11 @@ COLORS = {"UniProt": "#2E9E8F", "Pfam": "#8F6FC4"}   # by source: mid tones, rea
 CACHE_DAYS = 30
 LOW_IDENTITY = 0.9      # below this a typed accession is not the CDS's protein: the PDB search's own limit
 NOTICE = ("Only the UniProt accession {accession} (not the sequence) is sent: to UniProt (rest.uniprot.org){pfam}. Answers are kept {days} days on "
-          "this computer. Nothing is sent before you confirm.")
+          "this computer. Nothing is sent until you press the button.")
+TIP = ("Fetch the domains of this protein from UniProt and Pfam (see Settings > Protein). Pressing the button sends only the UniProt accession of "
+       "the CDS (its db_xref; not the sequence) to UniProt (rest.uniprot.org) and, for Pfam, to InterPro (www.ebi.ac.uk/interpro). With no accession, "
+       "the exact match runs first: it sends only the MD5 checksum of the protein. Answers are kept {days} days on this computer. To use another "
+       "entry, put its accession in the CDS's db_xref.").format(days=CACHE_DAYS)
 
 
 @dataclass

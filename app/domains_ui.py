@@ -1,16 +1,14 @@
-"""The Protein view's "Domains…" button: say what is sent and ask (the accession of the CDS, or one typed; with none, the exact match by
-checksum comes first, as Match to UniProt does it), fetch the domains in a worker thread, and show them as a preview the editor holds (they
-are written to the file only by "Add Domains as Features"). The lookup itself is domains.py (no window code), which the command line calls too."""
+"""The Protein view's "Domains…" button: pressing it is the consent (the button's tooltip says what is sent). It uses the accession of the CDS
+(its UniProt db_xref); with none, the exact match by checksum comes first, as Match to UniProt does it. The domains are fetched in a worker
+thread (a progress window with Cancel says what is being asked) and shown as a preview the editor holds (they are written to the file only
+by "Add Domains as Features"). The lookup itself is domains.py (no window code), which the command line calls too."""
 import threading
-from html import escape
 
 from PySide6.QtCore import QObject, Qt, Signal
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QLabel, QLineEdit, QMessageBox, QProgressDialog, QVBoxLayout
+from PySide6.QtWidgets import QMessageBox, QProgressDialog
 
-import button_style
 import domains
 import structure
-import uniprot_match
 import uniprot_ui
 from structure import StructureError
 
@@ -19,45 +17,6 @@ TITLE = "Domains"
 
 class _Relay(QObject):
     done = Signal(object, object)   # the domains.Found (None: it failed), the error text
-
-
-class AskDialog(QDialog):
-    """What the button sends, and the accession to use (the CDS's own, or one typed; empty: look the protein up by checksum first)."""
-
-    def __init__(self, parent, name, accession):
-        super().__init__(parent)
-        self.setWindowTitle(f"{TITLE}: {name}")
-        self.resize(520, 10)
-        sources = domains.enabled()
-        what = " and ".join(sources)
-        lead = (f"<b>Get the {escape(what)} domains of {escape(name)}?</b>" if accession else
-                f"<b>{escape(name)} has no UniProt accession.</b> It is looked up first, by exact sequence (as Match to UniProt does), then its domains are fetched.")
-        self.accession = QLineEdit(accession, placeholderText="UniProt accession, such as P62593")
-        self.accession.setToolTip("The CDS's UniProt accession (its db_xref). Type another one to use an entry the exact match cannot find; "
-                                  "empty: the protein is looked up by the checksum of its sequence first.")
-        self.sends = QLabel(wordWrap=True)
-        buttons = QDialogButtonBox(QDialogButtonBox.Cancel)
-        buttons.addButton("Get Domains", QDialogButtonBox.AcceptRole)
-        button_style.dialog(buttons)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        layout = QVBoxLayout(self)
-        layout.addWidget(QLabel(lead, wordWrap=True))
-        layout.addWidget(QLabel("UniProt accession (leave empty to look the protein up first):"))
-        layout.addWidget(self.accession)
-        layout.addWidget(self.sends)
-        layout.addWidget(buttons)
-        self.accession.textChanged.connect(self._notice)
-        self._notice()
-
-    def _notice(self):
-        text = self.accession.text().strip()
-        self.sends.setText(domains.notice(text.upper()) if text else
-                           uniprot_match.NOTICE.format(what="the protein") + " Its accession (not the sequence) is then sent to UniProt"
-                           + (" and to the EBI's InterPro (for Pfam)" if "Pfam" in domains.enabled() else "") + f", and kept {domains.CACHE_DAYS} days with the answer.")
-
-    def chosen(self):
-        return self.accession.text().strip().upper()
 
 
 class Fetcher(QObject):
@@ -72,20 +31,19 @@ class Fetcher(QObject):
         if not domains.enabled():
             QMessageBox.information(self.view.window(), TITLE, "Both sources of domains, UniProt and Pfam, are switched off: switch one on in Settings > Protein.")
             return
-        ask = AskDialog(self.view.window(), self.feature.label or "the CDS", structure.accession_of(self.feature.qualifiers))
-        if button_style.dialog(ask).exec() != QDialog.Accepted:
-            return
-        if ask.chosen():
-            self._fetch(ask.chosen())
+        accession = structure.accession_of(self.feature.qualifiers)   # (another entry: put its accession in the CDS's db_xref)
+        if accession:
+            self._fetch(accession.upper())
         else:
-            uniprot_ui.Matcher(self.view, [self.feature], then=self._fetch).start()   # (it asks nothing more: the dialog said what it sends)
+            uniprot_ui.Matcher(self.view, [self.feature], then=self._fetch).start()
 
     def _fetch(self, accession):
         """Ask the services for the domains of `accession`, in a worker thread (the protein is read now: it is what they are placed on)."""
         got = self.editor.cds_domains(self.editor.by_index[self.feature.index])
         relay = _Relay(self)
         relay.done.connect(self._done)
-        self.bar = QProgressDialog("Fetching domains…", "Cancel", 0, 0, self.view.window())
+        sent = f"UniProt{' and InterPro' if 'Pfam' in domains.enabled() else ''}"
+        self.bar = QProgressDialog(f"Fetching the domains of {accession} from {sent} (only the accession is sent)…", "Cancel", 0, 0, self.view.window())
         self.bar.setWindowTitle(TITLE)
         self.bar.setWindowModality(Qt.WindowModal)
         self.bar.setMinimumDuration(0)

@@ -26,7 +26,7 @@ FIELDS = "accession,id,reviewed,protein_name,organism_name,gene_names,length"
 LISTED = 100            # entries of one lookup kept for the user to choose among (UniProt may hold more)
 PAUSE = 0.5             # seconds between two requests of a batch
 NOTICE = ("Only the MD5 checksum of {what} (32 letters and digits: not the sequence itself) is sent, to UniProt (rest.uniprot.org). "
-          "Nothing else leaves your computer, and nothing is sent before you confirm.")
+          "Nothing else leaves your computer, and nothing is sent until you press the button.")
 
 
 @dataclass
