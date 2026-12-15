@@ -319,7 +319,7 @@ class _ProgressWindow(QDialog):
         self.cancel_button = QPushButton("Cancel", clicked=self.cancel)
         buttons = QHBoxLayout()
         buttons.addStretch()
-        buttons.addWidget(QPushButton("Hide", clicked=self.hide_asked.emit, toolTip="Put this window away: the work goes on, and the status bar has its button"))
+        buttons.addWidget(QPushButton("Hide", clicked=lambda: self.hide_asked.emit(), toolTip="Put this window away: the work goes on, and the status bar has its button"))   # (a lambda: clicked passes `checked`, the Signal takes none)
         buttons.addWidget(self.cancel_button)
         layout = QVBoxLayout(self)
         layout.addWidget(self.label, 1)
