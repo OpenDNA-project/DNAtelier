@@ -7,6 +7,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
+- Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
 - Online features (PDB search, structure downloads, NCBI, updates) no longer fail with "certificate verify failed" on a Windows computer that has not met the site's certificate before.
@@ -16,6 +17,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **UI/UX**
 - Recode CDS: Draw Again is a blue button.
+- Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.
 - User Guide: the text stops at the width of the pictures and each picture's legend sits at its right; "Good to know" and "From the command line" are tinted boxes in the text. In chapter 1, "What each numbered area does" is part of the first section. In the main window picture's legend, each area leads to its explanation; the Display switches show their icons.
 - User Guide: the contents panel numbers chapters and sections as the text does.

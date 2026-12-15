@@ -26,6 +26,7 @@ import button_style
 from editor import HIDDEN_KINDS, mono_font
 from file_tabs import page_of
 import genetic_code
+from mutation import LETTER3
 import structure
 import tool_settings
 import units
@@ -37,6 +38,13 @@ from structure_view import StructureView
 PER_LINE, BLOCK, MARGIN = 50, 10, 8          # amino acids per line (to begin with: then as the width allows), per block, and the width of the number column
 MAX_BASES = 300_000                          # a longer selection is not translated here
 FRAMES = ["+1", "+2", "+3", "−1", "−2", "−3"]
+TOOL = "Protein"
+LETTERS = {"1": "One letter (Ala = A)", "3": "Three letters (Ala)"}   # saved value (the characters a residue takes) -> label
+tool_settings.register(TOOL, [
+    tool_settings.Param("letters", "Letters", "1", choices=LETTERS,
+                        tip="How the Protein view writes each amino acid: one letter (A), or its three-letter name (Ala; Ter for a stop, Xaa for an unknown one). "
+                            "Also the Letters box beside Frame in the view."),
+])
 RESIDUE_MASS = {   # average mass of an amino acid in a chain (Da), as on ExPASy
     "G": 57.0519, "A": 71.0788, "S": 87.0782, "P": 97.1167, "V": 99.1326, "T": 101.1051, "C": 103.1388, "L": 113.1594, "I": 113.1594,
     "N": 114.1038, "D": 115.0886, "Q": 128.1307, "K": 128.1741, "E": 129.1155, "M": 131.1926, "H": 137.1411, "F": 147.1766,
@@ -73,24 +81,33 @@ def isoelectric_point(protein):
     return (low + high) / 2
 
 
-def index_at(offset, block_number, per_line=PER_LINE):
-    """The amino acid (0-based) at `offset` characters into the line `block_number` of the text (`per_line` amino acids a line)."""
-    col = max(0, offset - MARGIN)
-    return block_number * per_line + min(col - col // (BLOCK + 1), per_line - 1)
+def cell_width():
+    """Characters an amino acid takes in the Protein view: 1 (A) or 3 (Ala), as chosen in Settings."""
+    return int(tool_settings.value(TOOL, "letters"))
 
 
-def offset_of(i, per_line=PER_LINE):
-    """(line, characters into the line) of amino acid `i` in the text (`per_line` amino acids a line)."""
+def index_at(offset, block_number, per_line=PER_LINE, cell=1):
+    """The amino acid (0-based) at `offset` characters into the line `block_number` of the text (`per_line` amino acids a line, each
+    `cell` characters wide). Any character of a name is its amino acid; the space after a block is the next block's first."""
+    group, rest = divmod(max(0, offset - MARGIN), BLOCK * cell + 1)
+    return block_number * per_line + min(group * BLOCK + rest // cell, per_line - 1)
+
+
+def offset_of(i, per_line=PER_LINE, cell=1):
+    """(line, characters into the line of the first character of) amino acid `i` in the text (`per_line` amino acids a line, each `cell` characters wide)."""
     line, col = divmod(i, per_line)
-    return line, MARGIN + col + col // BLOCK
+    return line, MARGIN + col * cell + col // BLOCK
 
 
-def layout(protein, per_line=PER_LINE):
-    """The text: numbered lines of `per_line` amino acids in blocks of BLOCK."""
+def layout(protein, per_line=PER_LINE, cell=1):
+    """The text: numbered lines of `per_line` amino acids in blocks of BLOCK, each written with `cell` characters (1: the letter; 3: its
+    name, `Ter` for a stop, `Xaa` for one it has no name for)."""
+    if cell == 3:
+        protein = [LETTER3.get(a, "Xaa") for a in protein]
     lines = []
     for start in range(0, len(protein), per_line):
         chunk = protein[start:start + per_line]
-        lines.append(f"{start + 1:>{MARGIN - 2}}  " + " ".join(chunk[i:i + BLOCK] for i in range(0, len(chunk), BLOCK)))
+        lines.append(f"{start + 1:>{MARGIN - 2}}  " + " ".join("".join(chunk[i:i + BLOCK]) for i in range(0, len(chunk), BLOCK)))
     return "\n".join(lines)
 
 
@@ -149,7 +166,13 @@ class ProteinView(QWidget):
         self.frame.addItems(FRAMES)
         self.frame.setToolTip("Reading frame of the selected DNA (a selected CDS has its own)")
         self.frame.currentIndexChanged.connect(lambda _: self.refresh(True))
-        self.text = TrackText(offset_of, index_at, self._relayout, PER_LINE, BLOCK, MARGIN)
+        self.letters = QComboBox()
+        for key, label in LETTERS.items():
+            self.letters.addItem(label, key)
+        self.letters.setCurrentIndex(self.letters.findData(tool_settings.value(TOOL, "letters")))
+        self.letters.setToolTip("How each amino acid is written: one letter or three (also Settings > Views > Protein)")
+        self.letters.currentIndexChanged.connect(self._letters_chosen)
+        self.text = TrackText(offset_of, index_at, self._relayout, PER_LINE, BLOCK, MARGIN, cell_width())
         self.text.setFont(mono_font(max(9, round(self.font().pointSizeF()))))   # (the system's fixed font is a thin Courier on Windows)
         self.text.selectionChanged.connect(self._text_selected)
         self.props = QLabel(wordWrap=True, textInteractionFlags=Qt.TextSelectableByMouse)
@@ -168,6 +191,8 @@ class ProteinView(QWidget):
         row.addWidget(self.tracks)
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
+        top.addWidget(QLabel("Letters"))
+        top.addWidget(self.letters)
         top.addWidget(QLabel("Frame"))
         top.addWidget(self.frame)
         top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
@@ -195,7 +220,7 @@ class ProteinView(QWidget):
         wide = Qt.Horizontal if self.width() > 1.5 * self.height() else Qt.Vertical
         if wide != self.split.orientation():
             self.split.setOrientation(wide)
-            if wide == Qt.Horizontal:   # the letters get a whole line (number, 50 amino acids, spaces), the 3D view the rest
+            if wide == Qt.Horizontal:   # the letters get a whole line (number, 50 amino acids, spaces), the 3D view the rest (as much with three letters: rows are shorter then)
                 line = (self.text.fontMetrics().horizontalAdvance("0" * (MARGIN + PER_LINE + PER_LINE // BLOCK)) + 30
                         + self.tracks.width())
                 self.split.setSizes([line, max(self.width() - line, 1)])
@@ -207,6 +232,18 @@ class ProteinView(QWidget):
     def _setting_changed(self, tool):
         if tool == genetic_code.TOOL:   # another genetic code: translate again
             self.refresh(True)
+        elif tool == TOOL:   # the Settings page changed the letters (or this box did: then nothing is left to do but the layout)
+            self.letters.blockSignals(True)
+            self.letters.setCurrentIndex(self.letters.findData(tool_settings.value(TOOL, "letters")))
+            self.letters.blockSignals(False)
+            if cell_width() != self.text.cell:
+                self._relayout()
+
+    def _letters_chosen(self):
+        key = self.letters.currentData()
+        if key != tool_settings.value(TOOL, "letters"):
+            tool_settings.set_value(TOOL, "letters", key)
+            tool_settings.notifier.changed.emit(TOOL)   # (the Settings page and every Protein view follow: see _setting_changed)
 
     def _selection_changed(self):
         if not self.own:
@@ -280,7 +317,7 @@ class ProteinView(QWidget):
         # what is shown: a CDS, or a stretch read in a frame (another stretch is another text, read from its top)
         key = ("CDS", src["feature"]) if src["kind"] == "CDS" else ("selection", src["extent"], self.frame.currentIndex())
         self.protein = self.text.protein = protein   # (before the text: its tracks are read from it)
-        self._set_text(key, layout(protein, self.text.per_line))
+        self._set_text(key, layout(protein, self.text.per_line, self.text.cell))
         chain = until_stop(protein)
         # A stop codon is not an amino acid: count the residues before it, like the properties line below.
         self.title.setText(f"{src['title']} · {len(chain):,} aa" + (" + stop" if len(chain) < len(protein) else ""))
@@ -337,15 +374,29 @@ class ProteinView(QWidget):
                 bar.setValue(value)
 
     def _relayout(self):
-        """The width calls for another number of groups of ten a row: lay the letters out again, the row at the top staying in view."""
+        """The width, or the letters (one or three), call for another layout: lay the letters out again, the row at the top staying in
+        view and the letters selected staying selected."""
         text = self.text
         top_residue = text.cursorForPosition(text.viewport().rect().topLeft()).block().blockNumber() * text.per_line
+        picked = self._cursor_residues()
+        text.cell = cell_width()
         text.per_line = text.wanted_per_line()
         self.places.clear()   # (the places noted were character offsets of the old rows)
         if self.src is None:
             return
         self.shown = None
         self._show(self.src)
+        if picked:
+            doc = text.document()
+            first, last = (min(i, len(self.protein) - 1) for i in picked)
+            ends = [doc.findBlockByNumber(offset_of(i, text.per_line, text.cell)[0]).position() + offset_of(i, text.per_line, text.cell)[1]
+                    for i in (first, last)]
+            cursor = QTextCursor(doc)
+            cursor.setPosition(ends[0])
+            cursor.setPosition(ends[1] + text.cell, QTextCursor.KeepAnchor)
+            text.blockSignals(True)   # (putting the selection back is not the user selecting letters: see _text_selected)
+            text.setTextCursor(cursor)
+            text.blockSignals(False)
         row = text.document().findBlockByNumber(top_residue // text.per_line)
         text.verticalScrollBar().setValue(int(text.document().documentLayout().blockBoundingRect(row).top()))
 
@@ -432,17 +483,23 @@ class ProteinView(QWidget):
         self.view3d.set_highlight(hit)
 
     # ---- selecting residues selects their codons ------------------------------------------------------------------------------
-    def _text_selected(self):
-        cur = self.text.textCursor()
-        if not cur.hasSelection() or self.src is None:
-            return
-        doc = self.text.document()
+    def _cursor_residues(self):
+        """(first, last) amino acid the letters selected in the text touch (a name is one residue whatever part of it is selected), or None."""
+        cur, text = self.text.textCursor(), self.text
+        if not cur.hasSelection():
+            return None
+        doc = text.document()
         a, b = cur.selectionStart(), cur.selectionEnd() - 1
-        per_line = self.text.per_line
-        ia = index_at(a - doc.findBlock(a).position(), doc.findBlock(a).blockNumber(), per_line)
-        ib = index_at(b - doc.findBlock(b).position(), doc.findBlock(b).blockNumber(), per_line)
-        cods = self.src["cods"]
-        self._select_residues(min(ia, len(cods) - 1), min(max(ib, ia), len(cods) - 1))
+        ia = index_at(a - doc.findBlock(a).position(), doc.findBlock(a).blockNumber(), text.per_line, text.cell)
+        ib = index_at(b - doc.findBlock(b).position(), doc.findBlock(b).blockNumber(), text.per_line, text.cell)
+        return ia, max(ib, ia)
+
+    def _text_selected(self):
+        picked = self._cursor_residues()
+        if picked is None or self.src is None:
+            return
+        n = len(self.src["cods"]) - 1
+        self._select_residues(min(picked[0], n), min(picked[1], n))
 
     def _select_residues(self, ia, ib):
         """Select the codons of the residues `ia` to `ib` in the sequence (the CDS stays shown)."""

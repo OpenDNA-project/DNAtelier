@@ -1416,10 +1416,11 @@ you hid, the display switches and the pane layout.</p>
 <li><strong>1 · The title.</strong> The CDS, its location and length (<code>Translation of S–E in frame +1</code> for a selection).</li>
 <li><strong>2 · 3D structure… and Frame.</strong><ul>
 <li><strong>3D structure…</strong> looks up or predicts a structure (<a href="#c11-s3">section 3</a>). It is greyed with no amino acid before the first stop.</li>
+<li><strong>Letters</strong>: one letter (<code>A</code>) or three (<code>Ala</code>; <code>Ter</code> for a stop, <code>Xaa</code> for an unknown residue, <code>Sec</code> and <code>Pyl</code> when the protein has them). One letter is the default. The same choice is on <strong>Tools &gt; Settings &gt; Views &gt; Protein</strong>, and the two follow each other; it is remembered.</li>
 <li><strong>Frame</strong>: <code>+1 +2 +3 −1 −2 −3</code>, only for a DNA selection (a CDS has its own frame).</li>
 </ul>
 </li>
-<li><strong>3 · The letters.</strong> Blocks of 10, rows as wide as the pane; the number of each row's first residue at the left, the end of each block numbered above. <code>*</code> is a stop.<ul>
+<li><strong>3 · The letters.</strong> Blocks of 10, rows as wide as the pane; the number of each row's first residue at the left, the end of each block numbered above. <code>*</code> is a stop (<code>Ter</code> with three letters). Fewer residues fit on a row with three letters; the tracks stay under each residue.<ul>
 <li><strong>Select letters</strong> with the mouse: their codons are selected in the sequence, and every view scrolls there. What you select in the sequence is marked here (a blue bar and <code>[ ]</code>).</li>
 <li>A selection inside the shown CDS keeps it shown; selecting another CDS switches to it.</li>
 </ul>
@@ -1890,7 +1891,7 @@ on the map or on the sequence — offers the same <strong>Recode CDS…</strong>
 <aside class="side good"><p><a id="c17-s3"></a></p>
 <h2>Good to know</h2>
 <ul>
-<li><strong>Detect ORFs</strong> and the <strong>Protein view</strong> have no options of their own: their Settings pages lead to the genetic code.</li>
+<li><strong>Detect ORFs</strong> has no options of its own: its Settings page leads to the genetic code. The <strong>Protein view</strong> has one, the <strong>Letters</strong> (one or three), and its page also leads to the genetic code.</li>
 <li>The code is <strong>not saved in a GenBank file</strong>: open a file made for a special code with that code selected (a CDS with <code>/transl_table</code> is fine).</li>
 <li><strong>CDS across the origin</strong> of a circular sequence: an ORF there is translated only up to the origin and is never shown as annotated; the Protein view treats such a CDS as linear.</li>
 </ul>
@@ -3033,7 +3034,23 @@ settings of its own says so, and names the page its values come from. The chapte
 </tbody>
 </table>
 <p><strong>Map</strong> — no options of its own; it leads to <strong>Display</strong>.</p>
-<p><strong>Protein</strong> — no options of its own; it leads to <strong>Genetic code</strong>.</p>
+<p><strong>Protein</strong> — also uses <strong>Genetic code</strong>.</p>
+<table>
+<thead>
+<tr>
+<th>Setting</th>
+<th>Default</th>
+<th>Range or choices</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Letters</td>
+<td><code>One letter (Ala = A)</code></td>
+<td>One letter (Ala = A), Three letters (Ala)</td>
+</tr>
+</tbody>
+</table>
 <p><strong>Sequence</strong> — no options of its own; it leads to <strong>Display</strong>.</p>
 <h3>Annotations</h3>
 <p><strong>Features</strong> — no options of its own.</p>
