@@ -29,7 +29,7 @@ With one page it looks and works like the window-per-file mode.
 
 **Terminal**:
 The view where command-line programs run against the current document and other files, in one
-persistent shell. Everything external DNAtelier runs goes through it.
+persistent shell. Every external program DNAtelier runs goes through it; an analysis package is not one.
 _Avoid_: console, shell tab
 
 **Pipeline**:
@@ -53,9 +53,9 @@ log, so the run can be repeated by hand.
 _Avoid_: work dir, temp folder
 
 **Optional tools**:
-The programs DNAtelier runs beside itself but never ships: pLannotate and the Terminal's bioinformatics
-tools (mappers, assemblers, aligners). On Windows they run in WSL, elsewhere in bash; the user installs
-them once, on request.
+What DNAtelier uses beside itself but never ships: the analysis package pLannotate and the Terminal's
+bioinformatics programs (mappers, assemblers, aligners). On Windows they run in WSL, elsewhere in bash;
+the user installs them once, on request.
 _Avoid_: WSL tools, external tools, extras, advanced tools
 
 ### Recombineering
@@ -86,6 +86,59 @@ _Avoid_: chromosome, host
 Design builds the cassette's primers and the recombinant genome from a region and a cassette;
 check takes a fragment or a primer pair that already exists and reports where each homology lands,
 what it would replace and which other places it matches.
+
+### Plasmid Checkup
+
+**Plasmid Checkup**:
+The tool that judges the design of a construct: for each CDS, whether it should be expressed, and
+whether the plasmid as a whole holds together. It never predicts expression levels.
+_Avoid_: expression predictor, plasmid validator
+
+**Element**:
+A promoter, terminator, polyA signal, ribosome binding site or replication origin the checkup works
+with, whether the file annotates it, a parts library or pLannotate finds it, or its motif predicts it.
+_Avoid_: part (the Features Database's word), signal
+
+**Trusted annotation**:
+A feature the file names as a promoter, terminator or CDS is taken as working. The checkup judges how
+elements are arranged, never whether an annotated one carries a mutation.
+_Avoid_: validated feature
+
+**Transcription unit**:
+A promoter and the transcript running from it, on its strand, to the first terminator or polyA signal
+that stops it (all round the plasmid when nothing does), with the CDSs it carries.
+_Avoid_: operon, expression cassette (a cassette is a recombineering piece)
+
+**Ending**:
+How a transcription unit stops: at an intrinsic terminator, at a terminator that may be rho-dependent,
+at a polyA signal, or not at all ("runs on").
+_Avoid_: termination (alone), terminator (that is the element)
+
+**Expression host**:
+The kind of cell a CDS is judged in: bacteria, or animal, yeast or plant cells. Kinds are bundled; a new one
+exists only where the rules differ significantly. It follows from the promoter's name, and a host is
+judged only when the plasmid holds a promoter for it.
+_Avoid_: host (alone, it is taken by the host window and by the genome), organism, species
+
+**Verdict**:
+The checkup's answer for one CDS in one expression host: Expressed, Likely, Unlikely or Not expressed.
+_Avoid_: score, prediction
+
+**Selection gene**:
+A gene that lets the cells holding the plasmid be selected: a resistance gene, or in yeast an
+auxotrophy gene. Recognised from its name, its description or its sequence, never assumed absent.
+_Avoid_: marker, resistance marker (marker is avoided for the cassette)
+
+**Plasmid check**:
+A statement about the whole plasmid rather than one CDS (no selection gene recognised, several of
+them, a unit running over the origin), with a severity of info or warning.
+_Avoid_: audit, lint
+
+**Analysis package**:
+A package DNAtelier calls itself, in its own environment, to bring an analysis back into a tool
+(pLannotate). The user never types its commands, so it is not an external program and does not go
+through the Terminal.
+_Avoid_: external tool, plugin
 
 ### Usage count
 
