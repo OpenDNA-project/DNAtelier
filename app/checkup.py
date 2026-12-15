@@ -582,6 +582,7 @@ def kozak(st, a, host=ANIMAL):
 # A CDS's reasons are told most important first: what decided the verdict, then the doubts, then the notes (inside a tier in
 # the order they were found). What is true of the whole unit (its inducer, how it ends) is on the unit, not repeated here.
 DECIDED, DOUBT, NOTE = 0, 1, 2
+DEMOTED = {YES: UNLIKELY, LIKELY: UNLIKELY}   # the verdict of a CDS with coding problems
 
 
 def ordered(reasons):
@@ -663,7 +664,8 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
             verdict = UNLIKELY
         else:
             ra, _ = rbs.oriented
-            if st.distance(unit.a, ra) is None or st.distance(unit.a, ra) > d:
+            from_start = st.distance(unit.a, ra)
+            if from_start is None or from_start > d:
                 reasons.append((DECIDED, f"the RBS ({rbs.label}) lies before the transcription start, so it is not in the mRNA"))
                 verdict = UNLIKELY
             else:
@@ -684,7 +686,7 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
         reasons.append((NOTE, f"{unit.terminator.label} is {(unit.b - unit.a) / 1000:.1f} kb from {unit.promoter.label}: a very long transcript"))
     if problems:
         reasons += [(DECIDED, p) for p in problems]
-        verdict = {YES: UNLIKELY, LIKELY: UNLIKELY}.get(verdict, verdict)
+        verdict = DEMOTED.get(verdict, verdict)
     reasons += [(NOTE, x) for x in codon_notes(coding)]
     return SimpleNamespace(verdict=verdict, unit=unit, rbs=rbs, reasons=ordered(reasons))
 
@@ -834,7 +836,7 @@ def check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, c
         problems = protein_problems(cds_bases(f, strands[f.strand or 1]), start_ok=True, stop_ok=id(f) in before)
         by_host = {}
         for h, r in judge(head).hosts.items():
-            verdict = {YES: UNLIKELY, LIKELY: UNLIKELY}.get(r.verdict, r.verdict) if problems else r.verdict
+            verdict = DEMOTED.get(r.verdict, r.verdict) if problems else r.verdict
             reasons = [f"one protein with {head.label}, cut at the {t.label} peptide: same transcript, same verdict"] + problems
             by_host[h] = SimpleNamespace(verdict=verdict, unit=r.unit, rbs=None, reasons=reasons)
         done[id(f)] = check_cds(f, units, elements, strands, reach, hosts, by_host=by_host)
@@ -981,9 +983,9 @@ def interference_checks(unit_list, elements, cds, strands, circular):
             starts = [(oriented_of(p, n)[0], f"promoter {p.label}") for p in elements if p.kind == PROMOTER and not p.partial and p.strand == u.strand
                       and p is not u.promoter]
             starts += [(cds_oriented(c.feature, n, circular)[0], f"CDS {c.feature.label}") for c in cds if (c.feature.strand or 1) == u.strand]
-            inside = lambda x: (st.distance(u.a, x) if st.distance(u.a, x) is not None else n) < u.b - u.a   # noqa: E731
-            ahead = [(st.distance(u.b, x), what) for x, what in starts   # (not those inside the unit itself)
-                     if st.distance(u.b, x) is not None and st.distance(u.b, x) <= FAR and not inside(x)]
+            inside = lambda x: (n if st.distance(u.a, x) is None else st.distance(u.a, x)) < u.b - u.a   # noqa: E731
+            ahead = [(gap, what) for x, what in starts   # (not those inside the unit itself)
+                     if (gap := st.distance(u.b, x)) is not None and gap <= FAR and not inside(x)]
             if ahead:
                 d, what = min(ahead)
                 other = [t for t in elements if t is not u.terminator and t.strand == u.strand and ends_unit(t, BACTERIA)

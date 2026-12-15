@@ -566,13 +566,16 @@ def cmd_checkup(args):
     n = doc.length
     span = lambda el: {"start": el.start + 1, "end": end1(el.end, n), "strand": el.strand}
     cds = []
+    unit_no = {id(u): i for i, u in enumerate(res.units)}
+
+    def host(r):   # (every host entry has the same keys, null where there is no unit; `unit` is the place of its unit in `units`, where its inducer / polymerase `notes` are, said once)
+        return {"verdict": r.verdict, "unit": unit_no.get(id(r.unit)),
+                "promoter": r.unit.promoter.label if r.unit else None, "terminator": r.unit.terminator.label if r.unit and r.unit.terminator else None,
+                "ending": r.unit.ending if r.unit else None, "ending_detail": r.unit.ending_detail if r.unit else None,
+                "rbs": r.rbs.label if r.rbs else None, "reasons": r.reasons}
+
     for c in res.cds:
         f = c.feature
-        # (every host entry has the same keys, null where there is no unit; `unit` is the place of its unit in `units`, where its inducer / polymerase `notes` are, said once)
-        host = lambda r: {"verdict": r.verdict, "unit": next((i for i, u in enumerate(res.units) if u is r.unit), None),   # noqa: E731
-                          "promoter": r.unit.promoter.label if r.unit else None, "terminator": r.unit.terminator.label if r.unit and r.unit.terminator else None,
-                          "ending": r.unit.ending if r.unit else None, "ending_detail": r.unit.ending_detail if r.unit else None,
-                          "rbs": r.rbs.label if r.rbs else None, "reasons": r.reasons}
         cds.append({"cds": f.label, **C.span_fields(doc, *arc(f, n, doc.circular)), "strand": f.strand, "verdict": c.verdict, "best_host": c.host, "reasons": c.reasons,
                     "hosts": {h: host(r) for h, r in c.hosts.items()}})
     units = []   # (the transcription units the window draws as a tree: the same objects)
