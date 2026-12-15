@@ -19,7 +19,7 @@ Result of the checkup as of 2026-12-15 (branch claude/site-open-source). CAUGHT 
 | KanR with its RBS 45 bp away | CAUGHT | Unlikely: no RBS before the start codon |
 | araC behind a trc promoter with both boxes destroyed (still annotated "promoter") | MISSED | Expressed, no warning |
 | AmpR Ser70 -> Ala (dead beta-lactamase) | MISSED | Likely (weak RBS), no hint of the mutation |
-| Three resistance genes (AmpR, KanR, CmR) on one plasmid | MISSED | nothing |
+| Three resistance genes (AmpR, KanR, CmR) on one plasmid | not reachable | the other planted errors leave only AmpR Likely (KanR Unlikely, CmR Not expressed), and only genes that are Expressed or Likely count: no "3 selection genes" info |
 
 ## pTEST2_mammalian.gb (8,166 bp, CMV / SV40 cassettes + AmpR / ori)
 
@@ -40,7 +40,7 @@ Result of the checkup as of 2026-12-15 (branch claude/site-open-source). CAUGHT 
 | RBS annotated on the wrong strand | CAUGHT | Unlikely: no RBS |
 | Two ColE1-type origins + a p15A | CAUGHT | "2 origins of the ColE1 group: one is enough" |
 | mCherry with a 1-base deletion cancelled by a 1-base insertion 14 bases later (5 wrong residues, no stop) | MISSED | Expressed |
-| No antibiotic resistance gene at all | MISSED | nothing |
+| No antibiotic resistance gene at all | not reachable | the file does carry CmR (and the control CmR across position 1 is Expressed), so the plasmid is rightly not warned; the plant needs a build without any resistance gene |
 | Control: cat promoter -> CmR spanning position 1 | passed | Expressed |
 
 ## Noise seen on correct parts (false alarms)

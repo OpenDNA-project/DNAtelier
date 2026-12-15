@@ -45,16 +45,35 @@ POLYA = "AATAAA" + filler(40, 10)
 def construct(parts, circular=True):
     """Editor on the concatenated parts; `parts`: [(name or None, kind, seq, strand)] (strand -1: written reversed)."""
     seq, features = "", []
-    for name, kind, s, strand in parts:
+    for name, kind, s, strand, *note in parts:   # (an optional fifth item is the feature's note)
         s = s if strand > 0 else reverse_complement(s)
         if name:
             loc = f"{len(seq) + 1}..{len(seq) + len(s)}"
-            features.append((kind, loc if strand > 0 else f"complement({loc})", [("label", name)]))
+            features.append((kind, loc if strand > 0 else f"complement({loc})", [("label", name)] + [("note", x) for x in note]))
         seq += s
     ed = Editor(Document.new_sequence("t", seq, circular), Path("t.gb"))
     if features:
         ed.add_features(features)
     return ed
+
+
+NO_SELECTION = "no selection gene recognised for bacteria"
+
+
+def with_genes(*genes, ori="ori"):
+    """A circular plasmid: an origin and one bacterial cassette (promoter, RBS, CDS, rrnB T1) per gene, a gene being a label or
+    (label, note)."""
+    parts = [("ori", "rep_origin", filler(300, 90), 1)] if ori else []
+    for i, g in enumerate(genes):
+        label, *note = g if isinstance(g, tuple) else (g,)
+        parts += [(f"P{i}", "promoter", PROMOTER, 1), (None, "", RBS, 1), (label, "CDS", gene(seed=40 + i), 1, *note), (f"T{i}", "terminator", T1, 1),
+                  (None, "", filler(60, 95 + i), 1)]
+    return construct(parts)
+
+
+def said(ed, *words):
+    """[(severity, text)] of the plasmid checks that contain all the words."""
+    return [(c.severity, c.text) for c in C.run(ed).checks if all(w in c.text for w in words)]
 
 
 @pytest.fixture(autouse=True)
@@ -359,6 +378,7 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     assert fs < pos + len(part) and pos < fe
     v = {c.feature.label: c for c in r.cds}
     assert v["eilR"].verdict == C.YES and v["eilR"].unit.promoter.label == "araBAD promoter", v["eilR"].reasons
+    assert v["Ampicilin"].hosts[C.BACTERIA].verdict in (C.YES, C.LIKELY) and NO_SELECTION not in [c.text for c in r.checks], "the file's own (misspelled) label is a selection gene"
     # the unit's promoter is the file's araBAD promoter feature itself, its bases and all
     (ara,) = [f for f in ed.features if f.label == "araBAD promoter"]
     prom = v["eilR"].unit.promoter
@@ -377,7 +397,18 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     assert found["Pcustom"].origin == "pLannotate" and not found["Pcustom"].partial and found["Tshort (fragment)"].partial
     (u,) = r.units
     assert u.promoter.label == "Pcustom" and u.terminator is None, "a fragment of a terminator ends nothing"
-    assert [(c.severity, c.text) for c in r.checks] == [("warning", "partial Tshort (fragment): a fragment of a terminator is not counted")]
+    about_parts = lambda r: [(c.severity, c.text) for c in r.checks if "partial" in c.text or "pLannotate" in c.text]   # noqa: E731
+    assert about_parts(r) == [("warning", "partial Tshort (fragment): a fragment of a terminator is not counted")]
+
+    # --- a CDS pLannotate finds is a selection gene when the file has none there (and it is not an element) ---
+    unnamed = construct([(None, "", PROMOTER, 1), (None, "", RBS, 1), (None, "", gene(), 1), ("ori", "rep_origin", filler(300, 92), 1)])
+    ampr = row("AmpR", "CDS", P + R, P + R + G)
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [row("Pcustom", "promoter", 0, P)])
+    assert [c.text for c in C.run(unnamed).checks if "selection" in c.text] == [NO_SELECTION]
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [row("Pcustom", "promoter", 0, P), ampr])
+    r = C.run(unnamed)
+    assert not [c for c in r.checks if "selection" in c.text] and not any(e.kind == "CDS" or e.label == "AmpR" for e in r.elements)
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: rows)
     with tool_settings.override({(C.TOOL, "use_plannotate"): False}):
         assert not any(e.origin == "pLannotate" for e in C.run(ed).elements)
 
@@ -385,7 +416,7 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
         raise plannotate_tool.NotInstalled("pLannotate is not installed.")
     monkeypatch.setattr(plannotate_tool, "annotate", gone)
     r = C.run(ed)
-    assert [(c.severity, c.text) for c in r.checks] == [("info", "pLannotate was not used: pLannotate is not installed.")]
+    assert about_parts(r) == [("info", "pLannotate was not used: pLannotate is not installed.")]
     assert [u.promoter.origin for u in r.units] == ["predicted"], "without pLannotate's promoter the motif is what is left"
 
 
@@ -508,3 +539,112 @@ def test_13_07_each_cell_has_its_own_promoters_terminators_and_start_rules():
     far = verdicts(construct([("CMV promoter", "promoter", filler(200, 82), 1), (None, "", KOZAK, 1), ("g", "CDS", cds, 1),
                               (None, "", filler(3200, 83), 1), ("pA", "polyA_signal", POLYA, 1)]))["g"].hosts[C.ANIMAL]
     assert any("very long transcript" in x for x in far.reasons), far.reasons
+
+
+def test_13_08_selection_genes_are_recognised_by_name_and_counted_per_cell():
+    """A plasmid needs a way to be kept in its cell: what the Plasmid Checkup recognises as a selection gene (a name, an alias, a
+    misspelling, a user's note; never a repressor or a look-alike), in which cells it selects (only where it is Expressed or
+    Likely, auxotrophy genes only in yeast the plasmid has a promoter for), and the plasmid checks that follow: none recognised
+    for bacteria is a warning, none for an animal / yeast / plant cell an info, several in one cell an info naming them."""
+    # --- by name, alias or note: each selects in bacteria ---
+    for label in ("AmpR", "Ampicilin", "bla", "KanR", "NeoR/KanR", "CmR", "cat", "TcR", "SmR", "aadA", "GmR", "TpR", "ApmR", "HygR", "BleoR", "ble",
+                  ("mygene", "kanamycin resistance"), ("mygene", "confers resistance to something")):
+        assert not said(with_genes(label), "selection"), label
+    # --- not selection genes (or not in bacteria): the plasmid has an origin and none, so it is warned ---
+    for label in ("TetR", "SacB", "ecDHFR", "gfp", "BSD", "PuroR", "BlpR", "NrsR", "URA3", ("mEos4a", "fixation-resistant"),
+                  ("other", "fixation-resistant protein"), ("other", "tetracycline repressor: binds tetO, resistance to nothing")):
+        assert said(with_genes(label), "selection") == [("warning", NO_SELECTION)], label
+    assert not said(with_genes("gfp", ori=False), "selection"), "no origin in bacteria: no need to select there"
+
+    # --- a recognised gene that is not expressed does not count, and the check says so ---
+    ed = construct([("ori", "rep_origin", filler(300, 90), 1), (None, "", filler(60, 1), 1), ("CmR", "CDS", gene(seed=5), 1),
+                    (None, "", filler(60, 2), 1)])
+    c = verdicts(ed)["CmR"]
+    assert c.hosts[C.BACTERIA].verdict == C.NO, c.hosts[C.BACTERIA].reasons
+    assert said(ed, "selection") == [("warning", f"CmR is a selection gene but is {C.NO} in bacteria")]
+
+    # --- several in one cell: an info naming them, not a warning ---
+    assert said(with_genes("AmpR", "KanR", "CmR"), "selection") == [("info", "3 selection genes select in bacteria: AmpR, KanR, CmR")]
+    assert said(with_genes("AmpR", "gfp", "bla"), "selection") == [("info", "2 selection genes select in bacteria: AmpR, bla")]
+
+    # --- animal cells: AmpR alone is fine in bacteria and is said not to select in the cell the CMV promoter works in ---
+    cmv = [("CMV promoter", "promoter", filler(200, 79), 1), (None, "", KOZAK, 1), ("g", "CDS", "ATGG" + gene(seed=23)[4:], 1), ("pA", "polyA_signal", POLYA, 1)]
+    ed = construct([("ori", "rep_origin", filler(300, 90), 1), ("P0", "promoter", PROMOTER, 1), (None, "", RBS, 1), ("AmpR", "CDS", gene(seed=40), 1),
+                    ("T0", "terminator", T1, 1), (None, "", filler(60, 95), 1)] + cmv)
+    assert C.run(ed).hosts == (C.BACTERIA, C.ANIMAL)
+    assert said(ed, "selection") == [("info", "no selection gene recognised for animal cells (fine for transient expression)")]
+    neo = [("CMV promoter", "promoter", filler(200, 79), 1), (None, "", KOZAK, 1), ("NeoR", "CDS", "ATGG" + gene(seed=23)[4:], 1), ("pA", "polyA_signal", POLYA, 1)]
+    ed = construct([("ori", "rep_origin", filler(300, 90), 1), ("P0", "promoter", PROMOTER, 1), (None, "", RBS, 1), ("AmpR", "CDS", gene(seed=40), 1),
+                    ("T0", "terminator", T1, 1), (None, "", filler(60, 95), 1)] + neo)
+    assert not said(ed, "selection"), "NeoR selects in animal cells (and in bacteria, where AmpR is the only one that is expressed)"
+
+    # --- yeast: URA3 counts only when the plasmid has a yeast promoter; without the gene, the info ---
+    yeast = lambda label: construct([("ori", "rep_origin", filler(300, 90), 1), ("P0", "promoter", PROMOTER, 1), (None, "", RBS, 1),   # noqa: E731
+                                     ("AmpR", "CDS", gene(seed=40), 1), ("T0", "terminator", T1, 1), (None, "", filler(60, 95), 1),
+                                     ("ADH1 promoter", "promoter", filler(200, 71), 1), (None, "", "AAA", 1), (label, "CDS", "ATGA" + gene(seed=21)[4:], 1),
+                                     ("CYC1 terminator", "terminator", filler(60, 73), 1)])
+    assert C.run(yeast("URA3")).hosts == (C.BACTERIA, C.YEAST) and not said(yeast("URA3"), "selection")
+    assert said(yeast("yg"), "selection") == [("info", "no selection gene recognised for yeast / fungi (fine for transient expression)")]
+    only = with_genes("URA3")
+    assert C.run(only).hosts == (C.BACTERIA,) and said(only, "selection") == [("warning", NO_SELECTION)], "no yeast promoter: URA3 selects nowhere here"
+
+
+def test_13_09_interference_notes_and_the_order_of_the_plasmid_checks():
+    """Notes (info, never a change of verdict) on a transcript that runs through a replication origin, over genes of the other
+    strand, or out of a terminator that is not shown to be intrinsic into a promoter or gene; the origin remarks are plasmid
+    checks too, and the warnings come before the infos."""
+    g = gene()
+    P, R, G = len(PROMOTER), len(RBS), len(g)
+    verdicts_of = lambda ed: {(c.feature.label, c.verdict) for c in C.run(ed).cds}   # noqa: E731
+
+    # --- through an origin on the unit's strand (and not one on the other strand); the verdicts are those of the same file without it ---
+    parts = lambda strand: [("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), ("ori", "rep_origin", filler(300, 90), strand), ("T1", "terminator", T1, 1)]   # noqa: E731
+    ed = construct(parts(1))
+    r = C.run(ed)
+    (note,) = [c for c in r.checks if "transcribes through" in c.text]
+    assert note.severity == "info" and note.text.startswith("P transcribes through the ori origin") and note.where == (P + R + G, P + R + G + 300), note
+    assert not said(construct(parts(-1)), "transcribes through")
+    plain = construct([("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), (None, "", filler(300, 90), 1), ("T1", "terminator", T1, 1)])
+    assert verdicts_of(ed) == verdicts_of(plain) == {("g", C.YES)}
+    # a unit with no terminator runs all round the plasmid: through the origin that lies before its promoter
+    wrap = construct([("ori", "rep_origin", filler(300, 90), 1), ("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1)])
+    assert said(wrap, "P transcribes through the ori origin")
+
+    # --- over genes of the other strand: one note per unit, listing them (also those the unit reaches by going round the origin) ---
+    ed = construct([("a0", "CDS", gene(seed=7), -1), ("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), ("a1", "CDS", gene(seed=2), -1),
+                    ("a2", "CDS", gene(seed=3), -1), ("T1", "terminator", T1, 1), ("b", "CDS", gene(seed=4), -1), (None, "", filler(60, 5), 1)])
+    (note,) = [c for c in C.run(ed).checks if "antisense" in c.text]
+    assert note.severity == "info" and "a1, a2" in note.text and "a0" not in note.text and "b," not in note.text and note.where is not None, note
+    assert [c for c in C.run(ed).cds if c.feature.label == "g"][0].verdict == C.YES
+    ed = construct([("a0", "CDS", gene(seed=7), -1), ("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1)])
+    assert "a0" in said(ed, "antisense")[0][1], "no terminator: the transcript goes round the plasmid to the gene before its promoter"
+
+    # --- out of a terminator that is not intrinsic into a promoter or a gene: the only barrier before it ---
+    rho = ("Trho", "terminator", filler(60, 99), 1)
+    follow = lambda *between, strand=1: construct([("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), rho, *between,   # noqa: E731
+                                                   ("P2", "promoter", PROMOTER, strand), ("rbs", "RBS", RBS, 1), ("g2", "CDS", gene(seed=2), strand), ("T2", "terminator", T1, 1)])
+    ed = follow((None, "", filler(500, 98), 1))
+    assert [u.ending for u in C.run(ed).units if u.promoter.label == "P"] == ["rho-dependent?"]
+    (note,) = [c for c in C.run(ed).checks if "read-through" in c.text]
+    assert note.severity == "info" and note.text.startswith("Trho is not shown to be intrinsic") and "P2" in note.text and note.where == (P + R + G, P + R + G + 60), note
+    assert not said(follow((None, "", filler(3200, 98), 1)), "read-through"), "beyond 3000 bp"
+    assert not said(follow((None, "", filler(100, 98), 1), ("T9", "terminator", T1, 1), (None, "", filler(100, 97), 1)), "read-through"), "another terminator in between"
+    assert not said(follow((None, "", filler(500, 98), 1), strand=-1), "read-through"), "the next promoter is on the other strand"
+    intrinsic = construct([("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), ("T1", "terminator", T1, 1), (None, "", filler(500, 98), 1),
+                           ("P2", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g2", "CDS", gene(seed=2), 1), ("T2", "terminator", T1, 1)])
+    assert not said(intrinsic, "read-through")
+    # across the origin of the sequence: the terminator is last, the promoter it can read into first
+    wrapped = construct([("P2", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g2", "CDS", gene(seed=2), 1), ("T2", "terminator", T1, 1), (None, "", filler(300, 98), 1),
+                         ("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), rho])
+    assert "P2" in said(wrapped, "read-through")[0][1]
+
+    # --- the origin remarks are plasmid checks too, and the warnings come first ---
+    ed = construct([("ori", "rep_origin", filler(300, 90), 1), ("p15A ori", "rep_origin", filler(300, 91), 1), ("pUC ori", "rep_origin", filler(300, 92), 1),
+                    ("P", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("g", "CDS", g, 1), ("T1", "terminator", T1, 1), ("a", "CDS", gene(seed=2), -1)])
+    r = C.run(ed)
+    texts = {c.text: c.severity for c in r.checks}
+    assert set(r.origin_notes) <= set(texts)
+    assert texts[next(x for x in r.origin_notes if x.startswith("origins of different groups"))] == "info"
+    assert texts[next(x for x in r.origin_notes if "ColE1 group" in x)] == "warning"
+    levels = [c.severity for c in r.checks]
+    assert "warning" in levels and "info" in levels and levels == sorted(levels, key={"warning": 0, "info": 1}.get)

@@ -759,13 +759,25 @@ def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     with tool_settings.override({(checkup.TOOL, "predict"): False, (checkup.TOOL, "library"): False}):
         direct = checkup.run(cli_tools.doc_editor(Document(str(tmp_path / "full.gb"))))
     assert [c.verdict for c in direct.cds] == [c["verdict"] for c in full["cds"]]
-    assert full["checks"] == [] and answer(capsys, "checkup", tmp_path / "full.gb", "--no-predict", "--no-library", "--no-plannotate")["settings"]["checkup"]["use_plannotate"]["value"] is False
+    assert full["checks"] == [{"severity": c.severity, "text": c.text} for c in direct.checks] and [c["severity"] for c in full["checks"]] == ["warning"]   # (no origin; the plasmid checks are the module's)
+    assert answer(capsys, "checkup", tmp_path / "full.gb", "--no-predict", "--no-library", "--no-plannotate")["settings"]["checkup"]["use_plannotate"]["value"] is False
     assert [(u.promoter.label, u.ending, u.cds) for u in direct.units] == [(u["promoter"], u["ending"], u["cds"]) for u in full["units"]]
     assert "responsibility" in answer(capsys, "checkup", gb, "--min-promoter", "99")["warnings"][0]
     doc.add_features([("rep_origin", "200..400", [("label", "p15A")])])   # an origin comes out as fields, not as a Python object's text
     doc.write_genbank(str(tmp_path / "ori.gb"), None)
     origin = answer(capsys, "checkup", tmp_path / "ori.gb", "--no-predict", "--no-library")["origins"][0]
     assert (origin["label"], origin["start"], origin["end"], origin["name"], origin["incompatibility_group"]) == ("p15A", 200, 400, "p15A", "p15A")
+    # a check that points at a place says where (1-based): Pgx's transcript runs through an origin at 150..180, a selection gene is missing
+    doc = Document(str(tmp_path / "full.gb"))
+    doc.add_features([("rep_origin", "150..180", [("label", "p15A")])])
+    doc.write_genbank(str(tmp_path / "thru.gb"), None)
+    checks = answer(capsys, "checkup", tmp_path / "thru.gb", "--no-predict", "--no-library")["checks"]
+    assert [(c["severity"], c["text"]) for c in checks][0] == ("warning", "no selection gene recognised for bacteria")
+    (through,) = [c for c in checks if "transcribes through" in c["text"]]
+    assert (through["severity"], through["start"], through["end"]) == ("info", 150, 180) and "start" not in checks[0]
+    with tool_settings.override({(checkup.TOOL, "predict"): False, (checkup.TOOL, "library"): False}):
+        direct = checkup.run(cli_tools.doc_editor(Document(str(tmp_path / "thru.gb"))))
+    assert [c["text"] for c in checks] == [c.text for c in direct.checks]
 
 
 def test_14_21_annotate_command_finds_library_parts_and_adds_only_new_ones(tmp_path, capsys):

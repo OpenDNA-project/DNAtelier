@@ -1872,6 +1872,11 @@ Detecting needs no network.
 - **Transcription units.** A unit runs from a promoter to the first terminator downstream on the same strand. One tree lists the units, each with the CDSs it carries and their verdict per host, then the CDSs no unit reaches (*Not transcribed*). Select a row to select it in the file's views.
 - **How a unit is drawn.** While the checkup is shown, the units are drawn in the file's views as *temporary* features (not saved, not in the table or the History): a thin line over the promoter and a **T bar** where a terminator stops it.
 - **Replication origins.** A table names each origin, its usual copy number and what it needs, and warns when there is no bacterial origin or two of the same incompatibility group.
+- **Plasmid checks.** A short list above the tables, warnings first, then infos; each can only point out something, none changes a verdict:
+    - *Selection genes* (a gene that lets you keep the plasmid in a cell: an antibiotic resistance, or an auxotrophy gene in yeast) are recognised by name (AmpR, bla, KanR, NeoR, CmR, HygR, PuroR, URA3, LEU2…, also a misspelled label like "Ampicilin") or by a note such as "kanamycin resistance"; repressors such as TetR and look-alikes are not. A gene counts in a cell only where it is *Expressed* or *Likely* there; an auxotrophy gene only in a yeast the plasmid has a promoter for. A plasmid with a bacterial origin and no selection gene *recognised* for bacteria gets a warning (the checkup can miss a gene it does not know); no selection gene for an animal, yeast or plant cell is only an info (fine for transient expression); several genes selecting in one cell are named in an info.
+    - *Interference notes*: a transcript running through a replication origin of its strand, over genes of the other strand (antisense; one note per unit, listing them), or out of a terminator not shown to be intrinsic into a promoter or gene within 3,000 bp with no other terminator in between (read-through is possible). Units from predicted promoters are left out.
+    - The remarks on the origins (no bacterial origin, two of one group, different groups) are listed here too.
+    - **Annotations are trusted:** a part the file annotates is taken as the file says, and a mutation inside an annotated part (a dead promoter, a catalytic residue changed) is not checked.
 - **Add to the file.** *Add units to the document* adds the units as `mRNA` features, and the ticked library or predicted elements can be added too. Nothing changes in the file until you add.
 - **Settings…** opens the page of this tool. From the command line: `checkup` ([chapter 21](#chapter-21)).
 
@@ -1880,7 +1885,7 @@ Detecting needs no network.
 ## 3. From the command line
 
 - `DNAtelier-cli annotate FILE.gb [--no-plannotate] [--add NEW.gb]`: the hits as JSON. `--add` writes a copy with the new features (the reversed ones turned round), never over an existing file.
-- `DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library] [--no-plannotate]`: `hosts`, `cds[]` (`verdict`, `best_host`, `reasons`, and per host the `ending` of its unit), `units[]` (promoter, terminator, `ending`, `ending_detail`, the CDSs it carries), `elements[]` and `origins[]` and `checks[]` (what the run has to say: pLannotate not used, partial parts), the same verdicts the panel shows. `--no-predict` leaves out the motif predictions and `--no-library` the parts library.
+- `DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library] [--no-plannotate]`: `hosts`, `cds[]` (`verdict`, `best_host`, `reasons`, and per host the `ending` of its unit), `units[]` (promoter, terminator, `ending`, `ending_detail`, the CDSs it carries), `elements[]` and `origins[]` and `checks[]` (the plasmid checks, warnings first: `severity`, `text` and, for one that points at a place, 1-based `start` and `end`), the same verdicts the panel shows. `--no-predict` leaves out the motif predictions and `--no-library` the parts library.
 
 Values given here are for that run only.
 
