@@ -749,12 +749,17 @@ def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     gx = full["cds"][0]
     assert gx["verdict"] == "Expressed" and gx["hosts"]["Bacteria"]["promoter"] == "Pgx" and gx["hosts"]["Bacteria"]["terminator"] == "Tgx" and full["cds"][1]["verdict"] == "Not expressed"
     assert {(e["kind"], e["origin"]) for e in full["elements"]} == {("promoter", "annotated"), ("RBS", "annotated"), ("terminator", "annotated")}
+    # the units the window draws are in the answer, with how each ends, and each CDS says how its unit ends
+    (unit,) = full["units"]
+    assert (unit["promoter"], unit["terminator"], unit["strand"], unit["cds"]) == ("Pgx", "Tgx", 1, ["gx"]) and unit["ending"] in ("intrinsic", "rho-dependent?") and unit["ending_detail"]
+    assert unit["start"] <= 40 and unit["end"] >= 160 and gx["hosts"]["Bacteria"]["ending"] == unit["ending"]
     # the window's own function gives the same verdicts
     import checkup
     import tool_settings
     with tool_settings.override({(checkup.TOOL, "predict"): False, (checkup.TOOL, "library"): False}):
         direct = checkup.run(cli_tools.doc_editor(Document(str(tmp_path / "full.gb"))))
     assert [c.verdict for c in direct.cds] == [c["verdict"] for c in full["cds"]]
+    assert [(u.promoter.label, u.ending, u.cds) for u in direct.units] == [(u["promoter"], u["ending"], u["cds"]) for u in full["units"]]
     assert "responsibility" in answer(capsys, "checkup", gb, "--min-promoter", "99")["warnings"][0]
     doc.add_features([("rep_origin", "200..400", [("label", "p15A")])])   # an origin comes out as fields, not as a Python object's text
     doc.write_genbank(str(tmp_path / "ori.gb"), None)

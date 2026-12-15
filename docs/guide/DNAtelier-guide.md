@@ -1866,6 +1866,7 @@ Detecting needs no network.
     - *Unlikely*: no RBS, the transcription start after the RBS, no polyA signal, no start or stop codon, or a stop codon inside.
     - *Not expressed*: no promoter upstream on its strand, a terminator before it or inside it, or a Pol III promoter.
 - **The hosts.** *Bacteria* is always judged; *Eukaryotic cells* too when the plasmid has a eukaryotic promoter (CMV, EF-1α, CAG, SV40…). A eukaryotic CDS needs a Kozak context instead of an RBS.
+- **2A peptides.** A CDS followed by a 2A peptide (T2A, P2A, E2A, F2A) needs no stop, one that follows it needs no start: the two are one protein with one verdict, and the 2A is not judged as a gene.
 - **Transcription units.** A unit runs from a promoter to the first terminator downstream on the same strand. One tree lists the units, each with the CDSs it carries and their verdict per host, then the CDSs no unit reaches (*Not transcribed*). Select a row to select it in the file's views.
 - **How a unit is drawn.** While the checkup is shown, the units are drawn in the file's views as *temporary* features (not saved, not in the table or the History): a thin line over the promoter and a **T bar** where a terminator stops it.
 - **Replication origins.** A table names each origin, its usual copy number and what it needs, and warns when there is no bacterial origin or two of the same incompatibility group.
@@ -1877,7 +1878,7 @@ Detecting needs no network.
 ## 3. From the command line
 
 - `DNAtelier-cli annotate FILE.gb [--no-plannotate] [--add NEW.gb]`: the hits as JSON. `--add` writes a copy with the new features (the reversed ones turned round), never over an existing file.
-- `DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library]`: `hosts`, `cds[]` (`verdict`, `best_host`, `reasons`), `elements[]` and `origins[]`, the same verdicts the panel shows. `--no-predict` leaves out the motif predictions and `--no-library` the parts library.
+- `DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library]`: `hosts`, `cds[]` (`verdict`, `best_host`, `reasons`, and per host the `ending` of its unit), `units[]` (promoter, terminator, `ending`, `ending_detail`, the CDSs it carries), `elements[]` and `origins[]`, the same verdicts the panel shows. `--no-predict` leaves out the motif predictions and `--no-library` the parts library.
 
 Values given here are for that run only.
 

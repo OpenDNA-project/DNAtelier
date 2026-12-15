@@ -84,11 +84,13 @@ VERDICT_COLORS = theme.Live({YES: "status_ok", LIKELY: "status_likely", UNLIKELY
 
 # Promoters needing something: (pattern on the label, note, repressor/activator CDS that makes it inducible).
 REGULATED = [
+    (r"\blacIq?\b", "", None),   # the lacI / lacIq promoters drive lacI itself: constitutive, no note
     (r"\bT7\b|T7 ?promoter|pT7", "needs T7 RNA polymerase (a DE3 host such as BL21(DE3))", None),
     (r"\bT3\b|\bSP6\b", "needs its phage RNA polymerase", None),
-    (r"\blac|\btac\b|\btrc\b|lacUV5|Ptac|Ptrc", "IPTG-inducible", r"\blacI"),
+    (r"\blac|\btac\b|\btrc\b|lacUV5|Ptac|Ptrc|\bT5\b", "IPTG-inducible", r"\blacI"),
     (r"araBAD|\bpBAD|\bPBAD|\bara\b", "arabinose-inducible, glucose-repressed", r"\baraC"),
-    (r"\btet|\bPtet|\bTRE\b", "anhydrotetracycline-inducible", r"\btetR"),   # (TRE as a word: not the middle of `streptomycin`)
+    (r"PLtetO|\btet|\bPtet", "anhydrotetracycline-inducible", r"\btetR"),
+    (r"\bTRE|\btight TRE", "doxycycline-regulated (Tet-On / Tet-Off)", r"rtTA|\btTA|Tet-?On|Tet-?Off"),   # (TRE as a word start: not the middle of `streptomycin`)
     (r"\brha|PrhaB", "rhamnose-inducible", r"\brha[RS]"),
     (r"lambda P[LR]|λ ?P[LR]|\bP[LR]\b", "repressed by lambda cI (heat-inducible with cI857)", r"\bcI"),
 ]
@@ -96,12 +98,13 @@ REGULATED = [
 # (guide RNAs, shRNAs), so a CDS behind them is not translated.
 EUKARYOTIC = r"\bCMV\b|SV40 promoter|\bSV40\b|EF-?1|\bCAG\b|\bPGK\b|\bUbC\b|\bRSV\b|\bGAL1|\bTEF1?\b|\bADH1\b|" \
              r"\bCYC1\b|\bGPD\b|\bTDH3\b|\bU6\b|\bH1\b|\b7SK\b|\bCaMKII|\bsynapsin|\bhSyn|\bGFAP\b|\bpolyhedrin|\bAOX1\b"
-POL3 = r"\bU6\b|\bH1\b|\b7SK\b"
+POL3 = r"\bU6\b|\bH1\b|\b7SK\b|\b(?:At|Os|Ce|d)U[36]|\bSNR52\b|\bRPR1\b"   # (plant, worm, Drosophila and yeast variants too)
 FAR = 3000   # bp: a CDS this far from its promoter, with no terminator in between, gets a note
 
 # Replication origins, by label: (pattern, name, host, copies per cell, incompatibility group, note). Copy numbers are the
 # usual textbook values in E. coli; the group says which origins cannot be kept together in one cell. The first
-# pattern that matches wins: specific names first, the generic ColE1-type one ("ori") last.
+# pattern that matches wins: specific names first, the generic ColE1-type one (a bare "ori") last. Any other "... ori" is
+# not recognised: "origin not recognised by name" is better than a wrong group.
 # Each pattern is matched as a word (re.IGNORECASE): `CEN` must not match inside "recent", `p15A` inside "p15Alpha".
 ORIGINS = [
     (r"\bpUC\b", "pUC", BACTERIA, "500-700", "ColE1", "high copy (a pMB1 origin with the rop gene removed and a point "
@@ -110,10 +113,19 @@ ORIGINS = [
     (r"oriR101|pSC101.?ts|repA101", "pSC101 ts", BACTERIA, "~5", "pSC101", "temperature-sensitive: lost at 37-42 °C"),
     (r"\bpSC101\b", "pSC101", BACTERIA, "~5", "pSC101", "low copy; needs repA (a ts variant stops replicating at 42 °C)"),
     (r"\bR6K", "R6K", BACTERIA, "15-20", "R6K", "replicates only in a pir+ host (pir / pir116 strains) unless pir is on the plasmid"),
-    (r"\boriV\b|RK2|\bIncP", "RK2 (IncP)", BACTERIA, "4-7", "IncP", "broad host range; needs trfA"),
+    (r"RK2|\bIncP", "RK2 (IncP)", BACTERIA, "4-7", "IncP", "broad host range; needs trfA"),
     (r"RSF1010|IncQ", "RSF1010 (IncQ)", BACTERIA, "10-12", "IncQ", "broad host range; needs repA, repB, repC"),
-    (r"pBBR1", "pBBR1", BACTERIA, "~30", "pBBR1", "broad host range"),
-    (r"\bF ori|\boriS\b|\bBAC\b|\bF plasmid", "F (BAC)", BACTERIA, "1", "IncF", "single copy"),
+    (r"pBBR1", "pBBR1", BACTERIA, "~30", "pBBR1", "broad host range; needs its rep gene"),
+    (r"pRO1600", "pRO1600", BACTERIA, "?", "pRO1600", "broad host range (from Pseudomonas); needs its rep gene"),
+    (r"pVS1", "pVS1", BACTERIA, "?", "pVS1", "Pseudomonas / Agrobacterium; needs its rep gene"),
+    (r"pSa\b", "pSa (IncW)", BACTERIA, "?", "IncW", "needs repA"),
+    (r"CloDF13|\bCDF\b", "CloDF13", BACTERIA, "20-40", "CloDF13", "pCDF Duet vectors; compatible with ColE1-type origins"),
+    (r"\bColA\b", "ColA", BACTERIA, "20-40", "ColA", "pCOLA Duet vectors; compatible with ColE1-type origins"),
+    (r"\bRSF ori|RSF1030", "RSF1030", BACTERIA, "~100", "RSF1030", "pRSF Duet vectors (not the broad host range RSF1010)"),
+    (r"\bN15\b", "N15", BACTERIA, "?", "N15", "the origin of the linear prophage N15"),
+    (r"\bF ori|\boriS\b|\bori2\b|\bBAC\b|\bF plasmid", "F (BAC)", BACTERIA, "1", "IncF", "single copy; needs repE"),
+    (r"^\s*oriV\s*$", "oriV (F or RK2)", BACTERIA, "?", "", "the name does not say whether this is the F plasmid's or RK2's oriV"),
+    (r"\bAMA1\b", "AMA1", "Fungi", "?", "", "autonomous replication in Aspergillus"),
     (r"\bf1\b|f1.?ori|M13", "f1 / M13", "Phage", "—", "", "phage origin: single-stranded DNA with a helper phage, "
      "not plasmid replication"),
     (r"SV40.?ori|SV40 origin|ori.?SV40", "SV40 ori", EUKARYOTES, "—", "", "replicates only in cells expressing SV40 large T "
@@ -122,7 +134,7 @@ ORIGINS = [
     (r"\b2[\s-]?(µ|u|um|micron)\b|\b2mu\b", "2µ", "Yeast", "~40", "", "yeast high copy"),
     (r"\bARS[0-9]*\b|\bCEN[0-9]*\b", "ARS / CEN", "Yeast", "1-2", "", "yeast low copy"),
     (r"\boriC\b", "oriC", BACTERIA, "1 (chromosome)", "", "the chromosome's own origin"),
-    (r"pMB1|ColE1|pBR322|\bori\b|high.copy", "pMB1 / ColE1", BACTERIA, "15-20 (500+ without rop)", "ColE1", ""),
+    (r"pMB1|ColE1|pBR322|^\s*ori\s*$|high.copy", "pMB1 / ColE1", BACTERIA, "15-20 (500+ without rop)", "ColE1", ""),
 ]
 
 
@@ -351,7 +363,7 @@ def gather_elements(editor, strands):
 
 # ---- transcription units and verdicts -----------------------------------------------------------------------------
 def is_eukaryotic(label):
-    return bool(re.search(EUKARYOTIC, label or "", re.IGNORECASE))
+    return bool(re.search(EUKARYOTIC, label or "", re.IGNORECASE) or re.search(POL3, label or "", re.IGNORECASE))
 
 
 def regulation_notes(label, cds_labels):
@@ -362,7 +374,8 @@ def regulation_notes(label, cds_labels):
             if partner:
                 have = next((c for c in cds_labels if re.search(partner, c, re.IGNORECASE)), None)
                 note += f" ({have} on the plasmid)" if have else " (the host must provide the regulator)"
-            out.append(note)
+            if note:
+                out.append(note)
             break
     return out
 
@@ -475,20 +488,21 @@ def cds_bases(f, st):
     return "".join(st.slice(*to_oriented(s, e, f.strand or 1, st.n)) for s, e in (parts if (f.strand or 1) > 0 else reversed(parts)))
 
 
-def protein_problems(dna):
+def protein_problems(dna, start_ok=False, stop_ok=False):
     """Problems of a coding sequence read from its first base: no start / no stop / a stop before the end. The stop codons
-    are those of the genetic code chosen in Tools > Settings (the start codons stay the bacterial ATG / GTG / TTG)."""
+    are those of the genetic code chosen in Tools > Settings (the start codons stay the bacterial ATG / GTG / TTG). A part
+    of a 2A polyprotein has no start (`start_ok`, it follows a 2A peptide) or no stop (`stop_ok`, a 2A peptide follows)."""
     code = genetic_code.codon_map()
     out = []
-    if dna[:3] not in STARTS:
+    if dna[:3] not in STARTS and not start_ok:
         out.append(f"starts with {dna[:3] or 'nothing'}, not a start codon")
     if len(dna) % 3:
         out.append(f"length {len(dna)} is not a multiple of 3")
     codons = [dna[i:i + 3] for i in range(0, len(dna) - 2, 3)]
-    early = next((i for i, c in enumerate(codons[:-1]) if code.get(c) == "*"), None)
+    early = next((i for i, c in enumerate(codons if stop_ok else codons[:-1]) if code.get(c) == "*"), None)
     if early is not None:
         out.append(f"stop codon at codon {early + 1} of {len(codons)}: truncated protein")
-    if codons and code.get(codons[-1]) != "*":
+    if codons and code.get(codons[-1]) != "*" and not stop_ok:
         out.append("does not end with a stop codon")
     forbidden = sorted({c for c in codons if code.get(c) == genetic_code.REMOVED})   # a recoded organism does not use them
     if forbidden:
@@ -523,8 +537,9 @@ def kozak(st, a):
     return score, f"{st.slice(a - 6, a).lower()}{st.slice(a, a + 4)} ({['weak', 'adequate', 'strong'][score]} Kozak)"
 
 
-def check_host(f, host, units, elements, strands, reach):
-    """SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters."""
+def check_host(f, host, units, elements, strands, reach, followed=False):
+    """SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters.
+    `followed`: a 2A peptide follows the CDS, so it needs no stop."""
     strand = f.strand or 1
     st = strands[strand]
     n = st.n
@@ -532,7 +547,7 @@ def check_host(f, host, units, elements, strands, reach):
     length = b - a
     euk = host == EUKARYOTES
     coding = cds_bases(f, st)
-    problems = protein_problems(coding)
+    problems = protein_problems(coding, stop_ok=followed)
     reasons, predicted = [], False
     # The closest unit reaching the start codon; one that covers the whole CDS wins over one that stops inside.
     covering, partial = None, None
@@ -608,10 +623,11 @@ def check_host(f, host, units, elements, strands, reach):
 RANK = {YES: 0, LIKELY: 1, UNLIKELY: 2, NO: 3}
 
 
-def check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,)):
+def check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=False, by_host=None):
     """SimpleNamespace(feature, hosts {host: check_host result}, host (the best one), verdict, unit, rbs, reasons) for
-    one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie)."""
-    by_host = {h: check_host(f, h, units, elements, strands, reach) for h in hosts}
+    one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie). `by_host`
+    gives the per-host results ready made (a CDS read through a 2A peptide)."""
+    by_host = by_host or {h: check_host(f, h, units, elements, strands, reach, followed) for h in hosts}
     best = min(hosts, key=lambda h: RANK[by_host[h].verdict])
     r = by_host[best]
     return SimpleNamespace(feature=f, hosts=by_host, host=best, verdict=r.verdict, unit=r.unit, rbs=r.rbs,
@@ -663,6 +679,60 @@ def blocked_by(cds_a, strand, elements, strands, eukaryotic=False):
     return ""
 
 
+TWO_A = r"\b[TPEF]2A\b|\b2A\b"   # the 2A peptides T2A, P2A, E2A, F2A: one ORF is cleaved in two at them
+TWO_A_GAP = 30   # bp: the most between a CDS and its 2A peptide (a linker), in frame
+
+
+def two_a_links(cds_features, two_a, strands, circ):
+    """({id(CDS after a 2A): (the CDS before it, the 2A)}, {id(CDS followed by a 2A)}): a 2A joins the CDS ending just before
+    it and the one starting just after it (at most TWO_A_GAP bp away, a whole number of codons), on the same strand."""
+    after, before = {}, set()
+    for t in two_a:
+        strand = t.strand or 1
+        st = strands[strand]
+        ta, tb = cds_oriented(t, st.n, circ)
+        ends, starts = {}, {}
+        for f in cds_features:
+            if (f.strand or 1) != strand:
+                continue
+            a, b = cds_oriented(f, st.n, circ)
+            ends[f.label, id(f)] = (st.distance(b, ta), f)
+            starts[f.label, id(f)] = (st.distance(tb, a), f)
+        near = lambda d: d is not None and d <= TWO_A_GAP and d % 3 == 0   # noqa: E731
+        head = min((v for v in ends.values() if near(v[0])), key=lambda v: v[0], default=None)
+        tail = min((v for v in starts.values() if near(v[0])), key=lambda v: v[0], default=None)
+        if head:
+            before.add(id(head[1]))
+            if tail and tail[1] is not head[1]:
+                after[id(tail[1])] = (head[1], t)
+    return after, before
+
+
+def check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, circ):
+    """check_cds for every CDS in order; one that follows a 2A peptide is not judged alone: it is the same protein as the CDS
+    before it, so it takes that one's verdict (and only has its own coding problems)."""
+    after, before = two_a_links(cds_features, two_a, strands, circ)
+    done = {}
+
+    def judge(f):
+        if id(f) in done:
+            return done[id(f)]
+        if id(f) not in after:
+            done[id(f)] = check_cds(f, units, elements, strands, reach, hosts, id(f) in before)
+            return done[id(f)]
+        head, t = after[id(f)]
+        problems = protein_problems(cds_bases(f, strands[f.strand or 1]), start_ok=True, stop_ok=id(f) in before)
+        by_host = {}
+        for h, r in judge(head).hosts.items():
+            verdict = {YES: UNLIKELY, LIKELY: UNLIKELY}.get(r.verdict, r.verdict) if problems else r.verdict
+            reasons = [f"one protein with {head.label}, cut at the {t.label} peptide: same transcript, same verdict"] + problems
+            by_host[h] = SimpleNamespace(verdict=verdict, unit=r.unit, rbs=None, reasons=reasons)
+        done[id(f)] = check_cds(f, units, elements, strands, reach, hosts, by_host=by_host)
+        return done[id(f)]
+
+    return [judge(f) for f in cds_features]
+
+
 def run(editor):
     """SimpleNamespace(elements, units, cds, strands, note) for the open document."""
     seq, circ = editor.doc.sequence(), editor.doc.circular
@@ -672,13 +742,15 @@ def run(editor):
     if tool_settings.value(TOOL, "predict") and n > tool_settings.value(TOOL, "max_predict") * 1000:
         note = f"Over {tool_settings.value(TOOL, 'max_predict')} kb: elements are not predicted, only annotated / library ones are used."
     elements = gather_elements(editor, strands) if n else []
-    cds_features = [f for f in editor.features if f.kind == "CDS"]
+    every_cds = [f for f in editor.features if f.kind == "CDS"]
+    two_a = [f for f in every_cds if re.search(TWO_A, f.label or "", re.IGNORECASE)]
+    cds_features = [f for f in every_cds if f not in two_a]   # (a 2A peptide is not a gene)
     labels = [f.label for f in cds_features]
     units = transcription_units(elements, strands, labels)
     reach = tool_settings.value(TOOL, "rbs_reach")
     # Eukaryotic cells are a host of their own only when the plasmid has a eukaryotic promoter.
     hosts = (BACTERIA, EUKARYOTES) if any(u.eukaryotic for u in units) else (BACTERIA,)
-    cds = [check_cds(f, units, elements, strands, reach, hosts) for f in cds_features]
+    cds = check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, circ)
     # RBS predicted for a CDS become elements too (so they can be added as features).
     for c in cds:
         rbs = c.hosts[BACTERIA].rbs
@@ -714,7 +786,7 @@ def check_origins(elements, cds_labels, circular):
     notes = []
     if not circular:
         notes.append("linear sequence: a plasmid replicates as a circle")
-    if not any(o.host == BACTERIA for o in origins):
+    if not any(o.host in (BACTERIA, "?") for o in origins):   # (an origin not recognised may well be a bacterial one)
         notes.append("no bacterial replication origin found: it will not replicate in E. coli (fine for a suicide or "
                      "integration vector, or a fragment)")
     groups = {}

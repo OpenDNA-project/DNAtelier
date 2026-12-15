@@ -7,9 +7,14 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
+- Added: Plasmid Checkup (command line): the answer lists the transcription units and how each one ends (intrinsic, rho-dependent?, polyA, runs on), as the window shows them.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
+- Plasmid Checkup: a gene joined to its neighbour by a 2A peptide (T2A, P2A, E2A, F2A) is no longer reported as missing its stop or start codon, and the 2A peptide is not judged as a gene.
+- Plasmid Checkup: the lacI and lacIq promoters no longer say "IPTG-inducible"; T5, PLtetO-1 and the TRE promoters now name their inducer.
+- Plasmid Checkup: the Pol III promoters of plants, worms, flies and yeast (AtU6, OsU3, CeU6, dU6, SNR52, RPR1) are recognised.
+- Plasmid Checkup: origins such as CloDF13, ColA, RSF, N15, pSa, pBBR1, pRO1600 and pVS1 are named correctly instead of ColE1 or RK2; an unknown origin is "not recognised" instead of ColE1.
 - Online features (PDB search, structure downloads, NCBI, updates) no longer fail with "certificate verify failed" on a Windows computer that has not met the site's certificate before.
 - Help > Tutorial shows the tutorial plasmid already open instead of opening a second copy of it.
 - Synthesis: the columns of IDT's answer are as wide as their content asks; the last one no longer takes most of the width.

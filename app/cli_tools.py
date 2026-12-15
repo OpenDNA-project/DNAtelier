@@ -569,8 +569,14 @@ def cmd_checkup(args):
         f = c.feature
         cds.append({"cds": f.label, **C.span_fields(doc, *arc(f, n, doc.circular)), "strand": f.strand, "verdict": c.verdict, "best_host": c.host, "reasons": c.reasons,
                     "hosts": {h: {"verdict": r.verdict, "promoter": r.unit.promoter.label if r.unit else None, "terminator": r.unit.terminator.label if r.unit and r.unit.terminator else None,
+                                  "ending": r.unit.ending if r.unit else None, "ending_detail": r.unit.ending_detail if r.unit else None,
                                   "rbs": r.rbs.label if r.rbs else None, "reasons": r.reasons} for h, r in c.hosts.items()}})
-    return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds,
+    units = []   # (the transcription units the window draws as a tree: the same objects)
+    for u in res.units:
+        s, e = checkup.unit_extent(u, n)
+        units.append({"promoter": u.promoter.label, "start": s + 1, "end": end1(e, n), "strand": u.strand, "terminator": u.terminator.label if u.terminator else None,
+                      "ending": u.ending, "ending_detail": u.ending_detail, "tss_exact": u.tss_exact, "eukaryotic": u.eukaryotic, "pol3": u.pol3, "notes": u.notes, "cds": u.cds})
+    return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds, units=units,
                   elements=[{"kind": e.kind, "label": e.label, "origin": e.origin, "detail": e.detail, **span(e)} for e in res.elements],
                   origins=[{"label": o.element.label, **span(o.element), "name": o.name, "host": o.host, "copies_per_cell": o.copies, "incompatibility_group": o.group, "note": o.note} for o in res.origins], origin_notes=list(res.origin_notes))
 

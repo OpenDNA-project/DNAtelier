@@ -4,6 +4,7 @@ unit features (app/units.py) those checkups add to a document."""
 
 import os
 import random
+import re
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -145,9 +146,13 @@ def test_13_01_bacterial_cds_verdicts():
     assert v["broken"].verdict == C.UNLIKELY and any("truncated protein" in r for r in v["broken"].reasons)
     assert any("IPTG-inducible (lacI on the plasmid)" in r for r in v["lacI"].reasons), v["lacI"].reasons
     assert v["lacI"].verdict == C.YES   # inducible is a note, not a doubt
-    # TRE (the tet response element) is a word of its own, not three letters inside another name
-    assert C.regulation_notes("TRE3G promoter", []) == [] and C.regulation_notes("streptomycin promoter", []) == []
-    assert C.regulation_notes("TRE promoter", ["tetR"]) == ["anhydrotetracycline-inducible (tetR on the plasmid)"]
+    # TRE (the tet response element) is a word start, not three letters inside another name; its inducer is doxycycline
+    assert C.regulation_notes("streptomycin promoter", []) == []
+    assert C.regulation_notes("TRE3G promoter", ["rtTA"]) == ["doxycycline-regulated (Tet-On / Tet-Off) (rtTA on the plasmid)"]
+    # the lacI promoters drive lacI itself (no inducer); T5 and PLtetO-1 have theirs
+    assert C.regulation_notes("lacI promoter", []) == C.regulation_notes("lacIq promoter", []) == []
+    assert C.regulation_notes("T5 promoter", ["lacI"]) == ["IPTG-inducible (lacI on the plasmid)"]
+    assert C.regulation_notes("PLtetO-1 promoter", []) == ["anhydrotetracycline-inducible (the host must provide the regulator)"]
 
 
 def test_13_02_eukaryotic_hosts_and_unit_ends():
@@ -168,6 +173,23 @@ def test_13_02_eukaryotic_hosts_and_unit_ends():
     assert egfp_euk.verdict == C.YES and "strong Kozak" in egfp_euk.rbs.label, egfp_euk.reasons
     assert v["egfp"].hosts[C.BACTERIA].verdict == C.NO and v["egfp"].host == C.EUKARYOTES
     assert v["odd"].hosts[C.EUKARYOTES].verdict == C.NO and "Pol III" in v["odd"].hosts[C.EUKARYOTES].reasons[0]
+    # the Pol III promoters of plants, worms, flies and yeast are recognised by name too
+    for name in ("AtU6 promoter", "OsU3 promoter", "dU6-1 promoter", "CeU6 promoter", "SNR52 promoter", "RPR1 promoter", "H1-2O2 promoter", "TREmod/U6 promoter"):
+        assert C.is_eukaryotic(name) and re.search(C.POL3, name), name
+
+    # --- a 2A peptide joins two CDSs into one protein: the first has no stop, the second no start, the 2A is no gene ---
+    t2a = "GAGGGCAGAGGAAGTCTTCTAACATGCGGTGACGTGGAGGAGAATCCCGGCCCT"
+    ed = construct([("CMV promoter", "promoter", filler(200, 51), 1), (None, "", KOZAK, 1), ("egfp", "CDS", "ATGG" + gene()[4:-3], 1),
+                    ("T2A", "CDS", t2a, 1), ("mch", "CDS", gene(seed=52)[3:], 1), ("pA", "polyA_signal", POLYA, 1)], circular=False)
+    v = verdicts(ed)
+    assert sorted(v) == ["egfp", "mch"], "the 2A peptide is not judged as a gene"
+    assert v["egfp"].hosts[C.EUKARYOTES].verdict == C.YES, v["egfp"].hosts[C.EUKARYOTES].reasons
+    mch = v["mch"].hosts[C.EUKARYOTES]
+    assert mch.verdict == C.YES and "one protein with egfp, cut at the T2A peptide" in mch.reasons[0] and len(mch.reasons) == 1, mch.reasons
+    # without the 2A the same two CDSs are two broken genes
+    alone = verdicts(construct([("CMV promoter", "promoter", filler(200, 51), 1), (None, "", KOZAK, 1), ("egfp", "CDS", "ATGG" + gene()[4:-3], 1),
+                                ("mch", "CDS", gene(seed=52)[3:], 1), ("pA", "polyA_signal", POLYA, 1)], circular=False))
+    assert any("does not end with a stop codon" in x for x in alone["egfp"].reasons) and any("not a start codon" in x for x in alone["mch"].reasons)
 
     # --- weak Kozak and no polyA ---
     ed = construct([("CMV promoter", "promoter", filler(200, 14), 1), (None, "", "TTTTTT", 1),
@@ -274,6 +296,12 @@ def test_13_04_origins_and_prediction_thresholds():
     assert [kind(x) for x in ("recent clone", "percent GC", "p15Alpha", "a 2 unit spacer", "restore")] == [None] * 5
     assert [kind(x) for x in ("oriSV40", "CEN6/ARS4", "2µ ori", "2-micron", "pSC101 ori", "oriP (EBV)")] == [
         "SV40 ori", "ARS / CEN", "2µ", "2µ", "pSC101", "EBV oriP"]
+    # the names pLannotate gives: each its own origin, never the generic ColE1 one by its "ori"; a bare "ori" is ColE1
+    assert [kind(x) for x in ("ori", "CloDF13 ori", "ColA ori", "RSF ori", "N15 ori", "pSa ori", "ori2", "AMA1", "oriV", "RSF1010 oriV",
+                              "pBBR1 oriV", "pRO1600 oriV", "pVS1 oriV")] == [
+        "pMB1 / ColE1", "CloDF13", "ColA", "RSF1030", "N15", "pSa (IncW)", "F (BAC)", "AMA1", "oriV (F or RK2)", "RSF1010 (IncQ)",
+        "pBBR1", "pRO1600", "pVS1"]
+    assert kind("pAMbeta1 ori") is None   # an unknown "... ori" is not recognised, not called ColE1
 
     # --- a random sequence has few predictions ---
     rnd = random.Random(7)
