@@ -106,8 +106,16 @@ def round_trip(tmp_path, strand):
     ed.set_domain_preview(cds.index, dm.Preview(protein, "P12345", fetched))
     assert len(ed.cds_domains(cds).domains) == 3 and len([i for i in ed.overlay_index if i < 0]) == 3, "shown, not yet in the file"
 
-    # --- written: one undo step, three features, and the preview is gone
-    assert ed.write_domains(cds.index) == 3 and cds.index not in ed.domain_previews
+    # --- clicking a fetched domain in the sequence view selects exactly its bases (the codons of its amino acids), replacing the selection
+    n, places = doc.length, dm.places_of(doc, cds)
+    for i, over in ed.overlay_index.items():
+        d = next(d for d in fetched if d.name == over.label)
+        ed.select(0, 1)
+        ed.select_feature(i)
+        assert {p % n for p in range(ed.start, ed.end)} == {p % n for cod in places[d.start - 1:d.end] for p in cod} and ed.current_feature is None, over.label
+
+    # --- written: one undo step, three features, the preview is gone and the CDS stays the selected feature (the Protein view stays on it)
+    assert ed.write_domains(cds.index) == 3 and cds.index not in ed.domain_previews and ed.current_feature == cds.index
     marks = [f for f in ed.features if f.kind == "misc_feature"]
     assert sorted(f.label for f in marks) == ["Kinase", "Pfam name", "Signal x"] and all(f.strand == strand for f in marks)
     pf = next(f for f in marks if f.label == "Pfam name")

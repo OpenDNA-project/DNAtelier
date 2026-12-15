@@ -15,6 +15,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
+- Protein view: a domain bar in the Domains track reacts to a click (it selects exactly its residues and bases) and to hover on every line of letters, not only the last; Add Domains as Features no longer moves the Protein view off the CDS.
 - Online features (PDB search, structure downloads, NCBI, updates) no longer fail with "certificate verify failed" on a Windows computer that has not met the site's certificate before.
 - Help > Tutorial shows the tutorial plasmid already open instead of opening a second copy of it.
 - Synthesis: the columns of IDT's answer are as wide as their content asks; the last one no longer takes most of the width.

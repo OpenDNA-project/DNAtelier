@@ -1244,7 +1244,9 @@ class Editor(QObject):
         made = domains.bars([d for d in got.domains if not d.written], got.places, f.strand, self.length)
         self.domain_previews.pop(index)
         if made:
-            self.add_features(domains.features_of(made, f.label, self.length))
+            self.doc.add_features(domains.features_of(made, f.label, self.length))
+            self._changed()
+            self.select_feature(index)   # the CDS stays selected (add_features would select the first domain: the Protein view would leave the CDS and lose its Domains track)
         else:
             self.set_domain_preview(index, None)
         return len(made)

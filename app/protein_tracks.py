@@ -320,9 +320,18 @@ class TrackText(QTextEdit):
                 p.setPen(text_color_on(color))
                 p.drawText(r.adjusted(2, 0, -2, 0), Qt.AlignCenter, fm.elidedText(bar.label, Qt.ElideRight, r.width() - 4))
 
+    def block_of_tracks(self, pos):
+        """The line of letters whose tracks lie under the viewport point `pos` (or the nearest line, over the letters). Qt's cursorForPosition
+        gives the next line for a point in the tracks of the one above, so the line above is tried too."""
+        block = self.cursorForPosition(pos).block()
+        above = block.previous()
+        if above.isValid() and self.protein and pos.y() < self._rows(block)[2] and pos.y() >= self._rows(above)[2]:
+            return above
+        return block
+
     def bar_at(self, pos):
         """(the Bar, amino acid index) of the Domains track under the viewport point `pos`, or None."""
-        block = self.cursorForPosition(pos).block()
+        block = self.block_of_tracks(pos)
         if not block.isValid() or not self.protein or "Domains" not in self.tracks:
             return None
         xs, w, y0 = self._rows(block)
@@ -359,7 +368,7 @@ class TrackText(QTextEdit):
     # ---- hovering ------------------------------------------------------------------------------------------------------------------------
     def track_at(self, pos):
         """(track name, amino acid index) under the viewport point `pos`, or None (over the letters, or past the tracks)."""
-        block = self.cursorForPosition(pos).block()
+        block = self.block_of_tracks(pos)
         if not block.isValid() or not self.protein:
             return None
         xs, w, y0 = self._rows(block)
