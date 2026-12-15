@@ -2,21 +2,16 @@
 (its UniProt db_xref); with none, the exact match by checksum comes first, as Match to UniProt does it. The domains are fetched in a worker
 thread (a progress window with Cancel says what is being asked) and shown as a preview the editor holds (they are written to the file only
 by "Add Domains as Features"). The lookup itself is domains.py (no window code), which the command line calls too."""
-import threading
-
-from PySide6.QtCore import QObject, Qt, Signal
+from PySide6.QtCore import QObject, Qt
 from PySide6.QtWidgets import QMessageBox, QProgressDialog
 
 import domains
 import structure
 import uniprot_ui
 from structure import StructureError
+from uikit import in_background
 
 TITLE = "Domains"
-
-
-class _Relay(QObject):
-    done = Signal(object, object)   # the domains.Found (None: it failed), the error text
 
 
 class Fetcher(QObject):
@@ -46,8 +41,6 @@ class Fetcher(QObject):
             return
         got = self.editor.cds_domains(f)
         sources = domains.enabled()   # (read here: the worker thread must not read the Settings)
-        relay = _Relay(self)
-        relay.done.connect(self._done)
         sent = f"UniProt{' and InterPro' if 'Pfam' in sources else ''}"
         self.bar = QProgressDialog(f"Fetching the domains of {accession} from {sent} (only the accession is sent)…", "Cancel", 0, 0, self.view.window())
         self.bar.setWindowTitle(TITLE)
@@ -59,18 +52,14 @@ class Fetcher(QObject):
         self.bar.show()
         self.protein = got.protein
 
-        def work():
+        def work():   # (in_background raises an error on this thread: it is turned into the text _done shows instead)
             try:
-                found, error = domains.find(self.protein, accession, sources), None
+                return domains.find(self.protein, accession, sources), None
             except StructureError as e:
-                found, error = None, str(e)
+                return None, str(e)
             except Exception as e:   # a bug must not leave the window locked
-                found, error = None, f"Unexpected error: {e}"
-            try:
-                relay.done.emit(found, error)
-            except RuntimeError:
-                pass   # the window is closing: the relay is already gone
-        threading.Thread(target=work, daemon=True).start()
+                return None, f"Unexpected error: {e}"
+        in_background("Domains", work, lambda result: self._done(*result))
 
     def _cancel(self):
         self.cancelled = True
@@ -80,7 +69,10 @@ class Fetcher(QObject):
             self.bar.hide()
             self.bar.deleteLater()
             self.bar = None
-        parent = self.view.window()
+        try:
+            parent = self.view.window()
+        except RuntimeError:   # the Protein view was closed meanwhile
+            return
         if self.cancelled:
             self.deleteLater()
             return
