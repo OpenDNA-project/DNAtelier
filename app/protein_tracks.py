@@ -4,6 +4,8 @@ The letters stay plain. Above each row, small numbers mark the end of every grou
 in the number column. A selection gets the DNA view's brackets: "[" before its first residue with that position above it, "]" after
 its last with that position below the tracks. Under the letters, one track per row, each with its label at the start of the row:
   Selection        a bar under the selected residues (always shown)
+  Domains          the UniProt and Pfam domains of the protein (domains.py): a labelled bar each, overlapping ones in extra rows; hover for
+                   what it is, click to select its codons
   Structure        the 3D model's secondary structure: a pink wave for a helix, a gold arrow for a strand, a thin line for the rest
   Confidence       the model's pLDDT as a bar (taller is surer) in AlphaFold DB's colours, for a prediction
   Hydrophobicity   a bar up (red) for a hydrophobic residue, down (blue) for a hydrophilic one, by the Kyte-Doolittle scale
@@ -19,20 +21,24 @@ numbers and tracks need, and paintEvent draws them there.
 """
 import math
 
-from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt
+from PySide6.QtCore import QEvent, QPoint, QPointF, QRectF, Qt, Signal
 from PySide6.QtGui import QColor, QFont, QFontMetricsF, QPainter, QPainterPath, QPalette, QPen, QPolygonF, QTextBlockFormat, QTextCursor
 from PySide6.QtWidgets import (
     QCheckBox, QGridLayout, QLabel, QScrollArea, QSizePolicy, QTextEdit, QToolTip, QVBoxLayout, QWidget,
 )
 
 import button_style
+import domains
 import structure
 import theme
+from editor import text_color_on
 from storage import window_state
 from structure_view import KYTE_DOOLITTLE, PROPERTY, SS_COLOURS, VOLUME
 
 TRACKS = {   # name -> (label at the start of its row, what it shows, needs a 3D model); in the order they are drawn
     "Selection": ("select", "The residues of the selection in the sequence", False),
+    "Domains": ("domain", "Domains of the protein from UniProt and Pfam, one labelled bar each (overlapping ones in extra rows). Hover a bar for what "
+                          "it is, click it to select its codons", False),
     "Structure": ("struct", "Secondary structure of the 3D model; nothing where the model has no residue", True),
     "Confidence": ("pLDDT", "Confidence of the predicted model (pLDDT): the taller the bar, the surer, in AlphaFold DB's colours", True),
     "Hydrophobicity": ("hydro", "Kyte-Doolittle hydropathy: up and red is hydrophobic, down and blue hydrophilic", False),
@@ -41,7 +47,7 @@ TRACKS = {   # name -> (label at the start of its row, what it shows, needs a 3D
     "Property": ("prop", "Kind of side chain, in Jalview's Zappo colours", False),
 }
 SWITCHED = [name for name in TRACKS if name != "Selection"]   # the ones with a check box
-DEFAULT_ON = ["Structure", "Hydrophobicity", "Charge"]
+DEFAULT_ON = ["Domains", "Structure", "Hydrophobicity", "Charge"]
 ROW, GAP, PAD = 10, 2, 3   # px: a track's height, between two tracks, between the letters and the first track
 SMALL = 9                  # px: the numbers and the row labels
 HYDROPHOBIC, HYDROPHILIC, LARGE = "#E0483F", "#3F7FD8", "#A0581C"
@@ -77,6 +83,8 @@ def draw_cell(p, name, r, aa="", info=None, selected=False, strand_ends=False, g
     if name == "Selection":
         if selected:
             p.fillRect(QRectF(x, mid - 2, w, 4), theme.selection_color())
+    elif name == "Domains":   # (the rows draw their bars themselves, TrackText.paintEvent: this is the legend's sample, `aa` the source)
+        p.fillRect(QRectF(x, top + 1, w - 0.5, ROW - 2), QColor(domains.COLORS.get(aa, "#909090")))
     elif name == "Structure":
         if info is None:
             return
@@ -132,6 +140,8 @@ def describe(name, aa, i, info=None, selected=False):
     head = f"{name} · {aa}{i + 1}: "
     if name == "Selection":
         return head + ("selected" if selected else "not selected")
+    if name == "Domains":
+        return head + "no domain here"
     if name in ("Structure", "Confidence"):
         if info is None:
             return head + "not in the model"
@@ -149,8 +159,11 @@ def describe(name, aa, i, info=None, selected=False):
 
 class TrackText(QTextEdit):
     """The numbered letters (protein.layout, `per_line` amino acids a row) with numbers, brackets and tracks. Set `protein`, `model`
-    ({index: (ss, pLDDT)} of the residues in the 3D model) and `marked` (the residues selected), then call set_tracks. `relayout`
+    ({index: (ss, pLDDT)} of the residues in the 3D model), `marked` (the residues selected) and `domains` (the domains.Bar of the Domains
+    track), then call set_tracks. `relayout`
     is called when the width calls for another number of groups of ten a row (see wanted_per_line)."""
+
+    domain_clicked = Signal(object)   # a bar of the Domains track was clicked (its domains.Bar)
 
     def __init__(self, offset_of, index_at, relayout, per_line=50, block=10, margin=8, cell=1):
         super().__init__(readOnly=True, lineWrapMode=QTextEdit.NoWrap, acceptRichText=False)
@@ -158,6 +171,7 @@ class TrackText(QTextEdit):
         self.offset_of, self.index_at, self.relayout = offset_of, index_at, relayout
         self.per_line, self.block, self.margin, self.cell = per_line, block, margin, cell
         self.protein, self.model, self.marked, self.tracks = "", {}, set(), ["Selection"]
+        self.domains = []   # [domains.Bar] of the protein shown
 
     # ---- the rows ---------------------------------------------------------------------------------------------------------------------
     def wanted_per_line(self):
@@ -179,10 +193,27 @@ class TrackText(QTextEdit):
     def set_tracks(self, names):
         """Draw the tracks `names` (in TRACKS' order), making room for them under each line."""
         names = [n for n in TRACKS if n in names]
-        if names != self.tracks:
-            self.tracks = names
+        before = self._height()
+        self.tracks = names
+        if self._height() != before:   # (another track, or another number of rows of domains)
             self._make_room()
         self.viewport().update()
+
+    def rows_of(self, name):
+        """The rows a track takes: one, the Domains track one per lane of its bars."""
+        return max(1, domains.lane_count(self.domains)) if name == "Domains" else 1
+
+    def _height(self):
+        """The height of all the tracks under a line of letters."""
+        return sum(self.rows_of(n) for n in self.tracks) * (ROW + GAP)
+
+    def _offsets(self):
+        """[(track, its first row)] in the order drawn."""
+        out, row = [], 0
+        for name in self.tracks:
+            out.append((name, row))
+            row += self.rows_of(name)
+        return out
 
     def _make_room(self):
         # All the room is under the lines: QTextDocument collapses a line's top margin into the one above (and ignores it on the first,
@@ -190,7 +221,7 @@ class TrackText(QTextEdit):
         # the next line's groups.
         self.document().setDocumentMargin(SMALL + 6)
         fmt = QTextBlockFormat()
-        fmt.setBottomMargin(PAD + len(self.tracks) * (ROW + GAP) + 2 * SMALL + 8)
+        fmt.setBottomMargin(PAD + self._height() + 2 * SMALL + 8)
         # the last line's bottom margin is dropped too: the document's frame keeps the room under it, so its tracks can be scrolled to
         frame = self.document().rootFrame()
         frame_format = frame.frameFormat()
@@ -237,12 +268,12 @@ class TrackText(QTextEdit):
             if top - SMALL > bottom:
                 break
             if xs:
-                tracks_end = y0 + len(self.tracks) * (ROW + GAP)
+                tracks_end = y0 + self._height()
                 left = min(xs.values())
                 # the label of each track at the start of its row
                 p.setFont(small)
                 p.setPen(grey)
-                for t, name in enumerate(self.tracks):
+                for name, t in self._offsets():
                     p.drawText(QRectF(0, y0 + t * (ROW + GAP) - 2, left - 6, ROW + 4), Qt.AlignRight | Qt.AlignVCenter, TRACKS[name][0])
                 # the end of each group of ten, numbered above its last letter
                 for i, x in xs.items():
@@ -250,8 +281,11 @@ class TrackText(QTextEdit):
                         text = f"{i + 1:,}"
                         p.drawText(QPointF(x + w - fm.horizontalAdvance(text), top - 3), text)
                 # the tracks
-                for t, name in enumerate(self.tracks):
+                for name, t in self._offsets():
                     y = y0 + t * (ROW + GAP)
+                    if name == "Domains":
+                        self._draw_domains(p, xs, w, y, small)
+                        continue
                     for i, x in xs.items():
                         info = self.model.get(i)
                         ends = bool(info) and info[0] == "E" and (self.model.get(i + 1) or ("-",))[0] != "E"
@@ -266,6 +300,46 @@ class TrackText(QTextEdit):
                     self._number(p, fm, base, xs[last_marked] + w + 1, tracks_end + 1, last_marked + 1, -1)
             block = block.next()
         p.end()
+
+    def _draw_domains(self, p, xs, w, y, font):
+        """The bars of the Domains track over the residues of one row: each in its lane, the label inside when it fits; a bar that goes on
+        into the next row has no outline on that side."""
+        first, last = min(xs), max(xs)
+        fm = QFontMetricsF(font)
+        for bar in self.domains:
+            lo, hi = max(bar.first, first), min(bar.last, last)
+            if lo > hi:
+                continue
+            r = QRectF(xs[lo], y + bar.lane * (ROW + GAP), xs[hi] + w - xs[lo] - 0.5, ROW)
+            color = QColor(domains.COLORS[bar.color])
+            p.setPen(QPen(color.darker(140), 1))
+            p.setBrush(color)
+            p.drawRoundedRect(r, 2, 2)
+            if r.width() > 14:
+                p.setFont(font)
+                p.setPen(text_color_on(color))
+                p.drawText(r.adjusted(2, 0, -2, 0), Qt.AlignCenter, fm.elidedText(bar.label, Qt.ElideRight, r.width() - 4))
+
+    def bar_at(self, pos):
+        """(the Bar, amino acid index) of the Domains track under the viewport point `pos`, or None."""
+        block = self.cursorForPosition(pos).block()
+        if not block.isValid() or not self.protein or "Domains" not in self.tracks:
+            return None
+        xs, w, y0 = self._rows(block)
+        row = int((pos.y() - y0) // (ROW + GAP)) if pos.y() >= y0 else -1
+        start = dict(self._offsets())["Domains"]
+        hit = [i for i, x in xs.items() if x <= pos.x() < x + w]
+        if not hit or not 0 <= row - start < self.rows_of("Domains"):
+            return None
+        bar = next((b for b in self.domains if b.lane == row - start and b.first <= hit[0] <= b.last), None)
+        return (bar, hit[0]) if bar else None
+
+    def mousePressEvent(self, event):
+        found = self.bar_at(event.position().toPoint()) if event.button() == Qt.LeftButton else None
+        if found:
+            self.domain_clicked.emit(found[0])
+        else:
+            super().mousePressEvent(event)
 
     def _bracket(self, p, x, top, bottom, side):
         """'[' (side 1) or ']' (-1) from the letters down through the tracks, as in the DNA view."""
@@ -289,17 +363,21 @@ class TrackText(QTextEdit):
         if not block.isValid() or not self.protein:
             return None
         xs, w, y0 = self._rows(block)
-        t = int((pos.y() - y0) // (ROW + GAP)) if pos.y() >= y0 else -1
+        row = int((pos.y() - y0) // (ROW + GAP)) if pos.y() >= y0 else -1
         hit = [i for i, x in xs.items() if x <= pos.x() < x + w]
-        return (self.tracks[t], hit[0]) if 0 <= t < len(self.tracks) and hit else None
+        name = next((n for n, t in reversed(self._offsets()) if t <= row), None) if hit and 0 <= row < self._height() // (ROW + GAP) else None
+        return (name, hit[0]) if name else None
 
     def describe(self, name, i):
         return describe(name, self.protein[i], i, self.model.get(i), i in self.marked)
 
     def viewportEvent(self, event):
         if event.type() == QEvent.ToolTip:
-            found = self.track_at(event.pos())
-            if found:
+            domain = self.bar_at(event.pos())
+            found = None if domain else self.track_at(event.pos())
+            if domain:
+                QToolTip.showText(event.globalPos(), domains.domain_tip(domain[0].domain), self.viewport())
+            elif found:
                 QToolTip.showText(event.globalPos(), self.describe(*found), self.viewport())
             else:
                 QToolTip.hideText()
@@ -311,6 +389,7 @@ class TrackText(QTextEdit):
 
 KEYS = {   # track -> [(sample: [(aa, info, selected, strand_ends)] or "brackets", caption)]
     "Selection": [([("", None, True, False)] * 3, "selected"), ("brackets", "first and last position")],
+    "Domains": [([(source, None, False, False)] * 3, f"{source}") for source in domains.SOURCES],
     "Structure": [([("", ("H", 0), False, False)] * 3, "helix"), ([("", ("E", 0), False, False)] * 2 + [("", ("E", 0), False, True)], "strand"),
                   ([("", ("-", 0), False, False)] * 3, "loop, turn")],
     "Confidence": [([("", ("-", b), False, False)] * 2, text) for b, text in
@@ -404,6 +483,12 @@ class TrackLegend(QScrollArea):
             if TRACKS[name][2]:
                 why = "Get a 3D structure first (3D Structure…)." if not has_model else "An experimental structure has no pLDDT."
                 button_style.set_ready(b, has_model and (plddt or name != "Confidence"), f"{TRACKS[name][1]}. {why}")
+        self._grey()
+
+    def set_domains(self, has, why=""):
+        """The Domains track can be switched on only when the protein has domains (fetched, or written to the file); `why` says what is missing."""
+        b = self.buttons["Domains"]
+        button_style.set_ready(b, has, f"{TRACKS['Domains'][1]}. {why or 'Press Domains… to fetch them.'}")
         self._grey()
 
     def _grey(self):

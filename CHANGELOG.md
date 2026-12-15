@@ -10,6 +10,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Protein view: Match to UniProt finds the UniProt entry with exactly the protein's sequence (by its checksum; the sequence is not sent) and stores it on the CDS as a db_xref, for one CDS or for every CDS of the file, in one undo step.
 - Added: Command line: `DNAtelier-cli structure` gets a protein's 3D structure for a CDS as the 3D structure window does (same sources, same cache), writes the PDB file and prints what the database says about it.
 - Added: Command line: `DNAtelier-cli match` finds the UniProt entry of one CDS or of every CDS by exact sequence, as Match to UniProt does; `--write` saves a new file with the accessions added as cross-references.
+- Added: Protein view: Domains… fetches the UniProt and Pfam domains of the protein (domain, repeat, zinc finger, DNA binding, motif, signal and transit peptide, transmembrane; Pfam families are left out) and draws them; Add Domains as Features writes them to the file as features that are recognised again when it is opened. Only a UniProt accession is sent; answers are kept 30 days; Settings > Protein chooses the sources.
+- Added: Command line: `DNAtelier-cli domains` gives the domains of a CDS's protein as the Domains… button does; `--write` saves a new file with them as features.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
@@ -19,6 +21,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
 
 **UI/UX**
+- Protein view: a Domains track under the letters (labelled bars coloured by source, in extra lines where domains overlap; hover for the details, click to select the codons), and the same bars under the CDS in the sequence view.
 - Match to UniProt: the list of identical entries shows accession (a link to its UniProt page), protein, organism, Swiss-Prot or TrEMBL, gene and length, reviewed entries first; the result is plain sentences and a table of each CDS.
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.

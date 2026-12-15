@@ -2,7 +2,7 @@
 Each one calls the function the matching window calls and answers with one JSON: the settings that shaped it (`settings`) and `warnings` to relay.
 Read-only analyses (no `check`/`run` pair, nothing written): `sites`, `guides`, `repeats`, `search`, `align`, `msa` (`--out` writes one FASTA),
 `checkup`, `annotate` (`--add` writes a copy), `variants` (`--apply` writes a copy). Files: `export`, `order`. Network: `ncbi`, `structure`, `match`
-(`match --write` writes a copy).
+(`match --write` writes a copy), `domains` (`--write` writes a copy).
 Two are batches with `check` then `run`, a table in and files out, like the ones in cli.py: `codon` and `gibson`."""
 from uikit import plural
 import json
@@ -790,6 +790,81 @@ def cmd_match(args):
     return out
 
 
+DOMAINS_FLAGS = {"uniprot": "--no-uniprot", "pfam": "--no-pfam"}
+
+
+def cmd_domains(args):
+    """The UniProt and Pfam domains of a CDS's protein as the Protein view's Domains… button gets them (domains.find; a CDS with no accession is
+    matched to UniProt by checksum first, as Match to UniProt does), placed on the CDS's codons; those already in the file as features are left out.
+    Read-only unless --write: then a new file with the domains as features (and the matched accession, as the window stores it)."""
+    import domains as DM
+    import structure
+    import uniprot_match as U
+    doc = C.load(args.file)
+    f = cds_of(doc, args.cds)
+    plain = C.protein(doc, f)
+    if "sequence" not in plain:
+        raise UserError(f"{args.cds!r}: {plain['note']}.")
+    chain = plain["sequence"].split("*")[0]   # (the Protein view's chain: up to the first stop)
+    target = new_path(args.write) if args.write else None   # (before the network is used)
+    try:
+        given = DM.valid_accession(args.accession) if args.accession else ""
+    except structure.StructureError as e:
+        raise UserError(str(e))
+    args.uniprot, args.pfam = (False if args.no_uniprot else None), (False if args.no_pfam else None)
+    warnings, matched, accession, where = [plain.get("warning")], [], given or structure.accession_of(f.qualifiers), None
+    with tool_settings_block(DM.TOOL, DOMAINS_FLAGS, args) as settings:
+        sources = DM.enabled()
+        if not sources:
+            raise UserError("both sources of domains are switched off (Settings > Protein, or --no-uniprot and --no-pfam): nothing to fetch.")
+        where = "command line" if given else "the CDS's db_xref" if accession else "none"
+        if not accession:   # the window's first step: the exact match, which sends only the checksum
+            (item,) = U.targets(doc, [f])
+            try:
+                (match,) = U.run([item], U.source_organism(doc))
+            except structure.StructureError as e:
+                raise UserError(f"UniProt could not be searched: {e} Nothing was fetched.")
+            if match.status == "matched":
+                accession, where, matched = match.entry.accession, "exact match by checksum", [(item, match)]
+            else:
+                warnings.append(f"{f.label or 'The CDS'} has no UniProt accession and the exact match found none ({match.describe()}): no domains. Give the entry with "
+                                "--accession (for a list of identical entries, `match` lists them).")
+        found = None
+        if accession:
+            try:
+                found = DM.find(chain, accession, sources)
+            except structure.StructureError as e:
+                raise UserError(f"The domains could not be fetched: {e} Nothing was written.")
+            warnings += found.warnings
+    out_settings = {"domains": {**settings, "accession": {"value": accession or None, "source": where},
+                                "sends": {"value": ("First only the MD5 checksum of the protein (32 letters and digits, not the sequence), to UniProt (rest.uniprot.org), to find its entry. Then: " if matched else "")
+                                          + (DM.notice(accession, sources) if accession else "only the MD5 checksum of the protein, to UniProt (rest.uniprot.org)")},
+                                "cache_days": {"value": DM.CACHE_DAYS}}}
+    places = DM.places_of(doc, f)
+    in_file = [d for g in doc_editor(doc).features if g.index != f.index and (d := DM.feature_domain(g, places, doc.length, f.label))]
+    fresh = [d for d in (found.domains if found else []) if d.key not in {w.key for w in in_file}]
+    shown = DM.bars(fresh, places, f.strand, doc.length)
+    if found and not found.domains:
+        warnings.append(f"{accession} has no domain of the sources used ({' and '.join(sources)}).")
+    elif found and not fresh:
+        warnings.append("every domain listed is in the file as a feature already: nothing new.")
+    rows = [{**r, "lane": b.lane + 1, "location": DM.location(b.runs, b.strand, doc.length)} for r, b in zip(DM.rows([b.domain for b in shown]), shown)]
+    out = answer(out_settings, caps=warnings, cds=f.label, index=f.index, amino_acids=len(chain), accession=accession or None,
+                 **({"entry": found.entry, "identity": round(found.identity, 4), "from_cache": found.cached} if found else {}),
+                 in_file=DM.rows(in_file), domains=rows)
+    if target is not None:
+        if shown or matched:
+            if matched:
+                doc.edit_features(U.changes(matched))
+            if shown:
+                doc.add_features(DM.features_of(shown, f.label, doc.length))
+            doc.write_genbank(str(target), None)
+            out["written"] = {"file": str(target), "features": len(shown), "accession_stored": bool(matched)}
+        else:
+            out["warnings"].append("There was nothing to write, so no file was written.")
+    return out
+
+
 def cmd_hub(args):
     """A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and
     whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading
@@ -1163,6 +1238,14 @@ def register(sub, cli):
     s.add_argument("--pick", help="with --cds: the accession to store when several identical entries are listed")
     s.add_argument("--write", help="write a copy of the file with the matched accessions added as db_xref to this new GenBank file")
     s.set_defaults(run=cmd_match)
+    s = sub.add_parser("domains", help="the UniProt and Pfam domains of a CDS's protein, placed on its codons, as the Protein view's Domains… button gets them; --write saves a copy with them as features; sends the UniProt accession (or, to find it, the protein's checksum)")
+    s.add_argument("file")
+    s.add_argument("--cds", required=True, help="the CDS: its label, or #INDEX")
+    s.add_argument("--accession", help="the UniProt accession to use (default: the CDS's UniProt db_xref; else the exact match by checksum is run first)")
+    s.add_argument("--no-uniprot", dest="no_uniprot", action="store_true", help="leave out the domains of UniProt (default: as set in Settings > Protein)")
+    s.add_argument("--no-pfam", dest="no_pfam", action="store_true", help="leave out the Pfam domains (default: as set in Settings > Protein)")
+    s.add_argument("--write", help="write a copy of the file with the domains as features (and the matched accession as db_xref) to this new GenBank file")
+    s.set_defaults(run=cmd_domains)
     tracks_help = "a track file to add (annotation, signal or BAM); several --track for several"
     s = sub.add_parser("recap", help="what every track holds over a region (items, signal mean / min / max / sum, depth), as Recap Tracks Here")
     s.add_argument("source", help="a sequence file, or a DNAtelier Project (.dnatelier) with its tracks and highlighted regions")

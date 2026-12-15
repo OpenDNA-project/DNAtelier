@@ -19,7 +19,9 @@ report it as a bug (see [CONTRIBUTING.md](.github/CONTRIBUTING.md)); if it is a 
 | 3D structure, source *Auto* | In this order: your local cache, AlphaFold DB (only if there is an accession), PDB, ESMFold, stopping at the first that works | As each row above, so the sequence may go to RCSB PDB and to the ESM Atlas. |
 | **Protein view > Match to UniProt** (This Protein, or Every CDS of the File), only after you confirm the question | `rest.uniprot.org` (UniProt: UniParc, then UniProtKB) | **The MD5 checksum of the protein** (32 letters and digits), then the UniParc identifier UniProt returns for it. **Not the sequence**: UniParc only searches by checksum. A batch sends them one protein after another with a short pause, and a protein met twice is asked once. Nothing is sent before you confirm. |
 | **`DNAtelier-cli structure`** (the command line's 3D structure) | The same services as the 3D structure window for its source (default *auto*: cache, AlphaFold DB only with an accession, PDB, ESMFold), also with `--pdb CODE` (RCSB PDB: the code only) | As each row above: the protein sequence for *pdb*, *esmfold* and *auto*, the accession only for *alphafold*. Nothing is sent when the cache already holds the structure. The command line has no confirmation question: it runs when it is run. |
+| **Protein view > Domains…** (and **Add Domains as Features**, which sends nothing more), only after you confirm the question | `rest.uniprot.org` (UniProt) and, when Pfam domains are ticked in Settings, `www.ebi.ac.uk/interpro` (InterPro, for Pfam) | **The UniProt accession** you confirm, which is the one in the CDS's `db_xref` unless you type another. **Not the sequence.** When the CDS has no accession, the exact-match search of Match to UniProt runs first and sends only the MD5 checksum of the protein, as above. The answers are kept 30 days in the `domains\` folder. Nothing is sent before you confirm. |
 | **`DNAtelier-cli match`** (the command line's Match to UniProt) | `rest.uniprot.org` | The same as the Protein view: the MD5 checksum of each protein, then the UniParc identifier UniProt returns; not the sequence. |
+| **`DNAtelier-cli domains`** (the command line's Domains…) | `rest.uniprot.org`, and `www.ebi.ac.uk/interpro` for Pfam | The same as the Protein view: a UniProt accession (given, or in the file), or first the MD5 checksum of the protein to find it; not the sequence. |
 | 3D structure, source *Local command* | Nothing, from DNAtelier | The command you typed runs on your own computer with a temporary FASTA file. What that command does on its own (some predictors download data) is up to it. |
 | **Open 3D view in the browser** | Nothing | It opens a local HTML file in your default browser. The page contains the 3Dmol.js viewer and your structure inside itself and loads nothing from the internet. |
 | **Tools > Synthesis > Install ViennaRNA…** (only when you press it) | `pypi.org` and `files.pythonhosted.org` (the Python Package Index) | **No sequence.** A request for the ViennaRNA package list, then its file for your Python and system (2 to 14 MB), checked against the checksum PyPI lists, and unpacked into `vendor\viennarna\` in the data folder. The Synthesis Success Calculator itself runs on your computer and sends nothing. |
@@ -37,7 +39,7 @@ The 3D structure window tells you, before you press *Get structure*, which servi
 button. If a sequence is confidential (an unpublished protein, for example), use *Local command*, or do not use the PDB / ESMFold / Auto sources: those
 services' own privacy terms apply to what you send them.
 
-Everything else works without a connection: editing, features, primers, PCR, Cas9 / Cas12a, digest, assembly, local alignment, protein view (except its Match to UniProt button), search, tracks,
+Everything else works without a connection: editing, features, primers, PCR, Cas9 / Cas12a, digest, assembly, local alignment, protein view (except its Match to UniProt and Domains… buttons), search, tracks,
 read mapping with local tools.
 
 ## What is stored on your computer
@@ -68,6 +70,7 @@ In the local folder:
 | `logs\` | `dnatelier.log` (3 files of at most 500 KB): start-up lines with versions, warnings and errors, with sequences, file names, paths and user name replaced by placeholders. It stays on your computer; you may attach it to an issue. |
 | `ncbi\`, `genomes\` | Records and genomes downloaded from NCBI, so asking again does not download again. |
 | `structures\` | Cached 3D structures (named by a hash of the sequence) and the last 3D page written. |
+| `domains\` | The answers of UniProt and InterPro for the domains of a protein (named by accession), kept 30 days. |
 | `update\` | A new version being downloaded by the update window. |
 | `vendor\viennarna\` | ViennaRNA, only if you pressed *Install ViennaRNA…* in the Synthesis tab. Delete the folder to remove it. |
 

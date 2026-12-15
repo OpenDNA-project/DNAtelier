@@ -530,7 +530,7 @@ Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view
 <ul>
 <li><strong>Everything is undoable</strong> (<a href="#c3-s5">chapter 3, section 5</a>). Autosave keeps a recovery copy if the program stops (<a href="#c2-s3">chapter 2, section 3</a>).</li>
 <li><strong>The layout is yours to change.</strong> Split a pane (10), pick another view in it, or add a tab (5). View &gt; Reset View Tabs brings the default back. Only a <code>.dnatelier</code> project saves your layout and tracks with the file.</li>
-<li><strong>Nothing leaves your computer</strong> unless you use a feature that needs the network: NCBI import, structure download, UniProt match (only a checksum of the protein), update check (which also sends one anonymous count: the version number only).</li>
+<li><strong>Nothing leaves your computer</strong> unless you use a feature that needs the network: NCBI import, structure download, UniProt match (only a checksum of the protein), Domains (only a UniProt accession, or that checksum), update check (which also sends one anonymous count: the version number only).</li>
 <li><strong>Every table works the same way.</strong> Click a column title to sort. Right-click a title to keep only some of its values, and a cell for <em>Show only X = V</em> / <em>Hide X = V</em> / <em>Show All Rows</em>. Right-click anywhere in a result table for <strong>Copy Rows</strong> (tab-separated, ready for a spreadsheet).</li>
 </ul>
 </aside>
@@ -1414,8 +1414,9 @@ you hid, the display switches and the pane layout.</p>
 <p>Open it with the pane view picker (<strong>Protein</strong>, Views column). <strong>Click a CDS</strong> in any view, or <strong>select a stretch of DNA</strong> (1 to 300,000 bases), and its protein appears. The picker shows a <strong>WIP</strong> badge on this view.</p>
 <figure class=lg style="--w:1688px"><figcaption class=legend><ul>
 <li><strong>1 · The title.</strong> The CDS, its location and length (<code>Translation of S–E in frame +1</code> for a selection).</li>
-<li><strong>2 · Match to UniProt, 3D structure… and Frame.</strong><ul>
+<li><strong>2 · Match to UniProt, Domains…, 3D structure… and Frame.</strong><ul>
 <li><strong>Match to UniProt ▾</strong> finds the UniProt entry of the protein and stores it on the CDS (<a href="#c11-s3">section 3</a>).</li>
+<li><strong>Domains…</strong> fetches the domains of the protein from UniProt and Pfam and draws them (<a href="#c11-s3">section 3</a>); <strong>Add Domains as Features</strong> writes them to the file.</li>
 <li><strong>3D structure…</strong> looks up or predicts a structure (<a href="#c11-s3">section 3</a>). It is greyed with no amino acid before the first stop.</li>
 <li><strong>Letters</strong>: one letter (<code>A</code>) or three (<code>Ala</code>; <code>Ter</code> for a stop, <code>Xaa</code> for an unknown residue, <code>Sec</code> and <code>Pyl</code> when the protein has them). One letter is the default. The same choice is on <strong>Tools &gt; Settings &gt; Views &gt; Protein</strong>, and the two follow each other; it is remembered.</li>
 <li><strong>Frame</strong>: <code>+1 +2 +3 −1 −2 −3</code>, only for a DNA selection (a CDS has its own frame).</li>
@@ -1426,7 +1427,7 @@ you hid, the display switches and the pane layout.</p>
 <li>A selection inside the shown CDS keeps it shown; selecting another CDS switches to it.</li>
 </ul>
 </li>
-<li><strong>4 · The track legend.</strong> One check box per track: <strong>Selection</strong>, <strong>Structure</strong> and <strong>Confidence</strong> (these two need a 3D model), <strong>Hydrophobicity</strong>, <strong>Size</strong>, <strong>Charge</strong> and <strong>Property</strong>. Each ticked track is drawn under every line of letters; your choice is remembered.</li>
+<li><strong>4 · The track legend.</strong> One check box per track: <strong>Selection</strong>, <strong>Domains</strong> (greyed until you press <strong>Domains…</strong>), <strong>Structure</strong> and <strong>Confidence</strong> (these two need a 3D model), <strong>Hydrophobicity</strong>, <strong>Size</strong>, <strong>Charge</strong> and <strong>Property</strong>. Each ticked track is drawn under every line of letters; your choice is remembered. The <strong>Domains</strong> track draws one labelled bar per domain under the residues it covers, coloured by source (UniProt green, Pfam purple), in extra lines where domains overlap; hover a bar for its name, accession, source, type and range, click it to select its codons in the sequence.</li>
 <li><strong>5 · The properties line</strong>, <strong>below</strong> the letters: <code>286 aa · 31.52 kDa · pI 5.92 · charge −4.4 at pH 7</code>.</li>
 <li>When the CDS contains features, a small list of them sits under the letters: click one to select it.</li>
 <li>A wide pane puts the 3D view beside the letters; a tall one puts it below.</li>
@@ -1458,6 +1459,15 @@ you hid, the display switches and the pane layout.</p>
 <li><strong>Which entry.</strong> One entry: it is stored. Several identical entries (a conserved enzyme can have dozens): the reviewed (Swiss-Prot) ones come first; if several are reviewed, the one whose organism is the file's source organism. If it is still ambiguous, a table lists them: <strong>accession</strong> (looks like a link: click it to open the entry on uniprot.org in your browser), <strong>protein</strong> name, <strong>organism</strong>, <strong>status</strong> (<em>Swiss-Prot, reviewed</em> or <em>TrEMBL, not reviewed</em>), gene, length, and whether the organism is the file's. Reviewed entries and those of the file's organism come first. <strong>Pick one, or leave it empty</strong>: DNAtelier never guesses among many. In a batch, these lists come one by one at the end, each skippable.</li>
 <li><strong>Nothing stored</strong> when there is no exact match, when the sequence is known to UniParc but to no active UniProtKB entry (an obsolete record), or when UniProt cannot be reached (one line says why). A CDS with an internal stop codon or unknown residues is skipped, with its reason. A CDS that already has a UniProt <code>db_xref</code> is never overwritten.</li>
 <li><strong>Undo.</strong> One <strong>Ctrl+Z</strong> takes back everything one press stored, a whole batch included. A last window says in plain sentences what happened (for example <em>3 CDS matched exactly one UniProt entry…</em>, <em>1 CDS has no exact match in UniProt</em>) and lists every CDS with its result and the entry stored: accession, protein, organism and status.</li>
+</ul>
+<h3>Domains</h3>
+<p><strong>Domains…</strong> (a button of the Protein view) shows where the known domains of the protein lie, on the letters and on the DNA.</p>
+<ul>
+<li><strong>What is fetched.</strong> From <strong>UniProt</strong>: Domain, Repeat, Zinc finger, DNA binding, Motif, Signal peptide, Transit peptide and Transmembrane features (not Region, Coiled coil, Compositional bias or single-residue sites). From <strong>Pfam</strong>, through the EBI's InterPro: the entries of type domain, repeat or motif (not families). Both are on by default; <strong>Tools &gt; Settings &gt; Views &gt; Protein</strong> has a check box for each (<strong>UniProt domains</strong>, <strong>Pfam domains</strong>).</li>
+<li><strong>What is sent.</strong> The button asks first, and says it. It asks for a UniProt accession, prefilled with the one in the CDS's <code>db_xref</code>. With one, <strong>only the accession</strong> goes to UniProt (<code>rest.uniprot.org</code>) and, for Pfam, to InterPro (<code>www.ebi.ac.uk/interpro</code>). With none, the exact-match search of <strong>Match to UniProt</strong> runs first and sends only the MD5 checksum of the protein; if it finds one entry, that is used and stored on the CDS as <code>db_xref</code> (one undo step), and if several are identical, you choose. Answers are kept 30 days on this computer; nothing is sent before you confirm.</li>
+<li><strong>A typed accession that is not this protein</strong> is mapped onto it residue by residue, with its identity said, and a warning when the two differ much: check what lands where. Domains that fall outside the protein are left out.</li>
+<li><strong>Where it shows.</strong> In the <strong>Domains</strong> track of the Protein view, and as labelled bars in the sequence view, in lanes under the CDS where they overlap (hover for the details, click to select the bases). They follow the strand and the joins of the CDS, and a CDS across the origin of a circle. The fetched domains are a <strong>preview</strong>: held by the open file, not saved in a <code>.dnatelier</code> project. If the protein of the CDS changes (an edit of its bases), the preview is hidden and the view says <strong>out of date, press Domains… again</strong>. With no network, one line says so and the file is not changed.</li>
+<li><strong>Add Domains as Features</strong> writes the fetched domains to the file as <code>misc_feature</code>s, one undo step, each with a <code>/label</code> (the domain's name), a plain <code>/note</code> (source, type, accession, amino acids, which CDS), the standard <code>/db_xref</code> (<code>PFAM:PF13354</code> and <code>InterPro:IPR…</code> for Pfam) and DNAtelier's own <code>/DNAtelier_domain</code> qualifier, which lets the program recognise the feature as a domain of that CDS when the file is opened again (it draws it in the same colour and in the Domains track). Other programs see a plain <code>misc_feature</code>, and the NCBI table and GFF3 exports leave that qualifier out. A second <strong>Domains…</strong> does not add the domains already written.</li>
 </ul>
 <p><a id="c11-s4"></a></p>
 <h2>4. The genetic code</h2>
@@ -1493,6 +1503,7 @@ you hid, the display switches and the pane layout.</p>
   follow that CDS's annotation in full and read it plainly from <code>/codon_start</code> and the table.</li>
 <li><code>DNAtelier-cli structure FILE.gb --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]</code>: the 3D structure window with no window (<a href="#c11-s3">section 3</a>). It writes the PDB file (<code>FOLDER/NAME.pdb</code>, never overwriting) and prints what the window's info panel shows (source, entry and link, method, resolution, organism, identity, coverage, chains, mean pLDDT). <code>auto</code> is the window's Auto (cache, AlphaFold DB with an accession, PDB, ESMFold) and shares its cache; the accession is the one in the CDS's UniProt <code>db_xref</code> unless you give one. <code>pdb</code> takes the best entry of 90 % identity or more, with no list to pick from; <code>--pdb CODE</code> fetches one entry. The <em>Linked entries</em> and <em>Local command</em> sources are not offered. <strong>It uses the network</strong> and, for the PDB, ESMFold and <code>auto</code> sources, sends the protein sequence.</li>
 <li><code>DNAtelier-cli match FILE.gb --cds NAME</code> or <code>--all</code>, <code>[--pick ACCESSION] [--write NEW.gb]</code>: Match to UniProt with no window (<a href="#c11-s3">section 3</a>). Each CDS answers <code>matched</code> (with the accession and whether it is reviewed), <code>choose</code> (the candidate entries, none stored: <code>--pick ACCESSION</code> with <code>--cds</code> chooses one), <code>no_exact_match</code>, <code>obsolete</code> or <code>skipped</code> (an internal stop, or a UniProt <code>db_xref</code> it already has, which is never overwritten). Nothing is written unless you give <code>--write NEW.gb</code>, a new file with the accessions added as <code>db_xref</code>. <strong>It uses the network</strong> and sends only the MD5 checksum of each protein, never the sequence.</li>
+<li><code>DNAtelier-cli domains FILE.gb --cds NAME [--accession P12345] [--no-uniprot] [--no-pfam] [--write NEW.gb]</code>: the Domains… button with no window (<a href="#c11-s3">section 3</a>). With no <code>--accession</code> it uses the one in the CDS's <code>db_xref</code>, and else runs the exact match first (an ambiguous match gives a warning and no domains until you give <code>--accession</code>). The answer lists each domain (source, type, name, accession, amino acids, bases, lane) and the domains already in the file as features. <code>--write NEW.gb</code> saves a new file with them added as features (never over an existing file, and nothing already written twice). <strong>It uses the network</strong> and sends only the accession (or, to find it, the MD5 checksum of the protein), never the sequence.</li>
 </ul>
 </aside>
 </details>
@@ -1903,7 +1914,7 @@ on the map or on the sequence — offers the same <strong>Recode CDS…</strong>
 <aside class="side good"><p><a id="c17-s3"></a></p>
 <h2>Good to know</h2>
 <ul>
-<li><strong>Detect ORFs</strong> has no options of its own: its Settings page leads to the genetic code. The <strong>Protein view</strong> has one, the <strong>Letters</strong> (one or three), and its page also leads to the genetic code.</li>
+<li><strong>Detect ORFs</strong> has no options of its own: its Settings page leads to the genetic code. The <strong>Protein view</strong> has three, the <strong>Letters</strong> (one or three) and which sources <strong>Domains…</strong> uses (UniProt, Pfam), and its page also leads to the genetic code.</li>
 <li>The code is <strong>not saved in a GenBank file</strong>: open a file made for a special code with that code selected (a CDS with <code>/transl_table</code> is fine).</li>
 <li><strong>CDS across the origin</strong> of a circular sequence: an ORF there is translated only up to the origin and is never shown as annotated; the Protein view treats such a CDS as linear.</li>
 </ul>
@@ -2241,6 +2252,12 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <td><code>match</code></td>
 <td>the UniProt entry with exactly a CDS's protein; <code>--write</code> saves a copy with it as a cross-reference</td>
 <td>Match to UniProt</td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>domains</code></td>
+<td>the UniProt and Pfam domains of a CDS's protein, on its amino acids and its bases; <code>--write</code> saves a copy with them as features</td>
+<td>Domains…</td>
 <td>11</td>
 </tr>
 <tr>
@@ -2909,7 +2926,8 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <li><strong><code>hub list|get SOURCE</code></strong>: <a href="#c8-s10">chapter 8, section 10</a>. <code>hub list</code> first says how many files; <code>hub get</code> downloads a remote hub's files.</li>
 <li><strong><code>wsltools status</code></strong> and <strong><code>wsltools install [--only plannotate|terminal]</code></strong>: <code>install</code> downloads several hundred MB into the user's WSL home and never installs WSL itself. <strong>Only when the user asks.</strong></li>
 <li><strong><code>structure FILE --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]</code></strong> and <strong><code>match FILE --cds NAME | --all [--pick ACCESSION] [--write NEW_FILE]</code></strong>: <a href="#c11-s6">chapter 11, section 6</a>. <code>structure</code> sends the protein sequence to RCSB PDB or the ESM Atlas for the <code>pdb</code>, <code>esmfold</code> and <code>auto</code> sources (an accession only, for <code>alphafold</code>; nothing when the cache answers): tell the user before the first call, and do not use them on a confidential protein without asking. <code>match</code> sends only checksums. A <code>choose</code> answer lists the candidates: show them and ask, never pick one yourself.</li>
-<li>Commands that use the network: <code>ncbi</code>, <code>hub get</code>, <code>structure</code>, <code>match</code>, <code>wsltools install</code>. Nothing else does.</li>
+<li><strong><code>domains FILE --cds NAME [--accession P12345] [--write NEW_FILE]</code></strong>: <a href="#c11-s6">chapter 11, section 6</a>. It sends only a UniProt accession (to UniProt and InterPro), or the checksum of the protein to find it first; an ambiguous match gives no domains until <code>--accession</code>: ask the user which entry.</li>
+<li>Commands that use the network: <code>ncbi</code>, <code>hub get</code>, <code>structure</code>, <code>match</code>, <code>domains</code>, <code>wsltools install</code>. Nothing else does.</li>
 </ul>
 <p><a id="ac-s4"></a></p>
 <h2>4. Positions and mutations</h2>
@@ -2977,7 +2995,7 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <ul>
 <li><strong>The recipes are tested</strong>: each <code>## Example</code> block in <code>app/agent/skills/&lt;name&gt;.md</code> is run by the project's tests, and the tests also check that every command has a recipe and a test. If you rely on a recipe's example, it works.</li>
 <li><strong>Some Settings pages and messages are named differently</strong> in the windows (for instance <em>Detect Features</em> in Settings and <em>Detect Common Features</em> in the window).</li>
-<li><strong>Not on the command line</strong>: the Alignment view itself (use <code>print</code>), the Protein view and the 3D viewer themselves (<code>structure</code> and <code>match</code> give their data), or any editing of a sequence by hand: the tools that change a file write a <strong>new</strong> one.</li>
+<li><strong>Not on the command line</strong>: the Alignment view itself (use <code>print</code>), the Protein view and the 3D viewer themselves (<code>structure</code>, <code>match</code> and <code>domains</code> give their data), or any editing of a sequence by hand: the tools that change a file write a <strong>new</strong> one.</li>
 <li><strong>When something is not covered</strong>, say so: do not invent a flag. <code>DNAtelier-cli &lt;command&gt; --help</code> lists the flags of a command.</li>
 </ul>
 </aside>
@@ -3073,6 +3091,16 @@ settings of its own says so, and names the page its values come from. The chapte
 <td>Letters</td>
 <td><code>One letter (Ala = A)</code></td>
 <td>One letter (Ala = A), Three letters (Ala)</td>
+</tr>
+<tr>
+<td>UniProt domains</td>
+<td><code>on</code></td>
+<td></td>
+</tr>
+<tr>
+<td>Pfam domains</td>
+<td><code>on</code></td>
+<td></td>
 </tr>
 </tbody>
 </table>

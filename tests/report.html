@@ -10370,6 +10370,133 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "issues": "The shape is copied from a real answer of the service (checked on the day), not fetched by the test; the dialogs that show the fields are checked by hand."
   },
   {
+   "id": "tests/05_proteins/test_domains.py::test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids",
+   "file": "tests/05_proteins/test_domains.py",
+   "name": "test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids",
+   "line": 25,
+   "suite": "py",
+   "category": 5,
+   "number": 7,
+   "result": "passed",
+   "seconds": 0.2,
+   "message": "",
+   "described": true,
+   "doc": "Which bases a domain covers, on either strand, in a join, with a frame offset and over the origin of a circle, and in which lane each bar of\noverlapping domains is drawn.",
+   "checks": [
+    "assert len(places) == 11 and places[0] == (30, 31, 32) and (places[10] == (60, 61, 62))",
+    "assert (bar.first, bar.last, bar.lane, bar.runs) == (2, 4, 0, [(36, 45)])",
+    "assert dm.location(bar.runs, 1, 200) == '37..45'",
+    "assert places[0] == (62, 61, 60) and places[2] == (56, 55, 54)",
+    "assert bar.runs == [(48, 57)] and dm.location(bar.runs, -1, 200) == 'complement(49..57)'",
+    "assert places[0] == (31, 32, 33) and len(places) == 11",
+    "assert dm.bars([domain(2, 3)], places, 1)[0].runs == [(3, 6), (10, 13)]",
+    "assert dm.location([(3, 6), (10, 13)], 1, 100) == 'join(4..6,11..13)'",
+    "assert places[1] == (3, 10, 11) and dm.bars([domain(2, 2)], places, 1)[0].runs == [(3, 4), (10, 12)]",
+    "assert bar.runs == [(99, 105)] and dm.location(bar.runs, 1, 100) == 'join(100..100,1..5)'",
+    "assert bar.runs == [(2, 5)] and dm.location(bar.runs, 1, 100) == '3..5'",
+    "assert bar.runs == [(0, 6)], 'bases 100..105 of the turned frame are 0..5 of the circle'",
+    "assert dm.location([(99, 105)], -1, 100) == 'complement(join(100..100,1..5))'",
+    "assert dm.bars([domain(18, 40)], places, 1)[0].last == 19 and dm.bars([domain(21, 30)], places, 1) == [] and (dm.bars([domain(0, 3)], places, 1) == [])",
+    "assert [(b.domain.name, b.lane) for b in got] == [('a', 0), ('e', 1), ('b', 2), ('c', 2), ('d', 0)] and dm.lane_count(got) == 3",
+    "assert dm.lane_count([]) == 0"
+   ],
+   "area": "Protein domains: layout",
+   "role": "A domain bar could be drawn over the wrong bases of a CDS on the reverse strand, in a join, with a frame offset or across the origin of a circle, so a click on it would select the wrong codons and a written feature would sit in the wrong place.",
+   "summary": "The pure function that turns domains (amino-acid ranges) into bars: the bases of each, the lane of each, the GenBank location text.",
+   "setup": "No file and no window: CDS parts as `units.spans` gives them (forward, reverse, a frame offset, a join, a codon split between two exons, a part that goes on past the length of a 100-base circle).",
+   "purpose": "One function lays every domain over the codons of its CDS; the sequence view, the Protein view, the written features and the command line all use it, so one wrong rule would be wrong everywhere.",
+   "cases": [
+    {
+     "input": "Forward CDS at 30..63, domain amino acids 3-5",
+     "expected": "run (36, 45), location `37..45`"
+    },
+    {
+     "input": "The same CDS on the reverse strand",
+     "expected": "run (48, 57), location `complement(49..57)`: the first amino acid is at the high end"
+    },
+    {
+     "input": "A frame offset of 1; a join (0..6, 10..16) with amino acids 2-3; a codon split over two exons",
+     "expected": "first codon at 31..33; runs (3, 6) and (10, 13); runs (3, 4) and (10, 12)"
+    },
+    {
+     "input": "A 100-base circle, a part 90..106, amino acids 4-5, then only 5, then the reverse strand",
+     "expected": "run (99, 105) written `join(100..100,1..5)`; a run that starts past the end moves back to (2, 5); reverse (0, 6)"
+    },
+    {
+     "input": "A domain 18-40 on a 20-amino-acid protein, one at 21-30, one at 0-3",
+     "expected": "cut to the protein's last amino acid; the other two are left out"
+    },
+    {
+     "input": "Five overlapping domains",
+     "expected": "lanes a 0, e 1, b 2, c 2, d 0 (the first free lane, the longer first among those that start together); 3 lanes; none gives 0"
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "strong",
+   "issues": [
+    "It tests the layout, not what is drawn: the bars on screen are checked by eye only (no widget test)."
+   ],
+   "fixed": [],
+   "verdict": "sound"
+  },
+  {
+   "id": "tests/05_proteins/test_domains.py::test_05_08_a_written_domain_is_a_plain_feature_and_is_recognised_again",
+   "file": "tests/05_proteins/test_domains.py",
+   "name": "test_05_08_a_written_domain_is_a_plain_feature_and_is_recognised_again",
+   "line": 89,
+   "suite": "py",
+   "category": 5,
+   "number": 8,
+   "result": "passed",
+   "seconds": 0.2,
+   "message": "",
+   "described": true,
+   "doc": "The domains of a CDS become misc_features with a label, a plain note, the standard cross-references and the program's own qualifier; the\nfile they make is stable, plain to other readers and read back as the same domains; the exports leave out the program's qualifier; a domain\nof another CDS, a damaged one and a second fetch do not show up as extra ones; a fetch of a protein that has changed is hidden.",
+   "checks": [],
+   "area": "Protein domains: GenBank storage",
+   "role": "Domains written to a file could be lost when it is saved and opened again, shown twice by a second fetch, left on screen for a protein that changed, leak the program's own qualifier into an NCBI table, or look like something else to other programs.",
+   "summary": "The fetched domains of a CDS (on both strands, across the origin) are written as misc_features with a label, a note, standard cross-references and the program's qualifier; the file is stable, plain to Biopython, and read back as the same domains.",
+   "setup": "A circular plasmid with one CDS of 15 amino acids joined across the origin, on each strand; three fetched domains (UniProt domain, a Pfam domain with an InterPro entry, a UniProt signal peptide).",
+   "purpose": "Domains are only worth writing if they survive the file; this is the one test of the round trip, next to the guide-site one (test_10_03).",
+   "cases": [
+    {
+     "input": "The preview of three domains is set on the editor",
+     "expected": "three domains shown as temporary features, none in the file"
+    },
+    {
+     "input": "`write_domains`",
+     "expected": "three misc_features on the CDS's strand with the labels, a note naming source, type, accession, range and CDS, `PFAM:PF00069` and `InterPro:IPR000719`, and the program's qualifier; the lengths in bases are three times the amino acids"
+    },
+    {
+     "input": "Save, open again, save again",
+     "expected": "the two files are the same bytes; Biopython reads 3 plain misc_features with the same strand and the cross-references; the reopened editor shows the same three domains as written"
+    },
+    {
+     "input": "NCBI table and GFF3 exports",
+     "expected": "no `DNAtelier_domain`, but the accession and the note"
+    },
+    {
+     "input": "A second fetch with the same domains and one more; a protein one amino acid shorter",
+     "expected": "the four are shown once each; for the shorter protein the written ones stay and the fetched one is hidden and flagged out of date"
+    },
+    {
+     "input": "A domain of another CDS, damaged qualifiers, a typed one with `_` for spaces",
+     "expected": "not this CDS's; six damaged values are ignored; the typed one is read back with its spaces"
+    },
+    {
+     "input": "The Pfam source switched off in Settings",
+     "expected": "the fetched Pfam domain is not shown"
+    }
+   ],
+   "oracle": "round-trip/self-consistency",
+   "strength": "adequate",
+   "issues": [
+    "The Editor is built but no window is shown: how the bars look and the Domains… / Add Domains as Features buttons are checked by eye only."
+   ],
+   "fixed": [],
+   "verdict": "sound"
+  },
+  {
    "id": "tests/06_primers/test_melting_hairpins.py::test_06_01_melting_temperature_matches_santalucia_and_biopython",
    "file": "tests/06_primers/test_melting_hairpins.py",
    "name": "test_06_01_melting_temperature_matches_santalucia_and_biopython",
@@ -22543,7 +22670,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "id": "tests/14_agent_cli/test_agent_cli.py::test_14_48_match_command_gives_the_entries_and_choices_of_match_to_uniprot",
    "file": "tests/14_agent_cli/test_agent_cli.py",
    "name": "test_14_48_match_command_gives_the_entries_and_choices_of_match_to_uniprot",
-   "line": 1440,
+   "line": 1461,
    "suite": "py",
    "category": 14,
    "number": 48,
@@ -22621,7 +22748,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "id": "tests/14_agent_cli/test_agent_cli.py::test_14_49_structure_command_gets_the_structure_the_window_gets_and_shares_its_cache",
    "file": "tests/14_agent_cli/test_agent_cli.py",
    "name": "test_14_49_structure_command_gets_the_structure_the_window_gets_and_shares_its_cache",
-   "line": 1502,
+   "line": 1523,
    "suite": "py",
    "category": 14,
    "number": 49,
@@ -22708,6 +22835,88 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
     "The real services are never called: a change in the PDB, AlphaFold DB or ESM Atlas answers is not caught here (test_05_02 covers the module's reading of their shapes).",
     "A real download of a structure was not exercised."
    ],
+   "verdict": "sound"
+  },
+  {
+   "id": "tests/14_agent_cli/test_agent_cli.py::test_14_50_domains_command_gives_the_domains_the_protein_view_gets_and_writes_them_as_features",
+   "file": "tests/14_agent_cli/test_agent_cli.py",
+   "name": "test_14_50_domains_command_gives_the_domains_the_protein_view_gets_and_writes_them_as_features",
+   "line": 1617,
+   "suite": "py",
+   "category": 14,
+   "number": 50,
+   "result": "passed",
+   "seconds": 0.2,
+   "message": "",
+   "described": true,
+   "doc": "`domains` fetches what Domains… fetches (domains.find, on canned UniProt and InterPro replies): the kept types only, Pfam families left out, the\nbars the Protein view draws (lanes) placed on the codons of a reverse-strand CDS over the origin, an entry that is not exactly the protein mapped\nresidue by residue with a warning, the exact match first when the CDS has no accession, a cache of 30 days, and `--write`: a new file whose features\nare the domains again when it is opened, none written twice; only accessions and checksums are sent.",
+   "checks": [
+    "assert sorted(names, key=lambda t: (t[3], -t[4])) == names, 'in the order the Protein view lays them out'",
+    "assert [(d['source'], d['type'], d['start'], d['end']) for d in got['domains']] == [('UniProt', 'signal peptide', 1, 4), ('UniProt', 'domain', 3, 8), ('Pfam', 'domain', 5, 20), ('UniProt', 'transmembrane', 20, 30), ('UniProt', 'motif', 30, 30)], 'region, chain and the family are left out'",
+    "assert by['domain', 'P12345']['name'] == 'Protein kinase' and by['signal peptide', 'P12345']['name'] == 'Signal peptide' and (by['transmembrane', 'P12345']['name'] == 'Transmembrane')",
+    "assert by['domain', 'PF00001']['interpro'] == 'IPR000001' and by['domain', 'PF00001']['name'] == 'Test Pfam domain' and (by['domain', 'P12345']['interpro'] is None)",
+    "assert [d['lane'] for d in got['domains']] == [1, 2, 1, 2, 1], \"overlapping domains are in different lanes: the Protein view's\"",
+    "assert any((d['location'].startswith('complement(join(') and f'..{n},' in d['location'] for d in got['domains'])), 'one of them runs over the origin'",
+    "assert got['amino_acids'] == len(protein) and got['identity'] == 1 and (got['entry'] == 'P12345_TEST') and (got['from_cache'] is False) and (got['in_file'] == [])",
+    "assert [(d.source, d.accession, d.start, d.end) for d in found.domains] == [(d['source'], d['accession'], d['start'], d['end']) for d in got['domains']]",
+    "assert all((u.startswith(('https://rest.uniprot.org/', 'https://www.ebi.ac.uk/interpro/')) and protein not in u for u in net.calls))",
+    "assert len(net.calls) == 2 and 'P12345' in got['settings']['domains']['sends']['value'] and ('not the sequence' in got['settings']['domains']['sends']['value'])",
+    "assert again['from_cache'] is True and len(net.calls) == 2 and (again['domains'] == got['domains'])",
+    "assert len(net.calls) == 4",
+    "assert {d['source'] for d in uni['domains']} == {'UniProt'} and uni['settings']['domains']['pfam'] == {'value': False, 'source': 'command line'} and (len(net.calls) == 1)",
+    "assert code == 1 and 'switched off' in err and (err.count('\\n') == 1)",
+    "assert written['written'] == {'file': str(new), 'features': 5, 'accession_stored': False}",
+    "assert len(marked) == 5 and all((f.strand == -1 and f.kind == 'misc_feature' for f in marked))",
+    "assert sorted(((d.source, d.accession, d.start, d.end, d.written) for d in read)) == sorted(((d['source'], d['accession'], d['start'], d['end'], True) for d in got['domains']))",
+    "assert second['domains'] == [] and len(second['in_file']) == 5 and any(('already' in w for w in second['warnings'])) and (not (tmp_path / 'twice.gb').exists())",
+    "assert auto['accession'] == 'P0TEST1' and auto['settings']['domains']['accession']['source'] == 'exact match by checksum' and (len(auto['domains']) == 5)",
+    "assert auto['written']['accession_stored'] is True and structure.accession_of([f for f in Document(str(tmp_path / 'auto.gb')).features() if f.kind == 'CDS'][0].qualifiers) == 'P0TEST1'",
+    "assert net.calls[0].startswith('https://rest.uniprot.org/uniparc/') and protein not in ''.join(net.calls) and ('MD5' in auto['settings']['domains']['sends']['value'])",
+    "assert amb['domains'] == [] and amb['accession'] is None and any(('--accession' in w and 'no domains' in w for w in amb['warnings'])) and (len(net.calls) == 2)",
+    "assert [(d['name'], d['start'], d['end']) for d in shifted['domains']] == [('Shifted', 3, 8)] and shifted['identity'] == 1",
+    "assert any(('not exactly this protein' in w for w in shifted['warnings'])) and any(('outside this protein' in w for w in shifted['warnings']))",
+    "assert code == 1 and 'could not be fetched' in err and ('Nothing was written' in err) and (not (tmp_path / 'unknown.gb').exists())",
+    "assert code == 1 and 'could not be fetched' in err and (not (tmp_path / 'down.gb').exists())",
+    "assert d['location'] == f\"complement({runs_text(set().union(*cells[d['start'] - 1:d['end']]), n)})\", d",
+    "assert code == 1 and out == '' and err.startswith('ERROR: ') and (words in err) and (err.count('\\n') == 1), (words, err)"
+   ],
+   "area": "Command line for agents",
+   "role": "An agent could get other domains than the Protein view shows, send a sequence, ask the network when the cache holds the answer, write over a file or pick an entry among several without being told.",
+   "summary": "`domains` runs the lookup the Domains… button runs, on canned UniProt and InterPro replies: the kept types, the lanes, the DNA locations on a reverse-strand CDS across the origin, the cache, --write, the exact match first, an ambiguous match, an entry that is not exactly the protein, mistakes and a service that fails.",
+   "setup": "A circular plasmid with a reverse-strand CDS across the origin, and a canned set of services (a UniProt entry with kept and dropped feature types, an InterPro answer with a family that is dropped) whose calls are recorded.",
+   "purpose": "The window and the command must not differ; this compares the command's answer with the module functions the button calls and with a plain counting of the bases.",
+   "cases": [
+    {
+     "input": "`domains rev.gb --cds rev --accession P12345`",
+     "expected": "five domains in lanes 1,2,1,2,1; each location equals the bases counted by plain looping; two requests, no sequence in any URL"
+    },
+    {
+     "input": "The same again; again after 31 days",
+     "expected": "no request; then asked again"
+    },
+    {
+     "input": "`--no-pfam`, then both sources off",
+     "expected": "UniProt ones only; a one-line error"
+    },
+    {
+     "input": "`--write new.gb`, then again",
+     "expected": "five features recognised again; the second run writes nothing and says every domain is there"
+    },
+    {
+     "input": "No accession, an exact match found; two identical entries",
+     "expected": "the accession is found, stored in the copy and the domains given; the checksum (not the sequence) is what is sent; with two entries no domains and a warning asking for `--accession`"
+    },
+    {
+     "input": "An entry with two more residues; a bad name, a gene, a bad accession, an existing output; an unknown accession; the network down",
+     "expected": "domains placed where the sequences line up, one outside left out and said; one ERROR line each, exit 1; nothing written"
+    }
+   ],
+   "oracle": "independent implementation",
+   "strength": "strong",
+   "issues": [
+    "The real UniProt and InterPro are never called (their reply shapes were checked once by hand): a change in their answers is not caught here."
+   ],
+   "fixed": [],
    "verdict": "sound"
   },
   {

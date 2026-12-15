@@ -1375,21 +1375,27 @@ def pdb_text(b):
     return "".join(f"ATOM  {i:5d}  CA  ALA A{i:4d}      11.000  12.000  13.000  1.00{b:6.2f}           C  \n" for i in range(1, 4))
 
 
+GENERIC_ENTRY = ("MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR", [("Domain", "Test domain", 3, 12)], [("PF00001", "Test Pfam domain", "domain", "IPR000001", [(5, 20)])])
+
+
 class Services:
     """Canned UniProt, PDB, AlphaFold DB and ESM Atlas in place of `structure.fetch`, the one network call of both commands; `calls` lists
     the addresses asked. `entries`: {protein: [(accession, organism, reviewed)]}: the active UniProtKB entries of the protein's UniParc
     record (an empty list: a record with no active entry); a protein that is not in it is unknown to UniParc. None: every protein has
-    the one reviewed entry P0TEST1. `protein`: what the PDB entry 1ABC holds. `down`: every call fails."""
+    the one reviewed entry P0TEST1. `protein`: what the PDB entry 1ABC holds. `entry_of`: {accession: (the entry's sequence, its UniProt features
+    [(type, description, start, end)], its InterPro results [(accession, name, type, integrated, [(start, end)])])} for the domains; an accession
+    that is not in it has the generic entry GENERIC_ENTRY, `None` an accession UniProt does not know. `down`: every call fails."""
 
-    def __init__(self, monkeypatch, entries=None, protein="", down=False):
+    def __init__(self, monkeypatch, entries=None, protein="", down=False, entry_of=None):
+        import domains
         import structure
         import uniprot_match
         import uniprot_match as um
-        self.entries, self.protein, self.down, self.calls = entries, protein, down, []
+        self.entries, self.protein, self.down, self.calls, self.entry_of = entries, protein, down, [], entry_of or {}
         self.by_md5 = {um.checksum(p): e for p, e in (entries or {}).items()}
         monkeypatch.setattr(structure, "fetch", self)
         monkeypatch.setattr(uniprot_match.time, "sleep", lambda s: None)
-        for f in structure.cache_dir().iterdir():   # (a structure kept by an earlier run would answer without the network)
+        for f in [*structure.cache_dir().iterdir(), *domains.cache_dir().iterdir()]:   # (an answer kept by an earlier run would answer without the network)
             f.unlink()
 
     def record(self, upi):
@@ -1407,6 +1413,21 @@ class Services:
             md5 = re.search(r"checksum:([0-9A-F]{32})", url).group(1)
             known = self.entries is None or md5 in self.by_md5
             return json.dumps({"results": [{"uniParcId": f"UPI{md5[:8]}"}] if known else []}).encode()
+        if re.search(r"rest\.uniprot\.org/uniprotkb/\w+\.json", url):   # one entry, for its domains
+            acc = re.search(r"uniprotkb/(\w+)\.json", url).group(1)
+            reference, features, _ = self.entry_of.get(acc, GENERIC_ENTRY) or (None, None, None)
+            if reference is None:
+                raise structure.StructureError("rest.uniprot.org answered 400 Bad Request.")
+            return json.dumps({"primaryAccession": acc, "uniProtkbId": f"{acc}_TEST", "sequence": {"value": reference, "length": len(reference)},
+                               "features": [{"type": t, "description": d, "location": {"start": {"value": s, "modifier": "EXACT"}, "end": {"value": e, "modifier": "EXACT"}}}
+                                            for t, d, s, e in features]}).encode()
+        if "ebi.ac.uk/interpro/api/entry/pfam/protein/uniprot/" in url:
+            acc = url.split("/uniprot/")[1].split("?")[0]
+            results = (self.entry_of.get(acc, GENERIC_ENTRY) or (0, 0, []))[2]
+            return json.dumps({"count": len(results), "results": [
+                {"metadata": {"accession": a, "name": n, "type": t, "integrated": i, "source_database": "pfam"},
+                 "proteins": [{"accession": acc.lower(), "entry_protein_locations": [{"fragments": [{"start": s, "end": e, "dc-status": "CONTINUOUS"} for s, e in frags]}]}]}
+                for a, n, t, i, frags in results]}).encode() if results else b""   # (InterPro answers nothing, not an empty list, for a protein with no Pfam entry)
         if "rest.uniprot.org/uniprotkb" in url:
             rows = [e for e in self.record(re.search(r"uniparc:(UPI\w+)", url).group(1)) if e[2] or "reviewed:true" not in url]
             return json.dumps({"results": [self.row(*e) for e in rows]}).encode()
@@ -1560,3 +1581,126 @@ def test_14_49_structure_command_gets_the_structure_the_window_gets_and_shares_i
     code, out, err = run(capsys, "structure", gb, "--cds", "small", "--out", tmp_path / "down")
     assert code == 1 and err.startswith("ERROR: No structure found.") and "ESMFold" in err and err.count("\n") == 1 and not (tmp_path / "down").exists()
     assert set(cli.parser()._subparsers._group_actions[0].choices["structure"]._option_string_actions["--source"].choices) == set(cli_tools.STRUCTURE_SOURCES)
+
+
+def reverse_circle(tmp_path, protein, name="rev.gb", turn=40):
+    """(path, the bases of each amino acid as a set of 0-based positions, per amino acid in order) of a circular plasmid with ONE CDS on the reverse strand
+    that runs over the origin: the CDS lies at 30..(30 + 3 * len + 3) of a linear sequence, which is turned `turn` bases after its start (so the origin lies inside it)."""
+    L = dna(30, 1) + mutation.reverse_complement(coding(protein)) + dna(30, 2)
+    n, s0 = len(L), 30
+    e0 = s0 + 3 * len(protein) + 3
+    r = s0 + turn
+    seq = L[r:] + L[:r]
+    start = (s0 - r) % n   # 0-based start of the CDS in the turned sequence: its end lies past the origin
+    doc = Document.new_sequence("rev", seq, True)
+    doc.add_features([("CDS", f"complement(join({start + 1}..{n},1..{e0 - r}))", [("label", "rev")])])
+    doc.write_genbank(str(tmp_path / name), None)
+    # aa k (0-based) reads on L[e0 - 3 - 3k: e0 - 3k]: the first amino acid is at the high end of the CDS on the reverse strand, the stop codon at its low end
+    return tmp_path / name, [{(p - r) % n for p in range(e0 - 3 - 3 * k, e0 - 3 * k)} for k in range(len(protein))], n
+
+
+def runs_text(cells, n):
+    """The GenBank location of a set of 0-based positions on a circle of n, by plain counting: runs of neighbours, joined across the origin."""
+    cells = sorted(cells)
+    runs = []
+    for p in cells:
+        if runs and runs[-1][1] == p:
+            runs[-1][1] = p + 1
+        else:
+            runs.append([p, p + 1])
+    if len(runs) > 1 and runs[0][0] == 0 and runs[-1][1] == n:   # one stretch over the origin: the end part first, then the start
+        runs = [runs[-1]] + runs[:-1]
+    text = ",".join(f"{a + 1}..{b}" for a, b in runs)
+    return f"join({text})" if len(runs) > 1 else text
+
+
+def test_14_50_domains_command_gives_the_domains_the_protein_view_gets_and_writes_them_as_features(tmp_path, capsys, monkeypatch):
+    """`domains` fetches what Domains… fetches (domains.find, on canned UniProt and InterPro replies): the kept types only, Pfam families left out, the
+    bars the Protein view draws (lanes) placed on the codons of a reverse-strand CDS over the origin, an entry that is not exactly the protein mapped
+    residue by residue with a warning, the exact match first when the CDS has no accession, a cache of 30 days, and `--write`: a new file whose features
+    are the domains again when it is opened, none written twice; only accessions and checksums are sent."""
+    import domains
+    import structure
+    protein = "MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR"
+    gb, cells, n = reverse_circle(tmp_path, protein)
+    entry = (protein, [("Signal", "", 1, 4), ("Domain", "Protein kinase", 3, 8), ("Region", "Disordered", 1, 30), ("Chain", "Test chain", 5, 30), ("Motif", "TADI", 30, 30),
+                       ("Transmembrane", "Helical", 20, 30)],
+             [("PF00001", "Test Pfam domain", "domain", "IPR000001", [(5, 20)]), ("PF99999", "Whole-protein family", "family", "IPR999999", [(1, 36)])])
+    net = Services(monkeypatch, entry_of={"P12345": entry})
+    got = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "p12345")
+    names = [(d["source"], d["type"], d["accession"], d["start"], d["end"]) for d in got["domains"]]
+    assert sorted(names, key=lambda t: (t[3], -t[4])) == names, "in the order the Protein view lays them out"
+    assert [(d["source"], d["type"], d["start"], d["end"]) for d in got["domains"]] == [
+        ("UniProt", "signal peptide", 1, 4), ("UniProt", "domain", 3, 8), ("Pfam", "domain", 5, 20), ("UniProt", "transmembrane", 20, 30), ("UniProt", "motif", 30, 30)], \
+        "region, chain and the family are left out"
+    by = {(d["type"], d["accession"]): d for d in got["domains"]}
+    assert by["domain", "P12345"]["name"] == "Protein kinase" and by["signal peptide", "P12345"]["name"] == "Signal peptide" and by["transmembrane", "P12345"]["name"] == "Transmembrane"
+    assert by["domain", "PF00001"]["interpro"] == "IPR000001" and by["domain", "PF00001"]["name"] == "Test Pfam domain" and by["domain", "P12345"]["interpro"] is None
+    assert [d["lane"] for d in got["domains"]] == [1, 2, 1, 2, 1], "overlapping domains are in different lanes: the Protein view's"
+    # where each lies on the DNA: counted base by base on the reverse strand, over the origin
+    for d in got["domains"]:
+        assert d["location"] == f"complement({runs_text(set().union(*cells[d['start'] - 1:d['end']]), n)})", d
+    assert any(d["location"].startswith("complement(join(") and f"..{n}," in d["location"] for d in got["domains"]), "one of them runs over the origin"
+    assert got["amino_acids"] == len(protein) and got["identity"] == 1 and got["entry"] == "P12345_TEST" and got["from_cache"] is False and got["in_file"] == []
+    # the same answers as the function the window calls, and what was sent
+    found = domains.find(protein, "P12345", ["UniProt", "Pfam"])
+    assert [(d.source, d.accession, d.start, d.end) for d in found.domains] == [(d["source"], d["accession"], d["start"], d["end"]) for d in got["domains"]]
+    assert all(u.startswith(("https://rest.uniprot.org/", "https://www.ebi.ac.uk/interpro/")) and protein not in u for u in net.calls)
+    assert len(net.calls) == 2 and "P12345" in got["settings"]["domains"]["sends"]["value"] and "not the sequence" in got["settings"]["domains"]["sends"]["value"]
+    # the answers are kept: the second run asks nothing, an answer older than 30 days is asked again
+    again = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345")
+    assert again["from_cache"] is True and len(net.calls) == 2 and again["domains"] == got["domains"]
+    real_now = domains.now
+    monkeypatch.setattr(domains, "now", lambda: real_now() + 31 * 86400)
+    answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345")
+    assert len(net.calls) == 4
+    monkeypatch.setattr(domains, "now", real_now)
+    # a source left out for the run only
+    net = Services(monkeypatch, entry_of={"P12345": entry})
+    uni = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--no-pfam")
+    assert {d["source"] for d in uni["domains"]} == {"UniProt"} and uni["settings"]["domains"]["pfam"] == {"value": False, "source": "command line"} and len(net.calls) == 1
+    code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--no-pfam", "--no-uniprot")
+    assert code == 1 and "switched off" in err and err.count("\n") == 1
+    # --write: a new file; the features are the domains when it is opened, and a second run finds them there and writes nothing
+    new = tmp_path / "domains.gb"
+    written = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--write", new)
+    assert written["written"] == {"file": str(new), "features": 5, "accession_stored": False}
+    back = Document(str(new))
+    marked = [f for f in back.features() if any(k == domains.DOMAIN_KEY for k, _ in f.qualifiers)]
+    assert len(marked) == 5 and all(f.strand == -1 and f.kind == "misc_feature" for f in marked)
+    (cds,) = [f for f in back.features() if f.kind == "CDS"]
+    places = domains.places_of(back, cds)
+    read = [domains.feature_domain(f, places, back.length, "rev") for f in marked]
+    assert sorted((d.source, d.accession, d.start, d.end, d.written) for d in read) == sorted((d["source"], d["accession"], d["start"], d["end"], True) for d in got["domains"])
+    second = answer(capsys, "domains", new, "--cds", "rev", "--accession", "P12345", "--write", tmp_path / "twice.gb")
+    assert second["domains"] == [] and len(second["in_file"]) == 5 and any("already" in w for w in second["warnings"]) and not (tmp_path / "twice.gb").exists()
+    # with no accession the exact match runs first, and the accession it finds goes into the file with the domains
+    net = Services(monkeypatch, entry_of={"P0TEST1": entry})
+    auto = answer(capsys, "domains", gb, "--cds", "rev", "--write", tmp_path / "auto.gb")
+    assert auto["accession"] == "P0TEST1" and auto["settings"]["domains"]["accession"]["source"] == "exact match by checksum" and len(auto["domains"]) == 5
+    assert auto["written"]["accession_stored"] is True and structure.accession_of([f for f in Document(str(tmp_path / "auto.gb")).features() if f.kind == "CDS"][0].qualifiers) == "P0TEST1"
+    assert net.calls[0].startswith("https://rest.uniprot.org/uniparc/") and protein not in "".join(net.calls) and "MD5" in auto["settings"]["domains"]["sends"]["value"]
+    # ... an ambiguous match gives no domains until an accession is given
+    net = Services(monkeypatch, {protein: [("P1", "Bacillus subtilis", True), ("P2", "Salmonella typhi", True)]})
+    amb = answer(capsys, "domains", gb, "--cds", "rev")
+    assert amb["domains"] == [] and amb["accession"] is None and any("--accession" in w and "no domains" in w for w in amb["warnings"]) and len(net.calls) == 2
+    # an entry that is not exactly the protein: mapped where the sequences line up, with its identity said
+    other = protein[:2] + "WW" + protein[2:]   # two residues more after the second: every position after it moves up by two
+    net = Services(monkeypatch, entry_of={"Q55555": (other, [("Domain", "Shifted", 5, 10), ("Domain", "Inside the insertion", 3, 4)], [])})
+    shifted = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "Q55555")
+    assert [(d["name"], d["start"], d["end"]) for d in shifted["domains"]] == [("Shifted", 3, 8)] and shifted["identity"] == 1
+    assert any("not exactly this protein" in w for w in shifted["warnings"]) and any("outside this protein" in w for w in shifted["warnings"])
+    # mistakes are one line, and a service that fails writes nothing
+    with_gene = Document(str(gb))
+    with_gene.add_features([("gene", "1..30", [("label", "geneOnly")])])
+    with_gene.write_genbank(str(tmp_path / "gene.gb"), None)
+    for argv, words in (((gb, "--cds", "nope"), "No feature called"), ((tmp_path / "gene.gb", "--cds", "geneOnly"), "not a CDS"), ((gb, "--cds", "rev", "--accession", "P1"), "6 to 10 letters"),
+                        ((gb, "--cds", "rev", "--accession", "P12345", "--write", new), "already exists")):
+        code, out, err = run(capsys, "domains", *argv)
+        assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1, (words, err)
+    net = Services(monkeypatch, entry_of={"Z99999": None})
+    code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "Z99999", "--write", tmp_path / "unknown.gb")
+    assert code == 1 and "could not be fetched" in err and "Nothing was written" in err and not (tmp_path / "unknown.gb").exists()
+    Services(monkeypatch, down=True)
+    code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--write", tmp_path / "down.gb")
+    assert code == 1 and "could not be fetched" in err and not (tmp_path / "down.gb").exists()

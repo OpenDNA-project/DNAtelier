@@ -22,6 +22,7 @@ import zipfile
 from pathlib import Path
 
 from cut_sites import CAS9_KEY
+from domains import DOMAIN_KEY
 import units
 from units import TU_KEY
 from editor import COLOR_KEYS, annotations
@@ -75,7 +76,7 @@ def gff3_text(editor):
     for f in _listed(editor):
         attrs = [f"ID=f{f.index}", f"Name={_gff_escape(f.label)}"]
         attrs += [f"{_gff_escape(k)}={_gff_escape(v)}" for k, v in f.qualifiers
-                  if v is not None and k not in COLOR_KEYS and k not in ("label", "translation", CAS9_KEY, TU_KEY)]
+                  if v is not None and k not in COLOR_KEYS and k not in ("label", "translation", CAS9_KEY, TU_KEY, DOMAIN_KEY)]
         strand = "+" if f.strand > 0 else "-" if f.strand < 0 else "."
         pieces = gff_pieces(f, editor.length, editor.circular)
         phases = cds_phases(pieces, f.strand, f.qualifiers) if f.kind == "CDS" else ["."] * len(pieces)
@@ -136,7 +137,7 @@ def left_out(editor, make):
            ([f"{len(sites)} site(s) between two bases, which the feature table has no form for: " + ", ".join(sites)] if sites else [])
 
 
-TBL_SKIP = set(COLOR_KEYS) | {"label", "translation", CAS9_KEY, TU_KEY}   # program-specific, or computed by table2asn
+TBL_SKIP = set(COLOR_KEYS) | {"label", "translation", CAS9_KEY, TU_KEY, DOMAIN_KEY}   # program-specific, or computed by table2asn
 
 
 def tbl_text(editor):

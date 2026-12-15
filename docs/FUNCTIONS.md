@@ -284,6 +284,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_structure(args)` — A structure for one CDS as the 3D structure window gets it (structure.get: cache, AlphaFold DB, PDB, ESMFold), its PDB file written to a folder, and the fields the window's info panel shows.
 - `entry_fields(e)` — One UniProtKB entry as the command prints it.
 - `cmd_match(args)` — The UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does it (uniprot_match). Read-only unless --write: then a new file with the matched accessions added as db_xref.
+- `cmd_domains(args)` — The UniProt and Pfam domains of a CDS's protein as the Protein view's Domains… button gets them (domains.find; a CDS with no accession is matched to UniProt by checksum first, as Match to UniProt does), placed on the CDS's codons; those already in the file as features are left out. Read-only unless --write: then a new file with the domains as features (and the matched accession, as the window stores it).
 - `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
 - `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, applied as the window applies it: exports.apply_project), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
 - `load_track(editor, path)` — A track file given on the command line, loaded on `editor` (track_files.load): (entry or None, [warnings]).
@@ -408,6 +409,35 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `annotations_shown(ed)` — Is any annotation type drawn (with no type in the file: is nothing hidden)?
 - `field_width(widget)` — The width of every criteria field: FIELD, or more when the font is larger (125-200 % text, a bigger system font), so that "999" or "any" and the slim arrows both fit (a fixed 64 px crushed the arrows to a sliver).
+
+## app/domains.py
+
+- `enabled()` — The sources switched on in Settings, in SOURCES' order.
+- `notice(accession, sources=None)` — What the question before a fetch says is sent (the accession only), to which services.
+- `valid_accession(text)` — The UniProt accession `text` names (capitals, trimmed); StructureError when it is not one.
+- `parse_uniprot(text)` — (entry name, the entry's sequence, [Domain]) of UniProt's answer for one entry (the amino-acid ranges are the entry's own).
+- `parse_interpro(text)` — [Domain] of InterPro's answer for the Pfam entries of one protein (empty text: InterPro has none); on the UniProt entry's numbering.
+- `now()` — The time as the cache reads it (one place, so a test can move it).
+- `cache_dir()` — The folder of the cached answers.
+- `position_map(reference, protein)` — {position in `reference` (1-based): position in `protein`} of the residues the two sequences share a place for (identical or replaced one for one); None when they are the same sequence (every position keeps its number).
+- `on_protein(domain, places, length)` — `domain` on the protein's own numbering (a copy), or None when none of its residues is in the protein.
+- `find(protein, accession, sources=None)` — The `Found` domains of the amino acids `protein` (a CDS's, up to its first stop) from the UniProt entry `accession`, in `sources` (default: those switched on in Settings). StructureError when a service cannot be reached or answers badly: nothing is partly returned.
+- `codon_places(spans, strand, frame=0)` — [(base, base, base)] of each codon of a CDS in reading order: `spans` its parts as `units.spans` gives them (a part across the origin of a circle goes on past the length), `strand` its strand, `frame` the bases before the first codon (/codon_start - 1). The one place a join, the strand and the origin are dealt with; bases are not reduced modulo the length.
+- `places_of(doc, f)` — codon_places of CDS feature `f` of `doc`, read the way its annotation says.
+- `runs_of(places, first, last, length=0)` — [(start, end)] (0-based, end excluded, in sequence order: past `length` across the origin of a circle, never starting past it) of the bases of amino acids `first` to `last` (0-based, inclusive) of a CDS whose codons are `places`: one run for a CDS in one piece, several for a join.
+- `bars(domains, places, strand, length=0)` — The `Bar`s of `domains` on a CDS whose codons are `places` (see codon_places) of a sequence of `length` bases: each domain cut to the protein, overlapping ones in extra lanes (the first lane that is free where it starts), longer ones first among those that start together.
+- `lane_count(bar_list)` — How many lanes the bars of `bars` fill.
+- `qualifier_value(d, cds='')` — The value of the /DNAtelier_domain qualifier: what is needed to draw the domain again, `key=value` pairs.
+- `parse_qualifier(value)` — {source, acc, type, start, end, cds} a /DNAtelier_domain value says, or None if it is not a usable one (damaged by hand).
+- `qualifiers(d, cds='')` — The qualifiers of the feature that writes domain `d` of the CDS labelled `cds`.
+- `location(runs, strand, length)` — GenBank location text of `runs` (see runs_of; a run may go on past `length`: it is cut at the origin of a circle).
+- `features_of(bar_list, cds, length)` — [(kind, location, qualifiers)] that write `bar_list` (the bars of one CDS, labelled `cds`) as features (Document.add_features).
+- `overlay_of(bar_list, cds)` — [(kind, spans, strand, qualifiers)] for Editor.set_overlay: the same features, shown without being added.
+- `feature_domain(f, places, length, cds='')` — The written `Domain` a feature of the file holds, when it is one lying on the CDS whose codons are `places` (in a sequence of `length` bases) and that is labelled `cds` (a domain says which CDS it is of: another one's is not this one's); else None. The amino acids are read from the bases the feature covers, so an edit that moves the CDS keeps the domain right.
+- `of_cds(features, f, places, length, protein, previews, cds='')` — (domains, stale) to show for CDS `f` of a sequence of `length` bases whose codons are `places` and whose protein (up to the first stop) is `protein`: the written ones (the features of `features` that are domains lying on it), then the preview of `previews` ({feature index: Preview}) without those already written; `stale` is True when a preview was fetched for this CDS and its protein is not the one shown any more (hidden: it would be wrong).
+- `feature_tip(f)` — The tooltip (rich text) of a feature that is a domain, else None.
+- `domain_tip(d)` — The tooltip (rich text) of a domain bar of the Protein view.
+- `rows(domains)` — The domains as the command prints them (plain values).
 
 ## app/editor.py
 

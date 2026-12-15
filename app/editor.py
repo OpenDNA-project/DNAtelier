@@ -20,6 +20,7 @@ from dnatelier_core import find_primers
 
 import multigb
 
+import domains
 import genetic_code
 import inventory
 from enzymes import COMMON, MAX_DRAWN_CUTS, EnzymeFilter, find_sites, is_owned, wanted
@@ -34,6 +35,7 @@ import track_layout
 from primer_db import BINDING, PCR, binding, db, edit_label, notifier, tm_rule, unique_name
 
 PRIMER_KIND = "primer_bind"
+DOMAINS_OWNER = domains.TOOL   # the owner of the fetched domains among the temporary features (Editor.set_overlay)
 # A highlighted region of the Alignment view: a feature of its own kind, so it follows every edit, Undo, a rotation and a
 # reverse complement, and is written into the file. Hidden from the feature lists: only the Regions tab and the band show it.
 HIGHLIGHT_KIND = "highlight"
@@ -148,6 +150,8 @@ def feature_color(f):
             c = QColor(value)
             if c.isValid() and c.lightness() < 235:  # the .dna default white is invisible
                 return c
+        if key == domains.DOMAIN_KEY and (said := domains.parse_qualifier(value)):   # a domain: the colour of its source
+            return QColor(domains.COLORS[said["source"]])
     return type_color(f.kind)
 
 
@@ -497,6 +501,7 @@ class Editor(QObject):
         self.search_spans, self._search_reach = [], 0   # [(start, end)] the search bar found, sorted (see set_search_hits)
         self.cut_marks = {}          # owner ->[SimpleNamespace(top, bottom, label, tip)]: cuts the views draw (digest, Cas9...)
         self.show_cds_translation = True
+        self.domain_previews = {}    # CDS feature index -> domains.Preview: domains fetched and not written to the file (gone with the file)
         self.untranslated = set()    # (location, label) of CDSs whose translation is off
         self.primer_sites, self.site_by_key, self.primer_lanes = [], {}, {}
         # Primers of the database not drawn on this file (still in the database, still listed greyed in the Primers view).
@@ -541,6 +546,8 @@ class Editor(QObject):
         self.unit_indexes = {f.index for f in self.features if is_tu(f)}
         self.kind_counts = Counter(f.kind for f in self.features if f.index not in self.unit_indexes)
         self.redundant_genes = redundant_genes(self.features)
+        if self.domain_previews or DOMAINS_OWNER in self.overlays:   # (the protein of a CDS may have changed: its preview is hidden then)
+            self._store_overlay(DOMAINS_OWNER, self._domain_overlay())
         self._lay_out(keep_lanes)
         self._search_text = None
         if moved_from is not None and self.length > SYNC_LIMIT:   # the match runs in a thread: drop the sites the edit moved
@@ -808,6 +815,8 @@ class Editor(QObject):
         if tool == colors.TOOL:
             self.colors = {f.index: feature_color(f) for f in self.features + self.overlay_features}
             self.display_changed.emit()
+        elif tool == domains.TOOL and self.domain_previews:   # a source switched off or on: its fetched domains go or come back
+            self._show_domains()
         elif tool in (BINDING, PCR) and (binding(), tm_rule()) != self._matched_with:   # (the minimum Tm: PCR too)
             self.match_primers()
         elif tool in (BINDING, PCR):
@@ -1156,7 +1165,7 @@ class Editor(QObject):
     def visible_features(self, start, end):
         """Features drawn in [start, end) (not those of hidden types), the tools' temporary ones too."""
         return [f for f in annotations(self.doc.features_in(start, end)) if self.visible(f)] + \
-               [o for o in self.overlay_features if self.visible(o) and any(s < end and e > start for s, e in o.spans)]
+               [o for o in self.overlay_features if self.visible(o) and any(s < end and e > start for s, e in units.pieces(o, self.length, self.circular))]
 
     # ---- temporary features (a tool's results, shown without being added) ---------------------------------------
     overlays = {}           # owner -> [feature-like SimpleNamespace]; set per instance by set_overlay
@@ -1166,8 +1175,14 @@ class Editor(QObject):
     def set_overlay(self, owner, features):
         """Show temporary features in every view of this document without adding them to it (the Plasmid Checkup's
         transcription units and found elements): `features` = [(kind, spans, strand, qualifiers)], spans as on the
-        sequence (two parts across the origin). They are drawn and filtered like the others but are not in `features`,
-        the feature table, the file or the history, and cannot be edited (their index is negative). [] removes them."""
+        sequence (two parts across the origin, or one that goes on past the length). They are drawn and filtered like the others
+        but are not in `features`, the feature table, the file or the history, and cannot be edited (their index is negative).
+        [] removes them."""
+        self._store_overlay(owner, features)
+        self._lay_out()
+        self.display_changed.emit()
+
+    def _store_overlay(self, owner, features):
         self.overlays = {k: v for k, v in self.overlays.items() if k != owner}
         made = []
         for kind, spans, strand, qualifiers in features:
@@ -1183,8 +1198,56 @@ class Editor(QObject):
         for i, f in enumerate(self.overlay_features):
             f.index = -1 - i
         self.overlay_index = {f.index: f for f in self.overlay_features}
+
+    # ---- domains of a CDS's protein (domains.py) ------------------------------------------------------------------
+    def cds_domains(self, f):
+        """SimpleNamespace(domains, stale, places, protein) of CDS `f`: the domains to show on it (the written ones, then the fetched ones not
+        written yet, see domains.of_cds), whether a fetched preview is hidden because the protein changed, the bases of each codon and the
+        protein (up to its first stop)."""
+        import exports   # here: exports imports this module
+        places = domains.places_of(self.doc, f)
+        protein = exports.protein_of(self.doc, f).split("*")[0]
+        shown, stale = domains.of_cds(self.features, f, places, self.length, protein, self.domain_previews, f.label)
+        return SimpleNamespace(domains=shown, stale=stale, places=places, protein=protein)
+
+    def _domain_overlay(self):
+        """The fetched domains of the CDSs (domain_previews) as temporary features: only those not in the file as features yet."""
+        out = []
+        for index in self.domain_previews:
+            f = self.by_index.get(index)
+            if f is not None and f.kind == "CDS":
+                got = self.cds_domains(f)
+                made = domains.bars([d for d in got.domains if not d.written], got.places, f.strand, self.length)
+                out += domains.overlay_of(made, f.label)
+        return out
+
+    def set_domain_preview(self, index, preview):
+        """Show the domains of `preview` (a domains.Preview) for CDS `index` in every view, or forget its preview (None)."""
+        if preview is None:
+            self.domain_previews.pop(index, None)
+        else:
+            self.domain_previews[index] = preview
+        self._show_domains()
+
+    def _show_domains(self):
+        self._store_overlay(DOMAINS_OWNER, self._domain_overlay())
         self._lay_out()
         self.display_changed.emit()
+
+    def write_domains(self, index):
+        """Write the fetched domains of CDS `index` to the file as features (one undo step) and drop the preview: they are the file's now.
+        Returns how many were written."""
+        f = self.by_index.get(index)
+        if f is None or index not in self.domain_previews:
+            return 0
+        got = self.cds_domains(f)
+        made = domains.bars([d for d in got.domains if not d.written], got.places, f.strand, self.length)
+        self.domain_previews.pop(index)
+        if made:
+            self.add_features(domains.features_of(made, f.label, self.length))
+        else:
+            self.set_domain_preview(index, None)
+        return len(made)
 
     def feature_by_index(self, index):
         """A feature of the document, or a temporary one (negative index)."""

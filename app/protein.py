@@ -4,7 +4,8 @@ the protein's length, mass, isoelectric point and charge, and the features that 
 
 Select a CDS (click it) or a stretch of DNA (a frame is chosen beside it) and the view follows. Select letters of the protein to select
 their codons in the sequence. Under each line of letters, tracks (protein_tracks.py) show the residues of the selection in the sequence,
-the secondary structure and confidence of the 3D model, hydrophobicity, size, charge and property; the legend beside the letters
+the domains (fetched with "Domains…" from UniProt and Pfam, or read from the file's features: domains.py), the secondary structure and
+confidence of the 3D model, hydrophobicity, size, charge and property; the legend beside the letters
 says what each colour and symbol means and switches the tracks on and off. A selection is bracketed as in the DNA view, its first and
 last positions at the brackets. A structure got with "3D Structure…" shows beside the letters (structure_view.py) for as long as that protein
 is shown: the selection is highlighted on it too, and clicking a residue on it selects its codons. While a CDS is shown, a selection
@@ -23,6 +24,8 @@ from PySide6.QtWidgets import (
 )
 
 import button_style
+import domains
+import domains_ui
 from editor import HIDDEN_KINDS, mono_font
 from file_tabs import page_of
 import genetic_code
@@ -176,7 +179,10 @@ class ProteinView(QWidget):
         self.text = TrackText(offset_of, index_at, self._relayout, PER_LINE, BLOCK, MARGIN, cell_width())
         self.text.setFont(mono_font(max(9, round(self.font().pointSizeF()))))   # (the system's fixed font is a thin Courier on Windows)
         self.text.selectionChanged.connect(self._text_selected)
+        self.text.domain_clicked.connect(self._domain_clicked)
         self.props = QLabel(wordWrap=True, textInteractionFlags=Qt.TextSelectableByMouse)
+        self.domain_note = QLabel(wordWrap=True)   # "domains out of date" (see _update_tracks)
+        self.domain_note.hide()
         self.features = QListWidget()
         self.features.setMaximumHeight(130)
         self.features.setToolTip("Features inside this CDS: click one to select it in the sequence")
@@ -184,6 +190,10 @@ class ProteinView(QWidget):
         self.features.hide()   # shown when the CDS has features inside (see _features)
         self.fold = QPushButton("3D Structure…", clicked=self.show_structure, enabled=False,
                                 toolTip="Look up or predict the 3D structure of this protein")
+        self.get_domains_button = QPushButton("Domains…", clicked=self.get_domains, enabled=False,
+                                              toolTip="Fetch the domains of this protein from UniProt and Pfam (asks first; only its UniProt accession is sent)")
+        self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, enabled=False,
+                                       toolTip="Write the fetched domains to the file as features (one undo step): they are drawn as domains again when the file is opened")
         self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref)")
         menu = QMenu(self.match)
         self.match_this = menu.addAction("This Protein", self.match_protein)
@@ -202,6 +212,8 @@ class ProteinView(QWidget):
         top.addWidget(QLabel("Frame"))
         top.addWidget(self.frame)
         top.addWidget(self.match)
+        top.addWidget(self.get_domains_button)
+        top.addWidget(self.add_domains)
         top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
         self.view3d = StructureView()
         self.view3d.picked.connect(self._picked)
@@ -214,10 +226,12 @@ class ProteinView(QWidget):
         layout_.addLayout(top)
         layout_.addWidget(self.split, 1)
         layout_.addWidget(self.props)
+        layout_.addWidget(self.domain_note)
         layout_.addWidget(self.features)
         # Dragging a selection fires often: look again once it pauses.
         self.timer = QTimer(self, singleShot=True, interval=120, timeout=self.refresh)
         editor.selection_changed.connect(self._selection_changed)
+        editor.display_changed.connect(self._update_tracks)   # (a fetch or a write of domains)
         tool_settings.notifier.changed.connect(self._setting_changed)   # a bound method, like _edited
         editor.changed.connect(self._edited)   # a bound method, not a lambda: Qt drops it when this pane is closed
         self.refresh(True)
@@ -239,6 +253,8 @@ class ProteinView(QWidget):
     def _setting_changed(self, tool):
         if tool == genetic_code.TOOL:   # another genetic code: translate again
             self.refresh(True)
+        elif tool == domains.TOOL:   # a source of domains switched off or on
+            self._update_tracks()
         elif tool == TOOL:   # the Settings page changed the letters (or this box did: then nothing is left to do but the layout)
             self.letters.blockSignals(True)
             self.letters.setCurrentIndex(self.letters.findData(tool_settings.value(TOOL, "letters")))
@@ -312,6 +328,7 @@ class ProteinView(QWidget):
         self.title.setText(message)
         button_style.set_ready(self.fold, False, "Select a CDS (click it) or a stretch of DNA first")
         self.match_this.setEnabled(False)
+        self.get_domains_button.setEnabled(False)
         self.view3d.hide()
         self.text.protein = ""
         self.text.setPlainText("")
@@ -331,6 +348,7 @@ class ProteinView(QWidget):
         self.title.setText(f"{src['title']} · {len(chain):,} aa" + (" + stop" if len(chain) < len(protein) else ""))
         button_style.set_ready(self.fold, chain, "No amino acids before the first stop codon")
         self.match_this.setEnabled(src["kind"] == "CDS")
+        self.get_domains_button.setEnabled(src["kind"] == "CDS" and bool(chain))
         self._show_3d(chain)
         if not chain:
             self.props.setText("No amino acids before the first stop codon.")
@@ -466,10 +484,40 @@ class ProteinView(QWidget):
         text.model = {i: (res[ks[0]].ss, res[ks[0]].b) for i, ks in canvas.to_model.items()} if has_model else {}
         text.plddt = has_model and canvas.plddt
         self.tracks.set_model(has_model, text.plddt)
-        on = [n for n in self.tracks.on() if has_model or n not in ("Structure", "Confidence")]
+        bars, stale = self._domain_bars()
+        text.domains = bars
+        self.tracks.set_domains(bool(bars), "The domains fetched for this protein are out of date: press Domains… again." if stale else "")
+        self.add_domains.setEnabled(any(not b.domain.written for b in bars))
+        self.domain_note.setVisible(stale)
+        self.domain_note.setText("Domains fetched for this CDS are hidden: its protein has changed since. Press <b>Domains…</b> again.")
+        on = [n for n in self.tracks.on() if (has_model or n not in ("Structure", "Confidence")) and (bars or n != "Domains")]
         if not text.plddt and "Confidence" in on:   # an experimental structure has no pLDDT
             on.remove("Confidence")
         text.set_tracks(["Selection", *on])
+
+    def _domain_bars(self):
+        """([domains.Bar], stale) of the CDS shown: its written domains and the fetched ones (stale: those fetched for another protein are hidden)."""
+        f = self.editor.by_index.get(self.src["feature"]) if self.src and self.src["kind"] == "CDS" else None
+        if f is None:
+            return [], False
+        got = self.editor.cds_domains(f)
+        return domains.bars(got.domains, got.places, f.strand, self.editor.length), got.stale
+
+    def get_domains(self):
+        """Fetch the domains of the CDS shown (domains_ui: says what is sent, asks, and looks the protein up first when it has no accession)."""
+        f = self.editor.by_index.get(self.src["feature"]) if self.src and self.src["kind"] == "CDS" else None
+        if f is not None:
+            domains_ui.Fetcher(self, f).start()
+
+    def write_domains(self):
+        """Write the fetched domains of the CDS shown to the file as features."""
+        if self.src and self.src["kind"] == "CDS":
+            self.editor.write_domains(self.src["feature"])
+
+    def _domain_clicked(self, bar):
+        """A domain's bar was clicked: select its codons."""
+        if self.src is not None:
+            self._select_residues(bar.first, min(bar.last, len(self.src["cods"]) - 1))
 
     def _picked(self, i, extend):
         """A residue clicked on the 3D view: select its codons (with Shift, from the residue clicked before)."""

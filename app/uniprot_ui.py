@@ -152,11 +152,13 @@ class ResultDialog(QDialog):
 
 
 class Matcher(QObject):
-    """One press of the button: `features` are the CDS to match (one for "This Protein"), in `view`'s editor."""
+    """One press of the button: `features` are the CDS to match (one for "This Protein"), in `view`'s editor. `then(accession)`: the Domains…
+    button's first step: the question has been asked already (by that button), and the accession of a match goes to `then` instead of
+    to a window of results (any other outcome is shown as usual)."""
 
-    def __init__(self, view, features):
+    def __init__(self, view, features, then=None):
         super().__init__(view)
-        self.view, self.editor, self.single = view, view.editor, len(features) == 1
+        self.view, self.editor, self.single, self.then = view, view.editor, len(features) == 1, then
         self.items = uniprot_match.targets(self.editor.doc, features)
         self.organism = uniprot_match.source_organism(self.editor.doc)
         self.cancelled, self.bar = False, None
@@ -167,14 +169,15 @@ class Matcher(QObject):
         if not ask:   # nothing to send: the answer is the reasons
             self._done(uniprot_match.run(self.items), None)
             return
-        what = "this protein" if self.single else f"{len(ask)} different protein{'s' if len(ask) > 1 else ''}"
-        box = QMessageBox(QMessageBox.Question, TITLE, f"Look up {what} in UniProt?", QMessageBox.Ok | QMessageBox.Cancel, self.view.window())
-        box.button(QMessageBox.Ok).setText("Look Up")
-        left_out = len(self.items) - len(search)
-        box.setInformativeText(uniprot_match.NOTICE.format(what="each protein" if len(ask) > 1 else "the protein")
-                               + (f"\n\n{left_out} other CDS (already linked to UniProt, or not searchable) will be left out." if left_out else ""))
-        if button_style.dialog(box).exec() != QMessageBox.Ok:
-            return
+        if self.then is None:
+            what = "this protein" if self.single else f"{len(ask)} different protein{'s' if len(ask) > 1 else ''}"
+            box = QMessageBox(QMessageBox.Question, TITLE, f"Look up {what} in UniProt?", QMessageBox.Ok | QMessageBox.Cancel, self.view.window())
+            box.button(QMessageBox.Ok).setText("Look Up")
+            left_out = len(self.items) - len(search)
+            box.setInformativeText(uniprot_match.NOTICE.format(what="each protein" if len(ask) > 1 else "the protein")
+                                   + (f"\n\n{left_out} other CDS (already linked to UniProt, or not searchable) will be left out." if left_out else ""))
+            if button_style.dialog(box).exec() != QMessageBox.Ok:
+                return
         relay = _Relay(self)
         relay.progress.connect(self._progress)
         relay.done.connect(self._done)
@@ -246,6 +249,9 @@ class Matcher(QObject):
             if shown is not None:
                 self.editor.select_feature(shown)   # (the edit leaves nothing selected)
         t, m = rows[0]
+        if self.then is not None and m.status == "matched" and changes:   # (the accession is on the CDS now: the domains of it)
+            self.then(m.entry.accession)
+            return
         if self.single and m.status == "matched":
             intro = [f"Stored <b>{escape(m.entry.xref)}</b> on {escape(t.feature.label or 'the CDS')}."]
         else:

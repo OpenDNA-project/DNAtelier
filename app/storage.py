@@ -7,7 +7,7 @@ data_dir()   (Windows: %APPDATA%\\<NAME>, roams with the user's profile)
     recent.ini       history (recent files, background genomes, the Terminal's commands): recent_store()
     primers.tsv, parts.tsv, enzyme_inventory.json, codon_usage/, genetic_codes/, autosave/      the user's own data
 local_dir()  (Windows: %LOCALAPPDATA%\\<NAME>, stays on this computer; elsewhere the same folder as data_dir())
-    genomes/, ncbi/, structures/     downloads, fetched again when missing
+    genomes/, ncbi/, structures/, domains/     downloads, fetched again when missing (domains/: UniProt and InterPro answers, kept 30 days)
     update/, logs/, vendor/          the updater's downloads, the log, tools installed beside the program (ViennaRNA)
 Secrets (API keys, logins) are in the system's keyring (secret_store), never here. DNATELIER_DATA_DIR puts all of it in one folder
 (tests, a portable copy).
@@ -21,7 +21,7 @@ from PySide6.QtCore import QSettings, QStandardPaths
 import project
 
 ENV = "DNATELIER_DATA_DIR"
-LOCAL = ("genomes", "ncbi", "structures", "update", "logs", "vendor")   # the folders of local_dir(); older versions kept them in data_dir()
+LOCAL = ("genomes", "ncbi", "structures", "domains", "update", "logs", "vendor")   # the folders of local_dir(); older versions kept them in data_dir()
 
 
 def _folder(location):
