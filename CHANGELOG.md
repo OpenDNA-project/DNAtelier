@@ -28,6 +28,10 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 **UI/UX**
 - Plasmid Checkup: the plasmid checks are a short list above the tables instead of extra lines of the summary.
 - Plasmid Checkup: what a promoter needs (its inducer, T7 polymerase) and how its unit ends are said once, on the unit, not repeated on each gene; the reasons of a gene are listed most important first and are shorter, in plainer words.
+- Plasmid Checkup: the verdicts are no longer cut to "Not ex…"; long unit names show whole.
+- Plasmid Checkup: the plasmid checks have a title with their count, warnings in bold; the remarks on the origins are no longer shown twice.
+- Plasmid Checkup: an empty table says why it is empty, the panel says "Checking the plasmid…" until the first answer, and the column headers and the reasons of a gene have tooltips.
+- Plasmid Checkup: plainer titles and summary line; element types read "polyA signal" and "origin"; the button is "Add Ticked Elements to the Document"; Ctrl+C copies a row of the units tree.
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.

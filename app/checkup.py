@@ -28,7 +28,7 @@ import re
 from types import SimpleNamespace
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QLabel, QPushButton, QSplitter, QTableWidget, QTreeWidget,
     QTreeWidgetItem, QVBoxLayout, QWidget,
@@ -43,9 +43,9 @@ import plannotate_tool
 import tool_settings
 from editor import COLOR_KEYS, reverse_complement, site_location
 import units
-from tools import ToolDialog
+from tools import ToolDialog, empty_hint
 from data_table import DataTable
-from uikit import fit_columns
+from uikit import fit_columns, plural
 import theme
 
 TOOL = "Plasmid Checkup"
@@ -1060,12 +1060,34 @@ def _compact(view):
     return view
 
 
-def _fit(view, stretch):
+def _fit(view, stretch, cap=260):
     """Columns as wide as what they hold (fit_columns: "Replicates in" and "Unit / CDS" were cut off while Notes took 1000 px
     for 300 px of text), the descriptive column `stretch` taking the room left; rows stay dense."""
-    fit_columns(view, stretch=stretch, cap=260)
+    fit_columns(view, stretch=stretch, cap=cap)
     if isinstance(view, QTableWidget):
         view.verticalHeader().setDefaultSectionSize(QFontMetrics(view.font()).height() + 3)
+
+
+class _UnitsTree(QTreeWidget):
+    """The units tree. Its columns are measured on every row, the CDSs under the units too: fit_columns measures a tree's
+    top-level rows only, and the verdicts, which are on the CDS rows, were cut to "Not ex…". Ctrl+C copies the current row."""
+
+    def sizeHintForColumn(self, column):
+        items, widest = [(self.topLevelItem(i), 1) for i in range(self.topLevelItemCount())], 0
+        while items:
+            item, depth = items.pop()
+            font = item.data(column, Qt.FontRole) or self.font()
+            indent = depth * self.indentation() if column == 0 else 0
+            widest = max(widest, QFontMetrics(font).horizontalAdvance(item.text(column)) + indent + 14)
+            items += [(item.child(j), depth + 1) for j in range(item.childCount())]
+        return widest
+
+    def keyPressEvent(self, event):
+        item = self.currentItem()
+        if event.matches(QKeySequence.Copy) and item is not None:
+            QGuiApplication.clipboard().setText("\t".join(item.text(c) for c in range(self.columnCount())))
+            return
+        super().keyPressEvent(event)
 
 
 def _table(columns, filtered=()):
@@ -1156,22 +1178,27 @@ class CheckupDialog(ToolDialog):
     While it is shown, the units and the library / predicted elements it found are drawn in the document's views as
     temporary features, under the document's display filter (Editor.set_overlay); they go when it is hidden.
 
-    Tables: the transcription units with the CDSs each one carries (verdict per host) and those no unit carries, the
-    replication origins, and the elements used (library / predicted ones ticked, to add to the document)."""
+    Above the tables: a summary line and the plasmid checks (warnings first, in bold). Tables: the transcription units with the
+    CDSs each one carries (verdict per expression host) and those no unit carries, the replication origins, and the elements used
+    (library / predicted ones ticked, to add to the document). An empty table says why it is empty."""
     follows_primers = False
     ORIGIN_COLUMNS = ["Origin", "Location", "Replicates in", "Copies", "Notes"]
-    ELEMENT_COLUMNS = ["Element", "Type", "Location", "From", "Details"]
+    ELEMENT_COLUMNS = ["Element", "Type", "Location", "Source", "Details"]
     NONE = "Not transcribed"
+    KIND_WORDS = {POLYA: "polyA signal", ORIGIN: "origin"}   # the element types as a biologist writes them (the table only)
+    CHECKING = "Checking the plasmid…"
 
     def __init__(self, parent, editor):
         super().__init__(parent)
         self.editor, self.result = editor, None
-        self.units_tree = _compact(QTreeWidget())
+        self.units_tree = _compact(_UnitsTree())
         self.units_tree.setUniformRowHeights(True)
         self.units_tree.setIndentation(12)
         self.units_tree.setRootIsDecorated(True)
         self.origin_table = _table(self.ORIGIN_COLUMNS, ["Replicates in", "Copies"])   # right-click a header or a cell: filter; click a header: sort
-        self.element_table = _table(self.ELEMENT_COLUMNS, ["Type", "From"])
+        self.element_table = _table(self.ELEMENT_COLUMNS, ["Type", "Source"])
+        # what an empty table means (the text changes once the answer is in)
+        self.hints = [empty_hint(v, self.CHECKING) for v in (self.units_tree, self.origin_table, self.element_table)]
         _fit(self.origin_table, self.ORIGIN_COLUMNS.index("Notes"))
         _fit(self.element_table, self.ELEMENT_COLUMNS.index("Details"))
         self.units_tree.currentItemChanged.connect(self._select_tree)
@@ -1179,24 +1206,20 @@ class CheckupDialog(ToolDialog):
         self.element_table.currentCellChanged.connect(lambda row, *_: self._select_element(self.element_table.data_row(row)))
         self.info = QLabel(wordWrap=True)
         self.info.setFont(small_font(self.info))
-        self.origin_info = QLabel(wordWrap=True, textFormat=Qt.RichText)
-        self.origin_info.setFont(small_font(self.origin_info))
-        self.checks_info = QLabel(wordWrap=True, textFormat=Qt.RichText)   # the plasmid checks: above the tables, hidden when there are none
+        # the plasmid checks: above the tables, hidden when there are none (the remarks on the origins are among them)
+        self.checks_info = QLabel(wordWrap=True, textFormat=Qt.RichText)
         self.checks_info.setFont(small_font(self.checks_info))
         self.add_units_button = QPushButton("Add Units to the Document", clicked=self.add_units,
                                             toolTip="Add each transcription unit to the document as an mRNA feature")
-        self.add_elements_button = QPushButton("Add Ticked to the Document", clicked=self.add_elements)
-        origins = QWidget()
-        lay = QVBoxLayout(origins)
-        lay.setContentsMargins(0, 0, 0, 0)
-        lay.setSpacing(1)
-        lay.addWidget(self.origin_table)
-        lay.addWidget(self.origin_info)
+        self.add_elements_button = QPushButton("Add Ticked Elements to the Document", clicked=self.add_elements,
+                                               toolTip="Add the ticked library and predicted elements to the document as features")
         tables = QSplitter(Qt.Vertical)
-        tables.addWidget(_box("Transcription units and the CDSs they carry", self.units_tree, self.add_units_button))
-        tables.addWidget(_box("Replication origins", origins))
-        tables.addWidget(_box("Promoters, terminators, RBS, origins", self.element_table, self.add_elements_button))
-        tables.setSizes([380, 90, 200])
+        tables.addWidget(_box("Transcription units, and whether each CDS they carry is expressed", self.units_tree,
+                              self.add_units_button))
+        tables.addWidget(_box("Replication origins", self.origin_table))
+        tables.addWidget(_box("Elements used: promoters, terminators, RBS, polyA signals, origins", self.element_table,
+                              self.add_elements_button))
+        tables.setSizes([340, 130, 220])   # (the origins: room for three rows; a plasmid rarely has more)
         # (no Settings button: it is always a pane, whose cog opens the same page)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -1233,6 +1256,8 @@ class CheckupDialog(ToolDialog):
 
     def refresh(self):
         clear_overlay(self.editor)   # (drawn again with the new result)
+        if self.result is None:   # the first answer (with pLannotate it can take a while): say what is going on
+            self.info.setText(self.CHECKING)
         editor = self.editor
         self.compute("Plasmid Checkup", lambda: run(editor), self._show_result)
 
@@ -1249,23 +1274,35 @@ class CheckupDialog(ToolDialog):
                 name = el.label if o.name == el.label else f"{el.label} ({o.name})"
                 for col, v in enumerate([name, self._loc(el.start, el.end, 1), o.host, o.copies, o.note]):
                     self.origin_table.put(i, col, v, tip=v)
-        self.origin_info.setText("<br>".join(button_style.status_html(x, "warn") for x in r.origin_notes))
-        self.origin_info.setVisible(bool(r.origin_notes))
         with self.element_table.refilling(len(r.elements)):
             for i, el in enumerate(r.elements):
-                for col, v in enumerate([el.label, el.kind, self._loc(el.start, el.end, el.strand), el.origin, el.detail]):
+                kind = self.KIND_WORDS.get(el.kind, el.kind)
+                for col, v in enumerate([el.label, kind, self._loc(el.start, el.end, el.strand), el.origin, el.detail]):
                     item = self.element_table.put(i, col, v, tip=v)
                     if col == 0 and el.origin != "annotated":
                         item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
                         item.setCheckState(Qt.Checked)
-        _fit(self.units_tree, self.units_tree.columnCount() - 1)   # (its columns change with the hosts: fitted again)
+        _fit(self.units_tree, self.units_tree.columnCount() - 1, cap=360)   # (its columns change with the hosts: fitted again)
         for view, (key, scroll) in zip(views, kept):
             _restore(view, key, scroll)
+        for hint, text in zip(self.hints, [
+                "No promoter and no CDS found. A transcription unit starts at a promoter: annotate promoters and CDSs "
+                "(or use Detect Features) and they are listed here.",
+                "No replication origin found.", "No promoter, terminator, RBS, polyA signal or origin found."]):
+            hint.setText(text)
         counts = {v: sum(c.verdict == v for c in r.cds) for v in VERDICT_COLORS}
-        summary = ", ".join(f"{k} {v.lower()}" for v, k in counts.items() if k) or "no CDS annotated"
-        self.info.setText(f"{len(r.units)} transcription units · {len(r.cds)} CDS: {summary} (best host). "
-                          f"Shown in the document's views while this panel is. {r.note}")
-        self.checks_info.setText("<br>".join(button_style.status_html(c.text, "warn" if c.severity == "warning" else "info") for c in r.checks))
+        summary = (f"{len(r.cds)} CDS, each in the cell where it fares best: "
+                   + ", ".join(f"{k} {v.lower()}" for v, k in counts.items() if k)) if r.cds else "No CDS annotated"
+        hover = " Hover a verdict for its reasons." if r.cds else ""
+        self.info.setText(f"{summary} · {plural(len(r.units), 'transcription unit')}.{hover} {r.note}")
+        self.info.setToolTip("While this panel is open, the units and the elements it found are drawn on the map and the sequence "
+                             "(not saved: use the Add buttons to keep them).")
+        warnings = sum(c.severity == "warning" for c in r.checks)
+        head = (f"<b>Plasmid checks</b> (the whole plasmid; none changes a verdict): {plural(warnings, 'warning')}, "
+                f"{plural(len(r.checks) - warnings, 'note')}")
+        self.checks_info.setText("<br>".join([head] + [
+            f"<b>{button_style.status_html(c.text, 'warn')}</b>" if c.severity == "warning" else button_style.status_html(c.text, "info")
+            for c in r.checks]))
         self.checks_info.setVisible(bool(r.checks))
         button_style.set_ready(self.add_units_button, r.units, "No transcription unit was found")
         button_style.set_ready(self.add_elements_button, any(el.origin != "annotated" for el in r.elements),
@@ -1281,6 +1318,13 @@ class CheckupDialog(ToolDialog):
         tree.clear()
         tree.setColumnCount(3 + len(r.hosts))
         tree.setHeaderLabels(["Unit / CDS", "Location"] + list(r.hosts) + ["Notes"])
+        header = tree.headerItem()
+        header.setToolTip(0, "A transcription unit (bold): its promoter → what ends it. Under it, the CDSs it carries.")
+        for col, h in enumerate(r.hosts, start=2):
+            header.setToolTip(col, f"Is the CDS expressed in {h.lower()}? Expressed, Likely, Unlikely or Not expressed. "
+                                   "Hover a verdict for its reasons.")
+        header.setToolTip(len(r.hosts) + 2, "A unit: how it ends and what its promoter needs. A CDS: the reasons for its "
+                                            "verdict, most important first.")
         bold = QFont(tree.font())
         bold.setBold(True)
 
@@ -1292,7 +1336,7 @@ class CheckupDialog(ToolDialog):
             item = QTreeWidgetItem(parent, [f.label, self._loc(s, e, f.strand or 1)] + verdicts + [notes])
             item.setData(0, Qt.UserRole, ("cds", f.index))
             tip = "\n\n".join(f"{h}: {c.hosts[h].verdict}\n" + "\n".join(c.hosts[h].reasons) for h in r.hosts)
-            for col in range(2, 3 + len(r.hosts)):
+            for col in range(0, 3 + len(r.hosts)):
                 item.setToolTip(col, tip)
             for col, v in enumerate(verdicts, start=2):
                 item.setForeground(col, QColor(VERDICT_COLORS[v]))
@@ -1302,7 +1346,7 @@ class CheckupDialog(ToolDialog):
         for k, u in sorted(enumerate(r.units), key=lambda ku: unit_extent(ku[1], n)[0]):
             s, e = unit_extent(u, n)
             notes = (f"{u.host} · " if u.eukaryotic else "") + u.ending_detail + (
-                f" · {'; '.join(u.notes)}" if u.notes else "") + ("" if u.tss_exact else " · +1 estimated")
+                f" · {'; '.join(u.notes)}" if u.notes else "") + ("" if u.tss_exact else " · transcription start (+1) estimated")
             item = QTreeWidgetItem(tree, [unit_label(u), f"{self._loc(s, e, u.strand)}  {e - s:,} bp"]
                                    + [""] * len(r.hosts) + [notes])
             item.setData(0, Qt.UserRole, ("unit", k))
@@ -1316,7 +1360,7 @@ class CheckupDialog(ToolDialog):
             item.setExpanded(item.text(0) not in collapsed)
         rest = [c for c in r.cds if c.feature.index not in placed]
         if rest:
-            item = QTreeWidgetItem(tree, [self.NONE, "", *([""] * len(r.hosts)), "no unit reaches them on their strand"])
+            item = QTreeWidgetItem(tree, [self.NONE, "", *([""] * len(r.hosts)), "no promoter reaches these CDSs on their strand"])
             item.setFont(0, bold)
             for c in rest:
                 cds_item(item, c)
