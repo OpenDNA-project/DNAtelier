@@ -424,16 +424,34 @@ def written_on(features, f, places, length, cds=""):
     return [d for g in features if g.index != f.index and (d := feature_domain(g, places, length, cds))]
 
 
+def new_domains(domains, written):
+    """The `domains` that are not among the `written` ones (a fetched one that is in the file as a feature already is not shown twice)."""
+    known = {d.key for d in written}
+    return [d for d in domains if d.key not in known]
+
+
+def nothing_new(found, fresh, sources):
+    """The sentence that says why a lookup `found` leaves nothing to show when `fresh` (its domains not in the file yet) is empty, else ''."""
+    if not found.domains:
+        return f"{found.accession} has no domain of the sources used ({' and '.join(sources)})."
+    return "" if fresh else "Every domain listed is in the file as a feature already: nothing new."
+
+
+def sends_text(accession, sources, matched):
+    """What a lookup sends, for the command line's answer: the accession (after a match by checksum, when `matched`), or only the checksum."""
+    first = "First only the MD5 checksum of the protein (32 letters and digits, not the sequence), to UniProt (rest.uniprot.org), to find its entry. Then: "
+    return (first if matched else "") + (notice(accession, sources) if accession else "only the MD5 checksum of the protein, to UniProt (rest.uniprot.org)")
+
+
 def of_cds(features, f, places, length, protein, previews, cds=""):
     """(domains, stale) to show for CDS `f` of a sequence of `length` bases whose codons are `places` and whose protein (up to the first stop) is `protein`: the written ones
     (the features of `features` that are domains lying on it), then the preview of `previews` ({CDS label: Preview}) without those already
     written; `stale` is True when a preview was fetched for this CDS and its protein is not the one shown any more (hidden: it would be wrong)."""
     written = written_on(features, f, places, length, cds)
-    shown = {d.key for d in written}
     preview = previews.get(f.label)
     stale = preview is not None and preview.protein != protein
     on = enabled()
-    fresh = [] if preview is None or stale else [d for d in preview.domains if d.key not in shown and d.source in on]
+    fresh = [] if preview is None or stale else new_domains([d for d in preview.domains if d.source in on], written)
     return written + fresh, stale
 
 

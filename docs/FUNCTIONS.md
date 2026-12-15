@@ -440,6 +440,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `said_by(f)` — What the /DNAtelier_domain qualifier of feature `f` says (see parse_qualifier), or None when it is not a domain.
 - `feature_domain(f, places, length, cds='')` — The written `Domain` a feature of the file holds, when it is one lying on the CDS whose codons are `places` (in a sequence of `length` bases) and that is labelled `cds` (a domain says which CDS it is of: another one's is not this one's); else None. The amino acids are read from the bases the feature covers, so an edit that moves the CDS keeps the domain right.
 - `written_on(features, f, places, length, cds='')` — The written `Domain`s of `features` that lie on CDS `f` (see feature_domain).
+- `new_domains(domains, written)` — The `domains` that are not among the `written` ones (a fetched one that is in the file as a feature already is not shown twice).
+- `nothing_new(found, fresh, sources)` — The sentence that says why a lookup `found` leaves nothing to show when `fresh` (its domains not in the file yet) is empty, else ''.
+- `sends_text(accession, sources, matched)` — What a lookup sends, for the command line's answer: the accession (after a match by checksum, when `matched`), or only the checksum.
 - `of_cds(features, f, places, length, protein, previews, cds='')` — (domains, stale) to show for CDS `f` of a sequence of `length` bases whose codons are `places` and whose protein (up to the first stop) is `protein`: the written ones (the features of `features` that are domains lying on it), then the preview of `previews` ({CDS label: Preview}) without those already written; `stale` is True when a preview was fetched for this CDS and its protein is not the one shown any more (hidden: it would be wrong).
 - `feature_tip(f)` — The tooltip (rich text) of a feature that is a domain, else None.
 - `domain_tip(d)` — The tooltip (rich text) of a domain bar of the Protein view.
@@ -1163,6 +1166,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `fetch(url, data=None, headers=None, timeout=TIMEOUT)` — The bytes at `url` (a POST when `data` is given). StructureError when it cannot be reached or says no.
 - `clean(sequence)` — The amino acids of `sequence` as capital letters; StructureError when it has others or is empty.
 - `accession_of(qualifiers)` — The UniProt accession in a feature's db_xref (UniProtKB/Swiss-Prot:P69905), or ''.
+- `accession_for(qualifiers, given='')` — (the UniProt accession to use, where it comes from) for a CDS's `qualifiers`: `given` (the command line's --accession), else the CDS's own db_xref; ("", "none") with neither.
 - `scale_bfactors(pdb, factor)` — The PDB text with every B-factor multiplied by `factor` (columns 61-66).
 - `mean_bfactor(pdb)` — Mean B-factor of the alpha carbons (the mean pLDDT of a prediction), or None. A line with no number there is left out.
 - `looks_like_pdb(text)` — (no description)

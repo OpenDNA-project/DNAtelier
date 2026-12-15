@@ -10,6 +10,7 @@ from Bio import SeqIO
 from dnatelier_core import Document
 import domains as dm
 import exports
+import structure
 import tool_settings
 from editor import Editor, reverse_complement as rc
 
@@ -182,6 +183,15 @@ def round_trip(tmp_path, strand):
     places = dm.places_of(back, cds2)
     shown, stale = dm.of_cds(ed2.features, cds2, places, back.length, protein[:-1], {cds2.label: again_fetched}, "cdsX")
     assert stale and sorted(d.name for d in shown) == ["Kinase", "Pfam name", "Signal x"], "the written ones stay, the fetched one is hidden"
+
+    # --- what the window and the command line both say: which domains are new, why there is nothing to show, where the accession comes from
+    found = dm.Found("P12345", fetched)
+    assert [d.name for d in dm.new_domains(fetched, [fetched[0]])] == ["Pfam name", "Signal x"]
+    assert dm.nothing_new(found, [], ["UniProt"]).startswith("Every domain listed") and dm.nothing_new(found, fetched, ["UniProt"]) == ""
+    assert dm.nothing_new(dm.Found("P12345"), [], ["UniProt", "Pfam"]) == "P12345 has no domain of the sources used (UniProt and Pfam)."
+    own = [("db_xref", "UniProtKB/Swiss-Prot:P1")]
+    assert structure.accession_for(own) == ("P1", "the CDS's db_xref") and structure.accession_for(own, "q2") == ("q2", "command line")
+    assert structure.accession_for([]) == ("", "none")
 
     # --- a domain of another CDS, and a damaged qualifier, are not this CDS's
     f = next(f for f in ed2.features if f.label == "Kinase")

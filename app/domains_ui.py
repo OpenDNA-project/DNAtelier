@@ -26,7 +26,7 @@ class Fetcher(QObject):
         if not domains.enabled():
             QMessageBox.information(self.view.window(), TITLE, "Both sources of domains, UniProt and Pfam, are switched off: switch one on in Settings > Protein.")
             return
-        accession = structure.accession_of(self.feature.qualifiers)   # (another entry: put its accession in the CDS's db_xref)
+        accession = structure.accession_for(self.feature.qualifiers)[0]   # (another entry: put its accession in the CDS's db_xref)
         if accession:
             self._fetch(accession.upper())
         else:
@@ -87,9 +87,7 @@ class Fetcher(QObject):
             self.editor.set_domain_preview(self.feature.index, domains.Preview(self.protein, found.domains))
             box = self.view.tracks.buttons["Domains"]
             box.setChecked(True)   # (they would not show otherwise)
-            new = self.editor.cds_domains(f).domains
-            if found.warnings or not found.domains or not any(not d.written for d in new):
-                text = " ".join(found.warnings) or (f"{found.accession} has no domain of the sources switched on." if not found.domains else
-                                                    "Every domain listed is in the file as a feature already.")
-                (QMessageBox.warning if found.warnings else QMessageBox.information)(parent, TITLE, text)
+            nothing = domains.nothing_new(found, [d for d in self.editor.cds_domains(f).domains if not d.written], domains.enabled())
+            if found.warnings or nothing:
+                (QMessageBox.warning if found.warnings else QMessageBox.information)(parent, TITLE, " ".join(found.warnings) or nothing)
         self.deleteLater()

@@ -710,7 +710,7 @@ def cmd_structure(args):
     source = STRUCTURE_SOURCES[args.source]
     if args.pdb and source != "Auto":
         raise UserError("--pdb names the entry to fetch: do not combine it with --source.")
-    accession = args.accession or structure.accession_of(f.qualifiers)
+    accession, where = structure.accession_for(f.qualifiers, args.accession)
     target = new_path(Path(args.out) / (fileio.file_stem(f.label or "CDS", default="protein") + ".pdb"))   # (before the network is used)
     warnings = [plain.get("warning")]
     if args.accession and source not in ("Auto", "AlphaFold DB"):
@@ -723,7 +723,7 @@ def cmd_structure(args):
     target.write_text(found.pdb)   # (as the window's Save PDB)
     sends = "only the PDB code, to RCSB PDB (data.rcsb.org, files.rcsb.org): the sequence stays here" if args.pdb else structure.NOTICE[source]
     settings = {"structure": {"source": {"value": "PDB code " + args.pdb.upper() if args.pdb else source, "source": "default" if args.source == "auto" and not args.pdb else "command line"},
-                              "accession": {"value": accession or None, "source": "command line" if args.accession else "the CDS's db_xref" if accession else "none"},
+                              "accession": {"value": accession or None, "source": where},
                               "esmfold_max_amino_acids": {"value": structure.ESM_MAX}, "sends": {"value": sends}}}
     return answer(settings, caps=warnings, cds=f.label, index=f.index, amino_acids=len(chain), source=found.source, detail=found.detail, from_cache=found.cached,
                   **({"mean_plddt": round(structure.mean_bfactor(found.pdb) or 0, 1)} if found.plddt else {}), info=found.info, file=str(target), bytes=target.stat().st_size)
@@ -812,12 +812,12 @@ def cmd_domains(args):
     except structure.StructureError as e:
         raise UserError(str(e))
     args.uniprot, args.pfam = (False if args.no_uniprot else None), (False if args.no_pfam else None)
-    warnings, matched, accession, where = [plain.get("warning")], [], given or structure.accession_of(f.qualifiers), None
+    warnings, matched = [plain.get("warning")], []
+    accession, where = structure.accession_for(f.qualifiers, given)
     with tool_settings_block(DM.TOOL, DOMAINS_FLAGS, args) as settings:
         sources = DM.enabled()
         if not sources:
             raise UserError("both sources of domains are switched off (Settings > Protein, or --no-uniprot and --no-pfam): nothing to fetch.")
-        where = "command line" if given else "the CDS's db_xref" if accession else "none"
         if not accession:   # the window's first step: the exact match, which sends only the checksum
             (item,) = U.targets(doc, [f])
             try:
@@ -837,18 +837,14 @@ def cmd_domains(args):
                 raise UserError(f"The domains could not be fetched: {e} Nothing was written.")
             warnings += found.warnings
     out_settings = {"domains": {**settings, "accession": {"value": accession or None, "source": where},
-                                "sends": {"value": ("First only the MD5 checksum of the protein (32 letters and digits, not the sequence), to UniProt (rest.uniprot.org), to find its entry. Then: " if matched else "")
-                                          + (DM.notice(accession, sources) if accession else "only the MD5 checksum of the protein, to UniProt (rest.uniprot.org)")},
+                                "sends": {"value": DM.sends_text(accession, sources, matched)},
                                 "cache_days": {"value": DM.CACHE_DAYS}}}
     places = DM.places_of(doc, f)
     in_file = DM.written_on(doc_editor(doc).features, f, places, doc.length, f.label)
-    known = {w.key for w in in_file}
-    fresh = [d for d in (found.domains if found else []) if d.key not in known]
+    fresh = DM.new_domains(found.domains if found else [], in_file)
     shown = DM.bars(fresh, places, f.strand, doc.length)
-    if found and not found.domains:
-        warnings.append(f"{accession} has no domain of the sources used ({' and '.join(sources)}).")
-    elif found and not fresh:
-        warnings.append("every domain listed is in the file as a feature already: nothing new.")
+    if found and (nothing := DM.nothing_new(found, fresh, sources)):
+        warnings.append(nothing)
     rows = [{**r, "lane": b.lane + 1, "location": DM.location(b.runs, b.strand, doc.length)} for r, b in zip(DM.rows([b.domain for b in shown]), shown)]
     out = answer(out_settings, caps=warnings, cds=f.label, index=f.index, amino_acids=len(chain), accession=accession or None,
                  **({"entry": found.entry, "identity": round(found.identity, 4), "from_cache": found.cached} if found else {}),

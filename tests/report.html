@@ -10437,7 +10437,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "id": "tests/05_proteins/test_domains.py::test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids",
    "file": "tests/05_proteins/test_domains.py",
    "name": "test_05_07_a_domain_is_laid_over_the_bases_of_its_amino_acids",
-   "line": 26,
+   "line": 27,
    "suite": "py",
    "category": 5,
    "number": 7,
@@ -10507,7 +10507,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "id": "tests/05_proteins/test_domains.py::test_05_08_a_written_domain_is_a_plain_feature_and_is_recognised_again",
    "file": "tests/05_proteins/test_domains.py",
    "name": "test_05_08_a_written_domain_is_a_plain_feature_and_is_recognised_again",
-   "line": 93,
+   "line": 94,
    "suite": "py",
    "category": 5,
    "number": 8,
@@ -10554,6 +10554,10 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
     {
      "input": "The Pfam source switched off in Settings",
      "expected": "the fetched Pfam domain is not shown"
+    },
+    {
+     "input": "The three helpers the window and the command line share: new_domains against the written ones, nothing_new (every one written, or the entry has none), accession_for (db_xref, given, none)",
+     "expected": "the unwritten two of three; the 'Every domain listed...' and 'has no domain of the sources used (UniProt and Pfam)' sentences; (P1, the CDS's db_xref), (q2, command line), ('', none)"
     },
     {
      "input": "Fetch domains for a CDS that comes second in the list, delete the feature before it, undo, redo, undo; then write them",

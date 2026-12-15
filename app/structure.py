@@ -100,6 +100,15 @@ def accession_of(qualifiers):
     return ""
 
 
+def accession_for(qualifiers, given=""):
+    """(the UniProt accession to use, where it comes from) for a CDS's `qualifiers`: `given` (the command line's --accession), else the
+    CDS's own db_xref; ("", "none") with neither."""
+    if given:
+        return given, "command line"
+    own = accession_of(qualifiers)
+    return (own, "the CDS's db_xref") if own else ("", "none")
+
+
 def scale_bfactors(pdb, factor):
     """The PDB text with every B-factor multiplied by `factor` (columns 61-66)."""
     out = []
