@@ -29,7 +29,8 @@ class ValueFilter(QObject):
         self.view, self.names, self.hidden = view, list(columns), {}
         self.keys = dict(keys or {})   # column name -> function(text) -> the value it is filtered by (a part of the text)
         self.tree = isinstance(view, QTreeWidget)
-        self.header = view.header() if isinstance(view, QTreeView) else view.horizontalHeader()
+        self.model_tree = isinstance(view, QTreeView) and not self.tree   # a tree over a model of its own (the feature table)
+        self.header = view.header() if self.tree or self.model_tree else view.horizontalHeader()
         self.header.setContextMenuPolicy(Qt.CustomContextMenu)
         self.header.customContextMenuRequested.connect(lambda pos: self.popup(self.header.logicalIndexAt(pos), pos))
         self._later = QTimer(self, singleShot=True, interval=0, timeout=self.apply)
@@ -83,11 +84,11 @@ class ValueFilter(QObject):
                 hide = any(texts[c] in values for c, values in hidden.items())
                 if self.tree:
                     root.child(r).setHidden(hide)
-                elif isinstance(self.view, QTreeView):
+                elif self.model_tree:
                     self.view.setRowHidden(r, QModelIndex(), hide)   # (a model's tree: the rows under a top-level row follow it)
                 else:
                     self.view.setRowHidden(r, hide)
-            if not self.tree and isinstance(self.view, QTreeView):   # (a model's tree: the rows under a feature are filtered too)
+            if self.model_tree:   # (the rows under a feature are filtered too)
                 model = self.view.model()
                 for r in range(model.rowCount()):
                     parent = model.index(r, 0)
@@ -127,7 +128,7 @@ class ValueFilter(QObject):
         if self.tree:
             root = self.view.invisibleRootItem()
             return [r for r in range(root.childCount()) if not root.child(r).isHidden()]
-        if isinstance(self.view, QTreeView):
+        if self.model_tree:
             return [r for r in range(self.view.model().rowCount()) if not self.view.isRowHidden(r, QModelIndex())]
         return [r for r in range(self.view.model().rowCount()) if not self.view.isRowHidden(r)]
 

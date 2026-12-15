@@ -289,6 +289,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_gibson(args)` — (no description)
 - `cmd_ncbi(args)` — (no description)
 - `cds_of(doc, name)` — The CDS called `name` (a label, or #INDEX), selected as `feature` selects.
+- `cds_chain(doc, name)` — (the CDS called `name`, its protein up to the first stop as the Protein view reads it, the translation's warning or None).
 - `cmd_structure(args)` — A structure for one CDS as the 3D structure window gets it (structure.get: cache, AlphaFold DB, PDB, ESMFold), its PDB file written to a folder, and the fields the window's info panel shows.
 - `entry_fields(e)` — One UniProtKB entry as the command prints it.
 - `cmd_match(args)` — The UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does it (uniprot_match). Read-only unless --write: then a new file with the matched accessions added as db_xref.
@@ -1400,6 +1401,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `fit_columns(view, stretch=None, cap=320, min_stretch=120, row_numbers=False, fill=False)` — Columns as wide as what they hold (header included, at most `cap` px, longer text is elided by the view), the one descriptive column `stretch` (a name, a note, a source) taking the room left up to its own content, and no column spread wider than its content: what is left stays empty at the right, instead of a "Strand" column 800 px wide in a tab of its own. A width the user drags is kept. Rows are as tall as the font needs; Qt's row numbers are hidden unless `row_numbers`. `fill`: the `stretch` column (the last one) takes all the room left, so no empty band stays at the right of a results table.
 - `right_aligned(item)` — A table item holding a number: right-aligned (digits line up), vertically centred.
 - `dispose_progress(dialog)` — Put a progress dialog away for good, now (run_busy's busy dialog, the background genome search).
+- `progress_window(parent, title, text, modality)` — A progress window with Cancel for a lookup in a worker thread: a label that wraps (so the window stays as wide as a sentence), at least 480 px wide, shown at once, busy bar when its range is 0. Not closed by itself: put it away with close_progress.
+- `close_progress(bar)` — dispose_progress, also when the window of the progress window is gone already.
 - `show_after(dialog, ms)` — A progress dialog with no steps (a busy bar) shows itself after `ms`. setMinimumDuration alone does not do it: Qt starts a 4 s show timer when the dialog is made and restarts it only once the value is the minimum, which a busy bar's (-1) is not; setValue(0) restarts it with `ms`.
 - `run_cancellable(parent, title, work, steps=0)` — Run `work(state)` in a thread with a progress dialog that has a Cancel button (shown after 400 ms), keeping the window responsive. `work` reads `state["cancel"]` to stop early and may set `state["text"]` and `state["done"]` (out of `steps`; 0 steps: a busy bar). Returns what `work` returned, or re-raises its error.
 - `clock(seconds)` — 3:07 for 187 seconds.
@@ -1427,6 +1430,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `sentences(matches)` — What a batch did, in plain sentences (one per kind of outcome that occurred), for the `Match`es of its CDS.
 - `with_xref(qualifiers, entry)` — `qualifiers` of a CDS with the db_xref of `entry` added.
 - `changes(rows)` — The edit (`Document.edit_features`: [(feature index, (kind, location, qualifiers))]) that stores the entry of each matched (Target, Match) of `rows`: what the window makes one undo step and the command writes to a new file.
+
+## app/uniprot_ui.py
+
+- `answer(call)` — (what `call()` returned, None) or (None, the text of the error that stopped it): what a worker thread hands to its window (a service that cannot be reached, or a bug: it must not leave the window locked).
 
 ## app/units.py
 

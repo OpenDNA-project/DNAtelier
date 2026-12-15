@@ -262,18 +262,19 @@ class TrackText(QTextEdit):
         first_marked, last_marked = (min(self.marked), max(self.marked)) if self.marked else (None, None)
         block = self.cursorForPosition(QPoint(0, 0)).block()
         bottom = self.viewport().height()
+        offsets, height = self._offsets(), self._height()   # (the same under every line)
         while block.isValid():
             xs, w, y0 = self._rows(block)
             top = self._text_top(block)
             if top - SMALL > bottom:
                 break
             if xs:
-                tracks_end = y0 + self._height()
+                tracks_end = y0 + height
                 left = min(xs.values())
                 # the label of each track at the start of its row
                 p.setFont(small)
                 p.setPen(grey)
-                for name, t in self._offsets():
+                for name, t in offsets:
                     p.drawText(QRectF(0, y0 + t * (ROW + GAP) - 2, left - 6, ROW + 4), Qt.AlignRight | Qt.AlignVCenter, TRACKS[name][0])
                 # the end of each group of ten, numbered above its last letter
                 for i, x in xs.items():
@@ -281,7 +282,7 @@ class TrackText(QTextEdit):
                         text = f"{i + 1:,}"
                         p.drawText(QPointF(x + w - fm.horizontalAdvance(text), top - 3), text)
                 # the tracks
-                for name, t in self._offsets():
+                for name, t in offsets:
                     y = y0 + t * (ROW + GAP)
                     if name == "Domains":
                         self._draw_domains(p, xs, w, y, small)
@@ -322,19 +323,24 @@ class TrackText(QTextEdit):
             return above
         return block
 
-    def bar_at(self, pos):
-        """(the Bar, amino acid index) of the Domains track under the viewport point `pos`, or None."""
+    def _cell_at(self, pos):
+        """(row of the tracks, amino acid index) under the viewport point `pos`, or None (over the letters, or past the tracks)."""
         block = self.block_of_tracks(pos)
-        if not block.isValid() or not self.protein or "Domains" not in self.tracks:
+        if not block.isValid() or not self.protein:
             return None
         xs, w, y0 = self._rows(block)
         row = int((pos.y() - y0) // (ROW + GAP)) if pos.y() >= y0 else -1
-        start = dict(self._offsets())["Domains"]
         hit = [i for i, x in xs.items() if x <= pos.x() < x + w]
-        if not hit or not 0 <= row - start < self.rows_of("Domains"):
+        return (row, hit[0]) if hit and 0 <= row < self._height() // (ROW + GAP) else None
+
+    def bar_at(self, pos):
+        """(the Bar, amino acid index) of the Domains track under the viewport point `pos`, or None."""
+        cell = self._cell_at(pos)
+        if cell is None or "Domains" not in self.tracks:
             return None
-        bar = next((b for b in self.domains if b.lane == row - start and b.first <= hit[0] <= b.last), None)
-        return (bar, hit[0]) if bar else None
+        lane = cell[0] - dict(self._offsets())["Domains"]
+        bar = next((b for b in self.domains if b.lane == lane and b.first <= cell[1] <= b.last), None) if lane >= 0 else None
+        return (bar, cell[1]) if bar else None
 
     def mousePressEvent(self, event):
         found = self.bar_at(event.position().toPoint()) if event.button() == Qt.LeftButton else None
@@ -361,14 +367,10 @@ class TrackText(QTextEdit):
     # ---- hovering ------------------------------------------------------------------------------------------------------------------------
     def track_at(self, pos):
         """(track name, amino acid index) under the viewport point `pos`, or None (over the letters, or past the tracks)."""
-        block = self.block_of_tracks(pos)
-        if not block.isValid() or not self.protein:
+        cell = self._cell_at(pos)
+        if cell is None:
             return None
-        xs, w, y0 = self._rows(block)
-        row = int((pos.y() - y0) // (ROW + GAP)) if pos.y() >= y0 else -1
-        hit = [i for i, x in xs.items() if x <= pos.x() < x + w]
-        name = next((n for n, t in reversed(self._offsets()) if t <= row), None) if hit and 0 <= row < self._height() // (ROW + GAP) else None
-        return (name, hit[0]) if name else None
+        return next(n for n, t in reversed(self._offsets()) if t <= cell[0]), cell[1]
 
     def describe(self, name, i):
         return describe(name, self.protein[i], i, self.model.get(i), i in self.marked)

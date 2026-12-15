@@ -2,14 +2,15 @@
 (its UniProt db_xref); with none, the exact match by checksum comes first, as Match to UniProt does it. The domains are fetched in a worker
 thread (a progress window with Cancel says what is being asked) and shown as a preview the editor holds (they are written to the file only
 by "Add Domains as Features"). The lookup itself is domains.py (no window code), which the command line calls too."""
+from html import escape
+
 from PySide6.QtCore import QObject, Qt
-from PySide6.QtWidgets import QMessageBox, QProgressDialog
+from PySide6.QtWidgets import QMessageBox
 
 import domains
 import structure
 import uniprot_ui
-from structure import StructureError
-from uikit import in_background
+from uikit import close_progress, in_background, progress_window
 
 TITLE = "Domains"
 
@@ -42,32 +43,19 @@ class Fetcher(QObject):
         got = self.editor.cds_domains(f)
         sources = domains.enabled()   # (read here: the worker thread must not read the Settings)
         sent = f"UniProt{' and InterPro' if 'Pfam' in sources else ''}"
-        self.bar = QProgressDialog(f"Fetching the domains of {accession} from {sent} (only the accession is sent)…", "Cancel", 0, 0, self.view.window())
-        self.bar.setWindowTitle(TITLE)
-        self.bar.setWindowModality(Qt.WindowModal)
-        self.bar.setMinimumDuration(0)
-        self.bar.setAutoClose(False)
-        self.bar.setAutoReset(False)
+        self.bar = progress_window(self.view.window(), TITLE, f"Fetching the domains of {escape(accession)} from {sent} (only the accession is sent)…", Qt.WindowModal)
         self.bar.canceled.connect(self._cancel)
         self.bar.show()
         self.protein = got.protein
-
-        def work():   # (in_background raises an error on this thread: it is turned into the text _done shows instead)
-            try:
-                return domains.find(self.protein, accession, sources), None
-            except StructureError as e:
-                return None, str(e)
-            except Exception as e:   # a bug must not leave the window locked
-                return None, f"Unexpected error: {e}"
-        in_background("Domains", work, lambda result: self._done(*result))
+        in_background("Domains", lambda: uniprot_ui.answer(lambda: domains.find(self.protein, accession, sources)),   # (the error becomes the text _done shows)
+                      lambda result: self._done(*result))
 
     def _cancel(self):
         self.cancelled = True
 
     def _done(self, found, error):
         if self.bar is not None:
-            self.bar.hide()
-            self.bar.deleteLater()
+            close_progress(self.bar)
             self.bar = None
         try:
             parent = self.view.window()

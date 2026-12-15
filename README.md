@@ -24,7 +24,7 @@
 ## Open and local
 
 Your files stay where they are, in the formats you and other programs already use. DNAtelier goes online only for what you ask of it
-(NCBI import, 3D structures, the auto updater) and says so first. No account, no lag, data secured, works offline.
+(NCBI import, 3D structures, UniProt matches, domains and similar proteins, the auto updater) and says what it sends. No account, no lag, data secured, works offline.
 
 | File types | Extensions |
 |---|---|

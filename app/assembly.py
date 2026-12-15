@@ -1226,7 +1226,7 @@ def simulate(frags, d, preview=False, tails=True):
                 continue
             s, e = j.pos % n, j.pos % n + len(j.seq)
             what = "overhang" if j.kind == "overhang" else "homology"
-            where = f"{s + 1}..{e}" if e <= n else f"join({s + 1}..{n},1..{e - n})"   # the closing junction wraps round the origin
+            where = units.location_text([(s, e)], 1, n)   # (the closing junction wraps round the origin)
             doc.set_feature(None, "misc_feature", where, [("label", f"{what} {j.seq if len(j.seq) <= 8 else str(len(j.seq)) + ' bp'}"),
                                                           ("note", f"joins {j.left} to {j.right}"), ("ApEinfo_fwdcolor", JOINT_COLOR)])
         for i, (spans, whose) in enumerate(zip(d.tails, d.tail_primers) if tails else ()):   # what the primers added to a fragment (orange)

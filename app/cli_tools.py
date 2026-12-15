@@ -337,13 +337,10 @@ def codon_row(doc, row, args, usage, rules, out_dir):
     import codon_tools as CT
     from assembly import snapshot
     from editor import Editor
-    from mutation import find_feature
     rec = {"id": row["id"], "feature": row["feature"], "status": "error"}
     made = snapshot(doc, doc.name) if out_dir is not None else doc   # (the copy this row writes; read from it, so the feature's index is its own)
     try:
-        f = find_feature(made, row["feature"])
-        if f.kind != "CDS":
-            raise UserError(f"{row['feature']!r} is a {f.kind}, not a CDS.")
+        f = cds_of(made, row["feature"])
         s = CT.feature_source(made, f, allow_exceptions=True)   # (a /transl_except codon is kept, as the window keeps it)
         if isinstance(s, str):
             raise UserError(s)
@@ -697,22 +694,27 @@ def cds_of(doc, name):
     return f
 
 
+def cds_chain(doc, name):
+    """(the CDS called `name`, its protein up to the first stop as the Protein view reads it, the translation's warning or None)."""
+    f = cds_of(doc, name)
+    plain = C.protein(doc, f)
+    if "sequence" not in plain:
+        raise UserError(f"{name!r}: {plain['note']}.")
+    return f, plain["sequence"].split("*")[0], plain.get("warning")
+
+
 def cmd_structure(args):
     """A structure for one CDS as the 3D structure window gets it (structure.get: cache, AlphaFold DB, PDB, ESMFold), its PDB file written to a
     folder, and the fields the window's info panel shows."""
     import structure
     doc = C.load(args.file)
-    f = cds_of(doc, args.cds)
-    plain = C.protein(doc, f)
-    if "sequence" not in plain:
-        raise UserError(f"{args.cds!r}: {plain['note']}.")
-    chain = plain["sequence"].split("*")[0]   # (the Protein view's chain: up to the first stop)
+    f, chain, warning = cds_chain(doc, args.cds)
     source = STRUCTURE_SOURCES[args.source]
     if args.pdb and source != "Auto":
         raise UserError("--pdb names the entry to fetch: do not combine it with --source.")
     accession, where = structure.accession_for(f.qualifiers, args.accession)
     target = new_path(Path(args.out) / (fileio.file_stem(f.label or "CDS", default="protein") + ".pdb"))   # (before the network is used)
-    warnings = [plain.get("warning")]
+    warnings = [warning]
     if args.accession and source not in ("Auto", "AlphaFold DB"):
         warnings.append(f"--accession is used by the auto and alphafold sources only: {args.source} ignores it.")
     try:
@@ -849,18 +851,14 @@ def cmd_domains(args):
     import structure
     import uniprot_match as U
     doc = C.load(args.file)
-    f = cds_of(doc, args.cds)
-    plain = C.protein(doc, f)
-    if "sequence" not in plain:
-        raise UserError(f"{args.cds!r}: {plain['note']}.")
-    chain = plain["sequence"].split("*")[0]   # (the Protein view's chain: up to the first stop)
+    f, chain, warning = cds_chain(doc, args.cds)
     target = new_path(args.write) if args.write else None   # (before the network is used)
     try:
         given = DM.valid_accession(args.accession) if args.accession else ""
     except structure.StructureError as e:
         raise UserError(str(e))
     args.uniprot, args.pfam = (False if args.no_uniprot else None), (False if args.no_pfam else None)
-    warnings, matched = [plain.get("warning")], []
+    warnings, matched = [warning], []
     accession, where = structure.accession_for(f.qualifiers, given)
     with tool_settings_block(DM.TOOL, DOMAINS_FLAGS, args) as settings:
         sources = DM.enabled()

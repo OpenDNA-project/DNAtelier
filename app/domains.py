@@ -202,23 +202,22 @@ def cache_dir():
 
 
 def _cached_answer(kind, accession, url, parse):
-    """(the service's answer, from the cache?) for `accession`: the cache when it holds one newer than CACHE_DAYS, else the service (the
-    answer is kept once it parses). `parse` checks an answer."""
+    """(the service's answer read by `parse`, from the cache?) for `accession`: the cache when it holds one newer than CACHE_DAYS, else the
+    service (the answer is kept once it parses)."""
     path = cache_dir() / f"{kind}_{accession}.json"
     try:
         kept = json.loads(path.read_text(encoding="utf-8"))
         if now() - kept["time"] < CACHE_DAYS * 86400:
-            parse(kept["reply"])
-            return kept["reply"], True
+            return parse(kept["reply"]), True
     except (OSError, ValueError, KeyError, TypeError, StructureError):
         pass
     reply = structure.fetch(url.format(accession)).decode("utf-8", "replace")
-    parse(reply)
+    parsed = parse(reply)
     try:
         path.write_text(json.dumps({"time": now(), "reply": reply}), encoding="utf-8")
     except OSError:   # a cache that cannot be written is only slower
         pass
-    return reply, False
+    return parsed, False
 
 
 def position_map(reference, protein):
@@ -250,12 +249,11 @@ def find(protein, accession, sources=None):
     sources = enabled() if sources is None else list(sources)
     if not sources:
         raise StructureError("Both sources of domains (UniProt, Pfam) are switched off in Settings > Protein.")
-    reply, cached = _cached_answer("uniprot", acc, UNIPROT_URL, parse_uniprot)   # (always asked: its sequence gives the numbering)
-    entry, reference, features = parse_uniprot(reply)
+    (entry, reference, features), cached = _cached_answer("uniprot", acc, UNIPROT_URL, parse_uniprot)   # (always asked: its sequence gives the numbering)
     domains = features if "UniProt" in sources else []
     if "Pfam" in sources:
-        reply, kept = _cached_answer("interpro", acc, INTERPRO_URL, parse_interpro)
-        domains, cached = domains + parse_interpro(reply), cached and kept
+        pfam, kept = _cached_answer("interpro", acc, INTERPRO_URL, parse_interpro)
+        domains, cached = domains + pfam, cached and kept
     found = Found(acc, entry=entry, cached=cached)
     places = position_map(reference, protein)
     if places is not None:

@@ -184,7 +184,7 @@ def choose(entries, organism=""):
     if len(reviewed) == 1:
         return Match("matched", reviewed[0])
     pool = reviewed or entries
-    same = [e for e in reviewed if organism and species(e.organism) == species(organism)]
+    same = [e for e in reviewed if same_organism(e, organism)]
     if len(same) == 1:
         return Match("matched", same[0])
     return Match("choose", entries=pool)

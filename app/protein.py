@@ -183,8 +183,8 @@ class ProteinView(QWidget):
         self.text.selectionChanged.connect(self._text_selected)
         self.text.domain_clicked.connect(self._domain_clicked)
         self.props = QLabel(wordWrap=True, textInteractionFlags=Qt.TextSelectableByMouse)
-        self.domain_note = QLabel(wordWrap=True)   # "domains out of date" (see _update_tracks)
-        self.domain_note.hide()
+        self.domain_note = QLabel("Domains fetched for this CDS are hidden: its protein has changed since. Press <b>Domains…</b> again.", wordWrap=True)
+        self.domain_note.hide()   # (shown when they are out of date: see _update_tracks)
         self.features = QListWidget()
         self.features.setMaximumHeight(130)
         self.features.setToolTip("Features inside this CDS: click one to select it in the sequence")
@@ -428,11 +428,10 @@ class ProteinView(QWidget):
         if picked:
             doc = text.document()
             first, last = (min(i, len(self.protein) - 1) for i in picked)
-            ends = [doc.findBlockByNumber(offset_of(i, text.per_line, text.cell)[0]).position() + offset_of(i, text.per_line, text.cell)[1]
-                    for i in (first, last)]
+            (line_a, col_a), (line_b, col_b) = (offset_of(i, text.per_line, text.cell) for i in (first, last))
             cursor = QTextCursor(doc)
-            cursor.setPosition(ends[0])
-            cursor.setPosition(ends[1] + text.cell, QTextCursor.KeepAnchor)
+            cursor.setPosition(doc.findBlockByNumber(line_a).position() + col_a)
+            cursor.setPosition(doc.findBlockByNumber(line_b).position() + col_b + text.cell, QTextCursor.KeepAnchor)
             text.blockSignals(True)   # (putting the selection back is not the user selecting letters: see _text_selected)
             text.setTextCursor(cursor)
             text.blockSignals(False)
@@ -512,7 +511,6 @@ class ProteinView(QWidget):
         self.tracks.set_domains(bool(bars), "The domains fetched for this protein are out of date: press Domains… again." if stale else "")
         self.add_domains.setEnabled(any(not b.domain.written for b in bars))
         self.domain_note.setVisible(stale)
-        self.domain_note.setText("Domains fetched for this CDS are hidden: its protein has changed since. Press <b>Domains…</b> again.")
         on = [n for n in self.tracks.on() if (has_model or n not in ("Structure", "Confidence")) and (bars or n != "Domains")]
         if not text.plddt and "Confidence" in on:   # an experimental structure has no pLDDT
             on.remove("Confidence")
@@ -583,9 +581,11 @@ class ProteinView(QWidget):
         if not cur.hasSelection():
             return None
         doc = text.document()
-        a, b = cur.selectionStart(), cur.selectionEnd() - 1
-        ia = index_at(a - doc.findBlock(a).position(), doc.findBlock(a).blockNumber(), text.per_line, text.cell)
-        ib = index_at(b - doc.findBlock(b).position(), doc.findBlock(b).blockNumber(), text.per_line, text.cell)
+
+        def residue(position):
+            block = doc.findBlock(position)
+            return index_at(position - block.position(), block.blockNumber(), text.per_line, text.cell)
+        ia, ib = residue(cur.selectionStart()), residue(cur.selectionEnd() - 1)
         return ia, max(ib, ia)
 
     def _text_selected(self):

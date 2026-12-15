@@ -301,6 +301,30 @@ def dispose_progress(dialog):
         pass
 
 
+def progress_window(parent, title, text, modality):
+    """A progress window with Cancel for a lookup in a worker thread: a label that wraps (so the window stays as wide as a sentence), at least 480 px
+    wide, shown at once, busy bar when its range is 0. Not closed by itself: put it away with close_progress."""
+    bar = QProgressDialog("", "Cancel", 0, 0, parent)
+    label = QLabel(text, wordWrap=True)
+    label.setTextFormat(Qt.RichText)
+    bar.setLabel(label)
+    bar.setWindowTitle(title)
+    bar.setWindowModality(modality)
+    bar.setMinimumWidth(480)
+    bar.setMinimumDuration(0)
+    bar.setAutoClose(False)
+    bar.setAutoReset(False)
+    return bar
+
+
+def close_progress(bar):
+    """dispose_progress, also when the window of the progress window is gone already."""
+    try:
+        dispose_progress(bar)
+    except RuntimeError:
+        pass
+
+
 class SmallArrows:
     """Mixin for a QTreeView with a small indent (a row sits just under its parent): the ▸ / ▾ are drawn at a size of their own, and a
     click on one, or just beside it, opens or closes the row instead of starting a selection (a quick second click is not an edit).

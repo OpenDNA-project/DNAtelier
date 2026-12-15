@@ -7,7 +7,7 @@ from html import escape
 from PySide6.QtCore import QObject, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QPalette
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QLineEdit, QMessageBox, QProgressDialog, QPushButton, QVBoxLayout,
+    QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QLineEdit, QMessageBox, QPushButton, QVBoxLayout,
 )
 
 import blast
@@ -16,7 +16,7 @@ import tool_settings
 import uniprot_match
 from data_table import DataTable
 from structure import StructureError
-from uikit import dispose_progress, fit_columns, in_background
+from uikit import close_progress, fit_columns, in_background, progress_window
 
 TITLE = "Match to UniProt"
 SIMILAR_TITLE = "Find Similar Proteins"
@@ -40,27 +40,15 @@ def _table(columns):
     return table
 
 
-def _progress_window(parent, title, text, modality):
-    """A progress window with Cancel: a label that wraps (so the window stays as wide as a sentence), at least 480 px wide, busy bar when its range is 0."""
-    bar = QProgressDialog("", "Cancel", 0, 0, parent)
-    label = QLabel(text, wordWrap=True)
-    label.setTextFormat(Qt.RichText)
-    bar.setLabel(label)
-    bar.setWindowTitle(title)
-    bar.setWindowModality(modality)
-    bar.setMinimumWidth(480)
-    bar.setMinimumDuration(0)
-    bar.setAutoClose(False)
-    bar.setAutoReset(False)
-    return bar
-
-
-def _close(bar):
-    """Put a progress window away (dispose_progress: no timer left to show it again over the next window), also when its window is gone already."""
+def answer(call):
+    """(what `call()` returned, None) or (None, the text of the error that stopped it): what a worker thread hands to its window (a service that
+    cannot be reached, or a bug: it must not leave the window locked)."""
     try:
-        dispose_progress(bar)
-    except RuntimeError:
-        pass
+        return call(), None
+    except StructureError as e:
+        return None, str(e)
+    except Exception as e:
+        return None, f"Unexpected error: {e}"
 
 
 def _ask_email(parent):
@@ -93,8 +81,7 @@ def _ask_email(parent):
 def _fit(dialog, table, stretch):
     """Each column as wide as its text (at most 320 px: a long organism name is cut, its tooltip has it all), column `stretch` taking the room
     left (fit_columns); and the dialog opens as wide as the columns need, so nothing is cut (at most 90 % of the screen's width)."""
-    fit_columns(table, stretch=stretch, fill=True)
-    fitter = table._fitter
+    fitter = fit_columns(table, stretch=stretch, fill=True)
     screen = dialog.screen().availableGeometry().width() if dialog.screen() else 1200
 
     def needed():
@@ -155,9 +142,9 @@ class _Choice(_Fitted):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
 
-        def selected():
-            self.store.setEnabled(bool(self.table.selectedItems()))
-            self.open.setEnabled(bool(self.table.selectedItems()))
+        def selected():   # (a button needs a row to act on)
+            for b in (self.store, self.open):
+                b.setEnabled(bool(self.table.selectedItems()))
         self.table.itemSelectionChanged.connect(selected)
         self.table.cellClicked.connect(lambda row, column: _open(self.entries[self.table.data_row(row)]) if column == 0 else None)
         self.table.itemDoubleClicked.connect(lambda item: self.accept() if item.column() else None)
@@ -260,18 +247,13 @@ class Matcher(QObject):
         relay.progress.connect(self._progress)
         relay.done.connect(self._done)
         self.what = (f"the checksum of {escape(search[0].feature.label or 'the protein')}" if len(ask) == 1 else f"the checksums of {len(ask)} proteins")
-        self.bar = _progress_window(self.view.window(), TITLE, f"Looking up {self.what} at UniProt (only the checksum is sent)…", Qt.WindowModal)
+        self.bar = progress_window(self.view.window(), TITLE, f"Looking up {self.what} at UniProt (only the checksum is sent)…", Qt.WindowModal)
         self.bar.setMaximum(0 if len(ask) == 1 else len(ask))
         self.bar.canceled.connect(self._cancel)
         self.bar.show()
 
         def work():
-            try:
-                matches, error = uniprot_match.run(self.items, self.organism, relay.progress.emit, lambda: self.cancelled), None
-            except StructureError as e:
-                matches, error = None, str(e)
-            except Exception as e:   # a bug must not leave the window locked
-                matches, error = None, f"Unexpected error: {e}"
+            matches, error = answer(lambda: uniprot_match.run(self.items, self.organism, relay.progress.emit, lambda: self.cancelled))
             try:
                 relay.done.emit(matches, error)
             except RuntimeError:
@@ -288,7 +270,7 @@ class Matcher(QObject):
 
     def _done(self, matches, error):
         if self.bar is not None:
-            _close(self.bar)
+            close_progress(self.bar)
             self.bar = None
         parent = self.view.window()
         if error:
@@ -387,20 +369,14 @@ class Similar(QObject):
             self.deleteLater()
             return
         self.said.connect(self._text)
-        self.bar = _progress_window(parent, SIMILAR_TITLE, self._label(f"Sending the protein sequence of {escape(self.name)} and your contact email address to the "
+        self.bar = progress_window(parent, SIMILAR_TITLE, self._label(f"Sending the protein sequence of {escape(self.name)} and your contact email address to the "
                                                                        "BLAST service of EMBL-EBI (www.ebi.ac.uk)…"), Qt.NonModal)
         self.bar.canceled.connect(self._cancel)
         self.bar.show()
 
-        def work():   # (in_background raises an error on this thread: it is turned into the text _done shows instead)
-            try:
-                return blast.search(self.protein, email, self.said.emit, lambda: self.cancelled), None
-            except StructureError as e:
-                return None, str(e)
-            except Exception as e:   # a bug must not leave the window locked
-                return None, f"Unexpected error: {e}"
-        Similar.busy = True
-        in_background(SIMILAR_TITLE, work, lambda result: self._done(*result))
+        Similar.busy = True   # (in_background would raise an error on the GUI thread: `answer` turns it into the text _done shows instead)
+        in_background(SIMILAR_TITLE, lambda: answer(lambda: blast.search(self.protein, email, self.said.emit, lambda: self.cancelled)),
+                      lambda result: self._done(*result))
 
     def _label(self, text):
         return f"<p><b>{text}</b></p><p>Usually under a minute, longer when the service is busy. You can keep working; Cancel stops the search.</p>"
@@ -414,7 +390,7 @@ class Similar(QObject):
 
     def _close_bar(self):
         if self.bar is not None:
-            _close(self.bar)
+            close_progress(self.bar)
             self.bar = None
 
     def _done(self, hits, error):

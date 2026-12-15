@@ -12,7 +12,7 @@ import ssl
 import urllib.error
 import urllib.request
 
-import project
+import structure
 
 SOURCE = ""   # "system", "certifi" or "" (neither: Python's own default), see use_system_certificates
 # The services the online features use. An HTTP error status (the root of rest.uniprot.org answers 403) still proves the handshake.
@@ -43,7 +43,7 @@ def use_system_certificates():
 def check_host(url, timeout=10):
     """(passed, what happened) for the TLS handshake with `url`. Any answer of the server passes; a certificate refusal or no
     connection does not."""
-    request = urllib.request.Request(url, headers={"User-Agent": f"{project.NAME}/{project.VERSION}"})
+    request = urllib.request.Request(url, headers={"User-Agent": structure.USER_AGENT})
     try:
         urllib.request.urlopen(request, timeout=timeout).close()
         return True, "certificate accepted"

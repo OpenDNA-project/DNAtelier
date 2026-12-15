@@ -65,6 +65,13 @@ def answer(capsys, *argv):
     assert code == 0, err
     return json.loads(text)
 
+
+def refused(capsys, words, *argv):
+    """The command stops with one `ERROR:` line holding `words` and nothing on stdout (the line is returned)."""
+    code, out, err = run(capsys, *argv)
+    assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1, (words, err)
+    return err
+
 READS = ROOT / "app" / "agent" / "examples" / "pBAD30_eilR_clone_reads.bam"
 
 
@@ -202,7 +209,7 @@ def test_14_03_every_recipe_example_still_runs(capsys, tmp_path, monkeypatch):
     Services(monkeypatch)                   # (nor `match` and `structure`: UniProt, the PDB, AlphaFold DB and the ESM Atlas answer from here)
     code, out, _ = run(capsys, "skills", "list")
     names = [line.split(":")[0] for line in out.splitlines()]
-    assert code == 0 and {"index", "inspect", "kld", "pcr", "recombineering", "sites", "guides", "repeats", "search", "align", "msa", "codon", "export", "order", "variants", "checkup", "annotate", "gibson", "ncbi", "synthesis", "match", "structure"} <= set(names)
+    assert code == 0 and {"index", "inspect", "kld", "pcr", "recombineering", "sites", "guides", "repeats", "search", "align", "msa", "codon", "export", "order", "variants", "checkup", "annotate", "gibson", "ncbi", "synthesis", "match", "structure", "domains"} <= set(names)
     for name in names:
         if name == "synthesis" and not synthesis_salis.have_vienna():
             continue   # (needs ViennaRNA, which is optional)
@@ -1401,10 +1408,9 @@ class Services:
         import domains
         import structure
         import uniprot_match
-        import uniprot_match as um
         self.entries, self.protein, self.down, self.calls, self.entry_of = entries, protein, down, [], entry_of or {}
         self.similar, self.sent, self.requests = similar, [], {}
-        self.by_md5 = {um.checksum(p): e for p, e in (entries or {}).items()}
+        self.by_md5 = {uniprot_match.checksum(p): e for p, e in (entries or {}).items()}
         monkeypatch.setattr(structure, "fetch", self)
         monkeypatch.setattr(uniprot_match.time, "sleep", lambda s: None)
         for f in [*structure.cache_dir().iterdir(), *domains.cache_dir().iterdir()]:   # (an answer kept by an earlier run would answer without the network)
@@ -1530,8 +1536,7 @@ def test_14_48_match_command_gives_the_entries_and_choices_of_match_to_uniprot(t
     # --pick resolves the list; a pick that is not listed, or that is not needed, is said
     picked = answer(capsys, "match", gb, "--cds", "amb", "--pick", "p6")
     assert picked["cds"][0]["status"] == "matched" and picked["cds"][0]["accession"] == "P6" and picked["cds"][0]["db_xref"] == "UniProtKB/Swiss-Prot:P6"
-    code, out, err = run(capsys, "match", gb, "--cds", "amb", "--pick", "Q5")
-    assert code == 1 and out == "" and err.startswith("ERROR: ") and "P5, P6" in err and err.count("\n") == 1
+    refused(capsys, "P5, P6", "match", gb, "--cds", "amb", "--pick", "Q5")
     assert any("--pick ignored" in w for w in answer(capsys, "match", gb, "--cds", "solo", "--pick", "Q1")["warnings"])
     # --write: a new file with the matched accessions; the old cross-reference and the input are untouched, and nothing is overwritten
     new = tmp_path / "matched.gb"
@@ -1550,8 +1555,7 @@ def test_14_48_match_command_gives_the_entries_and_choices_of_match_to_uniprot(t
     # mistakes are one line, and a service that fails stores nothing
     for argv, words in (((gb,), "--cds NAME"), ((gb, "--cds", "solo", "--all"), "--cds NAME"), ((gb, "--all", "--pick", "Q1"), "give --cds too"),
                         ((gb, "--cds", "nope"), "No feature called"), ((gb, "--cds", "#0"), "not a CDS")):
-        code, out, err = run(capsys, "match", *argv)
-        assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1
+        refused(capsys, words, "match", *argv)
     Services(monkeypatch, entries, down=True)
     broken = tmp_path / "broken.gb"
     code, out, err = run(capsys, "match", gb, "--all", "--write", broken)
@@ -1611,8 +1615,7 @@ def test_14_49_structure_command_gets_the_structure_the_window_gets_and_shares_i
                         ((gb, "--cds", "small", "--source", "alphafold", "--out", tmp_path / "x"), "needs a UniProt accession"),
                         ((gb, "--cds", "small", "--pdb", "ZZ", "--out", tmp_path / "x"), "not a PDB code"),
                         ((gb, "--cds", "small", "--source", "esmfold", "--out", tmp_path / "o1"), "already exists")):
-        code, out, err = run(capsys, "structure", *argv)
-        assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1, (words, err)
+        refused(capsys, words, "structure", *argv)
     assert not net.calls
     # every source down: one line, with what each said
     Services(monkeypatch, down=True)
@@ -1734,8 +1737,7 @@ def test_14_50_domains_command_gives_the_domains_the_protein_view_gets_and_write
     with_gene.write_genbank(str(tmp_path / "gene.gb"), None)
     for argv, words in (((gb, "--cds", "nope"), "No feature called"), ((tmp_path / "gene.gb", "--cds", "geneOnly"), "not a CDS"), ((gb, "--cds", "rev", "--accession", "P1"), "6 to 10 letters"),
                         ((gb, "--cds", "rev", "--accession", "P12345", "--write", new), "already exists")):
-        code, out, err = run(capsys, "domains", *argv)
-        assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1, (words, err)
+        refused(capsys, words, "domains", *argv)
     net = Services(monkeypatch, entry_of={"Z99999": None})
     code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "Z99999", "--write", tmp_path / "unknown.gb")
     assert code == 1 and "could not be fetched" in err and "Nothing was written" in err and not (tmp_path / "unknown.gb").exists()
@@ -1811,8 +1813,7 @@ def test_14_51_match_similar_command_gives_the_hits_of_find_similar_proteins_and
                         ((gb, "--cds", "stopped", "--similar", "--email", mail), "internal stop"), ((gb, "--cds", "nope", "--similar"), "No feature called"),
                         ((gb, "--cds", "one", "--similar", "--email", "nobody", "--pick", "P00001"), "contact email address"),
                         ((gb, "--cds", "one", "--similar", "--email", mail, "--pick", "P00001", "--write", new), "already exists")):
-        code, out, err = run(capsys, "match", *argv)
-        assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1, (words, err)
+        refused(capsys, words, "match", *argv)
     assert len(net.calls) == asked
     code, out, err = run(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail, "--pick", "Z99999")
     assert code == 1 and "Z99999 is not one of the 3 hits: P00001, Q00002, O00003" in err and err.count("\n") == 1

@@ -253,8 +253,7 @@ def site_location(start, end, strand, length, circular=True):
     if start == end:
         loc = f"{length}^1" if circular and not 0 < start < length else f"{start}^{start + 1}"
         return f"complement({loc})" if strand < 0 else loc
-    loc = f"{start + 1}..{end}" if end <= length else f"join({start + 1}..{length},1..{end - length})"
-    return f"complement({loc})" if strand < 0 else loc
+    return units.location_text([(start, end)], strand, length)
 
 
 def split_at_origin(start, end, length):
