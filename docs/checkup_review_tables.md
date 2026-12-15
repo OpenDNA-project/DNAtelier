@@ -224,7 +224,7 @@ A unit of a host ends only at an ending of that host (a bacterial polymerase rea
 
 ## 4. Selection genes (what counts as one)
 
-Recognised by: the pLannotate / library name below (or its aliases: bla, cat, aph, nptII, aadA, hph, pac, bsd, ble, kanMX...), the file's own label, product or note ("beta-lactamase", "aminoglycoside phosphotransferase", "chloramphenicol acetyltransferase"...), or the sequence match to one of these. Auxotrophy genes count only when yeast is an expression host of the plasmid.
+Recognised by: the pLannotate / library name below (or its aliases: bla, cat, aph, nptII, aadA, hph, pac, bsd, ble, kanMX...), the file's own label or gene, or the start of its product ("beta-lactamase", "aminoglycoside phosphotransferase", "chloramphenicol acetyltransferase"...), or the sequence match to one of these. Nothing else is read: a note, a drug's name or the word "resistance" never makes a selection gene, so an unusual resistance gene needs its label or product to name it. Auxotrophy genes count only when yeast is an expression host of the plasmid.
 
 | Name | Selects with | Selects in | Your decision |
 |---|---|---|---|

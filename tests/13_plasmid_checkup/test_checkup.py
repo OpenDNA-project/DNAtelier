@@ -414,6 +414,31 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     about_parts = lambda r: [(c.severity, c.text) for c in r.checks if "partial" in c.text or "pLannotate" in c.text]   # noqa: E731
     assert about_parts(r) == [("warning", "partial Tshort (fragment): a fragment of a terminator is not counted")]
 
+    # --- a fragment of an origin is listed, but is no origin: it makes no "different groups" or "same group" note, no interference note,
+    # and does not stand for the bacterial origin a plasmid lacks; its warning says "origin", not the internal "rep_origin" ---
+    ori = ("ori", "rep_origin", filler(300, 92), 1)
+    pieces = [("P", "promoter", PROMOTER, 1), (None, "", RBS, 1), ("g", "CDS", gene(), 1), (None, "", filler(60, 61), 1)]
+    frag = P + R + G + 60 + 300   # the fragments follow the annotated origin
+    pieces += [ori, (None, "", filler(150, 93), 1), (None, "", filler(150, 94), 1), ("T1", "terminator", T1, 1)]   # (all inside the transcript)
+    spread = construct(pieces)
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [
+        row("p15A ori", "rep_origin", frag, frag + 150, True), row("pUC ori", "rep_origin", frag + 150, frag + 300, True)])
+    r = C.run(spread)
+    assert [e.label for e in r.elements if e.kind == "rep_origin" and e.partial] == ["p15A ori (fragment)", "pUC ori (fragment)"], "listed"
+    assert [(o.element.label, o.name) for o in r.origins if not o.element.partial] == [("ori", "pMB1 / ColE1")]
+    assert [(o.element.label, o.note) for o in r.origins if o.element.partial] == [("p15A ori (fragment)", "a fragment: not counted"),
+                                                                                  ("pUC ori (fragment)", "a fragment: not counted")], "still in the origin table"
+    assert [c.text for c in r.checks if "origin" in c.text and "transcribes" not in c.text] == [
+        "partial p15A ori (fragment): a fragment of an origin is not counted", "partial pUC ori (fragment): a fragment of an origin is not counted"]
+    assert [c.text for c in r.checks if "transcribes through" in c.text] == ["P transcribes through the ori origin: transcription across an origin "
+                                                                           "may interfere with replication"]
+    alone = construct(pieces[:4] + [(None, "", filler(300, 92), 1), (None, "", filler(150, 93), 1), ("T1", "terminator", T1, 1)])
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [row("p15A ori", "rep_origin", frag, frag + 150, True)])
+    r = C.run(alone)
+    assert not [o for o in r.origins if not o.element.partial] and any(x.startswith("no bacterial replication origin") for x in r.origin_notes), \
+        "a fragment is not the origin it lacks"
+    assert not said(alone, "selection"), "...and no origin, no bacterial selection gene is asked for"
+
     # --- a CDS pLannotate finds is a selection gene when the file has none there (and it is not an element) ---
     unnamed = construct([(None, "", PROMOTER, 1), (None, "", RBS, 1), (None, "", gene(), 1), ("ori", "rep_origin", filler(300, 92), 1)])
     ampr = row("AmpR", "CDS", P + R, P + R + G)
@@ -556,18 +581,40 @@ def test_13_07_each_cell_has_its_own_promoters_terminators_and_start_rules():
 
 
 def test_13_08_selection_genes_are_recognised_by_name_and_counted_per_cell():
-    """A plasmid needs a way to be kept in its cell: what the Plasmid Checkup recognises as a selection gene (a name, an alias, a
-    misspelling, a user's note; never a repressor or a look-alike), in which cells it selects (only where it is Expressed or
-    Likely, auxotrophy genes only in yeast the plasmid has a promoter for), and the plasmid checks that follow: none recognised
+    """A plasmid needs a way to be kept in its cell: what the Plasmid Checkup recognises as a selection gene (only a curated list of
+    names and aliases in the label or gene, and of product names in the product; a note, a drug name or the word "resistance"
+    never makes one, nor does a repressor or a look-alike), in which cells it selects (only where it is Expressed or Likely,
+    auxotrophy genes only in yeast the plasmid has a promoter for), and the plasmid checks that follow: none recognised
     for bacteria is a warning, none for an animal / yeast / plant cell an info, several in one cell an info naming them."""
-    # --- by name, alias or note: each selects in bacteria ---
-    for label in ("AmpR", "Ampicilin", "bla", "KanR", "NeoR/KanR", "CmR", "cat", "TcR", "SmR", "aadA", "GmR", "TpR", "ApmR", "HygR", "BleoR", "ble",
-                  ("mygene", "kanamycin resistance"), ("mygene", "confers resistance to something")):
+    # --- by name or alias: each selects in bacteria ---
+    for label in ("AmpR", "Ampicilin", "bla", "KanR", "KmR", "nptI", "NeoR/KanR", "CmR", "Cm(R)", "cat", "TcR", "SmR", "aadA", "GmR", "TpR", "ApmR",
+                  "HygR", "BleoR", "ble"):
         assert not said(with_genes(label), "selection"), label
-    # --- not selection genes (or not in bacteria): the plasmid has an origin and none, so it is warned ---
-    for label in ("TetR", "SacB", "ecDHFR", "gfp", "BSD", "PuroR", "BlpR", "NrsR", "URA3", ("mEos4a", "fixation-resistant"),
-                  ("other", "fixation-resistant protein"), ("other", "tetracycline repressor: binds tetO, resistance to nothing")):
+    # --- not selection genes (or not in bacteria): the plasmid has an origin and none, so it is warned. A note never counts: it may name a
+    # drug or say "resistant" about anything (the cases a review found in pLannotate's own names and notes) ---
+    for label in ("TetR", "SacB", "ecDHFR", "gfp", "BSD", "PuroR", "BlpR", "NrsR", "NatR", "URA3", ("mEos4a", "fixation-resistant"),
+                  ("other", "fixation-resistant protein"), ("other", "tetracycline repressor: binds tetO, resistance to nothing"),
+                  ("mygene", "kanamycin resistance"), ("mygene", "confers resistance to something"), ("mCherry", "chloramphenicol"),
+                  ("lacZα", "ampicillin"), ("mRFP", "resistant to acid"), ("ccdB", "toxin; resistant gyrase"),
+                  ("X", "Methicillin-resistant protein"), ("dksA", "suppresses ampicillin sensitivity")):
         assert said(with_genes(label), "selection") == [("warning", NO_SELECTION)], label
+    # --- by product: the spelled-out names only, in the product qualifier; the same words in a note or another product do not count ---
+    chosen = lambda *qualifiers: N.selection(list(qualifiers))   # noqa: E731
+    for product, drug in (("beta-lactamase", "ampicillin"), ("aminoglycoside phosphotransferase", "kanamycin"),
+                          ("chloramphenicol acetyltransferase", "chloramphenicol"), ("neomycin phosphotransferase", "neomycin, kanamycin, G418"),
+                          ("puromycin N-acetyltransferase", "puromycin"), ("hygromycin B phosphotransferase", "hygromycin B"),
+                          ("blasticidin S deaminase", "blasticidin"), ("tetracycline efflux/resistance protein", "tetracycline"),
+                          ("streptomycin 3''-adenylyltransferase", "spectinomycin, streptomycin")):
+        assert chosen(("label", "x"), ("product", product)).drug == drug, product
+        assert chosen(("label", "x"), ("note", product)) is None, product
+    for qualifiers in ([("label", "mdtQ"), ("product", "multidrug resistance protein")], [("label", "capture"), ("product", "capture protein")],
+                       [("label", "tetM"), ("product", "tetracycline repressor protein")], [("label", "TetR"), ("product", "beta-lactamase")],
+                       [("label", "ycaI"), ("product", "metallo-beta-lactamase superfamily inner membrane protein")],   # (the E. coli genome's own genes)
+                       [("label", "dacD"), ("product", "trifunctional D-alanyl-D-alanine carboxypeptidase DacD / beta-lactamase / carboxypeptidase")],
+                       [("gene", "tpr"), ("product", "protamine-like protein")]):
+        assert N.selection(qualifiers) is None, qualifiers
+    assert chosen(("label", "x"), ("product", "Beta-lactamase TEM")).drug == "ampicillin" and chosen(("gene", "TpR")).drug == "trimethoprim"
+    assert N.selection([("label", "AmpR"), ("note", "x")]).cells == (C.BACTERIA,) and N.selection([("gene", "bla")]).drug == "ampicillin"
     assert not said(with_genes("gfp", ori=False), "selection"), "no origin in bacteria: no need to select there"
 
     # --- a recognised gene that is not expressed does not count, and the check says so ---

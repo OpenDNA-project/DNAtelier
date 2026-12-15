@@ -65,50 +65,50 @@ FAMILIES = [
 ]
 
 
-# Selection genes (docs/checkup_review_tables.md, section 4): (names matched in the label / gene qualifier, words matched in the whole
-# text of the CDS: label, gene, product, note, the drug, the cells it selects in); the first row that matches wins, so the specific
-# rows (kanMX, NeoR/KanR) come before the plain ones. Auxotrophy genes select in yeast only.
+# Selection genes (docs/checkup_review_tables.md, section 4): only a curated list. Each row is (names matched in the label / gene
+# qualifier, product names matched in the product qualifier, the drug, the cells it selects in); the first row that matches wins, so
+# the specific rows (kanMX, NeoR/KanR) come before the plain ones. A note is never read, and neither is the word "resistance" or a drug's
+# name on its own: a gene that none of these names calls by its label, gene or product (a product only from its first words) is not found (the checkup then warns that none was
+# recognised, which is the cue to look). Auxotrophy genes select in yeast only.
 ALL = (BACTERIA, ANIMAL, YEAST, PLANT)
 SELECTION = [
     (r"\bkanMX\d*\b", "", "G418", (YEAST, BACTERIA)),
     (r"\bhphMX\d*\b", "", "hygromycin B", (YEAST, BACTERIA)),
-    (r"\bnatMX\d*\b|\bNrsR\b|\bnat1\b", "nourseothricin", "nourseothricin", (YEAST,)),
-    (r"\bAurR\b|\baur1-R\b|\baurA-R\b", "aureobasidin", "aureobasidin A", (YEAST,)),
+    (r"\bnatMX\d*\b|\bNrsR\b|\bNatR\b|\bnat1\b", "", "nourseothricin", (YEAST,)),
+    (r"\bAurR\b|\baur1-R\b|\baurA-R\b", "", "aureobasidin A", (YEAST,)),
     (r"\bbleMX\d*\b", "", "phleomycin", (YEAST,)),
     (r"\bpatMX\d*\b", "", "bialaphos", (YEAST,)),
-    (r"\bptrA\b", "pyrithiamine", "pyrithiamine", (YEAST,)),
-    (r"\bNeoR\b|\bnptII\b|\bneo\b", "neomycin|G418|geneticin", "neomycin, kanamycin, G418", ALL),
-    (r"\bBSD\b|\bbsr\b|\bBsdR\b", "blasticidin", "blasticidin", (ANIMAL,)),
-    (r"\bBleoR\b|\bble\b|\bZeoR\b", "zeocin|phleomycin|bleomycin", "bleomycin, phleomycin, zeocin", (BACTERIA, ANIMAL, YEAST)),
-    (r"\bHygR\b|\bhph\b|\bhyg\b", "hygromycin", "hygromycin B", ALL),
-    (r"\bPuroR\b|\bpac\b", "puromycin", "puromycin", (ANIMAL,)),
-    (r"\bBlpR\b|\bbar\b|\bpat\b", "bialaphos|phosphinothricin", "bialaphos, phosphinothricin", (PLANT,)),
-    (r"\bAmpR\b|\bbla\b|\bblaTEM-?\d*\b|\bApR\b", "ampicill?in|carbenicillin|lactamase", "ampicillin", (BACTERIA,)),
-    (r"\bKanR\b|\bkan\b|\baph\b", "kanamycin|aminoglycoside.{0,12}phosphotransferase", "kanamycin", (BACTERIA,)),
-    (r"\bCmR\b|\bCamR\b|\bcat\b", "chloramphenicol", "chloramphenicol", (BACTERIA,)),
-    (r"\bTcR\b|\btetA\b", "tetracycline resist", "tetracycline", (BACTERIA,)),
-    (r"\bSmR\b|\bSpcR\b|\bSpecR\b|\bStrR\b|\baadA\d*\b", "spectinomycin|streptomycin", "spectinomycin, streptomycin", (BACTERIA,)),
-    (r"\bGmR\b|\bGentR\b|\baacC1\b", "gentamicin", "gentamicin", (BACTERIA,)),
-    (r"\bTpR\b|\bdfrA\d*\b", "trimethoprim", "trimethoprim", (BACTERIA,)),
-    (r"\bApmR\b", "apramycin", "apramycin", (BACTERIA,)),
+    (r"\bptrA\b", "", "pyrithiamine", (YEAST,)),
+    (r"\bNeoR\b|\bnptII\b|\bneo\b", r"\bneomycin phosphotransferase\b", "neomycin, kanamycin, G418", ALL),
+    (r"\bBSD\b|\bbsr\b|\bBsdR\b", r"\bblasticidin S[- ]deaminase\b", "blasticidin", (ANIMAL,)),
+    (r"\bBleoR\b|\bble\b|\bZeoR\b", "", "bleomycin, phleomycin, zeocin", (BACTERIA, ANIMAL, YEAST)),
+    (r"\bHygR\b|\bhph\b|\bhyg\b", r"\bhygromycin(?: B)? phosphotransferase\b", "hygromycin B", ALL),
+    (r"\bPuroR\b|\bpac\b", r"\bpuromycin N-acetyltransferase\b", "puromycin", (ANIMAL,)),
+    (r"\bBlpR\b|\bbar\b|\bpat\b", "", "bialaphos, phosphinothricin", (PLANT,)),
+    (r"\bAmpR\b|\bbla\b|\bblaTEM-?\d*\b|\bApR\b|\bAmpicill?in\b", r"\b(?:beta|β)-lactamase\b", "ampicillin", (BACTERIA,)),
+    (r"\bKanR\b|\bKmR\b|\bkan\b|\baph\b|\bnptI\b", r"\baminoglycoside\W.{0,12}phosphotransferase\b", "kanamycin", (BACTERIA,)),
+    (r"\bCmR\b|\bCm\(R\)|\bCamR\b|\bcat\b", r"\bchloramphenicol (?:O-)?acetyltransferase\b", "chloramphenicol", (BACTERIA,)),
+    (r"\bTcR\b|\btetA\b", r"\btetracycline (?:efflux|resistance)(?:/(?:efflux|resistance))? protein\b", "tetracycline", (BACTERIA,)),
+    (r"\bSmR\b|\bSpcR\b|\bSpecR\b|\bStrR\b|\baadA\d*\b", r"\bstreptomycin 3(?:''|\")?-adenylyltransferase\b", "spectinomycin, streptomycin", (BACTERIA,)),
+    (r"\bGmR\b|\bGentR\b|\baacC1\b", "", "gentamicin", (BACTERIA,)),
+    (r"(?-i:\bTpR\b)|\bdfrA\d*\b", "", "trimethoprim", (BACTERIA,)),   # (case matters: the E. coli gene tpr is a protamine-like protein)
+    (r"\bApmR\b", "", "apramycin", (BACTERIA,)),
     (r"\b(?:URA3|LEU2|HIS3|TRP1|ADE2|LYS2|ARG4|PpADE2|PpHIS4|PpTRP2|his5|ura4)\b", "", "auxotrophy", (YEAST,)),
 ]
 NOT_SELECTION = r"\b(?:SacB|HSV TK|TK|TetR|mEos4[ab]|Peredox|vermilion)\b|DHFR"   # (negative selection, a repressor, a look-alike, a drug-target marker)
-NOT_RESISTANCE = r"regulat|repress|fixation|binds"   # (a text with "resist" in it that is not about a resistance gene)
 
 
 def selection(qualifiers):
-    """SimpleNamespace(drug, cells) when the CDS with these (key, value) qualifiers is a selection gene (by a name or alias in its label or
-    gene, or by a word of its product or note; a note saying "resistance" and nothing else counts for bacteria), else None."""
-    pairs = [(k, v or "") for k, v in qualifiers if k in ("label", "gene", "product", "note")]
-    named, text = " ".join(v for k, v in pairs if k in ("label", "gene")), " ".join(v for _, v in pairs)
+    """SimpleNamespace(drug, cells) when the CDS with these (key, value) qualifiers is a selection gene: a curated name or alias in its label
+    or gene, or a curated product name at the start of its product (see SELECTION: a "metallo-beta-lactamase", or an enzyme with
+    several activities, is not one); never from a note, a drug's name or the word "resistance"; else None."""
+    named = " ".join(v or "" for k, v in qualifiers if k in ("label", "gene"))
+    product = " ".join(v or "" for k, v in qualifiers if k == "product")
     if re.search(NOT_SELECTION, named, re.IGNORECASE):
         return None
-    for names, words, drug, cells in SELECTION:
-        if re.search(names, named, re.IGNORECASE) or (words and re.search(words, text, re.IGNORECASE)):
+    for names, products, drug, cells in SELECTION:
+        if re.search(names, named, re.IGNORECASE) or (products and re.match(products, product.strip(), re.IGNORECASE)):
             return SimpleNamespace(drug=drug, cells=cells)
-    if re.search("resist", text, re.IGNORECASE) and not re.search(NOT_RESISTANCE, text, re.IGNORECASE):
-        return SimpleNamespace(drug="a drug", cells=(BACTERIA,))
     return None
 
 

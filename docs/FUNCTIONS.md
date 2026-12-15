@@ -170,7 +170,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `feature_kind(f)` — PROMOTER / TERMINATOR / RBS / POLYA for a feature that is one, else None.
 - `annotated_elements(editor)` — (no description)
 - `check(severity, text, where=None)` — A plasmid check: severity "warning" or "info", its text, and `where` (0-based start, end on the sequence) when it points at a place.
-- `library_elements(editor)` — ([library elements], [checks], [names of the CDS found]): the known parts found in the sequence by Detect Features' own library and, when the setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is marked `partial`; what happened to pLannotate, when it was not used, is a check. A CDS the file does not annotate is not an element: its name is only given, for the selection genes.
+- `library_elements(editor, run=None)` — ([library elements], [checks], [names of the CDS found]): the known parts found in the sequence by Detect Features' own library and, when the setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is marked `partial`; what happened to pLannotate, when it was not used, is a check. A CDS the file does not annotate is not an element: its name is only given, for the selection genes. `run(work)`: how the pLannotate search (WSL, seconds) is run, e.g. in a thread behind a busy dialog; by default, here.
 - `matches(a, b)` — (no description)
 - `predict_promoters(st, min_score)` — Sigma-70 promoters on one strand: SimpleNamespace(a, b, score, detail) in oriented coordinates, the best one kept where several overlap.
 - `stem_at(seq, e, k, loop)` — Score, G-C pairs and G-T pairs of a stem of `k` pairs whose right arm ends at `e` (exclusive) after a loop of `loop` bases; None if a base does not pair.
@@ -178,7 +178,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `best_of(found)` — The best-scoring of overlapping predictions.
 - `sd_match(st, cds_start, reach)` — Best Shine-Dalgarno match in the `reach` bases before the start codon (ending >= 4 bases before it): (matching bases of AGGAGG, oriented start, end) or None.
 - `overlaps_any(el, others, n)` — `el` covers mostly the same bases as one of `others` (same kind and strand).
-- `gather_elements(editor, strands, checks, library_cds)` — Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is); `checks` gets what the library search has to say and `library_cds` the names of the CDS it found.
+- `gather_elements(editor, strands, checks, library_cds, run=None)` — Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is); `checks` gets what the library search has to say and `library_cds` the names of the CDS it found. `run`: see library_elements.
 - `regulation_notes(label, cds_labels)` — Notes on what a promoter needs, naming the repressor / activator when the plasmid carries it.
 - `ends_unit(t, host)` — Whether `t` ends a unit of a promoter of `host`. Bacterial RNA polymerase reads through polyA signals and eukaryotic terminators (yeast CYC1, plant NOS...); a polyA signal ends the unit of any eukaryotic promoter (approximately: it works across kingdoms), a terminator only the units of the cell it belongs to, and bacterial terminators none of them.
 - `oriented_of(el, n)` — (no description)
@@ -200,9 +200,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `blocked_by(cds_a, strand, elements, strands, host=BACTERIA)` — A promoter upstream whose transcript a terminator stops before the CDS: "P blocked by T", else "".
 - `two_a_links(cds_features, two_a, strands, circ)` — ({id(CDS after a 2A): (the CDS before it, the 2A)}, {id(CDS followed by a 2A)}): a 2A joins the CDS ending just before it and the one starting just after it (at most TWO_A_GAP bp away, a whole number of codons), on the same strand.
 - `check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, circ)` — check_cds for every CDS in order; one that follows a 2A peptide is not judged alone: it is the same protein as the CDS before it, so it takes that one's verdict (and only has its own coding problems).
-- `run(editor)` — SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks) for the open document; `checks`: the plasmid checks (see check), warnings first.
+- `run(editor, busy=None)` — SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks) for the open document; `checks`: the plasmid checks (see check), warnings first. `busy(work)`: how the pLannotate search is run (see library_elements); by default, here.
 - `origin_kind(label)` — The ORIGINS row whose pattern matches the label first (pUC before pMB1), or None.
-- `check_origins(elements, cds_labels, circular)` — ([SimpleNamespace(element, name, host, copies, group, note)], [notes on the plasmid as a whole]).
+- `check_origins(elements, cds_labels, circular)` — ([SimpleNamespace(element, name, host, copies, group, note)], [notes on the plasmid as a whole]). A fragment (`partial`) is listed but is no origin: the notes do not count it.
 - `selection_checks(cds, library_cds, origins, hosts)` — Checks on how the plasmid is kept in each cell: the selection genes are the CDS recognised by their text (checkup_names.selection) and the CDS the library found by their name. A gene selects in a cell only where it is Expressed or Likely there (a library hit has no verdict: it counts); an auxotrophy gene only in a yeast the plasmid has a promoter for (`hosts`).
 - `crosses(st, a, b, c, d)` — Whether the oriented ranges [a, b) and [c, d) of strand `st` share a base (across the origin on a circle).
 - `interference_checks(unit_list, elements, cds, strands, circular)` — Notes (info; no verdict changes) on what a unit's transcript, from +1 to the end of its terminator, runs into: a replication origin on its strand, CDS of the other strand (one note per unit), and, for a bacterial unit ended by a terminator not shown to be intrinsic, a promoter or CDS within FAR bases after it with no other terminator before.
@@ -216,7 +216,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/checkup_names.py
 
-- `selection(qualifiers)` — SimpleNamespace(drug, cells) when the CDS with these (key, value) qualifiers is a selection gene (by a name or alias in its label or gene, or by a word of its product or note; a note saying "resistance" and nothing else counts for bacteria), else None.
+- `selection(qualifiers)` — SimpleNamespace(drug, cells) when the CDS with these (key, value) qualifiers is a selection gene: a curated name or alias in its label or gene, or a curated product name at the start of its product (see SELECTION: a "metallo-beta-lactamase", or an enzyme with several activities, is not one); never from a note, a drug's name or the word "resistance"; else None.
 - `key(label)` — A label as the tables spell it: lower case, "promoter" / "terminator" left out.
 - `promoter_host(label)` — (host, polymerase) of a promoter by its name: the cell it works in (BACTERIA when it is not known) and its polymerase.
 - `terminator_host(label)` — The cell a terminator works in by its name (BACTERIA when it is not known).

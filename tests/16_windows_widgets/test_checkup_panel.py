@@ -61,3 +61,24 @@ def test_16_27_the_checkup_panel_shows_whole_verdicts_and_its_checks_only_when_t
     panel.result.checks = []
     panel._show_result(panel.result)
     assert panel.checks_info.isHidden()
+
+
+def test_16_28_the_checkup_panel_runs_the_pLannotate_search_behind_the_busy_dialog(app, monkeypatch):
+    """The window must not freeze while pLannotate (WSL, seconds) runs: the panel hands the search to the busy dialog, and nothing else of
+    the checkup. Here the dialog is a recorder and pLannotate canned (the freeze itself cannot be seen offscreen)."""
+    asked = []
+    monkeypatch.setattr(checkup, "run_busy", lambda parent, text, work: asked.append((parent, text)) or work())
+    ran = []
+
+    def canned(sequence, circular, run=None):
+        ran.append(run)
+        return (run or (lambda work: work()))(lambda: [])
+    monkeypatch.setattr(plannotate_tool, "annotate", canned)
+    editor = Editor(Document.new_sequence("t", "ACGT" * 50, True), Path("t.gb"))
+    with tool_settings.override({(checkup.TOOL, "library"): True, (checkup.TOOL, "predict"): False, (checkup.TOOL, "use_plannotate"): True}):
+        panel = checkup.CheckupDialog(None, editor)
+        for _ in range(10):
+            QApplication.processEvents()
+    assert len(ran) == 1 and ran[0] is not None, "pLannotate was called with the busy wrapper"
+    assert asked == [(panel, "Searching with pLannotate…")]
+    assert panel.result is not None

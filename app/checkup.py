@@ -45,7 +45,7 @@ from editor import COLOR_KEYS, reverse_complement, site_location
 import units
 from tools import ToolDialog, empty_hint
 from data_table import DataTable
-from uikit import fit_columns, plural
+from uikit import fit_columns, plural, run_busy
 import theme
 
 TOOL = "Plasmid Checkup"
@@ -235,16 +235,17 @@ def check(severity, text, where=None):
     return SimpleNamespace(severity=severity, text=text, where=where)
 
 
-def library_elements(editor):
+def library_elements(editor, run=None):
     """([library elements], [checks], [names of the CDS found]): the known parts found in the sequence by Detect Features' own library and,
     when the setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is
     marked `partial`; what happened to pLannotate, when it was not used, is a check. A CDS the file does not annotate is not an
-    element: its name is only given, for the selection genes."""
+    element: its name is only given, for the selection genes. `run(work)`: how the pLannotate search (WSL, seconds) is run, e.g. in a
+    thread behind a busy dialog; by default, here."""
     wanted = lambda h: h.kind in LIBRARY_KINDS and (h.kind != "misc_feature" or re.search(IRES_NAME, h.name, re.IGNORECASE))   # noqa: E731
     hits, checks = [h for h in annotation.detect(editor, LIBRARY_KINDS) if wanted(h)], []
     if tool_settings.value(TOOL, "use_plannotate"):
         try:
-            rows = plannotate_tool.annotate(editor.doc.sequence(), editor.doc.circular)
+            rows = plannotate_tool.annotate(editor.doc.sequence(), editor.doc.circular, run)
             theirs = [h for h in annotation.plannotate_hits(editor, rows) if wanted(h)]
             hits = annotation.merge(hits, theirs)
         except plannotate_tool.PlannotateError as e:   # (not installed, or failed)
@@ -378,13 +379,13 @@ def overlaps_any(el, others, n):
     return False
 
 
-def gather_elements(editor, strands, checks, library_cds):
+def gather_elements(editor, strands, checks, library_cds, run=None):
     """Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is);
-    `checks` gets what the library search has to say and `library_cds` the names of the CDS it found."""
+    `checks` gets what the library search has to say and `library_cds` the names of the CDS it found. `run`: see library_elements."""
     n = editor.length
     known = annotated_elements(editor)
     if tool_settings.value(TOOL, "library"):
-        found, said, genes = library_elements(editor)
+        found, said, genes = library_elements(editor, run)
         known += [e for e in found if not overlaps_any(e, known, n)]
         checks += said
         library_cds += genes
@@ -845,9 +846,9 @@ def check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, c
     return [judge(f) for f in cds_features]
 
 
-def run(editor):
+def run(editor, busy=None):
     """SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks) for the open document; `checks`: the
-    plasmid checks (see check), warnings first."""
+    plasmid checks (see check), warnings first. `busy(work)`: how the pLannotate search is run (see library_elements); by default, here."""
     seq, circ = editor.doc.sequence(), editor.doc.circular
     strands = {1: Strand(seq, 1, circ), -1: Strand(seq, -1, circ)}
     n = editor.length
@@ -855,12 +856,13 @@ def run(editor):
     if tool_settings.value(TOOL, "predict") and n > tool_settings.value(TOOL, "max_predict") * 1000:
         note = f"Over {tool_settings.value(TOOL, 'max_predict')} kb: elements are not predicted, only annotated / library ones are used."
     checks, library_cds = [], []
-    elements = gather_elements(editor, strands, checks, library_cds) if n else []
+    elements = gather_elements(editor, strands, checks, library_cds, busy) if n else []
     seen = set()
     for e in elements:   # (a fragment of a part is listed but counted for nothing: one check each)
         if e.partial and (e.kind, e.start, e.end) not in seen:
             seen.add((e.kind, e.start, e.end))
-            checks.append(check("warning", f"partial {e.label}: a fragment of a {e.kind} is not counted"))
+            what = "origin" if e.kind == ORIGIN else e.kind
+            checks.append(check("warning", f"partial {e.label}: a fragment of {'an' if what[0] in 'aeiou' else 'a'} {what} is not counted"))
     every_cds = [f for f in editor.features if f.kind == "CDS"]
     two_a = [f for f in every_cds if re.search(TWO_A, f.label or "", re.IGNORECASE)]
     cds_features = [f for f in every_cds if f not in two_a]   # (a 2A peptide is not a gene)
@@ -892,7 +894,8 @@ def origin_kind(label):
 
 
 def check_origins(elements, cds_labels, circular):
-    """([SimpleNamespace(element, name, host, copies, group, note)], [notes on the plasmid as a whole])."""
+    """([SimpleNamespace(element, name, host, copies, group, note)], [notes on the plasmid as a whole]). A fragment (`partial`) is listed
+    but is no origin: the notes do not count it."""
     seen, origins = set(), []
     for el in elements:
         if el.kind != ORIGIN or (el.start, el.end) in seen:
@@ -904,15 +907,17 @@ def check_origins(elements, cds_labels, circular):
             note = "pir is on the plasmid"
         if name.startswith("RK2") and any(re.search(r"trfA", c, re.IGNORECASE) for c in cds_labels):
             note = "broad host range; trfA on the plasmid"
-        origins.append(SimpleNamespace(element=el, name=name, host=host, copies=copies, group=group, note=note))
+        origins.append(SimpleNamespace(element=el, name=name, host=host, copies=copies, group=group,
+                                       note="a fragment: not counted" if el.partial else note))
+    whole = [o for o in origins if not o.element.partial]
     notes = []
     if not circular:
         notes.append("linear sequence: a plasmid replicates as a circle")
-    if not any(o.host in (BACTERIA, "?") for o in origins):   # (an origin not recognised may well be a bacterial one)
+    if not any(o.host in (BACTERIA, "?") for o in whole):   # (an origin not recognised may well be a bacterial one)
         notes.append("no bacterial replication origin found: it will not replicate in E. coli (fine for a suicide or "
                      "integration vector, or a fragment)")
     groups = {}
-    for o in origins:
+    for o in whole:
         if o.group:
             groups.setdefault(o.group, []).append(o.name)
     for group, names in groups.items():
@@ -941,7 +946,7 @@ def selection_checks(cds, library_cds, origins, hosts):
         seen = [(name, cells[cell]) for name, cells in genes if cell in cells]
         works = [name for name, v in seen if v in (None, YES, LIKELY)]
         severity = "warning" if cell == BACTERIA else "info"
-        if cell == BACTERIA and not any(o.host == BACTERIA for o in origins):
+        if cell == BACTERIA and not any(o.host == BACTERIA and not o.element.partial for o in origins):
             pass   # (no bacterial origin: nothing to keep in bacteria)
         elif not works and seen:
             out += [check(severity, f"{name} is a selection gene but is {v} in {cell.lower()}") for name, v in seen]
@@ -971,7 +976,7 @@ def interference_checks(unit_list, elements, cds, strands, circular):
         a, b = u.tss, min(u.b, u.tss + n)   # the transcribed part
         own = oriented_of(u.promoter, n)
         for o in elements:
-            if o.kind == ORIGIN and o.strand == u.strand and crosses(st, a, b, *oriented_of(o, n)) and not crosses(st, *own, *oriented_of(o, n)):
+            if o.kind == ORIGIN and not o.partial and o.strand == u.strand and crosses(st, a, b, *oriented_of(o, n)) and not crosses(st, *own, *oriented_of(o, n)):
                 out.append(check("info", f"{u.promoter.label} transcribes through the {o.label} origin: transcription across an origin may "
                                          f"interfere with replication", (o.start, o.end)))
         anti = [c.feature.label for c in cds if (c.feature.strand or 1) == -u.strand
@@ -1261,7 +1266,8 @@ class CheckupDialog(ToolDialog):
         if self.result is None:   # the first answer (with pLannotate it can take a while): say what is going on
             self.info.setText(self.CHECKING)
         editor = self.editor
-        self.compute("Plasmid Checkup", lambda: run(editor), self._show_result)
+        busy = lambda work: run_busy(self, "Searching with pLannotate…", work)   # noqa: E731  (pLannotate runs a while, in WSL; its call only, on this thread)
+        self.compute("Plasmid Checkup", lambda: run(editor, busy), self._show_result)
 
     def _show_result(self, r):
         self.result = r
