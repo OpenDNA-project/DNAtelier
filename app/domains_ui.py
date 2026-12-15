@@ -84,11 +84,11 @@ class Fetcher(QObject):
             f = self.editor.by_index.get(self.feature.index)
             if f is None or self.editor.cds_domains(f).protein != self.protein:
                 QMessageBox.information(parent, TITLE, "The CDS changed while the domains were fetched: nothing was shown. Press Domains… again.")
+                self.deleteLater()
                 return
-            self.editor.set_domain_preview(self.feature.index, domains.Preview(self.protein, found.accession, found.domains, found.identity))
+            self.editor.set_domain_preview(self.feature.index, domains.Preview(self.protein, found.domains))
             box = self.view.tracks.buttons["Domains"]
-            if not box.isChecked():   # (they would not show otherwise)
-                box.setChecked(True)
+            box.setChecked(True)   # (they would not show otherwise)
             new = self.editor.cds_domains(f).domains
             if found.warnings or not found.domains or not any(not d.written for d in new):
                 text = " ".join(found.warnings) or (f"{found.accession} has no domain of the sources switched on." if not found.domains else

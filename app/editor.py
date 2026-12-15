@@ -816,7 +816,7 @@ class Editor(QObject):
             self.colors = {f.index: feature_color(f) for f in self.features + self.overlay_features}
             self.display_changed.emit()
         elif tool == domains.TOOL and self.domain_previews:   # a source switched off or on: its fetched domains go or come back
-            self._show_domains()
+            self.set_overlay(DOMAINS_OWNER, self._domain_overlay())
         elif tool in (BINDING, PCR) and (binding(), tm_rule()) != self._matched_with:   # (the minimum Tm: PCR too)
             self.match_primers()
         elif tool in (BINDING, PCR):
@@ -1210,15 +1210,18 @@ class Editor(QObject):
         shown, stale = domains.of_cds(self.features, f, places, self.length, protein, self.domain_previews, f.label)
         return SimpleNamespace(domains=shown, stale=stale, places=places, protein=protein)
 
+    def _new_bars(self, f):
+        """The bars of the domains fetched for CDS `f` that are not in the file as features yet."""
+        got = self.cds_domains(f)
+        return domains.bars([d for d in got.domains if not d.written], got.places, f.strand, self.length)
+
     def _domain_overlay(self):
         """The fetched domains of the CDSs (domain_previews) as temporary features: only those not in the file as features yet."""
         out = []
         for index in self.domain_previews:
             f = self.by_index.get(index)
             if f is not None and f.kind == "CDS":
-                got = self.cds_domains(f)
-                made = domains.bars([d for d in got.domains if not d.written], got.places, f.strand, self.length)
-                out += domains.overlay_of(made, f.label)
+                out += domains.overlay_of(self._new_bars(f), f.label)
         return out
 
     def set_domain_preview(self, index, preview):
@@ -1227,12 +1230,7 @@ class Editor(QObject):
             self.domain_previews.pop(index, None)
         else:
             self.domain_previews[index] = preview
-        self._show_domains()
-
-    def _show_domains(self):
-        self._store_overlay(DOMAINS_OWNER, self._domain_overlay())
-        self._lay_out()
-        self.display_changed.emit()
+        self.set_overlay(DOMAINS_OWNER, self._domain_overlay())
 
     def write_domains(self, index):
         """Write the fetched domains of CDS `index` to the file as features (one undo step) and drop the preview: they are the file's now.
@@ -1240,8 +1238,7 @@ class Editor(QObject):
         f = self.by_index.get(index)
         if f is None or index not in self.domain_previews:
             return 0
-        got = self.cds_domains(f)
-        made = domains.bars([d for d in got.domains if not d.written], got.places, f.strand, self.length)
+        made = self._new_bars(f)
         self.domain_previews.pop(index)
         if made:
             self.doc.add_features(domains.features_of(made, f.label, self.length))

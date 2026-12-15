@@ -417,7 +417,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/domains.py
 
 - `enabled()` — The sources switched on in Settings, in SOURCES' order.
-- `notice(accession, sources=None)` — What the question before a fetch says is sent (the accession only), to which services.
+- `notice(accession, sources)` — What a fetch of `sources` sends (the accession only), to which services.
 - `valid_accession(text)` — The UniProt accession `text` names (capitals, trimmed); StructureError when it is not one.
 - `parse_uniprot(text)` — (entry name, the entry's sequence, [Domain]) of UniProt's answer for one entry (the amino-acid ranges are the entry's own).
 - `parse_interpro(text)` — [Domain] of InterPro's answer for the Pfam entries of one protein (empty text: InterPro has none); on the UniProt entry's numbering.
@@ -437,7 +437,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `location(runs, strand, length)` — GenBank location text of `runs` (see runs_of; a run may go on past `length`: it is cut at the origin of a circle).
 - `features_of(bar_list, cds, length)` — [(kind, location, qualifiers)] that write `bar_list` (the bars of one CDS, labelled `cds`) as features (Document.add_features).
 - `overlay_of(bar_list, cds)` — [(kind, spans, strand, qualifiers)] for Editor.set_overlay: the same features, shown without being added.
+- `said_by(f)` — What the /DNAtelier_domain qualifier of feature `f` says (see parse_qualifier), or None when it is not a domain.
 - `feature_domain(f, places, length, cds='')` — The written `Domain` a feature of the file holds, when it is one lying on the CDS whose codons are `places` (in a sequence of `length` bases) and that is labelled `cds` (a domain says which CDS it is of: another one's is not this one's); else None. The amino acids are read from the bases the feature covers, so an edit that moves the CDS keeps the domain right.
+- `written_on(features, f, places, length, cds='')` — The written `Domain`s of `features` that lie on CDS `f` (see feature_domain).
 - `of_cds(features, f, places, length, protein, previews, cds='')` — (domains, stale) to show for CDS `f` of a sequence of `length` bases whose codons are `places` and whose protein (up to the first stop) is `protein`: the written ones (the features of `features` that are domains lying on it), then the preview of `previews` ({feature index: Preview}) without those already written; `stale` is True when a preview was fetched for this CDS and its protein is not the one shown any more (hidden: it would be wrong).
 - `feature_tip(f)` — The tooltip (rich text) of a feature that is a domain, else None.
 - `domain_tip(d)` — The tooltip (rich text) of a domain bar of the Protein view.

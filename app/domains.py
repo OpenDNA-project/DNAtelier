@@ -26,7 +26,7 @@ Other programs show an ordinary annotated feature; this program draws it as a do
 import json
 import re
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from difflib import SequenceMatcher
 from html import escape
 
@@ -61,7 +61,7 @@ COLORS = {"UniProt": "#2E9E8F", "Pfam": "#8F6FC4"}   # by source: mid tones, rea
 CACHE_DAYS = 30
 LOW_IDENTITY = 0.9      # below this a typed accession is not the CDS's protein: the PDB search's own limit
 NOTICE = ("Only the UniProt accession {accession} (not the sequence) is sent: to UniProt (rest.uniprot.org){pfam}. Answers are kept {days} days on "
-          "this computer. Nothing is sent until you press the button.")
+          "this computer.")
 TIP = ("Fetch the domains of this protein from UniProt and Pfam (see Settings > Protein). Pressing the button sends only the UniProt accession of "
        "the CDS (its db_xref; not the sequence) to UniProt (rest.uniprot.org) and, for Pfam, to InterPro (www.ebi.ac.uk/interpro). With no accession, "
        "the exact match runs first: it sends only the MD5 checksum of the protein. Answers are kept {days} days on this computer. To use another "
@@ -120,9 +120,7 @@ class Preview:
     """The domains fetched for one CDS and not written to the file (held by the editor, see Editor.domain_previews): `protein` is what they
     were fetched for; once the CDS's protein is another they are hidden."""
     protein: str
-    accession: str
     domains: list
-    identity: float = 1.0
 
 
 # ---- settings ------------------------------------------------------------------------------------------------------------------------
@@ -133,10 +131,10 @@ def enabled():
     return [s for s in SOURCES if tool_settings.value(TOOL, KEY[s])]
 
 
-def notice(accession, sources=None):
-    """What the question before a fetch says is sent (the accession only), to which services."""
+def notice(accession, sources):
+    """What a fetch of `sources` sends (the accession only), to which services."""
     return NOTICE.format(accession=accession, days=CACHE_DAYS, pfam=" and to the EBI's InterPro (www.ebi.ac.uk/interpro, for Pfam)"
-                         if "Pfam" in (sources if sources is not None else enabled()) else "")
+                         if "Pfam" in sources else "")
 
 
 # ---- the answers of the services -----------------------------------------------------------------------------------------------------
@@ -244,7 +242,7 @@ def on_protein(domain, places, length):
         mapped = [places[p] for p in range(domain.start, domain.end + 1) if p in places]
     if not mapped:
         return None
-    return Domain(**{**domain.__dict__, "start": min(mapped), "end": min(max(mapped), length)})
+    return replace(domain, start=min(mapped), end=min(max(mapped), length))
 
 
 def find(protein, accession, sources=None):
@@ -264,12 +262,9 @@ def find(protein, accession, sources=None):
     places = position_map(reference, protein)
     if places is not None:
         found.identity, found.covered = structure.similarity(protein, reference)
-        if found.identity < LOW_IDENTITY or found.covered < 0.5:
-            found.warnings.append(f"{acc} ({entry}) is not this protein: {found.identity:.0%} identical over {found.covered:.0%} of it. "
-                                  "Its domains are placed where the sequences line up; check them before relying on them.")
-        else:
-            found.warnings.append(f"{acc} ({entry}) is not exactly this protein ({found.identity:.0%} identical over {found.covered:.0%} of it): "
-                                  "its domains are placed where the sequences line up.")
+        low = found.identity < LOW_IDENTITY or found.covered < 0.5
+        found.warnings.append(f"{acc} ({entry}) is not {'this protein' if low else 'exactly this protein'}: {found.identity:.0%} identical over "
+                              f"{found.covered:.0%} of it. Its domains are placed where the sequences line up" + ("; check them before relying on them." if low else "."))
     mapped = [on_protein(d, places, len(protein)) for d in domains]
     dropped = sum(d is None for d in mapped)
     if dropped:
@@ -318,8 +313,6 @@ class Bar:
     lane: int
     first: int
     last: int
-    label: str
-    color: str          # the colour key of its source (COLORS)
     runs: list
     strand: int
 
@@ -338,7 +331,7 @@ def bars(domains, places, strand, length=0):
             lane = len(lane_ends) - 1
         else:
             lane_ends[lane] = last
-        out.append(Bar(d, lane, first, last, d.name, d.source, runs_of(places, first, last, length), strand))
+        out.append(Bar(d, lane, first, last, runs_of(places, first, last, length), strand))
     return out
 
 
@@ -405,13 +398,17 @@ def overlay_of(bar_list, cds):
     return [("misc_feature", b.runs, b.strand, qualifiers(b.domain, cds)) for b in bar_list]
 
 
+def said_by(f):
+    """What the /DNAtelier_domain qualifier of feature `f` says (see parse_qualifier), or None when it is not a domain."""
+    return parse_qualifier(next((v for k, v in f.qualifiers if k == DOMAIN_KEY), None))
+
+
 def feature_domain(f, places, length, cds=""):
     """The written `Domain` a feature of the file holds, when it is one lying on the CDS whose codons are `places` (in a sequence of `length`
     bases) and that is labelled `cds`
     (a domain says which CDS it is of: another one's is not this one's); else None. The amino acids are read from the bases the feature
     covers, so an edit that moves the CDS keeps the domain right."""
-    value = next((v for k, v in f.qualifiers if k == DOMAIN_KEY), None)
-    said = parse_qualifier(value)
+    said = said_by(f)
     if said is None or (said["cds"] and cds and said["cds"] != _word(cds)):
         return None
     index = {p % length: k for k, cod in enumerate(places) for p in cod}   # (a part across the origin goes on past the length: read modulo it)
@@ -422,11 +419,16 @@ def feature_domain(f, places, length, cds=""):
     return Domain(f.label, said["source"], said["acc"], said["type"], min(covered) + 1, max(covered) + 1, xref=xref, cds=cds, written=True)
 
 
+def written_on(features, f, places, length, cds=""):
+    """The written `Domain`s of `features` that lie on CDS `f` (see feature_domain)."""
+    return [d for g in features if g.index != f.index and (d := feature_domain(g, places, length, cds))]
+
+
 def of_cds(features, f, places, length, protein, previews, cds=""):
     """(domains, stale) to show for CDS `f` of a sequence of `length` bases whose codons are `places` and whose protein (up to the first stop) is `protein`: the written ones
     (the features of `features` that are domains lying on it), then the preview of `previews` ({feature index: Preview}) without those already
     written; `stale` is True when a preview was fetched for this CDS and its protein is not the one shown any more (hidden: it would be wrong)."""
-    written = [d for g in features if g.index != f.index and (d := feature_domain(g, places, length, cds))]
+    written = written_on(features, f, places, length, cds)
     shown = {d.key for d in written}
     preview = previews.get(f.index)
     stale = preview is not None and preview.protein != protein
@@ -437,7 +439,7 @@ def of_cds(features, f, places, length, protein, previews, cds=""):
 
 def feature_tip(f):
     """The tooltip (rich text) of a feature that is a domain, else None."""
-    said = parse_qualifier(next((v for k, v in f.qualifiers if k == DOMAIN_KEY), None))
+    said = said_by(f)
     if said is None:
         return None
     xrefs = [v for k, v in f.qualifiers if k == "db_xref"]

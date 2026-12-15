@@ -103,7 +103,7 @@ def round_trip(tmp_path, strand):
     (cds,) = [f for f in ed.features if f.kind == "CDS"]
     assert protein in "".join(exports.protein_of(doc, cds)) and ed.cds_domains(cds).domains == []
     fetched = [domain(2, 5, "Kinase"), domain(4, 9, "Pfam name", "Pfam", "PF00069", "domain", xref="IPR000719"), domain(1, 3, "Signal x", type="Signal peptide")]
-    ed.set_domain_preview(cds.index, dm.Preview(protein, "P12345", fetched))
+    ed.set_domain_preview(cds.index, dm.Preview(protein, fetched))
     assert len(ed.cds_domains(cds).domains) == 3 and len([i for i in ed.overlay_index if i < 0]) == 3, "shown, not yet in the file"
 
     # --- clicking a fetched domain in the sequence view selects exactly its bases (the codons of its amino acids), replacing the selection
@@ -150,7 +150,7 @@ def round_trip(tmp_path, strand):
         assert dm.DOMAIN_KEY not in text and "PF00069" in text and "amino acids 4-9 of CDS cdsX" in text
 
     # --- a second fetch shows nothing twice; a fetch for a protein that has changed is hidden and said to be out of date
-    again_fetched = dm.Preview(protein, "P12345", fetched + [domain(6, 7, "New one")])
+    again_fetched = dm.Preview(protein, fetched + [domain(6, 7, "New one")])
     ed2.set_domain_preview(cds2.index, again_fetched)
     got = ed2.cds_domains(cds2)
     assert sorted(d.name for d in got.domains) == ["Kinase", "New one", "Pfam name", "Signal x"] and not got.stale

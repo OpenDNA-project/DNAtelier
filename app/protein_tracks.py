@@ -310,8 +310,8 @@ class TrackText(QTextEdit):
             if lo > hi:
                 continue
             r = QRectF(xs[lo], y + bar.lane * (ROW + GAP), xs[hi] + w - xs[lo] - 0.5, ROW)
-            color = QColor(domains.COLORS[bar.color])
-            domain_style.paint(p, r, color, self.palette().color(QPalette.Text), bar.label, font)
+            color = QColor(domains.COLORS[bar.domain.source])
+            domain_style.paint(p, r, color, self.palette().color(QPalette.Text), bar.domain.name, font)
 
     def block_of_tracks(self, pos):
         """The line of letters whose tracks lie under the viewport point `pos` (or the nearest line, over the letters). Qt's cursorForPosition
@@ -391,7 +391,7 @@ class TrackText(QTextEdit):
 
 KEYS = {   # track -> [(sample: [(aa, info, selected, strand_ends)] or "brackets", caption)]
     "Selection": [([("", None, True, False)] * 3, "selected"), ("brackets", "first and last position")],
-    "Domains": [([(source, None, False, False)] * 3, f"{source}") for source in domains.SOURCES],
+    "Domains": [([(source, None, False, False)] * 3, source) for source in domains.SOURCES],
     "Structure": [([("", ("H", 0), False, False)] * 3, "helix"), ([("", ("E", 0), False, False)] * 2 + [("", ("E", 0), False, True)], "strand"),
                   ([("", ("-", 0), False, False)] * 3, "loop, turn")],
     "Confidence": [([("", ("-", b), False, False)] * 2, text) for b, text in

@@ -1,5 +1,5 @@
 """The Protein view's "Match to UniProt" button: pressing it is the consent (the button's tooltip says what is sent), the proteins are looked up
-in a worker thread (a progress window with Cancel that says what is being asked), the entries to choose among are offered the entries to choose among one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
+in a worker thread (a progress window with Cancel that says what is being asked), the entries to choose among are offered one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
 The lookup itself is uniprot_match.py (no window code), which the command line calls too."""
 import threading
 from html import escape

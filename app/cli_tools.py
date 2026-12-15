@@ -841,8 +841,9 @@ def cmd_domains(args):
                                           + (DM.notice(accession, sources) if accession else "only the MD5 checksum of the protein, to UniProt (rest.uniprot.org)")},
                                 "cache_days": {"value": DM.CACHE_DAYS}}}
     places = DM.places_of(doc, f)
-    in_file = [d for g in doc_editor(doc).features if g.index != f.index and (d := DM.feature_domain(g, places, doc.length, f.label))]
-    fresh = [d for d in (found.domains if found else []) if d.key not in {w.key for w in in_file}]
+    in_file = DM.written_on(doc_editor(doc).features, f, places, doc.length, f.label)
+    known = {w.key for w in in_file}
+    fresh = [d for d in (found.domains if found else []) if d.key not in known]
     shown = DM.bars(fresh, places, f.strand, doc.length)
     if found and not found.domains:
         warnings.append(f"{accession} has no domain of the sources used ({' and '.join(sources)}).")

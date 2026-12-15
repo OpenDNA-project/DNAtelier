@@ -196,7 +196,7 @@ class ProteinView(QWidget):
         self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, enabled=False,
                                        toolTip="Write the fetched domains to the file as features (one undo step): they are drawn as domains again when the file is opened")
         self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref). "
-                                 + uniprot_match.NOTICE.format(what="each protein"))
+                                 + uniprot_match.NOTICE)
         menu = QMenu(self.match)
         self.match_this = menu.addAction("This Protein", self.match_protein)
         menu.addAction("Every CDS of the File", self.match_file)
@@ -439,9 +439,13 @@ class ProteinView(QWidget):
         self.dialogs = [d for d in self.dialogs if d.isVisible()] + [dialog]
         dialog.show()
 
+    def _cds(self):
+        """The CDS feature shown, or None (a stretch of DNA is shown, or nothing)."""
+        return self.editor.by_index.get(self.src["feature"]) if self.src and self.src["kind"] == "CDS" else None
+
     def match_protein(self):
         """Match the CDS shown to UniProt by its sequence's checksum (uniprot_ui)."""
-        f = self.editor.by_index.get(self.src["feature"]) if self.src and self.src["kind"] == "CDS" else None
+        f = self._cds()
         if f is not None:
             uniprot_ui.Matcher(self, [f]).start()
 
@@ -502,7 +506,7 @@ class ProteinView(QWidget):
 
     def _domain_bars(self):
         """([domains.Bar], stale) of the CDS shown: its written domains and the fetched ones (stale: those fetched for another protein are hidden)."""
-        f = self.editor.by_index.get(self.src["feature"]) if self.src and self.src["kind"] == "CDS" else None
+        f = self._cds()
         if f is None:
             return [], False
         got = self.editor.cds_domains(f)
@@ -510,7 +514,7 @@ class ProteinView(QWidget):
 
     def get_domains(self):
         """Fetch the domains of the CDS shown (domains_ui: says what is sent, asks, and looks the protein up first when it has no accession)."""
-        f = self.editor.by_index.get(self.src["feature"]) if self.src and self.src["kind"] == "CDS" else None
+        f = self._cds()
         if f is not None:
             domains_ui.Fetcher(self, f).start()
 
