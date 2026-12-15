@@ -219,6 +219,8 @@ class ProteinView(QWidget):
         top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
         self.view3d = StructureView()
         self.view3d.picked.connect(self._picked)
+        self.view3d.closed.connect(lambda: self.hidden_3d.add(self._chain()))   # (a relayout shows the view again: see _show_3d)
+        self.hidden_3d = set()   # the proteins whose 3D view the user hid with its ✕
         self.view3d.hide()
         self.split = QSplitter(Qt.Vertical, childrenCollapsible=False)   # side by side in a wide pane: see resizeEvent
         self.split.addWidget(letters)
@@ -454,6 +456,7 @@ class ProteinView(QWidget):
     def _got_structure(self, chain, found):
         self.structures.pop(chain, None)
         self.structures[chain] = found
+        self.hidden_3d.discard(chain)   # (asked for again: shown)
         while len(self.structures) > 5:   # a model is a few hundred kB of text
             self.structures.pop(next(iter(self.structures)))
         self.view3d.protein = None        # (a new structure of the same protein replaces the one shown)
@@ -474,7 +477,7 @@ class ProteinView(QWidget):
             if self.view3d.protein != chain:
                 self.view3d.set_structure(found, chain)
                 self.anchor = None
-            self.view3d.show()
+            self.view3d.setVisible(chain not in self.hidden_3d)   # (every relayout and refresh comes here: a hidden view stays hidden)
         self._update_tracks()
 
     def _update_tracks(self):
