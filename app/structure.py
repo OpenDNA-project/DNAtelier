@@ -433,6 +433,22 @@ def store(sequence, accession, structure):
 # ---- asking ---------------------------------------------------------------------------------------------------------------------------
 
 
+def for_code(sequence, code):
+    """The Structure of the PDB entry `code` for the amino acids `sequence`, described as the window's Linked entries list describes it
+    (identity, coverage, chains), and kept in the cache as the window keeps an entry picked from a list. An entry already in the cache is not fetched again."""
+    seq, code = clean(sequence), code.strip().upper()
+    if not re.fullmatch(r"[0-9][0-9A-Z]{3}", code):
+        raise StructureError(f"{code!r} is not a PDB code (four characters, such as 1BTL).")
+    if (hit := cached(seq, "", "PDB")) and hit.info.get("Entry") == code:
+        return hit
+    hits = linked_pdb(seq, [code])
+    if not hits:
+        raise StructureError(f"PDB {code} was not found, or it holds no protein chain.")
+    found = pdb_entry(hits[0])
+    store(seq, "", found)
+    return found
+
+
 def get(sequence, source="Auto", accession="", command="", use_cache=True, job=None):
     """A Structure for the amino acids `sequence` from `source` (see SOURCES); StructureError says why not. A local command's
     results are not cached (the command may change); `accession` is a UniProt accession for AlphaFold DB; `job`: see

@@ -1491,6 +1491,8 @@ you hid, the display switches and the pane layout.</p>
   <code>sequence</code> with <code>*</code> for a stop), or a <code>note</code> saying why not. It is what Copy Translation gives in the window
   (<code>/transl_except</code> and a start codon read as Met included). A <code>warning</code> beside it means DNAtelier could not
   follow that CDS's annotation in full and read it plainly from <code>/codon_start</code> and the table.</li>
+<li><code>DNAtelier-cli structure FILE.gb --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]</code>: the 3D structure window with no window (<a href="#c11-s3">section 3</a>). It writes the PDB file (<code>FOLDER/NAME.pdb</code>, never overwriting) and prints what the window's info panel shows (source, entry and link, method, resolution, organism, identity, coverage, chains, mean pLDDT). <code>auto</code> is the window's Auto (cache, AlphaFold DB with an accession, PDB, ESMFold) and shares its cache; the accession is the one in the CDS's UniProt <code>db_xref</code> unless you give one. <code>pdb</code> takes the best entry of 90 % identity or more, with no list to pick from; <code>--pdb CODE</code> fetches one entry. The <em>Linked entries</em> and <em>Local command</em> sources are not offered. <strong>It uses the network</strong> and, for the PDB, ESMFold and <code>auto</code> sources, sends the protein sequence.</li>
+<li><code>DNAtelier-cli match FILE.gb --cds NAME</code> or <code>--all</code>, <code>[--pick ACCESSION] [--write NEW.gb]</code>: Match to UniProt with no window (<a href="#c11-s3">section 3</a>). Each CDS answers <code>matched</code> (with the accession and whether it is reviewed), <code>choose</code> (the candidate entries, none stored: <code>--pick ACCESSION</code> with <code>--cds</code> chooses one), <code>no_exact_match</code>, <code>obsolete</code> or <code>skipped</code> (an internal stop, or a UniProt <code>db_xref</code> it already has, which is never overwritten). Nothing is written unless you give <code>--write NEW.gb</code>, a new file with the accessions added as <code>db_xref</code>. <strong>It uses the network</strong> and sends only the MD5 checksum of each protein, never the sequence.</li>
 </ul>
 </aside>
 </details>
@@ -2092,7 +2094,7 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <h2>3. The commands</h2>
 <p><strong>Two kinds.</strong>
 - <strong>Batches</strong> (a table in, files out): <code>kld</code>, <code>pcr</code>, <code>recombineering</code>, <code>codon</code>, <code>gibson</code>. Each has <code>check</code> then <code>run</code>.
-- <strong>Analyses</strong> (read-only, one JSON answer): everything else except the file commands. They write nothing unless you pass an output option (<code>--out</code>, <code>--add</code>, <code>--apply</code>).</p>
+- <strong>Analyses</strong> (read-only, one JSON answer): everything else except the file commands. They write nothing unless you pass an output option (<code>--out</code>, <code>--add</code>, <code>--apply</code>, <code>--write</code>).</p>
 <table>
 <thead>
 <tr>
@@ -2228,6 +2230,18 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <td>one file per record, or join into one</td>
 <td></td>
 <td>2</td>
+</tr>
+<tr>
+<td><code>structure</code></td>
+<td>a CDS's 3D structure as a PDB file, with what the database says about it</td>
+<td>3D structure…</td>
+<td>11</td>
+</tr>
+<tr>
+<td><code>match</code></td>
+<td>the UniProt entry with exactly a CDS's protein; <code>--write</code> saves a copy with it as a cross-reference</td>
+<td>Match to UniProt</td>
+<td>11</td>
 </tr>
 <tr>
 <td><code>ncbi</code></td>
@@ -2894,7 +2908,8 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <li><strong><code>ncbi search WORDS [--db nuccore|protein] [--limit N]</code></strong> and <strong><code>ncbi get ACCESSION --out NEW_FILE [--db …] [--allow-large]</code></strong>. Tell the user which words <code>ncbi</code> sends before the first call (what leaves the computer, and the size limits: <a href="#c20-s1">chapter 20, section 1</a>). A gene name often lists whole genomes first, so show the list and ask which record. <code>--allow-large</code> is needed over 20 million bases: ask first.</li>
 <li><strong><code>hub list|get SOURCE</code></strong>: <a href="#c8-s10">chapter 8, section 10</a>. <code>hub list</code> first says how many files; <code>hub get</code> downloads a remote hub's files.</li>
 <li><strong><code>wsltools status</code></strong> and <strong><code>wsltools install [--only plannotate|terminal]</code></strong>: <code>install</code> downloads several hundred MB into the user's WSL home and never installs WSL itself. <strong>Only when the user asks.</strong></li>
-<li>Commands that use the network: <code>ncbi</code>, <code>hub get</code>, <code>wsltools install</code>. Nothing else does.</li>
+<li><strong><code>structure FILE --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]</code></strong> and <strong><code>match FILE --cds NAME | --all [--pick ACCESSION] [--write NEW_FILE]</code></strong>: <a href="#c11-s6">chapter 11, section 6</a>. <code>structure</code> sends the protein sequence to RCSB PDB or the ESM Atlas for the <code>pdb</code>, <code>esmfold</code> and <code>auto</code> sources (an accession only, for <code>alphafold</code>; nothing when the cache answers): tell the user before the first call, and do not use them on a confidential protein without asking. <code>match</code> sends only checksums. A <code>choose</code> answer lists the candidates: show them and ask, never pick one yourself.</li>
+<li>Commands that use the network: <code>ncbi</code>, <code>hub get</code>, <code>structure</code>, <code>match</code>, <code>wsltools install</code>. Nothing else does.</li>
 </ul>
 <p><a id="ac-s4"></a></p>
 <h2>4. Positions and mutations</h2>
@@ -2962,7 +2977,7 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <ul>
 <li><strong>The recipes are tested</strong>: each <code>## Example</code> block in <code>app/agent/skills/&lt;name&gt;.md</code> is run by the project's tests, and the tests also check that every command has a recipe and a test. If you rely on a recipe's example, it works.</li>
 <li><strong>Some Settings pages and messages are named differently</strong> in the windows (for instance <em>Detect Features</em> in Settings and <em>Detect Common Features</em> in the window).</li>
-<li><strong>Not on the command line</strong>: the Alignment view itself (use <code>print</code>), reading the Protein view, or any editing of a sequence by hand: the tools that change a file write a <strong>new</strong> one.</li>
+<li><strong>Not on the command line</strong>: the Alignment view itself (use <code>print</code>), the Protein view and the 3D viewer themselves (<code>structure</code> and <code>match</code> give their data), or any editing of a sequence by hand: the tools that change a file write a <strong>new</strong> one.</li>
 <li><strong>When something is not covered</strong>, say so: do not invent a flag. <code>DNAtelier-cli &lt;command&gt; --help</code> lists the flags of a command.</li>
 </ul>
 </aside>

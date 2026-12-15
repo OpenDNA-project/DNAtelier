@@ -235,8 +235,7 @@ class Matcher(QObject):
                     m.status, m.entry = "matched", dialog.chosen()
                 elif result == SKIP_REST:
                     break
-        changes = [(t.feature.index, (t.feature.kind, t.feature.location, uniprot_match.with_xref(t.feature.qualifiers, m.entry)))
-                   for t, m in rows if m.status == "matched"]
+        changes = uniprot_match.changes(rows)
         shown = self.view.src["feature"] if self.view.src and self.view.src["kind"] == "CDS" else None
         if changes:
             try:

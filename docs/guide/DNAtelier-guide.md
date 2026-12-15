@@ -1400,6 +1400,8 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
   `sequence` with `*` for a stop), or a `note` saying why not. It is what Copy Translation gives in the window
   (`/transl_except` and a start codon read as Met included). A `warning` beside it means DNAtelier could not
   follow that CDS's annotation in full and read it plainly from `/codon_start` and the table.
+- `DNAtelier-cli structure FILE.gb --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]`: the 3D structure window with no window ([section 3](#c11-s3)). It writes the PDB file (`FOLDER/NAME.pdb`, never overwriting) and prints what the window's info panel shows (source, entry and link, method, resolution, organism, identity, coverage, chains, mean pLDDT). `auto` is the window's Auto (cache, AlphaFold DB with an accession, PDB, ESMFold) and shares its cache; the accession is the one in the CDS's UniProt `db_xref` unless you give one. `pdb` takes the best entry of 90 % identity or more, with no list to pick from; `--pdb CODE` fetches one entry. The *Linked entries* and *Local command* sources are not offered. **It uses the network** and, for the PDB, ESMFold and `auto` sources, sends the protein sequence.
+- `DNAtelier-cli match FILE.gb --cds NAME` or `--all`, `[--pick ACCESSION] [--write NEW.gb]`: Match to UniProt with no window ([section 3](#c11-s3)). Each CDS answers `matched` (with the accession and whether it is reviewed), `choose` (the candidate entries, none stored: `--pick ACCESSION` with `--cds` chooses one), `no_exact_match`, `obsolete` or `skipped` (an internal stop, or a UniProt `db_xref` it already has, which is never overwritten). Nothing is written unless you give `--write NEW.gb`, a new file with the accessions added as `db_xref`. **It uses the network** and sends only the MD5 checksum of each protein, never the sequence.
 
 <a id="part-3"></a>
 
@@ -2016,7 +2018,7 @@ The full list is in `skills show index`. These are the ones that matter most.
 
 **Two kinds.**
 - **Batches** (a table in, files out): `kld`, `pcr`, `recombineering`, `codon`, `gibson`. Each has `check` then `run`.
-- **Analyses** (read-only, one JSON answer): everything else except the file commands. They write nothing unless you pass an output option (`--out`, `--add`, `--apply`).
+- **Analyses** (read-only, one JSON answer): everything else except the file commands. They write nothing unless you pass an output option (`--out`, `--add`, `--apply`, `--write`).
 
 | Command | What it does | In the window | Chapter |
 |---|---|---|---|
@@ -2041,6 +2043,8 @@ The full list is in `skills show index`. These are the ones that matter most.
 | `export` | write genbank, fasta, gff3, bed, tbl or proteins | Export menu | 2, 9 |
 | `order` | a primer table as an IDT plate or a plain list | Primer Database | 10, 12 |
 | `split`, `merge` | one file per record, or join into one | | 2 |
+| `structure` | a CDS's 3D structure as a PDB file, with what the database says about it | 3D structure… | 11 |
+| `match` | the UniProt entry with exactly a CDS's protein; `--write` saves a copy with it as a cross-reference | Match to UniProt | 11 |
 | `ncbi` | search NCBI, or fetch one record | Import from NCBI | 20 |
 | `wsltools` | status and install of pLannotate and the Terminal's tools | Run Setup Again | 20 |
 
@@ -2359,7 +2363,8 @@ Two points that apply to all: a mutation always carries what it expects to find 
 - **`ncbi search WORDS [--db nuccore|protein] [--limit N]`** and **`ncbi get ACCESSION --out NEW_FILE [--db …] [--allow-large]`**. Tell the user which words `ncbi` sends before the first call (what leaves the computer, and the size limits: [chapter 20, section 1](#c20-s1)). A gene name often lists whole genomes first, so show the list and ask which record. `--allow-large` is needed over 20 million bases: ask first.
 - **`hub list|get SOURCE`**: [chapter 8, section 10](#c8-s10). `hub list` first says how many files; `hub get` downloads a remote hub's files.
 - **`wsltools status`** and **`wsltools install [--only plannotate|terminal]`**: `install` downloads several hundred MB into the user's WSL home and never installs WSL itself. **Only when the user asks.**
-- Commands that use the network: `ncbi`, `hub get`, `wsltools install`. Nothing else does.
+- **`structure FILE --cds NAME --out FOLDER [--source auto|pdb|alphafold|esmfold] [--accession P12345] [--pdb 1BTL]`** and **`match FILE --cds NAME | --all [--pick ACCESSION] [--write NEW_FILE]`**: [chapter 11, section 6](#c11-s6). `structure` sends the protein sequence to RCSB PDB or the ESM Atlas for the `pdb`, `esmfold` and `auto` sources (an accession only, for `alphafold`; nothing when the cache answers): tell the user before the first call, and do not use them on a confidential protein without asking. `match` sends only checksums. A `choose` answer lists the candidates: show them and ask, never pick one yourself.
+- Commands that use the network: `ncbi`, `hub get`, `structure`, `match`, `wsltools install`. Nothing else does.
 
 <a id="ac-s4"></a>
 
@@ -2395,7 +2400,7 @@ Two points that apply to all: a mutation always carries what it expects to find 
 
 - **The recipes are tested**: each `## Example` block in `app/agent/skills/<name>.md` is run by the project's tests, and the tests also check that every command has a recipe and a test. If you rely on a recipe's example, it works.
 - **Some Settings pages and messages are named differently** in the windows (for instance *Detect Features* in Settings and *Detect Common Features* in the window).
-- **Not on the command line**: the Alignment view itself (use `print`), reading the Protein view, or any editing of a sequence by hand: the tools that change a file write a **new** one.
+- **Not on the command line**: the Alignment view itself (use `print`), the Protein view and the 3D viewer themselves (`structure` and `match` give their data), or any editing of a sequence by hand: the tools that change a file write a **new** one.
 - **When something is not covered**, say so: do not invent a flag. `DNAtelier-cli <command> --help` lists the flags of a command.
 
 ---

@@ -8,6 +8,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 **Features**
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
 - Added: Protein view: Match to UniProt finds the UniProt entry with exactly the protein's sequence (by its checksum; the sequence is not sent) and stores it on the CDS as a db_xref, for one CDS or for every CDS of the file, in one undo step.
+- Added: Command line: `DNAtelier-cli structure` gets a protein's 3D structure for a CDS as the 3D structure window does (same sources, same cache), writes the PDB file and prints what the database says about it.
+- Added: Command line: `DNAtelier-cli match` finds the UniProt entry of one CDS or of every CDS by exact sequence, as Match to UniProt does; `--write` saves a new file with the accessions added as cross-references.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**

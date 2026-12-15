@@ -1,5 +1,5 @@
 """Exact UniProt match of a CDS's protein, by sequence checksum: the lookup behind the Protein view's "Match to UniProt" button (and,
-in the next ticket, the command line). No window code.
+the command line's `match`). No window code.
 
 Flow: the protein (from the start to the first stop, stop removed, upper case) is hashed with MD5 and searched in UniParc by checksum
 (`checksum:<MD5>`): UniParc has no sequence search, so the checksum is the only exact-sequence key and **the sequence never leaves the
@@ -287,3 +287,9 @@ def sentences(matches):
 def with_xref(qualifiers, entry):
     """`qualifiers` of a CDS with the db_xref of `entry` added."""
     return list(qualifiers) + [("db_xref", entry.xref)]
+
+
+def changes(rows):
+    """The edit (`Document.edit_features`: [(feature index, (kind, location, qualifiers))]) that stores the entry of each matched
+    (Target, Match) of `rows`: what the window makes one undo step and the command writes to a new file."""
+    return [(t.feature.index, (t.feature.kind, t.feature.location, with_xref(t.feature.qualifiers, m.entry))) for t, m in rows if m.status == "matched"]

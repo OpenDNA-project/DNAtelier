@@ -1,7 +1,8 @@
 """The commands of the command line for agents that are not table batches (see cli.py, which registers them and holds what they share).
 Each one calls the function the matching window calls and answers with one JSON: the settings that shaped it (`settings`) and `warnings` to relay.
 Read-only analyses (no `check`/`run` pair, nothing written): `sites`, `guides`, `repeats`, `search`, `align`, `msa` (`--out` writes one FASTA),
-`checkup`, `annotate` (`--add` writes a copy), `variants` (`--apply` writes a copy). Files: `export`, `order`. Network: `ncbi`.
+`checkup`, `annotate` (`--add` writes a copy), `variants` (`--apply` writes a copy). Files: `export`, `order`. Network: `ncbi`, `structure`, `match`
+(`match --write` writes a copy).
 Two are batches with `check` then `run`, a table in and files out, like the ones in cli.py: `codon` and `gibson`."""
 from uikit import plural
 import json
@@ -682,6 +683,113 @@ def cmd_ncbi(args):
     return answer(settings, caps=warnings, record=records[found.index(record)], file=str(out), bytes=out.stat().st_size, from_cache=cached)
 
 
+# ---- structure and match: the 3D structure window and Match to UniProt of the Protein view ----------------------------------------------
+
+STRUCTURE_SOURCES = {"auto": "Auto", "pdb": "PDB", "alphafold": "AlphaFold DB", "esmfold": "ESMFold"}   # (the window's names; its Linked entries and Local command are not offered)
+
+
+def cds_of(doc, name):
+    """The CDS called `name` (a label, or #INDEX), selected as `feature` selects."""
+    from mutation import find_feature
+    f = find_feature(doc, name)
+    if f.kind != "CDS":
+        raise UserError(f"{name!r} is a {f.kind}, not a CDS.")
+    return f
+
+
+def cmd_structure(args):
+    """A structure for one CDS as the 3D structure window gets it (structure.get: cache, AlphaFold DB, PDB, ESMFold), its PDB file written to a
+    folder, and the fields the window's info panel shows."""
+    import structure
+    doc = C.load(args.file)
+    f = cds_of(doc, args.cds)
+    plain = C.protein(doc, f)
+    if "sequence" not in plain:
+        raise UserError(f"{args.cds!r}: {plain['note']}.")
+    chain = plain["sequence"].split("*")[0]   # (the Protein view's chain: up to the first stop)
+    source = STRUCTURE_SOURCES[args.source]
+    if args.pdb and source != "Auto":
+        raise UserError("--pdb names the entry to fetch: do not combine it with --source.")
+    accession = args.accession or structure.accession_of(f.qualifiers)
+    target = new_path(Path(args.out) / (fileio.file_stem(f.label or "CDS", default="protein") + ".pdb"))   # (before the network is used)
+    warnings = [plain.get("warning")]
+    if args.accession and source not in ("Auto", "AlphaFold DB"):
+        warnings.append(f"--accession is used by the auto and alphafold sources only: {args.source} ignores it.")
+    try:
+        found = structure.for_code(chain, args.pdb) if args.pdb else structure.get(chain, source, accession)
+    except structure.StructureError as e:
+        raise UserError(" ".join(str(e).split()))   # (one line: Auto lists what each source said)
+    Path(args.out).mkdir(parents=True, exist_ok=True)
+    target.write_text(found.pdb)   # (as the window's Save PDB)
+    sends = "only the PDB code, to RCSB PDB (data.rcsb.org, files.rcsb.org): the sequence stays here" if args.pdb else structure.NOTICE[source]
+    settings = {"structure": {"source": {"value": "PDB code " + args.pdb.upper() if args.pdb else source, "source": "default" if args.source == "auto" and not args.pdb else "command line"},
+                              "accession": {"value": accession or None, "source": "command line" if args.accession else "the CDS's db_xref" if accession else "none"},
+                              "esmfold_max_amino_acids": {"value": structure.ESM_MAX}, "sends": {"value": sends}}}
+    return answer(settings, caps=warnings, cds=f.label, index=f.index, amino_acids=len(chain), source=found.source, detail=found.detail, from_cache=found.cached,
+                  **({"mean_plddt": round(structure.mean_bfactor(found.pdb) or 0, 1)} if found.plddt else {}), info=found.info, file=str(target), bytes=target.stat().st_size)
+
+
+def entry_fields(e):
+    """One UniProtKB entry as the command prints it."""
+    return {"accession": e.accession, "reviewed": e.reviewed, "name": e.name, "organism": e.organism, "gene": e.gene, "length": e.length,
+            "entry_name": e.entry_name, "db_xref": e.xref, "url": e.url}
+
+
+def cmd_match(args):
+    """The UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does it (uniprot_match). Read-only
+    unless --write: then a new file with the matched accessions added as db_xref."""
+    import structure
+    import uniprot_match as U
+    if bool(args.cds) == bool(args.all):
+        raise UserError("name the CDS to match with --cds NAME (a label or #INDEX), or every CDS of the file with --all.")
+    if args.pick and not args.cds:
+        raise UserError("--pick ACCESSION chooses among the entries of one CDS: give --cds too.")
+    doc = C.load(args.file)
+    target = new_path(args.write) if args.write else None   # (before the network is used)
+    features = [cds_of(doc, args.cds)] if args.cds else [f for f in doc_editor(doc).features if f.kind == "CDS"]   # (the window's "Every CDS of the File")
+    if not features:
+        raise UserError(f"{args.file} has no CDS.")
+    items, organism = U.targets(doc, features), U.source_organism(doc)
+    try:
+        matches = U.run(items, organism)
+    except structure.StructureError as e:
+        raise UserError(f"UniProt could not be searched: {e} Nothing was stored.")
+    warnings = []
+    if args.pick:
+        m = matches[0]
+        chosen = [e for e in m.entries if e.accession == args.pick.strip().upper()]
+        if m.status == "choose" and not chosen:
+            raise UserError(f"{args.pick} is not one of the {len(m.entries)} identical entries: {', '.join(e.accession for e in U.ordered(m.entries, organism))}.")
+        if m.status == "choose":
+            m.status, m.entry = "matched", chosen[0]
+        else:
+            warnings.append(f"--pick ignored: there was nothing to choose ({m.describe()}).")
+    records = []
+    for t, m in zip(items, matches):
+        rec = {"cds": t.feature.label, "index": t.feature.index, "status": {"none": "no_exact_match", "linked": "skipped"}.get(m.status, m.status)}
+        if m.status == "matched":
+            rec.update(entry_fields(m.entry))
+        elif m.status == "choose":
+            rec["candidates"] = [entry_fields(e) for e in U.ordered(m.entries, organism)]
+            warnings.append(f"{t.feature.label or 'CDS'}: {len(m.entries)} identical entries, none stored. Choose one with --cds #{t.feature.index} --pick ACCESSION "
+                            f"(the candidates are listed).")
+        else:
+            rec["reason"] = m.describe()
+        records.append(rec)
+    settings = {"match": {"sends": {"value": "only the MD5 checksum of each protein (32 letters and digits, not the sequence itself) to UniProt (rest.uniprot.org)"},
+                          "organism": {"value": organism or None, "source": "the file's source feature (breaks a tie between reviewed entries)"}}}
+    out = answer(settings, caps=warnings, summary=U.summary(matches), cds=records)
+    edits = U.changes(zip(items, matches))
+    if target is not None:
+        if edits:
+            doc.edit_features(edits)   # (the document was read for this command alone)
+            doc.write_genbank(str(target), None)
+            out["written"] = {"file": str(target), "stored": len(edits)}
+        else:
+            out["warnings"].append("Nothing was matched, so no file was written.")
+    return out
+
+
 def cmd_hub(args):
     """A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and
     whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading
@@ -1039,6 +1147,22 @@ def register(sub, cli):
     s.add_argument("--with-genome", dest="with_genome", action="store_true",
                    help="get: also the hub's genome as a FASTA file in the folder (its .2bit file, or UCSC's when the hub names none; can be gigabytes)")
     s.set_defaults(run=cmd_hub)
+    s = sub.add_parser("structure", help="a 3D structure for one CDS as the 3D structure window gets it (cache, AlphaFold DB, PDB, ESMFold): the PDB file and what the database says; sends the sequence or accession to the service")
+    s.add_argument("file")
+    s.add_argument("--cds", required=True, help="the CDS: its label, or #INDEX")
+    s.add_argument("--out", required=True, help="the folder for the PDB file (made if needed; a file of that name is never overwritten)")
+    s.add_argument("--source", choices=["auto", "pdb", "alphafold", "esmfold"], default="auto",
+                   help="auto (default: cache, AlphaFold DB with an accession, PDB, ESMFold), pdb (best entry of 90 %% identity or more), alphafold, esmfold (up to 400 amino acids)")
+    s.add_argument("--accession", help="a UniProt accession for AlphaFold DB (default: the CDS's UniProt db_xref)")
+    s.add_argument("--pdb", help="fetch this PDB entry (a code such as 1BTL) instead of searching")
+    s.set_defaults(run=cmd_structure)
+    s = sub.add_parser("match", help="the UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does; --write saves a copy with the accessions as db_xref; sends only checksums")
+    s.add_argument("file")
+    s.add_argument("--cds", help="one CDS: its label, or #INDEX")
+    s.add_argument("--all", action="store_true", help="every CDS of the file (those with a UniProt db_xref are left as they are)")
+    s.add_argument("--pick", help="with --cds: the accession to store when several identical entries are listed")
+    s.add_argument("--write", help="write a copy of the file with the matched accessions added as db_xref to this new GenBank file")
+    s.set_defaults(run=cmd_match)
     tracks_help = "a track file to add (annotation, signal or BAM); several --track for several"
     s = sub.add_parser("recap", help="what every track holds over a region (items, signal mean / min / max / sum, depth), as Recap Tracks Here")
     s.add_argument("source", help="a sequence file, or a DNAtelier Project (.dnatelier) with its tracks and highlighted regions")

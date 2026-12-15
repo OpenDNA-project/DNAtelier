@@ -280,6 +280,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_checkup(args)` — (no description)
 - `cmd_gibson(args)` — (no description)
 - `cmd_ncbi(args)` — (no description)
+- `cds_of(doc, name)` — The CDS called `name` (a label, or #INDEX), selected as `feature` selects.
+- `cmd_structure(args)` — A structure for one CDS as the 3D structure window gets it (structure.get: cache, AlphaFold DB, PDB, ESMFold), its PDB file written to a folder, and the fields the window's info panel shows.
+- `entry_fields(e)` — One UniProtKB entry as the command prints it.
+- `cmd_match(args)` — The UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does it (uniprot_match). Read-only unless --write: then a new file with the matched accessions added as db_xref.
 - `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
 - `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, applied as the window applies it: exports.apply_project), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
 - `load_track(editor, path)` — A track file given on the command line, loaded on `editor` (track_files.load): (entry or None, [warnings]).
@@ -1139,6 +1143,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cache_key(sequence, accession, source)` — (no description)
 - `cached(sequence, accession, source)` — (no description)
 - `store(sequence, accession, structure)` — (no description)
+- `for_code(sequence, code)` — The Structure of the PDB entry `code` for the amino acids `sequence`, described as the window's Linked entries list describes it (identity, coverage, chains), and kept in the cache as the window keeps an entry picked from a list. An entry already in the cache is not fetched again.
 - `get(sequence, source='Auto', accession='', command='', use_cache=True, job=None)` — A Structure for the amino acids `sequence` from `source` (see SOURCES); StructureError says why not. A local command's results are not cached (the command may change); `accession` is a UniProt accession for AlphaFold DB; `job`: see from_local (a local command can be stopped through it).
 - `viewer_html(structure, title)` — A self-contained page (3Dmol.js inlined) that shows the structure: cartoon coloured by pLDDT / chain / rainbow, with buttons.
 - `model_of(pdb)` — (residues, ligand atoms) of the first model of the PDB text: the amino acids that have an alpha carbon, in file order (first alternate location only), and [(element, (x, y, z), group)] of the other HETATM records, water left out; `group` names the molecule the atom is part of ("HEM A900": its name, chain and number).
@@ -1371,6 +1376,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `summary(matches)` — "12 matched, 3 to choose, 5 with no exact match, 2 skipped" for the `Match`es of a batch (a part with none is left out).
 - `sentences(matches)` — What a batch did, in plain sentences (one per kind of outcome that occurred), for the `Match`es of its CDS.
 - `with_xref(qualifiers, entry)` — `qualifiers` of a CDS with the db_xref of `entry` added.
+- `changes(rows)` — The edit (`Document.edit_features`: [(feature index, (kind, location, qualifiers))]) that stores the entry of each matched (Target, Match) of `rows`: what the window makes one undo step and the command writes to a new file.
 
 ## app/units.py
 
