@@ -65,7 +65,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `recognised(kind, label)` — Whether the Plasmid Checkup's rules read this name for a part of this type: a promoter or terminator of a known cell, a known replication origin, a selection gene.
 - `update_default(h)` — Whether an update row is ticked at the start: the hit lies on exactly the file feature's bases and matches the part's own sequence (not as a protein, not a fragment), and the file's name for it is not one the rules read that merely differs (an AmpR is not made a bla).
 - `feature_of(h, n)` — The feature tuple a hit adds: its type and place, its name, and a /note saying who found it.
-- `features_for(editor, chosen)` — Feature tuples for the ticked hits.
 - `update_feature(h, n)` — The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), and the old label and notes in one more /note, "Replaced <old label>: <its notes>".
 - `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones, those found the other way of a type whose direction is its function (TURN_KINDS), and the updates that are sure (update_default). The window ticks these; the command line's --add writes them.
 - `apply_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document) as ONE batched feature edit, one undo step: the file's feature of a hit found the other way is turned round (its name and notes stay), the file's feature of an update row is replaced by the hit's, the others are added. Where two hits would change one feature, the first wins. Returns (added, turned, updated).
@@ -172,7 +171,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `to_oriented(start, end, strand, n)` — [start, end) on the sequence (end may pass the origin) -> [a, b) along `strand` read 5'->3'.
 - `to_genomic(a, b, strand, n)` — (no description)
-- `element(kind, start, end, strand, label, origin, detail='', feature=None, score=None, partial=False)` — `origin`: where the element came from: "annotated" (the file's own), "library", "pLannotate" or "predicted" (see origin_of). `partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing.
+- `element(kind, start, end, strand, label, origin, detail='', feature=None, partial=False)` — `origin`: where the element came from: "annotated" (the file's own), "library", "pLannotate" or "predicted" (see origin_of). `partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing.
 - `feature_kind(f)` — PROMOTER / TERMINATOR / RBS / POLYA for a feature that is one, else None.
 - `origin_of(f)` — Where a feature came from, as the phases write it in its /note: "pLannotate" (detected by pLannotate), "library" (detected: ... to a library part), "predicted" (predicted: the motifs), else "annotated".
 - `annotated_elements(editor)` — The elements of the document's (or the working copy's) features: promoters, terminators, RBS, polyA signals, IRES, transcription starts and origins.
@@ -202,7 +201,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `ires_between(pb, a, strand, elements, st)` — An IRES on `strand` between oriented `pb` (the end of the CDS before) and `a`.
 - `upstream_atg(st, a, unit, host)` — A note on the first ATG in the 5' UTR (from +1, at most UTR_MAX bases) of the CDS at oriented `a` whose context is adequate or strong: it may take ribosomes before the real start (a weak one is skipped over). "" when there is none.
 - `check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=False, by_host=None, others=())` — SimpleNamespace(feature, hosts {host: check_host result}, host (the best one), verdict, unit, rbs, reasons) for one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie). `by_host` gives the per-host results ready made (a CDS read through a 2A peptide).
-- `find_rbs(cds_a, strand, elements, st, reach)` — The RBS of a CDS starting at oriented `cds_a`: an RBS element ending within `reach` bases before it, or None. SimpleNamespace(label, origin, detail, weak, oriented, element). (The Shine-Dalgarno motif is searched in phase 2, predicted_rbs.)
+- `find_rbs(cds_a, strand, elements, st, reach)` — The RBS of a CDS starting at oriented `cds_a`: an RBS element ending within `reach` bases before it, or None. SimpleNamespace(label, origin, detail, oriented, element). (The Shine-Dalgarno motif is searched in phase 2, predicted_rbs.)
 - `predicted_rbs(cds_features, two_a, units, elements, strands, circ)` — The Shine-Dalgarno sites (>= 4 of 6 bases of AGGAGG within the RBS reach before the start; 4 is weak) of the CDSs that a bacterial unit reaches whole and that have no RBS element: [element] (origin "predicted"). A CDS read through a 2A peptide has none to find.
 - `blocked_by(cds_a, strand, elements, strands, host=BACTERIA)` — A promoter upstream whose transcript a terminator stops before the CDS: "P blocked by T", else "".
 - `two_a_links(cds_features, two_a, strands, circ)` — ({id(CDS after a 2A): (the CDS before it, the 2A)}, {id(CDS followed by a 2A)}): a 2A joins the CDS ending just before it and the one starting just after it (at most TWO_A_GAP bp away, a whole number of codons), on the same strand.
@@ -225,7 +224,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/checkup_names.py
 
 - `selection(qualifiers)` — SimpleNamespace(drug, cells) when the CDS with these (key, value) qualifiers is a selection gene: a curated name or alias in its label or gene, or a curated product name at the start of its product (see SELECTION: a "metallo-beta-lactamase", or an enzyme with several activities, is not one); never from a note, a drug's name or the word "resistance"; else None.
-- `placeholder_name(label)` — True for the name of a CDS that names nothing: empty, or "unkgene", "unknown protein", "hypothetical protein", "orf12", "CDS 1", "Feature 3".
 - `key(label)` — A label as the tables spell it: lower case, "promoter" / "terminator" left out.
 - `knows_promoter(label)` — Whether a promoter's name is one promoter_host knows (a table name or a family), not its default of a bacterial promoter.
 - `knows_terminator(label)` — Whether a terminator's name is one terminator_host knows.
@@ -237,7 +235,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `small_font(widget, scale=SMALL)` — (no description)
 - `spans(s, e, n)` — [(start, end)] of the bases s..e of a sequence of n (two pieces across the origin), as Editor.set_overlay takes them.
 - `clear_overlay(editor)` — (no description)
-- `freeze(table)` — The ticks of a confirmed phase are shown but cannot be changed.
 
 ## app/checkup_phases.py
 
@@ -678,9 +675,10 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 ## app/hit_table.py
 
-- `location_text(start, end, strand, length)` — "101–160 →": 1-based, `end` through the origin wrapped, the arrow of the strand.
+- `location_text(start, end, strand, length)` — "101–160 →": 1-based, `end` (and `start`) through the origin wrapped, the arrow of the strand.
 - `hit_cells(h, length)` — ([the cells of a hit under HIT_COLUMNS], {column: sort key}): Location and Identity sort by number, the others by their text.
 - `hit_tip(h)` — What the tooltip of a hit's name says of its row, or "".
+- `freeze(table)` — The ticks of a table of rows to tick are shown but cannot be changed (a confirmed phase).
 
 ## app/hover.py
 
@@ -949,7 +947,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `genome_path()` — Off-target genome file, or "" when the check is off / none is set (the default: no background genome).
 - `genome()` — The background genome (a `reference.Reference`: one or many sequences), or None when off / unreadable.
 - `genome_label_text(g)` — '<b>BW25113</b> (4.6 Mb)' or '<b>24 sequences, 3.1 Gb</b>': what the Primers and Spacer Finder tools show.
-- `location_text(start, end, strand, length)` — '2,001–2,022 →' (1-based; end may pass the origin of a circular sequence).
 - `site_text(start, end, strand, mismatches, length)` — '2,001–2,022 → exact'
 - `three_prime_end(site)` — Position of the primer's 3' end at a site (same for a short or a full match).
 - `score(checks)` — One number for a primer's checks, lower is better: each check's distance outside its ✓ band, plus BAD per ✗. The units: 1 per °C of Tm, per 5 % of GC, per G/C of 3′ clamp, per kcal/mol of hairpin or dimer, per °C an off-target site melts above the minimum Tm of a site; 2 per base of a run.

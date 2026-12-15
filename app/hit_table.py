@@ -12,7 +12,7 @@ HIT_FILTERED = ["Type", "Source", "Found by", "In the file"]
 
 
 def location_text(start, end, strand, length):
-    """"101–160 →": 1-based, `end` through the origin wrapped, the arrow of the strand."""
+    """"101–160 →": 1-based, `end` (and `start`) through the origin wrapped, the arrow of the strand."""
     return f"{start % length + 1:,}–{(end - 1) % length + 1:,} {'→' if strand > 0 else '←'}"
 
 
@@ -40,6 +40,15 @@ def hit_tip(h):
     return ""
 
 
+def freeze(table):
+    """The ticks of a table of rows to tick are shown but cannot be changed (a confirmed phase)."""
+    with QSignalBlocker(table):
+        for r in range(table.rowCount()):
+            item = table.item(r, 0)
+            if item is not None:
+                item.setFlags(item.flags() & ~Qt.ItemIsUserCheckable)
+
+
 class HitTable(DataTable):
     """A DataTable of rows you tick. `columns`, `filtered` as for DataTable; `right`: the numbers of the columns written as numbers (right-aligned)."""
 
@@ -50,10 +59,9 @@ class HitTable(DataTable):
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
         fit_columns(self, stretch=len(columns) - 1, fill=True)
 
-    def fill(self, rows, cells, ticked, tip=None, tickable=True):
+    def fill(self, rows, cells, ticked, tip=None):
         """One row per item of `rows`. `cells(item)`: ([texts], {column: sort key}); `ticked`: the items to tick; `tip(item)`: the tooltip of its
-        name. Signals are blocked meanwhile (each tick written would tell the owner of a half-filled table); `tickable` False: the ticks are shown
-        but cannot be changed (a confirmed phase)."""
+        name. Signals are blocked meanwhile (each tick written would tell the owner of a half-filled table)."""
         on = set(map(id, ticked))
         self.rows = list(rows)
         with QSignalBlocker(self), self.refilling(len(self.rows)):
@@ -62,8 +70,6 @@ class HitTable(DataTable):
                 for c, text in enumerate(texts):
                     item = self.put(i, c, text, key=keys.get(c), right=c in self.right)
                     if c == 0:
-                        if not tickable:
-                            item.setFlags(item.flags() & ~Qt.ItemIsUserCheckable)
                         item.setCheckState(Qt.Checked if id(h) in on else Qt.Unchecked)
                         if tip and tip(h):
                             item.setToolTip(tip(h))

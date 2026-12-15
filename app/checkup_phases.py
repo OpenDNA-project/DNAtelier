@@ -97,7 +97,7 @@ def find_elements(copy):
                            (C.TERMINATOR, C.predict_terminators(st, tool_settings.value(C.TOOL, "min_stem")))):
             for h in hits:
                 s, e = C.to_genomic(h.a, h.b, st.strand, n)
-                el = C.element(kind, s, e, st.strand, f"predicted {kind}", "predicted", h.detail, score=h.score)
+                el = C.element(kind, s, e, st.strand, f"predicted {kind}", "predicted", h.detail)
                 if not C.overlaps_any(el, known, n):
                     rows.append(el)
     cds_features, two_a = C.split_cds(copy)

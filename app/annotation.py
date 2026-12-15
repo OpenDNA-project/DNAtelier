@@ -310,11 +310,6 @@ def feature_of(h, n):
     return (h.kind, site_location(h.start, h.end, h.strand, n), [("label", h.name), ("note", note_for(h))])
 
 
-def features_for(editor, chosen):
-    """Feature tuples for the ticked hits."""
-    return [feature_of(h, editor.length) for h in chosen]
-
-
 def update_feature(h, n):
     """The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), and the old label and notes in one more
     /note, "Replaced <old label>: <its notes>"."""

@@ -8,7 +8,7 @@ confirmed phase folds to one line (its fold button shows it again, read-only). T
 pane, or answering Yes to "Cancel the Plasmid Checkup?" when the file, the record or the file's tab changes, throws the copy away. The pane does
 not follow edits made meanwhile: there is no lock, and no refresh that would replace what the user is choosing.
 """
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer
+from PySide6.QtCore import Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QTableWidget, QToolButton,
@@ -21,7 +21,7 @@ import checkup_phases as PH
 import plannotate_tool
 from checkup import POLYA, ORIGIN, element_feature, unit_extent, unit_feature, unit_label
 from data_table import DataTable
-from hit_table import HIT_COLUMNS, HIT_FILTERED, HitTable, hit_cells, hit_tip, location_text
+from hit_table import HIT_COLUMNS, HIT_FILTERED, HitTable, freeze, hit_cells, hit_tip, location_text
 from tools import ToolDialog, empty_hint
 from uikit import fit_columns, plural, run_busy
 import units
@@ -111,15 +111,6 @@ def clear_overlay(editor):
         editor.set_overlay(C.TOOL, [])
     except RuntimeError:   # the window is closing and the editor's Qt side is already gone: nothing left to clear
         pass
-
-
-def freeze(table):
-    """The ticks of a confirmed phase are shown but cannot be changed."""
-    with QSignalBlocker(table):
-        for r in range(table.rowCount()):
-            item = table.item(r, 0)
-            if item is not None:
-                item.setFlags(item.flags() & ~Qt.ItemIsUserCheckable)
 
 
 class PhaseBox(QFrame):
@@ -265,11 +256,11 @@ class CheckupPanel(ToolDialog):
         self._show_annotate(PH.annotate(self.copy, self._busy()))
         self._overlay()
 
-    def _hit_table(self, proposal, tickable=True):
+    def _hit_table(self, proposal):
         table = HitTable(HIT_COLUMNS, HIT_FILTERED)
         _compact(table)
         n = self.copy.length
-        table.fill(proposal.rows, lambda h: hit_cells(h, n), proposal.ticked, hit_tip, tickable)
+        table.fill(proposal.rows, lambda h: hit_cells(h, n), proposal.ticked, hit_tip)
         _fit(table, len(HIT_COLUMNS) - 1)
         _height(table, len(proposal.rows))
         table.currentCellChanged.connect(lambda row, *_: self._select_hit(proposal, table.data_row(row)))
@@ -347,7 +338,8 @@ class CheckupPanel(ToolDialog):
         tree.setIndentation(12)
         tree.setRootIsDecorated(True)
         self._fill_units(r, n)
-        tree.setFixedHeight(max(150, min(360, 20 * (1 + sum(1 + len(c) for c in self._tree_rows(r))))))
+        rows = 1 + len(r.units) + len(r.cds) + any(c.unit is None for c in r.cds)   # (a header, a row per unit and per CDS, "Not transcribed")
+        tree.setFixedHeight(max(150, min(360, 20 * rows)))
         tree.currentItemChanged.connect(self._select_tree)
         _fit(tree, tree.columnCount() - 1, cap=360)
         counts = {v: sum(c.verdict == v for c in r.cds) for v in C.VERDICT_COLORS}
@@ -357,10 +349,6 @@ class CheckupPanel(ToolDialog):
         note = QLabel(f"{summary} · {plural(len(r.units), 'transcription unit')}.{hover}", wordWrap=True)
         note.setFont(small_font(note))
         self._add_box(PhaseBox("3  Verdicts: transcription units, and whether each CDS they carry is expressed", tree, None, note))
-
-    def _tree_rows(self, r):
-        """[the CDSs of each top-level row] (to size the tree)."""
-        return [[c for c in r.cds if c.unit is u] for u in r.units] + ([[c for c in r.cds if c.unit is None]] if any(c.unit is None for c in r.cds) else [])
 
     def _show_checks(self, r):
         body = QWidget()
@@ -435,9 +423,6 @@ class CheckupPanel(ToolDialog):
         self.info.setText("Done: the changes are in the document.")
 
     # ---- the units tree -------------------------------------------------------------------------------------------------
-    def _loc(self, s, e, strand):
-        return location_text(s, e, strand, self.copy.length)
-
     def _fill_units(self, r, n):
         """One row per unit (sorted by position), its CDSs under it; the CDSs no unit carries under "Not transcribed"."""
         tree = self.units_tree
@@ -458,7 +443,7 @@ class CheckupPanel(ToolDialog):
             f = c.feature
             s, e = units.extent(f, n, self.copy.circular)
             verdicts = [c.hosts[h].verdict for h in r.hosts]
-            item = QTreeWidgetItem(parent, [f.label, self._loc(s, e, f.strand or 1)] + verdicts + ["; ".join(c.reasons)])
+            item = QTreeWidgetItem(parent, [f.label, location_text(s, e, f.strand or 1, n)] + verdicts + ["; ".join(c.reasons)])
             item.setData(0, Qt.UserRole, ("cds", f.index))
             tip = "\n\n".join(f"{h}: {c.hosts[h].verdict}\n" + "\n".join(c.hosts[h].reasons) for h in r.hosts)
             for col in range(0, 3 + len(r.hosts)):
@@ -472,7 +457,7 @@ class CheckupPanel(ToolDialog):
             s, e = unit_extent(u, n)
             notes = (f"{u.host} · " if u.eukaryotic else "") + u.ending_detail + (
                 f" · {'; '.join(u.notes)}" if u.notes else "") + ("" if u.tss_exact else " · transcription start (+1) estimated")
-            item = QTreeWidgetItem(tree, [unit_label(u), f"{self._loc(s, e, u.strand)}  {e - s:,} bp"] + [""] * len(r.hosts) + [notes])
+            item = QTreeWidgetItem(tree, [unit_label(u), f"{location_text(s, e, u.strand, n)}  {e - s:,} bp"] + [""] * len(r.hosts) + [notes])
             item.setData(0, Qt.UserRole, ("unit", k))
             item.setFont(0, bold)
             item.setToolTip(0, item.text(0))

@@ -178,11 +178,11 @@ class Strand:
 
 
 # ---- elements -----------------------------------------------------------------------------------------------------
-def element(kind, start, end, strand, label, origin, detail="", feature=None, score=None, partial=False):
+def element(kind, start, end, strand, label, origin, detail="", feature=None, partial=False):
     """`origin`: where the element came from: "annotated" (the file's own), "library", "pLannotate" or "predicted" (see origin_of). `partial`: a
     fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing."""
     return SimpleNamespace(kind=kind, start=start, end=end, strand=strand, label=label, origin=origin, detail=detail,
-                           feature=feature, score=score, partial=partial)
+                           feature=feature, partial=partial)
 
 
 def feature_kind(f):
@@ -593,7 +593,7 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
             f"{unit.promoter.label} drives a guide RNA or shRNA (Pol III): it is not translated"])
     if euk:
         score, text = kozak(st, a, host)
-        rbs = SimpleNamespace(label=text, origin="sequence", detail=text, weak=score == 0, oriented=(a - 6, a + 4),
+        rbs = SimpleNamespace(label=text, origin="sequence", detail=text, oriented=(a - 6, a + 4),
                               element=None)
         verdict = YES if score else LIKELY
         if not score:
@@ -691,14 +691,14 @@ def check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=Fa
 
 def find_rbs(cds_a, strand, elements, st, reach):
     """The RBS of a CDS starting at oriented `cds_a`: an RBS element ending within `reach` bases before it, or None.
-    SimpleNamespace(label, origin, detail, weak, oriented, element). (The Shine-Dalgarno motif is searched in phase 2, predicted_rbs.)"""
+    SimpleNamespace(label, origin, detail, oriented, element). (The Shine-Dalgarno motif is searched in phase 2, predicted_rbs.)"""
     n = st.n
     for el in elements:
         if el.kind == RBS and el.strand == strand and not el.partial:
             ra, rb = oriented_of(el, n)
             gap = st.distance(rb, cds_a)
             if gap is not None and (gap <= reach or gap > n - 3):   # a few bases of overlap are fine
-                return SimpleNamespace(label=el.label, origin=el.origin, detail=el.detail, weak=False, oriented=(ra, rb),
+                return SimpleNamespace(label=el.label, origin=el.origin, detail=el.detail, oriented=(ra, rb),
                                        element=el)
     return None
 
@@ -718,7 +718,7 @@ def predicted_rbs(cds_features, two_a, units, elements, strands, circ):
         if m and m[0] >= 4:
             detail = f"{st.slice(m[1], m[2])} ({m[0]}/6 of AGGAGG), {a - m[2]} bp before the start"
             s, e = to_genomic(m[1], m[2], strand, st.n)
-            out.append(element(RBS, s, e, strand, "predicted RBS", "predicted", detail, score=m[0]))
+            out.append(element(RBS, s, e, strand, "predicted RBS", "predicted", detail))
     return out
 
 

@@ -112,11 +112,6 @@ def selection(qualifiers):
     return None
 
 
-def placeholder_name(label):
-    """True for the name of a CDS that names nothing: empty, or "unkgene", "unknown protein", "hypothetical protein", "orf12", "CDS 1", "Feature 3"."""
-    return not label or bool(re.fullmatch(r"unk\w*|(?:unknown|hypothetical|putative)(?: \w+)?|(?:orf|cds|gene|feature|misc[_ ]?feature|protein)[ _-]?\d*", label.strip(), re.IGNORECASE))
-
-
 def key(label):
     """A label as the tables spell it: lower case, "promoter" / "terminator" left out."""
     return re.sub(r"\s+", " ", re.sub(r"\b(?:promoters?|terminators?)\b|/leader", " ", label or "", flags=re.I)).strip().lower()

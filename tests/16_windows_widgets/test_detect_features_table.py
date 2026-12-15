@@ -22,7 +22,7 @@ def app():
 def test_16_30_the_hit_table_ticks_the_defaults_and_applying_them_is_one_undo_step(app, monkeypatch):
     """Detect Features' table: a new part and a part on exactly a feature the file names "unkgene" are ticked (the second is an update row that
     says what it replaces), a part the file already has is listed and not ticked; Add Ticked Features writes both as one undo step and the
-    table then shows the update as annotated; a table told not to let the ticks change keeps them and cannot be ticked."""
+    table then shows the update as annotated; a table frozen (hit_table.freeze) keeps its ticks and cannot be ticked."""
     monkeypatch.setattr(plannotate_tool, "_missing", [True])
     monkeypatch.setattr(annotation, "run_busy", lambda parent, text, work: work())
     parts = {"bla": ("CDS", dna(90, 1)), "Pnew": ("promoter", dna(90, 2)), "Tthere": ("terminator", dna(90, 3))}
@@ -49,6 +49,7 @@ def test_16_30_the_hit_table_ticks_the_defaults_and_applying_them_is_one_undo_st
     assert sorted(f.label for f in editor.doc.features()) == ["Tthere", "unkgene"]
     # a table kept as it was confirmed: the ticks show, and cannot be changed
     fixed = hit_table.HitTable()
-    fixed.fill(dialog.hits, lambda h: hit_table.hit_cells(h, 480), dialog.hits[:1], tickable=False)
+    fixed.fill(dialog.hits, lambda h: hit_table.hit_cells(h, 480), dialog.hits[:1])
+    hit_table.freeze(fixed)
     assert fixed.item(0, 0).checkState() == Qt.Checked and not fixed.item(0, 0).flags() & Qt.ItemIsUserCheckable
     assert fixed.ticked() == dialog.hits[:1]
