@@ -420,7 +420,7 @@ class DatabaseTab(QWidget):
         if self.key == FEATURES and text:
             self.table.filter.setText(text)
         if self.key == FEATURES:   # the column sorted by stays
-            view.horizontalHeader().setSortIndicator(*sort)
+            view.header().setSortIndicator(*sort)
         elif sort is not None:
             self.table.sort = sort
             self.table._apply_sort()
@@ -433,7 +433,7 @@ class DatabaseTab(QWidget):
             row = next((r for r, shown in enumerate(self.table.model.shown) if shown[3] in by_index and
                         (by_index[shown[3]].collection, by_index[shown[3]].name, by_index[shown[3]].sequence) == wanted), None)
             if row is not None:
-                view.selectRow(row)
+                view.setCurrentIndex(self.table.model.index(row, 0))   # (selects the whole row)
             else:
                 self.show_entry(None)   # deleted
         else:

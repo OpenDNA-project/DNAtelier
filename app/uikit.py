@@ -5,8 +5,8 @@ import time
 
 import shiboken6
 
-from PySide6.QtCore import QEvent, QEventLoop, QModelIndex, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QPalette
+from PySide6.QtCore import QEvent, QEventLoop, QModelIndex, QObject, QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter, QPalette, QPolygonF
 from PySide6.QtWidgets import (
     QApplication, QHeaderView, QLabel, QMessageBox, QProgressDialog, QPushButton, QSizePolicy, QStyle, QStyleOptionViewItem, QTableView,
     QTreeView,
@@ -299,6 +299,53 @@ def dispose_progress(dialog):
         shiboken6.delete(dialog)
     except RuntimeError:   # already deleted with its window
         pass
+
+
+class SmallArrows:
+    """Mixin for a QTreeView with a small indent (a row sits just under its parent): the ▸ / ▾ are drawn at a size of their own, and a
+    click on one, or just beside it, opens or closes the row instead of starting a selection (a quick second click is not an edit).
+    `_opens(index)` says which rows have an arrow (default: those with children). Put it before the Qt class: `class T(SmallArrows, QTreeView)`."""
+    INDENT = 10     # px per level (Qt's 20 pushed the children far right)
+    ARROW = 8       # the ▸ / ▾, px
+    SLACK = 6       # a click this far right of the arrow still opens or closes the row
+
+    def _opens(self, index):
+        return self.model().hasChildren(index)
+
+    def drawBranches(self, painter, rect, index):
+        if not self._opens(index):
+            return
+        c = QPointF(rect.right() - self.indentation() / 2 + 1, rect.center().y())
+        h = self.ARROW / 2
+        points = ([QPointF(c.x() - h, c.y() - h / 2), QPointF(c.x() + h, c.y() - h / 2), QPointF(c.x(), c.y() + h / 2 + 1)]
+                  if self.isExpanded(index) else
+                  [QPointF(c.x() - h / 2, c.y() - h), QPointF(c.x() + h / 2 + 1, c.y()), QPointF(c.x() - h / 2, c.y() + h)])
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(self.palette().color(QPalette.Text))
+        painter.drawPolygon(QPolygonF(points))
+        painter.restore()
+
+    def _on_arrow(self, event):
+        """The index whose arrow (or the little room beside it) the event is on, else None."""
+        index = self.indexAt(event.position().toPoint())
+        if event.button() == Qt.LeftButton and index.isValid() and index.column() == 0 and self._opens(index) \
+                and self.visualRect(index).left() - self.indentation() <= event.position().x() <= self.visualRect(index).left() + self.SLACK:
+            return index
+        return None
+
+    def mousePressEvent(self, event):
+        index = self._on_arrow(event)
+        if index is None:
+            return super().mousePressEvent(event)
+        self.setExpanded(index, not self.isExpanded(index))
+        event.accept()
+
+    def mouseDoubleClickEvent(self, event):   # (a quick second click on the arrow: opened and closed again, not an edit)
+        if self._on_arrow(event) is not None:
+            return self.mousePressEvent(event)
+        super().mouseDoubleClickEvent(event)
 
 
 def show_after(dialog, ms):

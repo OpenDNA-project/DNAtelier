@@ -24,7 +24,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
 
 **UI/UX**
-- Features list: the domains written to the file are listed as sub-features under their CDS (indented, folded and unfolded with the CDS's arrow, whatever the sort); they hide, show, select, delete and undo like any feature.
+- Features list: a tree of rows with no grid lines, like the Primers view: the CDS's small arrow opens its domains (Left and Right keys too).
+- Features list: the domains written to the file are listed as sub-features under their CDS (a small arrow, as in the Primers view, folds and unfolds them, whatever the sort); they hide, show, select, delete and undo like any feature.
 - Match to UniProt and Domains…: pressing the button looks the protein up with no question first; the button's tooltip and the progress window say what is sent. The pick list and the results table of Match to UniProt fit their columns to their text, and the window opens wide enough to show them.
 - Protein view: a Domains track under the letters (labelled bars drawn as a dashed outline, no fill, in the colour of their source, in extra lines where domains overlap; hover for the details, click to select the codons), and the same bars under the CDS in the sequence view.
 - Match to UniProt: the list of identical entries shows accession (a link to its UniProt page), protein, organism, Swiss-Prot or TrEMBL, gene and length, reviewed entries first; the result is plain sentences and a table of each CDS.

@@ -8143,7 +8143,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "id": "tests/03_features_annotation/test_feature_table_domains.py::test_03_26_written_domains_are_listed_under_their_cds_whatever_the_sort",
    "file": "tests/03_features_annotation/test_feature_table_domains.py",
    "name": "test_03_26_written_domains_are_listed_under_their_cds_whatever_the_sort",
-   "line": 15,
+   "line": 16,
    "suite": "py",
    "category": 3,
    "number": 26,
@@ -8151,48 +8151,52 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    "seconds": 0.3,
    "message": "",
    "described": true,
-   "doc": "Each written domain is a row directly under the CDS its qualifier names (the CDS's label may hold an underscore), after any sort,\nwith the CDS's arrow folding them; a filter shows what it finds; a domain whose CDS is not in the file is an ordinary row.",
+   "doc": "Each written domain is a child row of the CDS its qualifier names (the CDS's label may hold an underscore), after any sort; the CDS's\nclosed or open state is remembered by name; a filter shows what it finds; a domain whose CDS is not in the file is an ordinary row;\nthe model is a consistent tree (Qt's own checker).",
    "checks": [
     "assert model.parent_of == {kids['late']: parent, kids['early']: parent} and model.kids == {parent: [kids['late'], kids['early']]}, \"the CDS's label is found again, the domain of a CDS that is not there is not a child\"",
+    "assert names(model) == ['pro', 'bla_1', 'stray'] and names(model, model.index_of(parent)) == ['early', 'late']",
     "assert [r[3] for r in model.shown][:1] == [next((f.index for f in ed.features if f.label == 'pro'))]",
-    "assert listed(model)[:4] == ['  pro', '▾ bla_1', '      early', '      late'], 'the arrow, the indent; the others line up with the names'",
-    "assert listed(model)[-1] == '  stray'",
-    "assert [r[0][0] for r in model.shown] == ['pro', 'bla_1', 'stray'] and model.data(model.index(1, 0)) == '▸ bla_1'",
-    "assert model.is_folded(parent) and len(model.shown) == 3",
-    "assert [r[0][0] for r in model.shown] == ['bla_1', 'early']",
-    "assert len(model.shown) == 5",
+    "assert model.is_folded(parent) and len(model.shown) == 5",
+    "assert names(model) == ['bla_1'] and names(model, model.index_of(parent)) == ['early']",
+    "assert not model.is_folded(parent)",
+    "assert said == [] and checker is not None, said",
     "assert plain.parent_of == {} and plain.rowCount() == 0",
-    "assert set(rows[at + 1:at + 3]) == {kids['late'], kids['early']} and len(rows) == 5, (name, order)"
+    "assert model.rowCount(at) == 2 and {model.record(model.index(r, 0, at))[3] for r in range(2)} == {kids['late'], kids['early']}, (name, order)",
+    "assert len(model.tops) == 3 and len(model.shown) == 5 and (model.parent(model.index(0, 0, at)) == at), (name, order)"
    ],
    "area": "Features list: domains under their CDS",
    "role": "The domains a user wrote to the file could be lost among the other rows, split from their CDS by a sort, or stay under a CDS that was folded, a filter that hides what it finds, or a CDS that is gone.",
    "summary": "The Features table model puts each written domain directly under the CDS its qualifier names, whatever the sort, with the arrow, the indent, the fold and the filter.",
    "setup": "A linear sequence with a CDS labelled `bla_1` (an underscore), a promoter, two domains of that CDS and one of a CDS that is not in the file; no window.",
-   "purpose": "Sub-features in a flat table are the model's job: sorting, folding and filtering must never separate a domain from its CDS.",
+   "purpose": "The Features list is a two-level tree: each written domain is a child of the CDS its qualifier names, whatever the sort, with the closed or open state kept by the CDS's name through an edit, and a filter showing what it finds; Qt's own model checker finds the tree consistent.",
    "cases": [
     {
-     "input": "The rows of the file",
-     "expected": "the two domains of `bla_1` are its children (its label holds an underscore); the one of `gone_cds` is not"
+     "input": "CDS bla_1 (label with an underscore) with domains late and early written, a stray domain of a CDS that is not there, a promoter",
+     "expected": "parent_of / kids name the two domains of bla_1; the stray one is a top-level row"
     },
     {
-     "input": "Every column sorted ascending and descending",
-     "expected": "the two domains are always the two rows after the CDS (5 rows)"
+     "input": "every column, both orders",
+     "expected": "top level holds 3 rows, bla_1 has its two domains as children, 5 rows listed, a child's parent is bla_1"
     },
     {
-     "input": "Location, ascending",
-     "expected": "`pro`, then `▾ bla_1`, then the two domains indented, the stray one last, the plain rows lined up with the names that have an arrow"
+     "input": "sorted by Location",
+     "expected": "top names pro, bla_1, stray; under bla_1: early, late"
     },
     {
-     "input": "Fold the CDS, reload",
-     "expected": "the domains leave the list and the arrow turns (▸); the fold survives a reload"
+     "input": "bla_1 closed, then the rows listed again",
+     "expected": "still closed (kept by name), all 5 rows in the model (the view closes them)"
     },
     {
-     "input": "Filter `early` (CDS folded), then clear and unfold",
-     "expected": "the CDS and that domain; then the 5 rows"
+     "input": "filter 'early', then no filter",
+     "expected": "bla_1 with only early under it; then everything back"
     },
     {
-     "input": "A file with no domain",
-     "expected": "no parent, no child"
+     "input": "a file with no domain",
+     "expected": "no parent, no rows"
+    },
+    {
+     "input": "QAbstractItemModelTester watching the whole test",
+     "expected": "no warning (it found flags on the root index that were wrong: fixed)"
     }
    ],
    "oracle": "hand-computed",

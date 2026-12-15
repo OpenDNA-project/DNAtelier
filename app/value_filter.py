@@ -1,5 +1,5 @@
 """Filter by values: right-click a column header (or click the ▼ it shows once filtered) to tick which of that column's values
-are shown, like a spreadsheet's filter. Works on any QTableView / QTableWidget / QTreeWidget, by hiding rows, so the table's own
+are shown, like a spreadsheet's filter. Works on any QTableView / QTableWidget / QTreeWidget / QTreeView (and the rows under them), by hiding rows, so the table's own
 code (which reads its rows by index) does not change. A table is refilled often (an edit, a new search): the filter is applied
 again after every refill, and a value it has never seen (a new row) is shown, not hidden.
 
@@ -8,9 +8,9 @@ again after every refill, and a value it has never seen (a new row) is shown, no
 It is offered only on columns that hold categories (a handful of repeated values); names, sequences, positions and measured numbers are left to
 the text filter and to sorting.
 """
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QModelIndex, QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
-    QAbstractItemView, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QTreeWidget, QTreeWidgetItem,
+    QAbstractItemView, QHBoxLayout, QLineEdit, QListWidget, QListWidgetItem, QMenu, QPushButton, QTreeView, QTreeWidget, QTreeWidgetItem,
     QVBoxLayout, QWidget, QWidgetAction,
 )
 
@@ -29,7 +29,7 @@ class ValueFilter(QObject):
         self.view, self.names, self.hidden = view, list(columns), {}
         self.keys = dict(keys or {})   # column name -> function(text) -> the value it is filtered by (a part of the text)
         self.tree = isinstance(view, QTreeWidget)
-        self.header = view.header() if self.tree else view.horizontalHeader()
+        self.header = view.header() if isinstance(view, QTreeView) else view.horizontalHeader()
         self.header.setContextMenuPolicy(Qt.CustomContextMenu)
         self.header.customContextMenuRequested.connect(lambda pos: self.popup(self.header.logicalIndexAt(pos), pos))
         self._later = QTimer(self, singleShot=True, interval=0, timeout=self.apply)
@@ -83,8 +83,17 @@ class ValueFilter(QObject):
                 hide = any(texts[c] in values for c, values in hidden.items())
                 if self.tree:
                     root.child(r).setHidden(hide)
+                elif isinstance(self.view, QTreeView):
+                    self.view.setRowHidden(r, QModelIndex(), hide)   # (a model's tree: the rows under a top-level row follow it)
                 else:
                     self.view.setRowHidden(r, hide)
+            if not self.tree and isinstance(self.view, QTreeView):   # (a model's tree: the rows under a feature are filtered too)
+                model = self.view.model()
+                for r in range(model.rowCount()):
+                    parent = model.index(r, 0)
+                    for k in range(model.rowCount(parent)):
+                        texts = {c: self._value(name, _text(model.index(k, c, parent))) for c, name in cols.items()}
+                        self.view.setRowHidden(k, parent, any(texts[c] in values for c, values in hidden.items()))
             self._mark(cols)
         finally:
             self._applying = False
@@ -118,6 +127,8 @@ class ValueFilter(QObject):
         if self.tree:
             root = self.view.invisibleRootItem()
             return [r for r in range(root.childCount()) if not root.child(r).isHidden()]
+        if isinstance(self.view, QTreeView):
+            return [r for r in range(self.view.model().rowCount()) if not self.view.isRowHidden(r, QModelIndex())]
         return [r for r in range(self.view.model().rowCount()) if not self.view.isRowHidden(r)]
 
     # ---- right-click a cell: show only, or hide, its value ---------------------------------------------------------------------
