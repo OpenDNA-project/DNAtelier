@@ -172,6 +172,7 @@ class TrackText(QTextEdit):
         self.per_line, self.block, self.margin, self.cell = per_line, block, margin, cell
         self.protein, self.model, self.marked, self.tracks = "", {}, set(), ["Selection"]
         self.domains = []   # [domains.Bar] of the protein shown
+        self._room = None   # the height of the tracks the lines have room for (see _make_room)
 
     # ---- the rows ---------------------------------------------------------------------------------------------------------------------
     def wanted_per_line(self):
@@ -193,9 +194,8 @@ class TrackText(QTextEdit):
     def set_tracks(self, names):
         """Draw the tracks `names` (in TRACKS' order), making room for them under each line."""
         names = [n for n in TRACKS if n in names]
-        before = self._height()
         self.tracks = names
-        if self._height() != before:   # (another track, or another number of rows of domains)
+        if self._height() != self._room:   # (another track, or another number of rows of domains: `domains` is set before this call)
             self._make_room()
         self.viewport().update()
 
@@ -221,6 +221,7 @@ class TrackText(QTextEdit):
         # the next line's groups.
         self.document().setDocumentMargin(SMALL + 6)
         fmt = QTextBlockFormat()
+        self._room = self._height()
         fmt.setBottomMargin(PAD + self._height() + 2 * SMALL + 8)
         # the last line's bottom margin is dropped too: the document's frame keeps the room under it, so its tracks can be scrolled to
         frame = self.document().rootFrame()
