@@ -16,7 +16,6 @@ import genetic_code
 import plannotate_tool
 import tool_settings
 from editor import Editor, reverse_complement
-from workspace import DEFAULT
 
 PROMOTER = "TTGACAATTAATCATCCGGCTCGTATAATGTGTGGAA"   # consensus sigma-70
 RBS = "AAGGAGGTAACAT"
@@ -328,7 +327,7 @@ def test_16_34_leaving_the_file_during_a_checkup_asks_to_cancel_it(app, tmp_path
 
 
 def test_16_35_the_checkup_opens_beside_the_map_over_the_sequence_in_a_60_40_split(app, tmp_path, monkeypatch):
-    """Picked in a new tab, or in a pane of a tab that shows neither, the Plasmid Checkup takes 60 % of the width and the map above the sequence
+    """A new tab of the Plasmid Checkup (what its picker entry, its menus and keys open) gives it 60 % of the width and the map above the sequence
     the other 40 %, as ordinary panes (each with its own picker and close button)."""
     host = open_files(tmp_path, monkeypatch, ["demo_vector.gb"])
     host.resize(1500, 900)
@@ -343,27 +342,6 @@ def test_16_35_the_checkup_opens_beside_the_map_over_the_sequence_in_a_60_40_spl
     total = panes["Plasmid Checkup"].width() + panes["Map"].width()
     assert 0.55 < panes["Plasmid Checkup"].width() / total < 0.65 and abs(panes["Map"].width() - panes["Sequence"].width()) <= 3
     assert abs(panes["Map"].height() - panes["Sequence"].height()) < 0.1 * (panes["Map"].height() + panes["Sequence"].height())
-    ws.add_tab(None, {"view": "Features"}, select=True)   # a tab with neither view: picking the tool in its pane brings them
-    settle()
-    only = ws.panes(ws.currentWidget())[0]
-    only.set_view("Plasmid Checkup")
-    settle()
-    panes = {p.view_name: p for p in ws.panes(ws.currentWidget())}
-    assert sorted(panes) == ["Map", "Plasmid Checkup", "Sequence"]
-    total = panes["Plasmid Checkup"].width() + panes["Map"].width()
-    assert 0.55 < panes["Plasmid Checkup"].width() / total < 0.65, (panes["Plasmid Checkup"].width(), panes["Map"].width())
-    # the tab every file opens with (the sequence, the map above the features): the map and the sequence are there already, so none is added or closed,
-    # and the checkup picked in the features' pane still gets its 60 % of the width beside the sequence
-    ws.add_tab(None, DEFAULT[0]["layout"], select=True)
-    settle()
-    root = ws.currentWidget()
-    before = {p.view_name: p for p in ws.panes(root)}
-    before["Features"].set_view("Plasmid Checkup")
-    settle()
-    after = {p.view_name: p for p in ws.panes(root)}
-    assert sorted(after) == ["Map", "Plasmid Checkup", "Sequence"] and after["Sequence"] is before["Sequence"] and after["Map"] is before["Map"]
-    share = after["Plasmid Checkup"].width() / (after["Plasmid Checkup"].width() + after["Sequence"].width())
-    assert 0.55 < share < 0.65, (after["Plasmid Checkup"].width(), after["Sequence"].width())
 
 
 def test_16_36_unticking_a_predicted_promoter_unticks_the_RBS_predicted_for_it(app, monkeypatch):

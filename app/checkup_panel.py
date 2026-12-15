@@ -166,8 +166,8 @@ class PhaseBox(QFrame):
 
 
 class CheckupPanel(ToolDialog):
-    """A pane like any other (picked in a pane's view list, it brings the document's map and sequence beside it, Map over Sequence in the right
-    40 %, workspace.COMPANIONS). It runs nothing when it opens: Run Checkup starts the phases, see the module's text.
+    """A pane like any other, opened in a tab of its own (workspace.TAB_TOOLS) beside the document's map and sequence, Map over Sequence in the right
+    40 % (workspace.COMPANIONS). It runs nothing when it opens: Run Checkup starts the phases, see the module's text.
 
     Attributes: `copy` (the working copy, None before Run Checkup), `phases` (the proposals of phases 1 and 2), `boxes` (one PhaseBox per phase
     shown), `result` (phases 3 and 4's answer, once phase 2 is confirmed), `finished` (Add to Document was done)."""

@@ -35,6 +35,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
 
 **UI/UX**
+- Plasmid Checkup opens in a tab of its own (60 % checkup, the map over the sequence in 40 %) from any pane's view picker, instead of squeezing into the tab you were in.
+- The view picker marks the tools that open in a tab of their own (Assembly, Recombineering, Synthesis, Plasmid Checkup) with a small icon and the tooltip "Opens in its own tab".
 - Plasmid Checkup: the plasmid checks are a short list above the tables instead of extra lines of the summary.
 - Plasmid Checkup: what a promoter needs (its inducer, T7 polymerase) and how its unit ends are said once, on the unit, not repeated on each gene; the reasons of a gene are listed most important first and are shorter, in plainer words.
 - Plasmid Checkup: the verdicts are no longer cut to "Not ex…"; long unit names show whole.

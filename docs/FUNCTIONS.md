@@ -703,6 +703,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `lock_icon(palette=None)` — Off: an open padlock; On (pressed, white on the blue): shut.
 - `toolbar_icon(name, palette=None)` — 'sidebar', 'grid' or 'search': the Alignment view's toolbar.
 - `eye_pixmap(shown, color)` — An open or a struck-through eye in `color` (QColor): a track shown or hidden in the Tracks panel.
+- `own_tab_pixmap(color)` — A square with an arrow out of its corner, in `color` (QColor): beside a picker entry that opens in a tab of its own.
 - `pin_pixmap(color)` — The pin of a pinned track, in `color` (QColor); drawn once per colour.
 
 ## app/idt.py

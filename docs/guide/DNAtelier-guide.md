@@ -246,7 +246,7 @@ From the command line (this lists the hits; the window adds them):
 DNAtelier-cli annotate demo/tutorial_plasmid.gb --no-plannotate
 ```
 
-**Optional: ask the Plasmid Checkup.** In a pane's view picker choose **Plasmid Checkup**: it takes 60 % of the width, beside the map and the sequence, and nothing runs yet. Press **Run Checkup**. Phase 1 (*Annotate*) lists the same parts as Detect Features, with the araBAD and Pc promoters ticked. **Untick `araBAD promoter`** and press **Apply Ticked and Continue**, then again under phase 2 (*Find Elements*): the verdicts say `eilR` is *Not expressed* (no promoter reaches it), the same fact as the missing piece, while `araC` is *Expressed*. Press **Run Checkup** again and leave every row ticked: `eilR` is *Expressed*. Your file was never changed (the map and the sequence only drew the temporary copy); **Add to Document** would write what you accepted in one step of Undo ([chapter 18](#c18-s2)).
+**Optional: ask the Plasmid Checkup.** In a pane's view picker choose **Plasmid Checkup**: it opens in a tab of its own, taking 60 % of the width beside the map and the sequence, and nothing runs yet. Press **Run Checkup**. Phase 1 (*Annotate*) lists the same parts as Detect Features, with the araBAD and Pc promoters ticked. **Untick `araBAD promoter`** and press **Apply Ticked and Continue**, then again under phase 2 (*Find Elements*): the verdicts say `eilR` is *Not expressed* (no promoter reaches it), the same fact as the missing piece, while `araC` is *Expressed*. Press **Run Checkup** again and leave every row ticked: `eilR` is *Expressed*. Your file was never changed (the map and the sequence only drew the temporary copy); **Add to Document** would write what you accepted in one step of Undo ([chapter 18](#c18-s2)).
 
 From the command line (the defaults of every phase are accepted, nothing is written; `phases` lists what each phase proposed):
 
@@ -448,12 +448,12 @@ Each pane has one.
 - **Name ▾** picks what the pane shows:
     - a *view*: Sequence, Map, Alignment, Protein
     - an *annotation list*: Features, Primers, Detect Features, Detect ORFs
-    - a *tool*: PCR, Spacer Finder, Local Align, Digest, Plasmid Checkup, Terminal
-    - Assembly, Recombineering and Synthesis open as tabs instead
+    - a *tool*: PCR, Spacer Finder, Local Align, Digest, Terminal
+    - Assembly, Recombineering, Synthesis and Plasmid Checkup open in a tab of their own instead: their entry in the picker carries a small arrow-out-of-a-square mark (tooltip *Opens in its own tab*). Choosing one shows the tab that already holds it, or opens a new one, and the pane you chose it in keeps what it shows (the same from the menus and keys).
 - **⚙** opens the options of this view (the same as Tools > Settings > the view's page).
 - **?** shows a quick guide to this view, with a button that opens this guide at its chapter.
 - **◫** splits the pane to the right, **⬓** splits it below, **✕** closes it.
-- Any tool can go in any pane, even twice.
+- Any other tool can go in any pane, even twice.
 
 ### 11 · Sequence view
 
@@ -1866,7 +1866,7 @@ Detecting needs no network.
 
 ## 2. Plasmid Checkup
 
-**Plasmid Checkup**, in the *Tools* group of a pane's view picker (marked **WIP**: its verdicts may change), traces the transcription units of a construct and says, for each CDS, whether it should be expressed. Picked in a pane or in a new tab, it brings the map above the sequence beside it when the tab lacks them: the checkup takes 60 % of the width, they the other 40 %. When the tab shows them already (the tab every file opens with), no pane is added or closed: the checkup's side of the tab takes the 60 %. It runs nothing when it opens: press **Run Checkup**. It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
+**Plasmid Checkup**, in the *Tools* group of a pane's view picker (marked **WIP**: its verdicts may change), traces the transcription units of a construct and says, for each CDS, whether it should be expressed. It opens in a tab of its own, never in a pane of another view's tab (its picker entry is marked *Opens in its own tab*; choosing it again, or from a key, shows that tab): the checkup takes 60 % of the width, with the map above the sequence in the other 40 %. A project saved with a checkup pane inside another tab opens as it was saved. It runs nothing when it opens: press **Run Checkup**. It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
 
 - **The verdict of a CDS**, one per host:
     - *Expressed*: a promoter upstream on its strand, no terminator in between, and the signals its host needs.

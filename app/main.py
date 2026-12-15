@@ -74,7 +74,7 @@ import track_panel
 from sequence_view import SequenceView
 from terminal import Terminal
 from checkup_panel import CANCEL_QUESTION, CheckupPanel
-from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, companions_layout
+from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace
 from cas9 import Cas9Dialog
 import tool_settings
 import codon_dialog
@@ -1592,17 +1592,9 @@ class MainWindow(QMainWindow):
         self.tip_n += 1
 
     def open_pane(self, name):
-        """A tool of the panes' picker opened by its key or a menu: the tab already holding it is shown, else a new tab of it,
-        beside the views it is read beside (workspace.COMPANIONS: the checkup's map and sequence, which then draw what it found).
-        Returns the tool."""
-        ws = self.workspace
-        for i in range(ws.count()):
-            found = [p for p in ws.panes(ws.widget(i)) if p.view_name == name] if ws.is_layout(i) else []
-            if found:
-                ws.setCurrentIndex(i)
-                return found[0].build()
-        root = ws.add_tab(None, companions_layout(name), select=True)
-        return next(p for p in ws.panes(root) if p.view_name == name).build()
+        """A tool of the panes' picker opened by its key or a menu: the tab already holding it is shown, else a new tab of it, beside the views it
+        is read beside (workspace.COMPANIONS: the checkup's map and sequence, which then draw what it found). Returns the tool."""
+        return self.workspace.show_view(name)
 
     def align_clipboard(self):
         """Tools > Align Clipboard: the Local Align pane, the clipboard as its query, aligned."""
