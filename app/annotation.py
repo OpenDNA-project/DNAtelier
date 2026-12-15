@@ -264,7 +264,13 @@ def place(editor, h):
     h.known = h.reversed is None and already_there(editor, h.kind, h.start, h.end, h.strand)
     h.update, h.exact_bases = (None, False) if h.reversed is not None else update_target(editor, h)
     old = h.reversed or h.update
-    h.shared = 0 if old is None else overlap(h, SimpleNamespace(start=(span := genes.span_of([old], editor.length, editor.circular))[0], end=span[1]))
+    h.shared = 0 if old is None else _shared_bases(editor, h, old)
+
+
+def _shared_bases(editor, h, f):
+    """How many bases of the hit the file's feature `f` covers."""
+    s, e = genes.span_of([f], editor.length, editor.circular)
+    return overlap(h, SimpleNamespace(start=s, end=e))
 
 
 def update_target(editor, h):
@@ -274,8 +280,7 @@ def update_target(editor, h):
     found = covering(editor, h.kind, h.start, h.end, h.strand, exact=False, of=max)
     n, circular = editor.length, editor.circular
     span = lambda f: genes.span_of([f], n, circular)   # noqa: E731
-    shared = lambda f: overlap(h, SimpleNamespace(start=span(f)[0], end=span(f)[1]))   # noqa: E731
-    best = max(found, key=lambda f: (f.kind == h.kind, shared(f)), default=None)
+    best = max(found, key=lambda f: (f.kind == h.kind, _shared_bases(editor, h, f)), default=None)
     if best is None:
         return None, False
     exact = span(best) == (h.start, h.end)
