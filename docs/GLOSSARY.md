@@ -118,7 +118,7 @@ _Avoid_: validated feature
 
 **Auto-annotation**:
 What the Features Database (the library) and pLannotate name in a sequence. In phase 1 each hit is a row: a new feature, or an update of the
-file's feature on the same bases (replacing its type, place and name; the old name and notes are kept in a note, and the reading frame, genetic code and colours stay). No name is ever read in place of another
+file's feature on the same bases (replacing its type, place and name; the old name and notes are kept in a note, the genetic code and colours stay, and the reading frame when the part starts on the same base). No name is ever read in place of another
 without being applied to the working copy.
 _Avoid_: automatic annotation, suggested name
 

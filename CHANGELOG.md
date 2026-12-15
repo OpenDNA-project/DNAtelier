@@ -19,6 +19,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Removed: Plasmid Checkup no longer reads another name silently for a feature of your file (and "the RBS is predicted, not annotated" doubts): a predicted RBS is a feature like another.
 - Changed: Detect Features and Plasmid Checkup: a new pLannotate fragment is listed but not ticked; of several hits over one feature of your file only the best is ticked (and applied, if you tick several).
 - Changed: Detect Features and Plasmid Checkup: an update keeps the file feature's genetic code and colours, and its reading frame when the part starts on the same base.
+- Changed: Detect Features counts in its status line only the new features it ticks, and says how many fragments it leaves unticked.
 - Changed: the command line `annotate --add` no longer writes new pLannotate fragments: they are listed but not ticked, as in the window.
 - Added: Plasmid Checkup: unticking a predicted promoter in phase 2 unticks the RBS predicted for it.
 
@@ -48,6 +49,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Plasmid Checkup: the phases appear one at a time as boxes with the rows to tick (Apply Ticked and Continue); a confirmed phase folds to one line.
 - Plasmid Checkup: the map and the sequence draw the temporary copy as you go; the pane no longer refreshes by itself after an edit.
 - Plasmid Checkup: phase 4 holds the plasmid checks, origins and selection genes, and Add to Document writes everything accepted in one Undo step.
+- Plasmid Checkup: after Add to Document, Undo makes the checkup say the changes were taken back and ask you to run it again.
 - Plasmid Checkup: changing file, or View > Reset View Tabs, while a checkup is running asks "Cancel the Plasmid Checkup?".
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.

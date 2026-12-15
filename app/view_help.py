@@ -217,7 +217,7 @@ ENTRIES = {
         "c18-s1"),
     "Plasmid Checkup": entry(
         "Whether each CDS of a construct should be expressed, and what would stop it.",
-        ["Four phases, one box each: 1 Annotate (parts to add or update), 2 Find Elements (promoters, terminators, RBS from their motifs), 3 Verdicts, 4 Plasmid checks.",
+        ["Four phases: 1 Annotate (parts), 2 Find Elements (promoters, terminators, RBS), 3 Verdicts, 4 Plasmid checks.",
          "A verdict for each CDS — Expressed, Likely, Unlikely or Not expressed — with the reason; the Map and the Sequence beside it draw the working copy."],
         ["Press Run Checkup: it starts a temporary copy of the file, and nothing runs before.",
          "Tick the rows you accept in phases 1 and 2, then Apply Ticked and Continue.",

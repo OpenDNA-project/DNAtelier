@@ -32,7 +32,7 @@ def hit_tip(h):
     if h.update is not None:
         ticked = annotation.update_default(h)
         return (f"The file has {h.update.label or h.update.kind} here. Ticked, it is replaced by this part (its type, place and name; your name and "
-                f"notes are kept in a note, and your reading frame, genetic code and colours stay)." + ("" if ticked else " Not ticked at the start: the bases or the name differ."))
+                f"notes are kept in a note; your colours and genetic code stay, and your reading frame when the part starts on the same base)." + ("" if ticked else " Not ticked at the start: the bases or the name differ."))
     if h.known:
         return "Already annotated"
     if annotation.is_fragment(h):
