@@ -402,9 +402,7 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     # --- pLannotate's parts ---
     P, R, G = len(PROMOTER), len(RBS), len(gene())
     ed = construct([(None, "", PROMOTER, 1), (None, "", RBS, 1), ("g", "CDS", gene(), 1), (None, "", filler(60, 61), 1)])
-    row = lambda name, kind, s, e, fragment=False: {"name": name, "kind": kind, "start": s, "end": e, "strand": 1, "identity": 1.0,   # noqa: E731
-                                                    "match": 1.0, "database": "snapgene", "fragment": fragment, "note": ""}
-    rows = [row("Pcustom", "promoter", 0, P), row("Tshort", "terminator", P + R + G, P + R + G + 60, True)]
+    rows = [prow("Pcustom", "promoter", 0, P), prow("Tshort", "terminator", P + R + G, P + R + G + 60, True)]
     monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: rows)
     r = C.run(ed)
     found = {e.label: e for e in r.elements}
@@ -422,7 +420,7 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     pieces += [ori, (None, "", filler(150, 93), 1), (None, "", filler(150, 94), 1), ("T1", "terminator", T1, 1)]   # (all inside the transcript)
     spread = construct(pieces)
     monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [
-        row("p15A ori", "rep_origin", frag, frag + 150, True), row("pUC ori", "rep_origin", frag + 150, frag + 300, True)])
+        prow("p15A ori", "rep_origin", frag, frag + 150, True), prow("pUC ori", "rep_origin", frag + 150, frag + 300, True)])
     r = C.run(spread)
     assert [e.label for e in r.elements if e.kind == "rep_origin" and e.partial] == ["p15A ori (fragment)", "pUC ori (fragment)"], "listed"
     assert [(o.element.label, o.name) for o in r.origins if not o.element.partial] == [("ori", "pMB1 / ColE1")]
@@ -433,7 +431,7 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     assert [c.text for c in r.checks if "transcribes through" in c.text] == ["P transcribes through the ori origin: transcription across an origin "
                                                                            "may interfere with replication"]
     alone = construct(pieces[:4] + [(None, "", filler(300, 92), 1), (None, "", filler(150, 93), 1), ("T1", "terminator", T1, 1)])
-    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [row("p15A ori", "rep_origin", frag, frag + 150, True)])
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [prow("p15A ori", "rep_origin", frag, frag + 150, True)])
     r = C.run(alone)
     assert not [o for o in r.origins if not o.element.partial] and any(x.startswith("no bacterial replication origin") for x in r.origin_notes), \
         "a fragment is not the origin it lacks"
@@ -441,10 +439,10 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
 
     # --- a CDS pLannotate finds is a selection gene when the file has none there (and it is not an element) ---
     unnamed = construct([(None, "", PROMOTER, 1), (None, "", RBS, 1), (None, "", gene(), 1), ("ori", "rep_origin", filler(300, 92), 1)])
-    ampr = row("AmpR", "CDS", P + R, P + R + G)
-    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [row("Pcustom", "promoter", 0, P)])
+    ampr = prow("AmpR", "CDS", P + R, P + R + G)
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [prow("Pcustom", "promoter", 0, P)])
     assert [c.text for c in C.run(unnamed).checks if "selection" in c.text] == [NO_SELECTION]
-    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [row("Pcustom", "promoter", 0, P), ampr])
+    monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [prow("Pcustom", "promoter", 0, P), ampr])
     r = C.run(unnamed)
     assert not [c for c in r.checks if "selection" in c.text] and not any(e.kind == "CDS" or e.label == "AmpR" for e in r.elements)
     monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: rows)

@@ -988,14 +988,14 @@ def check_origins(elements, cds_labels, circular):
     return origins, notes
 
 
-def selection_checks(cds, library_cds, origins, hosts, auto_cds=None):
+def selection_checks(cds, library_cds, origins, hosts, auto_cds):
     """Checks on how the plasmid is kept in each cell: the selection genes are the CDS recognised by their text (checkup_names.selection)
     and the CDS the library found by their name. A gene selects in a cell only where it is Expressed or Likely there (a library hit
     has no verdict: it counts); an auxotrophy gene only in a yeast the plasmid has a promoter for (`hosts`). `auto_cds`: {feature index: the
     auto-annotation's name} for the CDS whose own name is not recognised (annotation_review)."""
     genes = []   # (name, {cell: verdict or None})
     for c in cds:
-        s = selection(c.feature.qualifiers) or selection([("label", (auto_cds or {}).get(c.feature.index, ""))])
+        s = selection(c.feature.qualifiers) or selection([("label", auto_cds.get(c.feature.index, ""))])
         if s:
             genes.append((c.feature.label, {h: c.hosts[h].verdict for h in hosts if h in s.cells}))
     for name in library_cds:
