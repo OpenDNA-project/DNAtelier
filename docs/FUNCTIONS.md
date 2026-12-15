@@ -1165,6 +1165,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `predict(values)` — (probability of 'Synthesized', outcome) from the nine numbers: the mean of the forest's 1512 trees, as scikit-learn 0.20.4 computes it (inputs rounded to 32-bit floats first, a split goes left when <=).
 - `evaluate(seq, progress=None, cancelled=None)` — {'features': ..., 'probability': ..., 'outcome': True if the fragment is predicted to be synthesised quickly}.
 
+## app/system_certs.py
+
+- `use_system_certificates()` — Trust the system's certificates for every HTTPS request of this process (call once, at start-up). Returns what is used: "system", "certifi" or "" when neither could be set up.
+- `check_host(url, timeout=10)` — (passed, what happened) for the TLS handshake with `url`. Any answer of the server passes; a certificate refusal or no connection does not.
+- `check_hosts(urls=HOSTS, timeout=10)` — [(host, passed, what happened)] for each of `urls`, in order.
+
 ## app/terminal.py
 
 - `write_fasta(path, seqs)` — FASTA with names safe for the tools (and unique: two records of one name are told apart by a number).

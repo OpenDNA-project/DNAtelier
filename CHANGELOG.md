@@ -9,6 +9,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
 
 **Bugfixes**
+- Online features (PDB search, structure downloads, NCBI, updates) no longer fail with "certificate verify failed" on a Windows computer that has not met the site's certificate before.
 - Help > Tutorial shows the tutorial plasmid already open instead of opening a second copy of it.
 - Synthesis: the columns of IDT's answer are as wide as their content asks; the last one no longer takes most of the width.
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).

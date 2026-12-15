@@ -34,6 +34,7 @@ from assembly_panel import AssemblyPanel, RecombineeringPanel
 from citations import CitationsDialog
 from sourcefiles import add_recent, pinned_files, reachable, recent_files, shown_name
 from codon_tools import RecodeDialog
+import system_certs
 import updater
 import button_style
 import exports
@@ -2297,6 +2298,7 @@ if __name__ == "__main__":
     app.setApplicationName(project.NAME)   # the data folder is then %APPDATA%\DNAtelier whether run from source or as the exe
     storage.prepare()   # before anything reads (or makes) the data folders
     tool_settings.stamp_format()
+    system_certs.use_system_certificates()   # before the first online request (see system_certs)
     # Already running: this launch only hands its files over (full paths: they are relative to where it was started) and ends.
     files = [os.path.abspath(a) for a in sys.argv[1:] if a != WELCOME_FLAG]
     if single_instance.send_to_running(files):

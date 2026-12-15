@@ -23,6 +23,7 @@ if os.name == "nt" and os.environ["QT_QPA_PLATFORM"].startswith("offscreen"):   
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # the modules import each other by flat name
 
 import cli_tools
+import system_certs
 import fileio
 import units
 from user_error import UserError   # a mistake the agent can fix: its message is printed as it is
@@ -608,6 +609,7 @@ def main(argv=None):
     for stream in (sys.stdout, sys.stderr):   # a Windows console is not UTF-8: primer notes and recipes have symbols
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
+    system_certs.use_system_certificates()   # the same certificates as the window (see system_certs)
     try:
         if args.command != "skills":
             qt_setup()   # (genetic_code reads the settings file: the same table choice as the windows)

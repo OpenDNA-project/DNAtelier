@@ -748,7 +748,7 @@ One JSON answer: `hits[]` with `kind`, `label`, `start`, `end` (1-based), `stran
 - **Website**: opens the DNAtelier website.
 - **Report a Problem…** and **Request a Feature…** open a prefilled form in your browser. Nothing is sent until
   you send it, and nothing of your sequences goes into it.
-- **Troubleshooting**: **Open Log Folder**, **Copy Diagnostics** (the version, the system and the last lines of the log, no sequences), **Self-Test…** and **Performance Timings…**.
+- **Troubleshooting**: **Open Log Folder**, **Copy Diagnostics** (the version, the system and the last lines of the log, no sequences), **Self-Test…** (its **Check Online Certificates** button tries the secure connection to the PDB, AlphaFold DB, UniProt, InterPro and NCBI and says which fail and why; nothing of yours is sent) and **Performance Timings…**.
 - **Check for Updates…**: the new version's notes, then **Install and Restart**, **Later**, or **Skip This Version**.
 - **File Associations…**: which extensions open in DNAtelier, with **Register**, **Remove Registration** and
   **Open Windows Settings**.
