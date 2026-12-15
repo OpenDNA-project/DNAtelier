@@ -880,11 +880,11 @@ class MainWindow(QMainWindow):
         same_file = bool(record) and old is not None and bool(old.fasta_record) and Path(old.path) == Path(path)
         if same_file and record == old.fasta_record:
             return True
+        if not same_file and not self.confirm_discard():   # (before the checkup question: a No here must not lose the checkup's copy)
+            return False
         if not self.confirm_cancel_checkup():
             return False
         if not same_file:
-            if not self.confirm_discard():
-                return False
             self.record_docs.clear()
             self.record_views.clear()
             self.file_history.reset()
@@ -1415,8 +1415,9 @@ class MainWindow(QMainWindow):
         self.genome_action.setChecked(bool(self.workspace.views(GenomeView)))
 
     def reset_layout(self):
-        """View → Reset View Tabs: the default tabs, same document, undo history kept."""
-        self._build_workspace(DEFAULT_LAYOUT)
+        """View → Reset View Tabs: the default tabs, same document, undo history kept (a Plasmid Checkup in progress is asked about first)."""
+        if self.confirm_cancel_checkup():
+            self._build_workspace(DEFAULT_LAYOUT)
 
     def _collect_primers(self):
         """Every primer in an opened file goes into the primer database (by name)."""

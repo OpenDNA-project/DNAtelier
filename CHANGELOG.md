@@ -17,8 +17,14 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 - Changed: Plasmid Checkup runs in phases on a temporary copy of your file (1 Annotate: what Detect Features and pLannotate find; 2 Find Elements: promoters, terminators and RBS from their motifs; then the verdicts and the plasmid checks), reading only what each phase accepted. Command line: `phases` replaces `annotation_review`; the defaults are accepted and nothing is written.
 - Removed: Plasmid Checkup no longer reads another name silently for a feature of your file (and "the RBS is predicted, not annotated" doubts): a predicted RBS is a feature like another.
+- Changed: Detect Features and Plasmid Checkup: a new pLannotate fragment is listed but not ticked; of several hits over one feature of your file only the best is ticked (and applied, if you tick several).
+- Changed: Detect Features and Plasmid Checkup: an update keeps the file feature's reading frame, genetic code and colours.
+- Added: Plasmid Checkup: unticking a predicted promoter in phase 2 unticks the RBS predicted for it.
 
 **Bugfixes**
+- Plasmid Checkup: a phase that fails no longer leaves the pane stuck on an empty phase: the error is shown and Run Checkup starts again.
+- Plasmid Checkup: Add to Document is greyed when nothing was accepted, instead of reporting "0 changes in one step".
+- Opening a file while a checkup runs and the file has unsaved changes asks about the changes first, so answering No no longer loses the checkup.
 - Plasmid Checkup: a gene joined to its neighbour by a 2A peptide (T2A, P2A, E2A, F2A) is no longer reported as missing its stop or start codon, and the 2A peptide is not judged as a gene.
 - Plasmid Checkup: the lacI and lacIq promoters no longer say "IPTG-inducible"; T5, PLtetO-1 and the TRE promoters now name their inducer.
 - Plasmid Checkup: the Pol III promoters of plants, worms, flies and yeast (AtU6, OsU3, CeU6, dU6, SNR52, RPR1) are recognised.
@@ -35,7 +41,11 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Plasmid Checkup: the plasmid checks have a title with their count, warnings in bold; the remarks on the origins are no longer shown twice.
 - Plasmid Checkup: an empty table says why it is empty, the panel says "Checking the plasmid…" until the first answer, and the column headers and the reasons of a gene have tooltips.
 - Plasmid Checkup: plainer titles; element types read "polyA signal" and "origin"; Ctrl+C copies a row of the units tree.
-- Plasmid Checkup: opens beside the map over the sequence (60 % / 40 % of the tab), and runs nothing until you press Run Checkup. The phases appear one at a time as boxes with the rows to tick (Apply Ticked and Continue); a confirmed phase folds to one line; the map and the sequence draw the temporary copy as you go; phase 4 holds the plasmid checks, origins and selection genes, and Add to Document writes everything accepted in one Undo step. It no longer refreshes by itself after an edit; changing file while a checkup is running asks "Cancel the Plasmid Checkup?".
+- Plasmid Checkup: opens beside the map over the sequence (60 % / 40 % of the tab, also when the tab shows them already), and runs nothing until you press Run Checkup.
+- Plasmid Checkup: the phases appear one at a time as boxes with the rows to tick (Apply Ticked and Continue); a confirmed phase folds to one line.
+- Plasmid Checkup: the map and the sequence draw the temporary copy as you go; the pane no longer refreshes by itself after an edit.
+- Plasmid Checkup: phase 4 holds the plasmid checks, origins and selection genes, and Add to Document writes everything accepted in one Undo step.
+- Plasmid Checkup: changing file, or View > Reset View Tabs, while a checkup is running asks "Cancel the Plasmid Checkup?".
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.

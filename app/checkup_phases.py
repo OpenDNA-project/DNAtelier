@@ -76,6 +76,28 @@ def apply_annotation(copy, chosen):
     return annotation.apply_hits(copy, chosen)
 
 
+def _strands(copy):
+    seq, circ = copy.doc.sequence(), copy.circular
+    return {1: C.Strand(seq, 1, circ), -1: C.Strand(seq, -1, circ)}
+
+
+def _predicted_rbs(copy, strands, elements):
+    """The RBS predicted for the CDSs a bacterial unit made of `elements` (the copy's annotated ones and the proposals) reaches without one."""
+    cds_features, two_a = C.split_cds(copy)
+    units = C.transcription_units(elements, strands, [f.label for f in cds_features])
+    return [el for el in C.predicted_rbs(cds_features, two_a, units, elements, strands, copy.circular) if not C.overlaps_any(el, elements, copy.length)]
+
+
+def supported(copy, chosen):
+    """`chosen` phase-2 rows without the predicted RBS that no longer have what they were predicted for: an RBS is predicted for a CDS that a unit
+    reaches, assuming the proposed promoters and terminators are applied, so one whose CDS the ticked rows and the annotated elements do not reach
+    is not applied (nor shown ticked). The promoters and terminators depend on no other row."""
+    if not any(el.kind == C.RBS for el in chosen):
+        return list(chosen)
+    sites = {(el.start, el.end, el.strand) for el in _predicted_rbs(copy, _strands(copy), C.annotated_elements(copy) + [el for el in chosen if el.kind != C.RBS])}
+    return [el for el in chosen if el.kind != C.RBS or (el.start, el.end, el.strand) in sites]
+
+
 def find_elements(copy):
     """Phase 2, Find Elements: SimpleNamespace(number, name, rows, ticked, note) where `rows` are the promoters, terminators and RBS the motifs
     find in the copy as phase 1 left it (checkup.element, origin "predicted"), none where a promoter, terminator or RBS is already, and `ticked` all
@@ -88,8 +110,7 @@ def find_elements(copy):
     if copy.length > limit * 1000:
         out.note = f"Over {limit} kb: elements are not predicted, only annotated ones are used."
         return out
-    seq, circ, n = copy.doc.sequence(), copy.circular, copy.length
-    strands = {1: C.Strand(seq, 1, circ), -1: C.Strand(seq, -1, circ)}
+    n, strands = copy.length, _strands(copy)
     known = C.annotated_elements(copy)
     rows = []
     for st in strands.values():
@@ -100,16 +121,15 @@ def find_elements(copy):
                 el = C.element(kind, s, e, st.strand, f"predicted {kind}", "predicted", h.detail)
                 if not C.overlaps_any(el, known, n):
                     rows.append(el)
-    cds_features, two_a = C.split_cds(copy)
-    units = C.transcription_units(known + rows, strands, [f.label for f in cds_features])
-    rows += [el for el in C.predicted_rbs(cds_features, two_a, units, known + rows, strands, circ) if not C.overlaps_any(el, known + rows, n)]
+    rows += _predicted_rbs(copy, strands, known + rows)
     out.rows = sorted(rows, key=lambda e: (e.start, e.kind))
     out.ticked = list(out.rows)
     return out
 
 
 def apply_elements(copy, chosen):
-    """Write the chosen elements of phase 2 into the copy as features (checkup.element_feature): how many."""
+    """Write the chosen elements of phase 2 into the copy as features (checkup.element_feature): how many (not the RBS that `supported` drops)."""
+    chosen = supported(copy, chosen)
     if chosen:
         copy.edit_features([(None, C.element_feature(el, copy.length)) for el in chosen])
     return len(chosen)

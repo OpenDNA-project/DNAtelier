@@ -11,10 +11,12 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from dnatelier_core import Document
 import checkup
 import checkup_panel
+import checkup_phases
 import genetic_code
 import plannotate_tool
 import tool_settings
 from editor import Editor, reverse_complement
+from workspace import DEFAULT
 
 PROMOTER = "TTGACAATTAATCATCCGGCTCGTATAATGTGTGGAA"   # consensus sigma-70
 RBS = "AAGGAGGTAACAT"
@@ -174,6 +176,23 @@ def test_16_31_add_to_document_writes_every_accepted_change_as_one_undo_step(app
     assert panel.finished and not panel.in_progress and not panel.add_button.isEnabled() and editor.overlay_features == []
     editor.undo()
     assert shown(editor) == before, "one Undo takes back the update and the unit"
+    # nothing accepted (the only row unticked): Add to Document has nothing to write, says so, and wakes with the units' box (never "0 changes")
+    with tool_settings.override({(checkup.TOOL, "library"): True, (checkup.TOOL, "predict"): False, (checkup.TOOL, "use_plannotate"): True}):
+        panel.run_checkup()
+        panel.hit_table.item(0, 0).setCheckState(Qt.Unchecked)
+        panel.confirm_annotate()
+        panel.confirm_elements()
+        settle()
+        assert not panel.add_button.isEnabled() and "Nothing to add" in panel.add_note.text()
+        panel.units_box.setChecked(True)
+        assert panel.add_button.isEnabled() and "Nothing to add" not in panel.add_note.text()
+        panel.units_box.setChecked(False)
+        assert not panel.add_button.isEnabled()
+        panel.add_to_document()   # (nothing happens)
+        assert shown(editor) == before and not panel.finished and "0 change" not in panel.add_note.text()
+        panel.units_box.setChecked(True)
+        panel.add_button.click()
+        assert [k for k, _, _ in shown(editor)] == ["promoter", "mRNA"] and "1 change in one step" in panel.add_note.text()
 
 
 def test_16_32_the_map_and_sequence_draw_the_working_copy_and_lose_it_when_the_pane_goes(app, monkeypatch):
@@ -206,6 +225,28 @@ def test_16_32_the_map_and_sequence_draw_the_working_copy_and_lose_it_when_the_p
         assert len(editor.overlay_features) == 2, "back: drawn again"
         panel.cancel()
         assert editor.overlay_features == [] and panel.boxes == [] and not panel.in_progress and shown(editor)[0][1] == "my_prom"
+        # a phase that fails (not a pLannotate problem, which is a note): the pane is idle again, the error is shown, Run Checkup works
+        errors = []
+        monkeypatch.setattr(QMessageBox, "critical", lambda parent, title, text, *args: errors.append(text))
+
+        def fails(*_args, **_kwargs):
+            raise RuntimeError("boom")
+        with monkeypatch.context() as m:
+            m.setattr(checkup_phases, "annotate", fails)
+            panel.run_checkup()
+        assert panel.copy is None and panel.boxes == [] and not panel.in_progress and editor.overlay_features == []
+        assert len(errors) == 1 and "boom" in errors[0] and "Phase 1" in errors[0] and "Run Checkup" in panel.info.text()
+        panel.run_checkup()
+        panel.confirm_annotate()
+        with monkeypatch.context() as m:
+            m.setattr(checkup_phases, "conclude", fails)
+            panel.confirm_elements()
+        assert panel.copy is None and panel.boxes == [] and panel.result is None and not panel.in_progress and editor.overlay_features == []
+        assert len(errors) == 2 and "Phases 3 and 4" in errors[1]
+        panel.run_checkup()
+        panel.confirm_annotate()
+        panel.confirm_elements()
+        assert panel.result is not None and len(panel.boxes) == 4 and len(errors) == 2, "Run Checkup again goes through"
 
 
 def test_16_33_a_confirmed_phase_folds_to_one_line_and_opens_read_only(app, monkeypatch):
@@ -249,7 +290,12 @@ def test_16_34_leaving_the_file_during_a_checkup_asks_to_cancel_it(app, tmp_path
     panel = front.open_pane("Plasmid Checkup")
     asked = []
     answer = [QMessageBox.No]
-    monkeypatch.setattr(QMessageBox, "question", lambda parent, title, text, *args: asked.append((title, text)) or answer[0])
+    unsaved = [QMessageBox.Cancel]
+
+    def question(parent, title, text, *args):
+        asked.append((title, text))
+        return unsaved[0] if title == "Unsaved Changes" else answer[0]
+    monkeypatch.setattr(QMessageBox, "question", question)
     host.select(back)
     assert host.files.current is back and asked == [], "no checkup running: switching is free"
     host.select(front)
@@ -260,6 +306,25 @@ def test_16_34_leaving_the_file_during_a_checkup_asks_to_cancel_it(app, tmp_path
     host.select(back)
     assert host.files.current is back and not panel.in_progress and panel.boxes == [], "Yes: gone, the copy discarded"
     assert len(asked) == 2
+    # View > Reset View Tabs rebuilds the panes, the checkup's with them: it asks too
+    host.select(front)
+    panel.run_checkup()
+    workspace, answer[0], asked[:] = front.workspace, QMessageBox.No, []
+    front.reset_layout()
+    assert asked == [("Plasmid Checkup", "Cancel the Plasmid Checkup?")] and front.workspace is workspace and panel.in_progress, "No: nothing is rebuilt"
+    answer[0] = QMessageBox.Yes
+    front.reset_layout()
+    assert front.workspace is not workspace and len(asked) == 2, "Yes: rebuilt"
+    # opening another file with unsaved changes and a checkup: the unsaved-changes question comes first, so a No to it loses nothing of the checkup
+    panel = front.open_pane("Plasmid Checkup")
+    panel.run_checkup()
+    front.editor.add_features([("misc_feature", "1..10", [("label", "edited")])])
+    other = str(tmp_path / "demo_insert.gb")
+    asked[:], answer[0] = [], QMessageBox.Yes
+    assert front.load(other) is False and [t for t, _ in asked] == ["Unsaved Changes"] and panel.in_progress, "Cancel: the checkup is not even asked about"
+    unsaved[0], answer[0] = QMessageBox.Discard, QMessageBox.No
+    asked[:] = []
+    assert front.load(other) is False and [t for t, _ in asked] == ["Unsaved Changes", "Plasmid Checkup"] and panel.in_progress
 
 
 def test_16_35_the_checkup_opens_beside_the_map_over_the_sequence_in_a_60_40_split(app, tmp_path, monkeypatch):
@@ -287,3 +352,58 @@ def test_16_35_the_checkup_opens_beside_the_map_over_the_sequence_in_a_60_40_spl
     assert sorted(panes) == ["Map", "Plasmid Checkup", "Sequence"]
     total = panes["Plasmid Checkup"].width() + panes["Map"].width()
     assert 0.55 < panes["Plasmid Checkup"].width() / total < 0.65, (panes["Plasmid Checkup"].width(), panes["Map"].width())
+    # the tab every file opens with (the sequence, the map above the features): the map and the sequence are there already, so none is added or closed,
+    # and the checkup picked in the features' pane still gets its 60 % of the width beside the sequence
+    ws.add_tab(None, DEFAULT[0]["layout"], select=True)
+    settle()
+    root = ws.currentWidget()
+    before = {p.view_name: p for p in ws.panes(root)}
+    before["Features"].set_view("Plasmid Checkup")
+    settle()
+    after = {p.view_name: p for p in ws.panes(root)}
+    assert sorted(after) == ["Map", "Plasmid Checkup", "Sequence"] and after["Sequence"] is before["Sequence"] and after["Map"] is before["Map"]
+    share = after["Plasmid Checkup"].width() / (after["Plasmid Checkup"].width() + after["Sequence"].width())
+    assert 0.55 < share < 0.65, (after["Plasmid Checkup"].width(), after["Sequence"].width())
+
+
+def test_16_36_unticking_a_predicted_promoter_unticks_the_RBS_predicted_for_it(app, monkeypatch):
+    """Phase 2's RBS is predicted assuming the predicted promoter is applied: unticked, the promoter takes its RBS with it, at once in the table and
+    the drawing (the RBS cannot be ticked then, and is ticked again with the promoter), and nothing of them is applied; the CDS no promoter reaches
+    is Not expressed."""
+    monkeypatch.setattr(plannotate_tool, "_missing", [True])
+
+    def filler(n, seed):
+        rnd = random.Random(seed)
+        return "".join(rnd.choice("ACG") for _ in range(n))
+    rnd = random.Random(1)
+    sense = [c for c, a in genetic_code.TABLES[1].codons.items() if a != "*"]
+    gene = "ATG" + "".join(rnd.choice(sense) for _ in range(60)) + "TAA"
+    start = 150 + len(PROMOTER + "AAAC" + RBS)
+    editor = Editor(Document.new_sequence("t", filler(150, 3) + PROMOTER + "AAAC" + RBS + gene + "AAAC" + T1 + filler(150, 4), True), Path("t.gb"))
+    editor.add_features([("CDS", f"{start + 1}..{start + len(gene)}", [("label", "g")])])
+    with tool_settings.override({(checkup.TOOL, "library"): False, (checkup.TOOL, "predict"): True, (checkup.TOOL, "use_plannotate"): False}):
+        panel = checkup_panel.CheckupPanel(None, editor).embed()
+        panel.resize(1000, 900)
+        panel.show()
+        panel.run_checkup()
+        panel.confirm_annotate()
+        settle()
+        table = panel.element_table
+        row = {table.item(r, 0).text(): r for r in range(table.rowCount())}
+        assert sorted(row) == ["predicted RBS", "predicted promoter", "predicted terminator"], row
+        item = lambda name: table.item(row[name], 0)   # noqa: E731
+        assert all(item(n).checkState() == Qt.Checked for n in row)
+        item("predicted promoter").setCheckState(Qt.Unchecked)
+        assert item("predicted RBS").checkState() == Qt.Unchecked and not item("predicted RBS").flags() & Qt.ItemIsUserCheckable
+        assert "promoter" in item("predicted RBS").toolTip() and item("predicted terminator").checkState() == Qt.Checked
+        assert sorted(f.kind for f in editor.overlay_features) == ["terminator"], "drawn: what is ticked and stands"
+        item("predicted promoter").setCheckState(Qt.Checked)
+        assert item("predicted RBS").checkState() == Qt.Checked and item("predicted RBS").flags() & Qt.ItemIsUserCheckable
+        assert sorted(f.kind for f in editor.overlay_features) == ["RBS", "promoter", "terminator"]
+        item("predicted promoter").setCheckState(Qt.Unchecked)
+        panel.confirm_elements()
+        settle()
+        assert panel.phases[1].applied == 1 and panel.result.units == []
+        none = panel.units_tree.topLevelItem(0)
+        assert (none.text(0), none.child(0).text(0), none.child(0).text(2)) == ("Not transcribed", "g", "Not expressed")
+        assert sorted(f.kind for f in panel.copy.features) == ["CDS", "terminator"], "neither the promoter nor its RBS reached the copy"

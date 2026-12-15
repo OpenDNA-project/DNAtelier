@@ -225,7 +225,9 @@ class Pane(QWidget):
 
     def _add_companions(self, name):
         """The views a tool is read beside (COMPANIONS) that its tab does not show yet: the first in a new pane on the
-        right, the next ones below it. Closed later, they stay closed (nothing adds them back until the tool is picked)."""
+        right, the next ones below it. Closed later, they stay closed (nothing adds them back until the tool is picked). Whether they were
+        added or were there already, the tool then gets its share of the width (the first weight of `across`): the nearest splitter that puts
+        it beside other panes gives it that, the panes themselves untouched."""
         root = self
         while root is not None and self.workspace.indexOf(root) < 0:
             root = root.parentWidget()
@@ -240,11 +242,16 @@ class Pane(QWidget):
                 added.append(beside)
                 orientation = Qt.Vertical
         if plan and len(added) == len(plan.views):   # none of them was there: laid out as the plan says
-            across, down = self.parentWidget(), added[0].parentWidget()
-            if across.count() == 2:
-                across.setSizes(list(plan.across))
-            if down is not across and down.count() == len(plan.views):
+            down = added[0].parentWidget()
+            if down.count() == len(plan.views) and down is not self.parentWidget():
                 down.setSizes(list(plan.down))
+        branch, up = self, self.parentWidget()
+        while plan and isinstance(up, QSplitter):
+            if up.orientation() == Qt.Horizontal and up.count() > 1:
+                rest = plan.across[1] // (up.count() - 1)
+                up.setSizes([plan.across[0] if up.widget(i) is branch else rest for i in range(up.count())])
+                break
+            branch, up = up, up.parentWidget()
 
 
 class TabBar(QTabBar):

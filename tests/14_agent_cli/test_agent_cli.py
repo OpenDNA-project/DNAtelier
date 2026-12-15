@@ -853,9 +853,9 @@ def test_14_22_annotate_command_lists_plannotate_hits_beside_the_library_and_say
     off = answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--no-plannotate")
     assert off["plannotate"] == "off" and {h["found_by"] for h in off["hits"]} == {"DNAtelier"} and off["settings"]["detect_features"]["use_plannotate"]["value"] is False
     out = tmp_path / "annotated.gb"
-    answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--add", out)
+    added = answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--add", out)["added"]
     notes = {f.label: dict(f.qualifiers)["note"] for f in Document(str(out)).features() if f.label}
-    assert notes["AmpR (fragment)"].startswith("detected by pLannotate (database swissprot): 90 % identity") and "beta-lactamase" in notes["AmpR (fragment)"]
+    assert added["features"] == 1 and "AmpR (fragment)" not in notes, "a new pLannotate fragment is listed, not written (the window does not tick it either)"
     assert "also found by pLannotate as rrnB T1 (database snapgene, 99 % identity)" in notes[part.name]
     monkeypatch.setattr(plannotate_tool, "_search", lambda sequence, circular: (_ for _ in ()).throw(plannotate_tool.NotInstalled("pLannotate is not installed.")))
     plannotate_tool.forget()

@@ -401,12 +401,13 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     assert prom.origin == "annotated" and [(prom.start, prom.end)] == [tuple(x) for x in ara.spans] and prom.strand == ara.strand
     assert v["eilR"].unit.notes == ["arabinose-inducible, glucose-repressed (araC on the plasmid)"] and not any("arabinose" in x for x in v["eilR"].reasons)
 
-    # --- pLannotate's parts ---
+    # --- pLannotate's parts (a fragment is never ticked at the start: here the user ticks every row) ---
+    ticking = lambda editor: PH.run_chain(editor, choose=lambda proposal: proposal.rows if proposal.number == 1 else proposal.ticked)   # noqa: E731
     P, R, G = len(PROMOTER), len(RBS), len(gene())
     ed = construct([(None, "", PROMOTER, 1), (None, "", RBS, 1), ("g", "CDS", gene(), 1), (None, "", filler(60, 61), 1)])
     rows = [prow("Pcustom", "promoter", 0, P), prow("Tshort", "terminator", P + R + G, P + R + G + 60, True)]
     monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: rows)
-    r = C.run(ed)
+    r = ticking(ed)
     found = {e.label: e for e in r.elements}
     assert found["Pcustom"].origin == "pLannotate" and not found["Pcustom"].partial and found["Tshort (fragment)"].partial
     (u,) = r.units
@@ -423,7 +424,7 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     spread = construct(pieces)
     monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [
         prow("p15A ori", "rep_origin", frag, frag + 150, True), prow("pUC ori", "rep_origin", frag + 150, frag + 300, True)])
-    r = C.run(spread)
+    r = ticking(spread)
     assert [e.label for e in r.elements if e.kind == "rep_origin" and e.partial] == ["p15A ori (fragment)", "pUC ori (fragment)"], "listed"
     assert [(o.element.label, o.name) for o in r.origins if not o.element.partial] == [("ori", "pMB1 / ColE1")]
     assert [(o.element.label, o.note) for o in r.origins if o.element.partial] == [("p15A ori (fragment)", "a fragment: not counted"),
@@ -434,10 +435,10 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
                                                                            "may interfere with replication"]
     alone = construct(pieces[:4] + [(None, "", filler(300, 92), 1), (None, "", filler(150, 93), 1), ("T1", "terminator", T1, 1)])
     monkeypatch.setattr(plannotate_tool, "annotate", lambda sequence, circular, run=None: [prow("p15A ori", "rep_origin", frag, frag + 150, True)])
-    r = C.run(alone)
+    r = ticking(alone)
     assert not [o for o in r.origins if not o.element.partial] and any(x.startswith("no bacterial replication origin") for x in r.origin_notes), \
         "a fragment is not the origin it lacks"
-    assert not said(alone, "selection"), "...and no origin, no bacterial selection gene is asked for"
+    assert not [c for c in r.checks if "selection" in c.text], "...and no origin, no bacterial selection gene is asked for"
 
     # --- a CDS pLannotate finds is a selection gene when the file has none there (and it is not an element) ---
     unnamed = construct([(None, "", PROMOTER, 1), (None, "", RBS, 1), (None, "", gene(), 1), ("ori", "rep_origin", filler(300, 92), 1)])
@@ -766,9 +767,13 @@ def test_13_10_phase_1_proposes_the_library_and_pLannotate_parts_and_what_is_tic
     dead = construct([ori, (None, "", filler(60, 1), 1), ("unkgene", "CDS", gene(seed=5), 1), (None, "", filler(60, 2), 1)])
     canned(monkeypatch, prow("AmpR", "CDS", 360, 360 + G))
     assert [c.text for c in selected(PH.run_chain(dead))] == [f"AmpR is a selection gene but is {C.NO} in bacteria"]
-    # --- a fragment of a gene pLannotate finds is a row (ticked, like Detect Features) but no gene the plasmid makes: it has no verdict ---
+    # --- a fragment of a gene pLannotate finds over no feature of the file is a row, never ticked (like Detect Features); the user may tick it, and it is
+    # still no gene the plasmid makes: it has no verdict ---
     canned(monkeypatch, prow("CmR", "CDS", 300, 360, fragment=True))
-    r = PH.run_chain(dead)
+    r, one = phase_one(dead)
+    assert [x.name for x in one.rows] == ["CmR (fragment)"] and one.ticked == [] and one.applied == (0, 0, 0)
+    assert [f.label for f in r.copy.features if f.kind == "CDS"] == ["unkgene"]
+    r = PH.run_chain(dead, choose=lambda proposal: proposal.rows)
     assert [f.label for f in r.copy.features if f.kind == "CDS"] == ["unkgene", "CmR (fragment)"] and [c.feature.label for c in r.cds] == ["unkgene"]
     # --- both names known and different: the row is listed but not ticked, and the file's name stays ---
     canned(monkeypatch, prow("KanR", "CDS", cds_at, cds_at + G))
@@ -781,10 +786,15 @@ def test_13_10_phase_1_proposes_the_library_and_pLannotate_parts_and_what_is_tic
     canned(monkeypatch, prow("AmpR (bla, TEM-1)", "CDS", cds_at, cds_at + G))
     assert phase_one(construct(parts("AmpR")))[1].ticked == [], "two names the rules read alike (the same drug) are not a difference"
     # --- a real name the rules do not read ("gfp") over the very sequence of a part is replaced all the same: the old name and notes are kept in a note ---
+    # (the file's reading frame, genetic code and colour stay on it)
     canned(monkeypatch, prow("AmpR", "CDS", cds_at, cds_at + G))
-    r, one = phase_one(construct(parts("gfp")))
+    ed = construct(parts("gfp"))
+    f = next(x for x in ed.features if x.kind == "CDS")
+    ed.edit_features([(f.index, (f.kind, f.location, list(f.qualifiers) + [("codon_start", "1"), ("transl_table", "11"), ("ApEinfo_fwdcolor", "#123456")]))])
+    r, one = phase_one(ed)
     assert one.applied == (0, 0, 1) and not selected(r)
-    assert ("note", "Replaced gfp") in [f for f in r.copy.features if f.kind == "CDS"][0].qualifiers
+    quals = [f for f in r.copy.features if f.kind == "CDS"][0].qualifiers
+    assert ("note", "Replaced gfp") in quals and {("codon_start", "1"), ("transl_table", "11"), ("ApEinfo_fwdcolor", "#123456")} <= set(quals)
     # --- a promoter: an unknown name over "CMV promoter" puts the unit in animal cells under the new name; a fragment is never ticked ---
     plain = construct([("my_prom", "promoter", filler(100, 70), 1), (None, "", filler(30, 71), 1)])
     canned(monkeypatch)
@@ -851,9 +861,21 @@ def test_13_11_phase_2_proposes_the_motifs_ticked_and_the_copy_carries_what_is_a
     # --- unticked: nothing exists for the verdicts ---
     r = PH.run_chain(ed, choose=lambda proposal: proposal.ticked if proposal.number == 1 else [])
     assert r.phases[1].applied == 0 and r.cds[0].verdict == C.NO and r.units == []
+    # --- the predicted promoter unticked takes the RBS predicted for it with it (an RBS is predicted assuming the promoter): neither is applied, the
+    # terminator is; the verdict is the one of a CDS no promoter reaches ---
+    untick = lambda *kinds: (lambda proposal: proposal.ticked if proposal.number == 1 else [e for e in proposal.ticked if e.kind not in kinds])   # noqa: E731
+    r = PH.run_chain(ed, choose=untick("promoter"))
+    assert r.phases[1].applied == 1 and sorted(f.kind for f in r.copy.features) == ["CDS", "terminator"] and r.units == []
+    assert r.cds[0].verdict == C.NO and r.cds[0].reasons == ["no bacterial promoter upstream on this strand"]
+    assert PH.supported(r.copy, [e for e in two.rows if e.kind == "RBS"]) == [], "supported: the RBS rows whose promoter is applied"
+    assert [e.kind for e in PH.supported(PH.WorkingCopy(ed), two.rows)] == [e.kind for e in two.rows], "all ticked: nothing dropped"
+    assert PH.run_chain(ed, choose=lambda proposal: proposal.ticked if proposal.number == 1 else [e for e in proposal.ticked if e.kind == "RBS"]).phases[1].applied == 0, \
+        "the RBS alone, no promoter reaching its CDS: not applied either"
     # --- the RBS only where a bacterial unit reaches a CDS that has none; a promoter that is annotated stops the prediction of its own ---
     bare = construct([("Pcons", "promoter", PROMOTER, 1), (None, "", "AAAC" + RBS, 1), ("g", "CDS", g, 1), ("T1", "terminator", T1, 1)])
     assert [e.kind for e in PH.run_chain(bare).phases[1].rows] == ["RBS"]
+    kept = PH.run_chain(bare, choose=untick("promoter", "terminator"))
+    assert kept.phases[1].applied == 1 and kept.cds[0].verdict == C.YES, "a promoter that is annotated keeps the RBS predicted for it"
     nothing = construct([(None, "", filler(300, 5), 1), ("g", "CDS", g, 1), (None, "", filler(100, 6), 1)])
     assert PH.run_chain(nothing).phases[1].rows == []
     annotated = construct([("Pcons", "promoter", PROMOTER, 1), ("rbs", "RBS", "AAAC" + RBS, 1), ("g", "CDS", g, 1), ("T1", "terminator", T1, 1)])

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 from dnatelier_core import Document, find_parts
 
 import button_style
+import checkup
 import checkup_names
 import genes
 import genetic_code
@@ -30,7 +31,7 @@ import runner
 import tool_settings
 import units
 import wsl
-from editor import annotations, site_location
+from editor import COLOR_KEYS, annotations, site_location
 import parts_library
 from parts_library import describe, load_parts
 from tools import ToolDialog
@@ -258,10 +259,12 @@ def turned(location):
 def place(editor, h):
     """Where a hit stands against the file's own features, written on the hit: `reversed` (the file's feature of the same type on exactly
     these bases the other way round, or None), `known` (a feature covers exactly the same bases), `update` (the file's feature the hit would
-    replace, see update_target) and `exact_bases` (that feature lies on exactly the hit's bases)."""
+    replace, see update_target), `exact_bases` (that feature lies on exactly the hit's bases) and `shared` (how many bases of the hit it covers)."""
     h.reversed = reversed_twin(editor, h.kind, h.start, h.end, h.strand)
     h.known = h.reversed is None and already_there(editor, h.kind, h.start, h.end, h.strand)
     h.update, h.exact_bases = (None, False) if h.reversed is not None else update_target(editor, h)
+    old = h.reversed or h.update
+    h.shared = 0 if old is None else overlap(h, SimpleNamespace(start=(span := genes.span_of([old], editor.length, editor.circular))[0], end=span[1]))
 
 
 def update_target(editor, h):
@@ -289,7 +292,6 @@ def recognised(kind, label):
     if kind == "CDS":
         return checkup_names.selection([("label", label)]) is not None
     if kind == "rep_origin":
-        import checkup   # (it imports this module)
         return checkup.origin_kind(label) is not None
     return False
 
@@ -297,12 +299,17 @@ def recognised(kind, label):
 EXACT = 0.9999   # identity of a DNA match to the very sequence of the part
 
 
+def is_fragment(h):
+    """pLannotate found only a part of the feature it names (its name ends "(fragment)")."""
+    return h.name.endswith("(fragment)")
+
+
 def update_default(h):
     """Whether an update row is ticked at the start: the hit lies on exactly the file feature's bases and matches the part's own sequence (not
     as a protein, not a fragment), and the file's name for it is not one the rules read that merely differs (an AmpR is not made a bla)."""
     old = h.update
     kept = recognised(h.kind, old.label) and checkup_names.key(old.label) != checkup_names.key(h.name)
-    return h.exact_bases and h.identity >= EXACT and not h.protein and not h.name.endswith("(fragment)") and not kept
+    return h.exact_bases and h.identity >= EXACT and not h.protein and not is_fragment(h) and not kept
 
 
 def feature_of(h, n):
@@ -311,35 +318,50 @@ def feature_of(h, n):
 
 
 def update_feature(h, n):
-    """The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), and the old label and notes in one more
-    /note, "Replaced <old label>: <its notes>"."""
+    """The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), the file feature's colours and, for a CDS,
+    its reading frame (/codon_start) and genetic code (/transl_table), and the old label and notes in one more /note, "Replaced <old label>: <its notes>"."""
     old, (kind, location, qualifiers) = h.update, feature_of(h, n)
+    kept = [(k, v) for k, v in old.qualifiers if k in COLOR_KEYS or (kind == "CDS" and k in ("codon_start", "transl_table"))]
     notes = "; ".join(v for k, v in old.qualifiers if k == "note")
-    return kind, location, qualifiers + [("note", f"Replaced {old.label or old.kind}" + (f": {notes}" if notes else ""))]
+    return kind, location, qualifiers + kept + [("note", f"Replaced {old.label or old.kind}" + (f": {notes}" if notes else ""))]
+
+
+def one_per_feature(chosen):
+    """([hits to apply], [hits skipped]): of the hits that would change the same file feature (replace it, or turn it round) only the best stays: on
+    exactly its bases first, then sharing most bases with it, then found by the Features Database rather than by pLannotate alone (the first listed
+    when still equal). The other hits, and the hits that add, are as given."""
+    rank = lambda h: (h.exact_bases, h.shared, h.origin != THEIRS)   # noqa: E731
+    best = {}
+    for h in chosen:
+        old = h.reversed or h.update
+        if old is not None and (old.index not in best or rank(h) > rank(best[old.index])):
+            best[old.index] = h
+    kept, skipped = [], []
+    for h in chosen:
+        old = h.reversed or h.update
+        (kept if old is None or best[old.index] is h else skipped).append(h)
+    return kept, skipped
 
 
 def default_choice(hits):
-    """The hits Add writes unless the user ticks otherwise: the new ones, those found the other way of a type whose direction is its
-    function (TURN_KINDS), and the updates that are sure (update_default). The window ticks these; the command line's --add writes them."""
-    return [h for h in hits if (h.reversed is None and h.update is None and not h.known) or (h.reversed is not None and h.kind in TURN_KINDS)
-            or (h.update is not None and update_default(h))]
+    """The hits Add writes unless the user ticks otherwise: the new ones (not the fragments pLannotate finds of a part), those found the other way
+    of a type whose direction is its function (TURN_KINDS), and the updates that are sure (update_default), one hit at most for a file feature
+    (one_per_feature). The window ticks these; the command line's --add writes them."""
+    return one_per_feature([h for h in hits if (h.reversed is None and h.update is None and not h.known and not is_fragment(h))
+                            or (h.reversed is not None and h.kind in TURN_KINDS) or (h.update is not None and update_default(h))])[0]
 
 
 def apply_hits(target, chosen):
     """Write the chosen hits into `target` (an Editor, undoable, or a Document) as ONE batched feature edit, one undo step: the file's feature of
     a hit found the other way is turned round (its name and notes stay), the file's feature of an update row is replaced by the hit's, the
-    others are added. Where two hits would change one feature, the first wins. Returns (added, turned, updated)."""
-    n, changes, taken, count = target.length, [], set(), [0, 0, 0]
-    for h in chosen:
+    others are added. Where several hits would change one feature, the best is applied (one_per_feature). Returns (added, turned, updated)."""
+    n, changes, count = target.length, [], [0, 0, 0]
+    for h in one_per_feature(chosen)[0]:
         old = h.reversed or h.update
-        if old is not None and old.index in taken:
-            continue
         if h.reversed is not None:
-            taken.add(old.index)
             changes.append((old.index, (old.kind, turned(old.location), [tuple(q) for q in old.qualifiers])))
             count[1] += 1
         elif h.update is not None:
-            taken.add(old.index)
             changes.append((old.index, update_feature(h, n)))
             count[2] += 1
         else:

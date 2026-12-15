@@ -8,13 +8,16 @@ confirmed phase folds to one line (its fold button shows it again, read-only). T
 pane, or answering Yes to "Cancel the Plasmid Checkup?" when the file, the record or the file's tab changes, throws the copy away. The pane does
 not follow edits made meanwhile: there is no lock, and no refresh that would replace what the user is choosing.
 """
-from PySide6.QtCore import Qt, QTimer
+from contextlib import contextmanager
+
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QKeySequence
 from PySide6.QtWidgets import (
-    QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QLabel, QPushButton, QScrollArea, QTableWidget, QToolButton,
+    QAbstractItemView, QCheckBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton, QScrollArea, QTableWidget, QToolButton,
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
+import annotation
 import button_style
 import checkup as C
 import checkup_phases as PH
@@ -243,18 +246,30 @@ class CheckupPanel(ToolDialog):
         QTimer.singleShot(0, lambda: self.scroll.ensureWidgetVisible(box))   # (once the box has its size)
         return box
 
+    @contextmanager
+    def _guard(self, step):
+        """A phase that raises leaves the pane as it was before Run Checkup (no copy, no half-built boxes), says why in a dialog, and Run Checkup starts again."""
+        try:
+            yield
+        except Exception as e:   # (a bug or a tool that failed: the pane must not stay on a phase that cannot go on)
+            self.cancel()
+            reason = str(e) or type(e).__name__
+            self.info.setText(f"{step} failed: {reason}. Press Run Checkup to start again.")
+            QMessageBox.critical(self, "Plasmid Checkup", f"{step} failed.\n\n{reason}")
+
     def _busy(self):
         return lambda work: run_busy(self, "Searching with pLannotate…", work)   # (pLannotate runs a while, in WSL; its call only, on this thread)
 
     # ---- the phases ----------------------------------------------------------------------------------------------------
     def run_checkup(self):
         """Start (or start over): a new working copy and phase 1."""
-        self._clear()
-        self.copy, self.phases, self.result, self.finished = PH.WorkingCopy(self.editor), [], None, False
-        self.info.setText("Phase 1 of 4: choose what the auto-annotation adds or updates.")
-        self.run_button.setText("Run Checkup")
-        self._show_annotate(PH.annotate(self.copy, self._busy()))
-        self._overlay()
+        with self._guard("Phase 1"):
+            self._clear()
+            self.copy, self.phases, self.result, self.finished = PH.WorkingCopy(self.editor), [], None, False
+            self.info.setText("Phase 1 of 4: choose what the auto-annotation adds or updates.")
+            self.run_button.setText("Run Checkup")
+            self._show_annotate(PH.annotate(self.copy, self._busy()))
+            self._overlay()
 
     def _hit_table(self, proposal):
         table = HitTable(HIT_COLUMNS, HIT_FILTERED)
@@ -283,15 +298,18 @@ class CheckupPanel(ToolDialog):
         self.annotate_box = self._add_box(box)
 
     def confirm_annotate(self):
-        chosen = self.hit_table.ticked()
-        added, turned, updated = PH.apply_annotation(self.copy, chosen)
-        freeze(self.hit_table)
-        parts = [f"{added} added" if added else "", f"{updated} updated" if updated else "", f"{turned} turned round" if turned else ""]
-        self.annotate_box.confirm("applied: " + (", ".join(p for p in parts if p) or "nothing"))
-        self.phases[0].applied = (added, turned, updated)
-        self.info.setText("Phase 2 of 4: choose the promoters, terminators and RBS the motifs find.")
-        self._show_elements(PH.find_elements(self.copy))
-        self._overlay()
+        with self._guard("Phase 2"):
+            chosen = self.hit_table.ticked()
+            skipped = len(annotation.one_per_feature(chosen)[1])
+            added, turned, updated = PH.apply_annotation(self.copy, chosen)
+            freeze(self.hit_table)
+            parts = [f"{added} added" if added else "", f"{updated} updated" if updated else "", f"{turned} turned round" if turned else "",
+                     f"{skipped} skipped (a better hit for the same feature is applied)" if skipped else ""]
+            self.annotate_box.confirm("applied: " + (", ".join(p for p in parts if p) or "nothing"))
+            self.phases[0].applied = (added, turned, updated)
+            self.info.setText("Phase 2 of 4: choose the promoters, terminators and RBS the motifs find.")
+            self._show_elements(PH.find_elements(self.copy))
+            self._overlay()
 
     def _show_elements(self, two):
         self.phases.append(two)
@@ -307,7 +325,7 @@ class CheckupPanel(ToolDialog):
         _fit(table, self.ELEMENT_COLUMNS.index("Details"))
         _height(table, len(two.rows))
         table.currentCellChanged.connect(lambda row, *_: self._select_element(two, table.data_row(row)))
-        table.itemChanged.connect(lambda *_: self._overlay())
+        table.itemChanged.connect(self._element_ticks)
         found = (f"{plural(len(two.rows), 'element')}, all ticked." if two.rows else "No element predicted.") + (f" {two.note}" if two.note else "")
         note = QLabel(found, wordWrap=True)
         note.setFont(small_font(note))
@@ -319,17 +337,33 @@ class CheckupPanel(ToolDialog):
         table, rows = self.element_table, self.phases[1].rows
         return [rows[table.data_row(r)] for r in range(table.rowCount()) if table.item(r, 0).checkState() == Qt.Checked]
 
-    def confirm_elements(self):
-        count = PH.apply_elements(self.copy, self._ticked_elements())
-        freeze(self.element_table)
-        self.phases[1].applied = count
-        self.element_box.confirm(f"applied: {plural(count, 'element')}" if count else "applied: nothing")
-        self.info.setText("Phases 3 and 4: the verdicts and the plasmid checks, read from the copy.")
-        first, copy = self.phases[0], self.copy
-        self.result = run_busy(self, "Checking the plasmid…", lambda: PH.conclude(copy, first))
-        self._show_verdicts(self.result)
-        self._show_checks(self.result)
+    def _element_ticks(self, *_):
+        """A tick in phase 2. A predicted RBS stands only while a promoter reaches its CDS (PH.supported): one that lost it is unticked and cannot be
+        ticked, until the promoter is ticked again (then it is ticked as at the start)."""
+        table, rows = self.element_table, self.phases[1].rows
+        rbs = [el for el in rows if el.kind == C.RBS]
+        live = {id(el) for el in PH.supported(self.copy, [el for el in self._ticked_elements() if el.kind != C.RBS] + rbs)}
+        with QSignalBlocker(table):
+            for r in range(table.rowCount()):
+                el, item = rows[table.data_row(r)], table.item(r, 0)
+                if el.kind == C.RBS and (id(el) in live) != bool(item.flags() & Qt.ItemIsUserCheckable):
+                    item.setFlags(item.flags() ^ Qt.ItemIsUserCheckable)
+                    item.setCheckState(Qt.Checked if id(el) in live else Qt.Unchecked)
+                    item.setToolTip(el.label if id(el) in live else "Predicted for a promoter that is not ticked: tick the promoter to use it")
         self._overlay()
+
+    def confirm_elements(self):
+        with self._guard("Phases 3 and 4"):
+            count = PH.apply_elements(self.copy, self._ticked_elements())
+            freeze(self.element_table)
+            self.phases[1].applied = count
+            self.element_box.confirm(f"applied: {plural(count, 'element')}" if count else "applied: nothing")
+            self.info.setText("Phases 3 and 4: the verdicts and the plasmid checks, read from the copy.")
+            first, copy = self.phases[0], self.copy
+            self.result = run_busy(self, "Checking the plasmid…", lambda: PH.conclude(copy, first))
+            self._show_verdicts(self.result)
+            self._show_checks(self.result)
+            self._overlay()
 
     def _show_verdicts(self, r):
         n = self.copy.length
@@ -400,12 +434,21 @@ class CheckupPanel(ToolDialog):
         lay.addWidget(self.units_box)
         self.add_button = QPushButton("Add to Document", clicked=self.add_to_document,
                                       toolTip="Write everything accepted in phases 1 and 2 (and the units, if ticked) to the document: one step of Undo")
-        count = len(self.copy.changes)
-        button_style.set_ready(self.add_button, count or r.units, "Nothing was accepted: the copy is the document")
-        note = QLabel("Nothing is in the document yet.", wordWrap=True)
+        note = QLabel(wordWrap=True)
         note.setFont(small_font(note))
         self.add_note = note
+        self.units_box.toggled.connect(self._can_add)
+        self._can_add()
         self._add_box(PhaseBox("4  Plasmid checks, origins and selection genes", body, self.add_button, note))
+
+    def _can_add(self, *_):
+        """Add to Document has something to write: a change the phases accepted, or the units when their box is ticked."""
+        if self.finished:
+            return
+        ok = bool(self.copy.changes or (self.units_box.isChecked() and self.result.units))
+        button_style.set_ready(self.add_button, ok, "Nothing to add")
+        self.add_note.setText("Nothing is in the document yet." if ok else "Nothing to add: no change was accepted in phases 1 and 2"
+                              + (" (tick the box above to add the transcription units)." if self.result.units else "."))
 
     def add_to_document(self):
         """Every accepted change (and the units, if ticked) in the document as ONE undo step; the copy is finished with."""
@@ -414,8 +457,9 @@ class CheckupPanel(ToolDialog):
         changes = list(self.copy.changes)
         if self.units_box.isChecked():
             changes += [(None, unit_feature(u, self.copy.length)) for u in self.result.units]
-        if changes:
-            self.editor.edit_features(changes)
+        if not changes:
+            return
+        self.editor.edit_features(changes)
         self.finished = True
         clear_overlay(self.editor)
         self.add_button.setEnabled(False)

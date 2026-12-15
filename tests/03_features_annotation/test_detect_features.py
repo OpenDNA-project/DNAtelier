@@ -42,10 +42,12 @@ def test_03_25_detect_features_calls_a_part_known_only_when_a_feature_covers_exa
 
 
 def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_for_an_exact_match(tmp_path, monkeypatch):
-    """Detect Features lists a hit on bases the file already annotates differently as an update row that replaces the whole feature
-    (kind, location, label, qualifiers; the user's old label and notes kept in a "Replaced ..." note, the source named). It is ticked only
+    """Detect Features lists a hit on bases the file already annotates differently as an update row that replaces the feature (kind,
+    location, label, notes; the user's old label and notes kept in a "Replaced ..." note, the source named; the feature's reading frame,
+    genetic code and colours kept). It is ticked only
     for a hit on exactly the file feature's bases that matches the part's sequence exactly, and not when the file's name is one the rules
-    know (AmpR) or the feature is already the part. Applying the ticked rows is one undo step: additions, updates and turns together."""
+    know (AmpR) or the feature is already the part. Applying the ticked rows is one undo step: additions, updates and turns together. Of
+    several hits over one file feature only the best is ticked (and applied if all are ticked); a new fragment is listed, never ticked."""
     import annotation
     from editor import Editor
     from made_sequences import dna
@@ -59,10 +61,11 @@ def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_
     where = lambda name, a=0, b=0: f"{at[name] + 1 + a}..{at[name] + 90 + b}"
     doc = Document.new_sequence("t", seq, True)
     doc.add_features([
-        ("CDS", where("bla"), [("label", "unkgene"), ("note", "mine")]),            # exact bases, exact sequence, a name that says nothing: ticked update
+        ("CDS", where("bla"), [("label", "unkgene"), ("note", "mine"), ("codon_start", "1"), ("transl_table", "4"), ("ApEinfo_fwdcolor", "#ff0000"),
+                               ("ApEinfo_revcolor", "#ff0000")]),           # exact bases, exact sequence, a name that says nothing: ticked update
         ("CDS", where("gfpx"), [("label", "AmpR")]),                                 # exact, but a name the rules know: listed, not ticked
         ("promoter", where("Pfake"), [("label", "Pfake")]),                          # already the part: nothing to do
-        ("misc_feature", where("Tfake", 8, 0), [("label", "mine too"), ("note", "n1"), ("note", "n2")]),   # covers most of it, not exactly: not ticked
+        ("misc_feature", where("Tfake", 8, 0), [("label", "mine too"), ("note", "n1"), ("note", "n2"), ("transl_table", "4"), ("ApEinfo_fwdcolor", "#00ff00")]),   # covers most of it, not exactly: not ticked
         ("promoter", "complement(" + where("Pturn") + ")", [("label", "back")])])    # the other way round: turned
     ed = Editor(doc, tmp_path / "t.gb")
     hits = {h.name: h for h in annotation.detect(ed)}
@@ -81,9 +84,12 @@ def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_
     assert (bla.kind, bla.spans) == ("CDS", [(at["bla"], at["bla"] + 90)])
     notes = [v for k, v in bla.qualifiers if k == "note"]
     assert notes[0].startswith("detected: 100 % identity to made up") and notes[1:] == ["Replaced unkgene: mine"]
+    assert {k: v for k, v in bla.qualifiers if k != "note"} == {"label": "bla", "codon_start": "1", "transl_table": "4", "ApEinfo_fwdcolor": "#ff0000",
+                                                               "ApEinfo_revcolor": "#ff0000"}, "the reading frame, the genetic code and the colours are the file's"
     tfake = by["Tfake"]   # the update takes the part's own location and kind: the file's shorter misc_feature is gone
     assert (tfake.kind, tfake.spans) == ("terminator", [(at["Tfake"], at["Tfake"] + 90)])
     assert [v for k, v in tfake.qualifiers if k == "note"][1:] == ["Replaced mine too: n1; n2"]
+    assert dict(tfake.qualifiers).get("ApEinfo_fwdcolor") == "#00ff00" and "transl_table" not in dict(tfake.qualifiers), "the colour is kept, a table only for a CDS"
     assert by["Pnew"].kind == "promoter"
     ed.undo()
     assert {f.label for f in ed.doc.features()} == {"unkgene", "AmpR", "Pfake", "mine too", "back"} and ed.doc.features()[-1].strand == -1
@@ -91,3 +97,21 @@ def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_
     rows = [{"name": "AmpR", "kind": "CDS", "start": at["bla"], "end": at["bla"] + 90, "strand": 1, "identity": 1.0, "match": 0.4, "database": "snapgene", "fragment": True, "note": ""}]
     (frag,) = annotation.plannotate_hits(ed, rows)
     assert frag.update.label == "unkgene" and annotation.default_choice([frag]) == []
+    # a new fragment (over no feature of the file) is listed and never ticked; ticked by the user, it is added
+    rows = [{"name": "CmR", "kind": "CDS", "start": len(seq) - 50, "end": len(seq) - 10, "strand": 1, "identity": 1.0, "match": 0.4, "database": "snapgene", "fragment": True, "note": ""}]
+    (new_frag,) = annotation.plannotate_hits(ed, rows)
+    assert (new_frag.update, new_frag.known, new_frag.name) == (None, False, "CmR (fragment)") and annotation.default_choice([new_frag]) == []
+    assert annotation.apply_hits(ed, [new_frag]) == (1, 0, 0) and ed.doc.features()[-1].label == "CmR (fragment)"
+    ed.undo()
+    # several hits over one file feature (the library's and pLannotate's "bla" on the very bases of "unkgene", and a looser pLannotate one): only the
+    # best is ticked (exact bases first, then the larger overlap, then the library); ticking all of them applies the best and counts the others
+    rows = [{"name": "bla", "kind": "CDS", "start": at["bla"], "end": at["bla"] + 90, "strand": 1, "identity": 1.0, "match": 1.0, "database": "snapgene", "fragment": False, "note": ""},
+            {"name": "bla2", "kind": "CDS", "start": at["bla"] + 5, "end": at["bla"] + 90, "strand": 1, "identity": 1.0, "match": 1.0, "database": "snapgene", "fragment": False, "note": ""}]
+    exact_theirs, loose_theirs = annotation.plannotate_hits(ed, rows)
+    library = hits["bla"]
+    assert [h.exact_bases for h in (library, exact_theirs, loose_theirs)] == [True, True, False]
+    assert annotation.default_choice([exact_theirs, library]) == [library] and annotation.default_choice([library, exact_theirs]) == [library]
+    assert annotation.default_choice([loose_theirs, exact_theirs]) == [exact_theirs]
+    assert annotation.one_per_feature([loose_theirs, exact_theirs, hits["Pnew"]]) == ([exact_theirs, hits["Pnew"]], [loose_theirs])
+    assert annotation.apply_hits(ed, [loose_theirs, exact_theirs]) == (0, 0, 1)
+    assert sorted(f.label for f in ed.doc.features() if f.kind == "CDS") == ["AmpR", "bla"]   # (AmpR: the other CDS of the file, untouched)
