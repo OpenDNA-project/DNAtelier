@@ -1835,12 +1835,12 @@ on the map or on the sequence — offers the same **Recode CDS…**.
     - **Strength** (where the source gives one)
     - **Source** (which database the part came from)
     - **Found by**: `DNAtelier`, `pLannotate` or both
-    - **In the file**: `new`, `annotated`, or `annotated the other way` (the file has it on the opposite strand)
+    - **In the file**: `new`, `annotated`, `annotated the other way` (the file has it on the opposite strand), or `annotated differently (name)` (the file has a feature on the same bases, under another name or type: an *update*)
     - Click a title to filter or sort.
-- **3 · Add ticked features.** Adds the ticked rows to your sequence, as one undo step. Each gets a `/note` saying where it came from (`detected: 100 % identity to …`).
+- **3 · Add ticked features.** Adds the ticked rows to your sequence, as one undo step (the additions, the updates and the features turned round together). Each gets a `/note` saying where it came from (`detected: 100 % identity to …`). An *update* row replaces the file's feature with the part: its type, place, name and notes. Your old label and notes are kept in one more `/note`, `Replaced <old label>: <notes>`.
 - **Settings…**, in the pane's cog, opens the page of this tool: the minimum DNA and protein identity, the shortest part, and pLannotate on or off.
 
-What is ticked at the start: every **new** hit, and a hit found **the other way round** for a CDS, promoter, RBS or primer binding site (adding it turns your feature around). Terminators, origins and `misc` types are listed but left unticked, as they are often a judgement.
+What is ticked at the start: every **new** hit, a hit found **the other way round** for a CDS, promoter, RBS or primer binding site (adding it turns your feature around), and an **update** that is sure: the part lies on exactly your feature's bases and matches its sequence exactly (100 % DNA identity, not a protein match, not a pLannotate fragment), and your name is not one the Plasmid Checkup already reads (your `AmpR` is not turned into `bla`). An update on bases that only mostly coincide is listed and left unticked. Terminators, origins and `misc` types are listed but left unticked, as they are often a judgement.
 
 Two engines work together:
 

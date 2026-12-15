@@ -58,9 +58,10 @@ def test_03_22_a_feature_the_user_hid_still_annotates_a_hit(tmp_path):
     assert annotation.already_there(ed, "terminator", 190, 210, 1) and annotation.already_there(ed, "terminator", 190, 210, 1, exact=False)
     assert annotation.reversed_twin(ed, "promoter", 300, 340, 1).label == "back"
     # the hit on the hidden terminator is annotated: not ticked, not added; the promoter found the other way is ticked and turned round
-    hit = lambda kind, s, e, strand: SimpleNamespace(kind=kind, start=s, end=e, strand=strand, reversed=annotation.reversed_twin(ed, kind, s, e, strand),
-                                                     known=annotation.already_there(ed, kind, s, e, strand))
-    hits = [hit("terminator", 190, 210, 1), hit("promoter", 300, 340, 1)]
+    hit = lambda kind, s, e, strand, name: SimpleNamespace(kind=kind, start=s, end=e, strand=strand, name=name, identity=1.0, protein=False)
+    hits = [hit("terminator", 190, 210, 1, "mine"), hit("promoter", 300, 340, 1, "back")]
+    for h in hits:
+        annotation.place(ed, h)
     chosen = annotation.default_choice(hits)
-    assert chosen == [hits[1]] and annotation.add_hits(doc, chosen) == (0, 1)
+    assert chosen == [hits[1]] and annotation.apply_hits(doc, chosen) == (0, 1, 0)
     assert sorted((f.label, f.strand, f.spans[0]) for f in doc.features()) == [("back", 1, (300, 340)), ("mine", 1, (190, 210))]

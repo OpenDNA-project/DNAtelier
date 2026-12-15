@@ -524,7 +524,8 @@ ANNOTATE_FLAGS = {"min_dna": "--min-dna", "min_protein": "--min-protein", "min_l
 def hit_fields(h, n):
     """One hit of the Detect Features list as the command line prints it. `found_by`: DNAtelier, pLannotate or both (then `plannotate` is its own hit)."""
     out = {"name": h.name, "kind": h.kind, "start": h.start + 1, "end": end1(h.end, n), "strand": h.strand, "identity": round(h.identity, 4), "protein_match": bool(h.protein),
-           "already_annotated": h.known, "annotated_other_way": h.reversed is not None, "found_by": h.origin, "source": h.source, "strength": h.measured}
+           "already_annotated": h.known, "annotated_other_way": h.reversed is not None, "replaces": h.update.label if h.update is not None else None,
+           "found_by": h.origin, "source": h.source, "strength": h.measured}
     if h.also:
         out["plannotate"] = {"name": h.also.name, "database": h.also.database, "identity": round(h.also.identity, 4)}
     return out
@@ -546,9 +547,9 @@ def cmd_annotate(args):
         out["warnings"].append(f"pLannotate was not used: {plannotate.text}" + (" Install it with: DNAtelier-cli wsltools install --only plannotate" if plannotate.name == "missing" else ""))
     if args.add:
         target = new_path(args.add)
-        added, turned = annotation.add_hits(doc, annotation.default_choice(hits))   # (what the window ticks, written as its Add writes it)
+        added, turned, updated = annotation.apply_hits(doc, annotation.default_choice(hits))   # (what the window ticks, written as its Apply writes it)
         doc.write_genbank(str(target), None)
-        out["added"] = {"file": str(target), "features": added, "turned_round": turned, "skipped_already_annotated": len(hits) - added - turned}
+        out["added"] = {"file": str(target), "features": added, "turned_round": turned, "updated": updated, "skipped_already_annotated": len(hits) - added - turned - updated}
     return out
 
 

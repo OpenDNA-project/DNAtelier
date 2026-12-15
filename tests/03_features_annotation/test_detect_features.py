@@ -3,6 +3,8 @@ of DNAtelier and pLannotate are one thing, where a pLannotate row lies, and when
 
 from types import SimpleNamespace
 
+from dnatelier_core import Document
+
 
 def test_03_23_detect_features_merges_only_the_same_thing_in_the_same_place():
     import annotation
@@ -37,3 +39,55 @@ def test_03_25_detect_features_calls_a_part_known_only_when_a_feature_covers_exa
     assert annotation.reversed_twin(having(0, 0, -1, [(950, 1020)]), "terminator", 950, 1020, 1) is not None
     assert [annotation.turned(t) for t in ("101..160", "complement(101..160)", "join(complement(5..9),complement(1..3))")] == [
         "complement(101..160)", "101..160", "join(1..3,5..9)"]
+
+
+def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_for_an_exact_match(tmp_path, monkeypatch):
+    """Detect Features lists a hit on bases the file already annotates differently as an update row that replaces the whole feature
+    (kind, location, label, qualifiers; the user's old label and notes kept in a "Replaced ..." note, the source named). It is ticked only
+    for a hit on exactly the file feature's bases that matches the part's sequence exactly, and not when the file's name is one the rules
+    know (AmpR) or the feature is already the part. Applying the ticked rows is one undo step: additions, updates and turns together."""
+    import annotation
+    from editor import Editor
+    from made_sequences import dna
+    parts = {name: dna(90, i) for i, name in enumerate(["bla", "gfpx", "Pfake", "Tfake", "Pnew", "Pturn"], start=1)}
+    kinds = {"bla": "CDS", "gfpx": "CDS", "Pfake": "promoter", "Tfake": "terminator", "Pnew": "promoter", "Pturn": "promoter"}
+    monkeypatch.setattr(annotation, "load_parts", lambda kinds_=None: [SimpleNamespace(
+        name=n, kind=kinds[n], sequence=s, source="made up", collection="test", organism="", strength=None, units="") for n, s in parts.items()])
+    gap = dna(60, 99)
+    seq = "".join(gap + s for s in parts.values()) + gap
+    at = {name: 60 + i * 150 for i, name in enumerate(parts)}   # 0-based start of each part
+    where = lambda name, a=0, b=0: f"{at[name] + 1 + a}..{at[name] + 90 + b}"
+    doc = Document.new_sequence("t", seq, True)
+    doc.add_features([
+        ("CDS", where("bla"), [("label", "unkgene"), ("note", "mine")]),            # exact bases, exact sequence, a name that says nothing: ticked update
+        ("CDS", where("gfpx"), [("label", "AmpR")]),                                 # exact, but a name the rules know: listed, not ticked
+        ("promoter", where("Pfake"), [("label", "Pfake")]),                          # already the part: nothing to do
+        ("misc_feature", where("Tfake", 8, 0), [("label", "mine too"), ("note", "n1"), ("note", "n2")]),   # covers most of it, not exactly: not ticked
+        ("promoter", "complement(" + where("Pturn") + ")", [("label", "back")])])    # the other way round: turned
+    ed = Editor(doc, tmp_path / "t.gb")
+    hits = {h.name: h for h in annotation.detect(ed)}
+    assert {n: (h.update.label if h.update is not None else None) for n, h in hits.items()} == {
+        "bla": "unkgene", "gfpx": "AmpR", "Pfake": None, "Tfake": "mine too", "Pnew": None, "Pturn": None}
+    assert hits["Pturn"].reversed is not None and hits["Pfake"].known and not hits["Pnew"].known
+    chosen = annotation.default_choice(list(hits.values()))
+    assert {h.name for h in chosen} == {"bla", "Pnew", "Pturn"}   # the exact update, the new part, the turn; AmpR and the loose cover are listed only
+    assert annotation.status(hits["bla"]).startswith("annotated differently") and annotation.status(hits["Pnew"]) == "new"
+    steps = len(ed.doc.history()[0])
+    assert annotation.apply_hits(ed, chosen + [hits["Tfake"]]) == (1, 1, 2)   # (added, turned, updated): the user also ticked the loose one
+    assert len(ed.doc.history()[0]) == steps + 1, "additions, updates and turns are one undo step"
+    by = {f.label: f for f in ed.doc.features()}
+    assert "unkgene" not in by and "mine too" not in by and by["back"].strand == 1
+    bla = by["bla"]
+    assert (bla.kind, bla.spans) == ("CDS", [(at["bla"], at["bla"] + 90)])
+    notes = [v for k, v in bla.qualifiers if k == "note"]
+    assert notes[0].startswith("detected: 100 % identity to made up") and notes[1:] == ["Replaced unkgene: mine"]
+    tfake = by["Tfake"]   # the update takes the part's own location and kind: the file's shorter misc_feature is gone
+    assert (tfake.kind, tfake.spans) == ("terminator", [(at["Tfake"], at["Tfake"] + 90)])
+    assert [v for k, v in tfake.qualifiers if k == "note"][1:] == ["Replaced mine too: n1; n2"]
+    assert by["Pnew"].kind == "promoter"
+    ed.undo()
+    assert {f.label for f in ed.doc.features()} == {"unkgene", "AmpR", "Pfake", "mine too", "back"} and ed.doc.features()[-1].strand == -1
+    # a pLannotate fragment over a file feature is listed as an update and never ticked, however exact it is
+    rows = [{"name": "AmpR", "kind": "CDS", "start": at["bla"], "end": at["bla"] + 90, "strand": 1, "identity": 1.0, "match": 0.4, "database": "snapgene", "fragment": True, "note": ""}]
+    (frag,) = annotation.plannotate_hits(ed, rows)
+    assert frag.update.label == "unkgene" and annotation.default_choice([frag]) == []

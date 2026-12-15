@@ -51,7 +51,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `plannotate_hits(editor, rows)` — pLannotate's rows (plannotate_tool.annotate) as hits shaped like detect()'s, `origin` THEIRS, `source` "pLannotate: <its database>" (snapgene, fpbase, swissprot, Rfam). A fragment keeps pLannotate's own mark, "(fragment)", after the name.
 - `same_thing(own, theirs)` — The two tools found the same feature: mostly the same bases, the same type (or one of them only says misc_feature), and the same strand for a coding sequence (other parts are annotated on either strand).
 - `merge(own, theirs)` — One list, by position, of what DNAtelier's Features Database found (`own`) and what pLannotate found (`theirs`). A feature both found in the same place is one entry, `origin` BOTH, with the Features Database's name and the other tool's hit in `also`; the rest keep their own `origin`. Nothing is dropped: two features of one tool that overlap stay two.
-- `detect_all(editor, kinds=None, run=None)` — (hits, state): detect()'s hits merged with pLannotate's (merge) when the setting is on and pLannotate is installed. `state.text` says what happened to pLannotate: not asked for (`state.name` "off"), not installed ("missing"), failed ("error", with the reason), or ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect().
+- `detect_all(editor, kinds=None, run=None, plannotate=None)` — (hits, state): detect()'s hits merged with pLannotate's (merge) when the setting is on and pLannotate is installed. `state.text` says what happened to pLannotate: not asked for (`state.name` "off"), not installed ("missing"), failed ("error", with the reason), or ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect(). `plannotate`: whether to ask pLannotate, True or False (the Plasmid Checkup has a setting of its own); None: Detect Features' setting.
 - `note_for(h)` — The /note of a feature added from a hit: who found it, in which database, with what identity.
 - `overlap(a, b)` — (no description)
 - `same_place(a, b, share=0.9)` — Mostly the same bases: the overlap covers `share` of each of them.
@@ -60,10 +60,15 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `reversed_twin(editor, kind, s, e, strand)` — The existing feature of the same type on exactly these bases but in the other direction (both have one), or None.
 - `status(h)` — What the "In the file" column says of a hit.
 - `turned(location)` — A GenBank location in the other direction: complement(X) <-> X, and join(complement(a),complement(b)) -> join(b,a).
-- `turn_features(target, hits)` — Turn round the file's feature of each hit that found it the other way (`target`: an Editor, one undo step per feature, or a Document). Its name, notes and colour stay.
+- `place(editor, h)` — Where a hit stands against the file's own features, written on the hit: `reversed` (the file's feature of the same type on exactly these bases the other way round, or None), `known` (a feature covers exactly the same bases), `update` (the file's feature the hit would replace, see update_target) and `exact_bases` (that feature lies on exactly the hit's bases).
+- `update_target(editor, h)` — (the file's feature `h` would replace, whether it lies on exactly the hit's bases): of the features that cover most of the same bases as the hit, each most of the other (whatever its type; the same strand for a CDS), the one of the hit's type first, then the one sharing most bases. (None, False) when there is none, or when it already is this part: same type, same bases, same name.
+- `recognised(kind, label)` — Whether the Plasmid Checkup's rules read this name for a part of this type: a promoter or terminator of a known cell, a known replication origin, a selection gene.
+- `update_default(h)` — Whether an update row is ticked at the start: the hit lies on exactly the file feature's bases and matches the part's own sequence (not as a protein, not a fragment), and the file's name for it is not one the rules read that merely differs (an AmpR is not made a bla).
+- `feature_of(h, n)` — The feature tuple a hit adds: its type and place, its name, and a /note saying who found it.
 - `features_for(editor, chosen)` — Feature tuples for the ticked hits.
-- `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones, and those found the other way of a type whose direction is its function (TURN_KINDS). The window ticks these; the command line's --add writes them.
-- `add_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document): turn round the file's feature of each hit found the other way, add the others. Returns (added, turned).
+- `update_feature(h, n)` — The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), and the old label and notes in one more /note, "Replaced <old label>: <its notes>".
+- `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones, those found the other way of a type whose direction is its function (TURN_KINDS), and the updates that are sure (update_default). The window ticks these; the command line's --add writes them.
+- `apply_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document) as ONE batched feature edit, one undo step: the file's feature of a hit found the other way is turned round (its name and notes stay), the file's feature of an update row is replaced by the hit's, the others are added. Where two hits would change one feature, the first wins. Returns (added, turned, updated).
 - `install_wsl(parent)` — The Install WSL… button (the Terminal's banner, Run Setup Again): starts the install as administrator, then says what comes next.
 
 ## app/assembly.py
@@ -653,6 +658,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `describe(step)` — One history step (a Document.history() tuple) in words.
 - `group(steps)` — Steps -> rows [(first step, last step, text)]: bases typed one after the other, or deleted one after the other (Backspace or Delete), become one row.
 - `file_group(steps)` — Like `group`, for the steps of a file of several records, [(record, step)]: rows [(first, last, text)] over the whole list, each text starting with its record's name; only steps of the same record, one after the other, are put in one row.
+
+## app/hit_table.py
+
+- `location_text(start, end, strand, length)` — "101–160 →": 1-based, `end` through the origin wrapped, the arrow of the strand.
+- `hit_cells(h, length)` — ([the cells of a hit under HIT_COLUMNS], {column: sort key}): Location and Identity sort by number, the others by their text.
+- `hit_tip(h)` — What the tooltip of a hit's name says of its row, or "".
 
 ## app/hover.py
 

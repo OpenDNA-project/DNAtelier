@@ -13,6 +13,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Plasmid Checkup: plasmid checks, warnings first: no selection gene recognised (from a curated list of gene and product names, never from a note or a drug's name) in a plasmid with a bacterial origin, several selection genes in one cell, and notes on a transcript running through an origin, over genes of the other strand, or out of a terminator that may not stop it.
 - Added: Plasmid Checkup (command line): the answer lists the transcription units and how each one ends (intrinsic, rho-dependent?, polyA, runs on), as the window shows them.
 - Changed: Plasmid Checkup (command line): every host entry of a CDS has the same keys, with the number of its unit; what a promoter needs (inducer, T7 polymerase) is in the unit's notes only.
+- Added: Detect Features lists a hit on bases the file already annotates under another name or type as an update, which replaces the feature with the part (your old label and notes kept in a note); it is ticked only for an exact match. One Add Ticked Features is one undo step.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 - Added: Plasmid Checkup reads the library's and pLannotate's names for your promoters, terminators, origins and unnamed genes ("unkgene" that pLannotate calls AmpR is a selection gene); your file is not changed. Command line: `annotation_review`.
 
