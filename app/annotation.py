@@ -259,13 +259,14 @@ def turned(location):
 def place(editor, h):
     """Where a hit stands against the file's own features, written on the hit: `reversed` (the file's feature of the same type on exactly
     these bases the other way round, or None), `known` (a feature covers exactly the same bases), `update` (the file's feature the hit would
-    replace, see update_target), `exact_bases` (that feature lies on exactly the hit's bases) and `shared` (how many bases of the hit it covers)."""
+    replace, see update_target), `exact_bases` (that feature lies on exactly the hit's bases), `shared` (how many bases of the hit it covers) and `same_start`
+    (an update starts where that feature does, see _same_start)."""
     h.reversed = reversed_twin(editor, h.kind, h.start, h.end, h.strand)
     h.known = h.reversed is None and already_there(editor, h.kind, h.start, h.end, h.strand)
     h.update, h.exact_bases = (None, False) if h.reversed is not None else update_target(editor, h)
     old = h.reversed or h.update
     h.shared = 0 if old is None else _shared_bases(editor, h, old)
-    h.same_start = old is not None and _same_start(editor, h, old)
+    h.same_start = h.update is not None and _same_start(editor, h, h.update)
 
 
 def _shared_bases(editor, h, f):
@@ -344,22 +345,27 @@ def one_per_feature(chosen):
     exactly its bases first, then sharing most bases with it, then found by the Features Database rather than by pLannotate alone (the first listed
     when still equal). The other hits, and the hits that add, are as given."""
     rank = lambda h: (h.exact_bases, h.shared, h.origin != THEIRS)   # noqa: E731
-    which = lambda h: (getattr(h, "record", None), (h.reversed or h.update).index)   # noqa: E731   (a feature's number is its own record's)
+    which = lambda h: None if h.reversed is None and h.update is None else (getattr(h, "record", None), (h.reversed or h.update).index)   # noqa: E731   (a feature's number is its own record's)
     best = {}
     for h in chosen:
-        if (h.reversed or h.update) is not None and (which(h) not in best or rank(h) > rank(best[which(h)])):
+        if which(h) is not None and (which(h) not in best or rank(h) > rank(best[which(h)])):
             best[which(h)] = h
     kept, skipped = [], []
     for h in chosen:
-        (kept if (h.reversed or h.update) is None or best[which(h)] is h else skipped).append(h)
+        (kept if which(h) is None or best[which(h)] is h else skipped).append(h)
     return kept, skipped
+
+
+def _is_new(h):
+    """A hit that adds a feature: it is not the other way round, not an update and not already there."""
+    return h.reversed is None and h.update is None and not h.known
 
 
 def default_choice(hits):
     """The hits Add writes unless the user ticks otherwise: the new ones (not the fragments pLannotate finds of a part), those found the other way
     of a type whose direction is its function (TURN_KINDS), and the updates that are sure (update_default), one hit at most for a file feature
     (one_per_feature). The window ticks these; the command line's --add writes them."""
-    return one_per_feature([h for h in hits if (h.reversed is None and h.update is None and not h.known and not is_fragment(h))
+    return one_per_feature([h for h in hits if (_is_new(h) and not is_fragment(h))
                             or (h.reversed is not None and h.kind in TURN_KINDS) or (h.update is not None and update_default(h))])[0]
 
 
@@ -532,8 +538,8 @@ class DetectDialog(ToolDialog):
         ticked = default_choice(self.hits)
         self.table.fill(self.hits, cells, ticked, hit_tip)
         self._can_add()
-        new = sum(h.reversed is None and h.update is None for h in ticked)
-        fragments = sum(is_fragment(h) and not h.known and h.reversed is None and h.update is None for h in self.hits)
+        new = sum(map(_is_new, ticked))
+        fragments = sum(is_fragment(h) and _is_new(h) for h in self.hits)
         other_way = sum(h.reversed is not None for h in self.hits)
         differently = sum(h.update is not None for h in self.hits)
         by = {o: sum(h.origin == o for h in self.hits) for o in (OWN, THEIRS, BOTH)}
