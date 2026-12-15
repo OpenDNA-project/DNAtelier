@@ -178,9 +178,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `sd_match(st, cds_start, reach)` — Best Shine-Dalgarno match in the `reach` bases before the start codon (ending >= 4 bases before it): (matching bases of AGGAGG, oriented start, end) or None.
 - `overlaps_any(el, others, n)` — `el` covers mostly the same bases as one of `others` (same kind and strand).
 - `gather_elements(editor, strands, checks)` — Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is); `checks` gets what the library search has to say.
-- `is_eukaryotic(label)` — (no description)
 - `regulation_notes(label, cds_labels)` — Notes on what a promoter needs, naming the repressor / activator when the plasmid carries it.
-- `ends_unit(t, eukaryotic)` — Whether `t` ends a unit of a eukaryotic / bacterial promoter. Bacterial RNA polymerase reads through polyA signals and eukaryotic terminators (yeast CYC1, ADH1...); the eukaryotic polymerases ignore bacterial terminators.
+- `ends_unit(t, host)` — Whether `t` ends a unit of a promoter of `host`. Bacterial RNA polymerase reads through polyA signals and eukaryotic terminators (yeast CYC1, plant NOS...); a polyA signal ends the unit of any eukaryotic promoter (approximately: it works across kingdoms), a terminator only the units of the cell it belongs to, and bacterial terminators none of them.
 - `oriented_of(el, n)` — (no description)
 - `transcription_units(elements, strands, cds_labels)` — One unit per promoter: SimpleNamespace(promoter, strand, a, b (oriented: promoter start to terminator end), terminator or None, end_note, eukaryotic, pol3, notes). The first terminator downstream of the transcription start (the promoter's 3' end) ends it.
 - `exact_tss(promoter, st, elements)` — The oriented position of +1 when it is known to the base, else None: an annotated TSS on the promoter's strand, inside it or up to TSS_REACH bp after it; or the fixed +1 of a T7 / T3 / SP6 promoter found in its sequence. Where +1 is only estimated (a promoter's 3' end, ~7 bp after a predicted -10 box) there is none.
@@ -189,11 +188,14 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cds_bases(f, st)` — The coding bases of a CDS read 5'->3' on its strand `st`: its parts one after the other (what lies between two parts of a join, an intron, is not read).
 - `protein_problems(dna, start_ok=False, stop_ok=False)` — Problems of a coding sequence read from its first base: no start / no stop / a stop before the end. The stop codons are those of the genetic code chosen in Tools > Settings (the start codons stay the bacterial ATG / GTG / TTG). A part of a 2A polyprotein has no start (`start_ok`, it follows a 2A peptide) or no stop (`stop_ok`, a 2A peptide follows).
 - `codon_notes(dna)` — Notes on how well the codons of a coding sequence suit the codon usage table chosen in Tools > Settings (empty when it suits it, or when no table is available): the adaptation index, and the rare codons.
-- `kozak(st, a)` — Kozak context of a start codon at oriented `a`: (score 0-2, text). The purine at -3 and the G at +4 matter most (gccRccATGG).
-- `check_host(f, host, units, elements, strands, reach, followed=False)` — SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters. `followed`: a 2A peptide follows the CDS, so it needs no stop.
-- `check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=False, by_host=None)` — SimpleNamespace(feature, hosts {host: check_host result}, host (the best one), verdict, unit, rbs, reasons) for one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie). `by_host` gives the per-host results ready made (a CDS read through a 2A peptide).
+- `kozak(st, a, host=ANIMAL)` — Context of a start codon at oriented `a`: (score 0-2, text). Animal and plant cells (Kozak): the purine at -3 and the G at +4 matter most (gccRccATGG). Yeast, approximately: an A at -3 and at -1.
+- `check_host(f, host, units, elements, strands, reach, followed=False, others=())` — SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters. `followed`: a 2A peptide follows the CDS, so it needs no stop. `others`: [(label, oriented start, oriented end)] of the other CDSs on its strand (a eukaryotic mRNA is read from its first CDS: a second one needs an IRES).
+- `previous_cds(a, unit, others, st)` — (label, start, end) of the CDS just before the CDS starting at oriented `a` on the same mRNA (it starts in `unit` and ends before `a`), or None when this one is the first.
+- `ires_between(pb, a, strand, elements, st)` — An IRES on `strand` between oriented `pb` (the end of the CDS before) and `a`.
+- `upstream_atg(st, a, unit, host)` — A note on the first ATG in the 5' UTR (from +1, at most UTR_MAX bases) of the CDS at oriented `a` whose context is adequate or strong: it may take ribosomes before the real start (a weak one is skipped over). "" when there is none.
+- `check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=False, by_host=None, others=())` — SimpleNamespace(feature, hosts {host: check_host result}, host (the best one), verdict, unit, rbs, reasons) for one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie). `by_host` gives the per-host results ready made (a CDS read through a 2A peptide).
 - `find_rbs(cds_a, strand, elements, st, reach)` — The RBS of a CDS starting at oriented `cds_a`: an annotated / library one ending within `reach` bases before it, else a Shine-Dalgarno match (>= 4 of 6 bases; 4 is weak). SimpleNamespace(label, origin, detail, weak, oriented, element).
-- `blocked_by(cds_a, strand, elements, strands, eukaryotic=False)` — A promoter upstream whose transcript a terminator stops before the CDS: "P blocked by T", else "".
+- `blocked_by(cds_a, strand, elements, strands, host=BACTERIA)` — A promoter upstream whose transcript a terminator stops before the CDS: "P blocked by T", else "".
 - `two_a_links(cds_features, two_a, strands, circ)` — ({id(CDS after a 2A): (the CDS before it, the 2A)}, {id(CDS followed by a 2A)}): a 2A joins the CDS ending just before it and the one starting just after it (at most TWO_A_GAP bp away, a whole number of codons), on the same strand.
 - `check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, circ)` — check_cds for every CDS in order; one that follows a 2A peptide is not judged alone: it is the same protein as the CDS before it, so it takes that one's verdict (and only has its own coding problems).
 - `run(editor)` — SimpleNamespace(elements, units, cds, strands, note) for the open document.
@@ -206,6 +208,12 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `small_font(widget, scale=SMALL)` — (no description)
 - `overlay_of(result, n, added=())` — The checkup's results as temporary features of the document (Editor.set_overlay): the units (but those already added to the document: `added`, their locations), and the library / predicted elements. [(kind, spans, strand, qualifiers)].
 - `clear_overlay(editor)` — (no description)
+
+## app/checkup_names.py
+
+- `key(label)` — A label as the tables spell it: lower case, "promoter" / "terminator" left out.
+- `promoter_host(label)` — (host, polymerase) of a promoter by its name: the cell it works in (BACTERIA when it is not known) and its polymerase.
+- `terminator_host(label)` — The cell a terminator works in by its name (BACTERIA when it is not known).
 
 ## app/citations.py
 

@@ -751,7 +751,7 @@ def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     assert {(e["kind"], e["origin"]) for e in full["elements"]} == {("promoter", "annotated"), ("RBS", "annotated"), ("terminator", "annotated")}
     # the units the window draws are in the answer, with how each ends, and each CDS says how its unit ends
     (unit,) = full["units"]
-    assert (unit["promoter"], unit["terminator"], unit["strand"], unit["cds"]) == ("Pgx", "Tgx", 1, ["gx"]) and unit["ending"] in ("intrinsic", "rho-dependent?") and unit["ending_detail"]
+    assert (unit["promoter"], unit["terminator"], unit["strand"], unit["cds"], unit["host"]) == ("Pgx", "Tgx", 1, ["gx"], "Bacteria") and unit["ending"] in ("intrinsic", "rho-dependent?") and unit["ending_detail"]
     assert unit["start"] <= 40 and unit["end"] >= 160 and gx["hosts"]["Bacteria"]["ending"] == unit["ending"]
     # the window's own function gives the same verdicts
     import checkup

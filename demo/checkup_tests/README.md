@@ -27,8 +27,8 @@ Result of the checkup as of 2026-12-15 (branch claude/site-open-source). CAUGHT 
 |---|---|---|
 | NeoR with a weak Kozak (T at -3, C at +4) | CAUGHT | Likely: "weak Kozak context" |
 | CMV-mCherry on the minus strand with no polyA | CAUGHT | Unlikely: "no polyA signal downstream" |
-| NeoR as 2nd gene on the mRNA of mCherry, no IRES / 2A | MISSED | Expressed (in a mammalian cell only the first gene is translated) |
-| ATG in the 5' UTR opening an upstream ORF in front of EGFP | MISSED | Expressed, "strong Kozak" |
+| NeoR as 2nd gene on the mRNA of mCherry, no IRES / 2A | caught (since slice 3) | Unlikely: "no IRES between it and mCherry" |
+| ATG in the 5' UTR opening an upstream ORF in front of EGFP | ignored on purpose | Expressed: its context (tCCATGC) is weak, and the checkup notes an upstream ATG only when its Kozak context is adequate or strong |
 | Controls: CMV-EGFP-bGH, SV40-NeoR-SV40 pA, AmpR + ori | passed | Expressed / Likely |
 
 ## pTEST3_origins.gb (5,355 bp, numbering starts inside a gene)

@@ -7,6 +7,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
+- Changed: Plasmid Checkup judges each gene in the cell its promoter belongs to: animal, yeast / fungi or plant cells (by the promoter's name, from pLannotate's names), each with its own terminators and start-codon context; "Eukaryotic cells" is now "Animal cells".
+- Added: Plasmid Checkup: a second CDS on a eukaryotic mRNA with no IRES or 2A is Unlikely; an ATG with a good Kozak context before the first CDS is noted; IRES elements are recognised.
 - Added: Plasmid Checkup also uses pLannotate's promoters, terminators, RBS, polyA signals and origins when it is installed (Settings > Plasmid Checkup, `--no-plannotate` on the command line); its fragments are reported as partial and start or end nothing.
 - Added: Plasmid Checkup (command line): the answer lists the transcription units and how each one ends (intrinsic, rho-dependent?, polyA, runs on), as the window shows them.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.

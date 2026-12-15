@@ -576,7 +576,7 @@ def cmd_checkup(args):
     for u in res.units:
         s, e = checkup.unit_extent(u, n)
         units.append({"promoter": u.promoter.label, "start": s + 1, "end": end1(e, n), "strand": u.strand, "terminator": u.terminator.label if u.terminator else None,
-                      "ending": u.ending, "ending_detail": u.ending_detail, "tss_exact": u.tss_exact, "eukaryotic": u.eukaryotic, "pol3": u.pol3, "notes": u.notes, "cds": u.cds})
+                      "ending": u.ending, "ending_detail": u.ending_detail, "tss_exact": u.tss_exact, "host": u.host, "eukaryotic": u.eukaryotic, "pol3": u.pol3, "notes": u.notes, "cds": u.cds})
     return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds, units=units, checks=[{"severity": c.severity, "text": c.text} for c in res.checks],
                   elements=[{"kind": e.kind, "label": e.label, "origin": e.origin, "detail": e.detail, **span(e)} for e in res.elements],
                   origins=[{"label": o.element.label, **span(o.element), "name": o.name, "host": o.host, "copies_per_cell": o.copies, "incompatibility_group": o.group, "note": o.note} for o in res.origins], origin_notes=list(res.origin_notes))

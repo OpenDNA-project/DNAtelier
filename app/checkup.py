@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
 import annotation
 import button_style
 import codon_usage
+from checkup_names import ANIMAL, BACTERIA, EUKARYOTES, PLANT, POL3, YEAST, promoter_host, terminator_host
 import genetic_code
 import plannotate_tool
 import tool_settings
@@ -65,13 +66,13 @@ tool_settings.register(TOOL, [
                         tip="Motifs alone find many false hits in a genome; annotated elements are always used."),
 ])
 
-PROMOTER, TERMINATOR, RBS, POLYA, ORIGIN, TSS = "promoter", "terminator", "RBS", "polyA_signal", "rep_origin", "TSS"
+PROMOTER, TERMINATOR, RBS, POLYA, ORIGIN, TSS, IRES = "promoter", "terminator", "RBS", "polyA_signal", "rep_origin", "TSS", "IRES"
+IRES_NAME = r"\bIRES\d*\b"   # (an internal ribosome entry site: pLannotate's IRES, IRES2, FMDV IRES; EMCV IRES)
 # An annotated transcription start: a feature of type TSS, or one named so (a misc_feature "+1", "TSS", "transcription start").
 TSS_NAME = r"^\+1$|\bTSS\b|transcription start"
 # Phage promoters whose +1 is fixed by their sequence: the first base after these (the G of ...TATA|GGG).
 PHAGE_PLUS1 = {"T7": "TAATACGACTCACTATA", "T3": "AATTAACCCTCACTAAA", "SP6": "ATTTAGGTGACACTATA"}
 TSS_REACH = 50   # bp after a promoter's end where an annotated TSS still counts as its +1
-BACTERIA, EUKARYOTES = "Bacteria", "Eukaryotic cells"
 REGULATORY_CLASS = {"promoter": PROMOTER, "terminator": TERMINATOR, "ribosome_binding_site": RBS,
                     "polyA_signal_sequence": POLYA}
 STARTS = {"ATG", "GTG", "TTG"}
@@ -98,12 +99,11 @@ REGULATED = [
     (r"\brha|PrhaB", "rhamnose-inducible", r"\brha[RS]"),
     (r"lambda P[LR]|λ ?P[LR]|\bP[LR]\b", "repressed by lambda cI (heat-inducible with cI857)", r"\bcI"),
 ]
-# Eukaryotic promoters: they do nothing in bacteria; their units end at a polyA signal. U6 / H1 / 7SK are Pol III
-# (guide RNAs, shRNAs), so a CDS behind them is not translated.
-EUKARYOTIC = r"\bCMV\b|SV40 promoter|\bSV40\b|EF-?1|\bCAG\b|\bPGK\b|\bUbC\b|\bRSV\b|\bGAL1|\bTEF1?\b|\bADH1\b|" \
-             r"\bCYC1\b|\bGPD\b|\bTDH3\b|\bU6\b|\bH1\b|\b7SK\b|\bCaMKII|\bsynapsin|\bhSyn|\bGFAP\b|\bpolyhedrin|\bAOX1\b"
-POL3 = r"\bU6\b|\bH1\b|\b7SK\b|\b(?:At|Os|Ce|d)U[36]|\bSNR52\b|\bRPR1\b"   # (plant, worm, Drosophila and yeast variants too)
+# What a promoter or terminator works in (bacteria, or animal, yeast or plant cells) is in checkup_names. Eukaryotic promoters do
+# nothing in bacteria and their units end at a polyA signal or a terminator of their own cell; the Pol III ones (U6, H1, 7SK:
+# guide RNAs, shRNAs) are not translated.
 FAR = 3000   # bp: a CDS this far from its promoter, with no terminator in between, gets a note
+UTR_MAX = 500   # bp before a start codon searched for an upstream ATG
 
 # Replication origins, by label: (pattern, name, host, copies per cell, incompatibility group, note). Copy numbers are the
 # usual textbook values in E. coli; the group says which origins cannot be kept together in one cell. The first
@@ -132,9 +132,9 @@ ORIGINS = [
     (r"\bAMA1\b", "AMA1", "Fungi", "?", "", "autonomous replication in Aspergillus"),
     (r"\bf1\b|f1.?ori|M13", "f1 / M13", "Phage", "—", "", "phage origin: single-stranded DNA with a helper phage, "
      "not plasmid replication"),
-    (r"SV40.?ori|SV40 origin|ori.?SV40", "SV40 ori", EUKARYOTES, "—", "", "replicates only in cells expressing SV40 large T "
+    (r"SV40.?ori|SV40 origin|ori.?SV40", "SV40 ori", ANIMAL, "—", "", "replicates only in cells expressing SV40 large T "
      "(COS-7, HEK293T)"),
-    (r"\bEBV\b|\boriP\b", "EBV oriP", EUKARYOTES, "—", "", "episomal in cells expressing EBNA1"),
+    (r"\bEBV\b|\boriP\b", "EBV oriP", ANIMAL, "—", "", "episomal in cells expressing EBNA1"),
     (r"\b2[\s-]?(µ|u|um|micron)\b|\b2mu\b", "2µ", "Yeast", "~40", "", "yeast high copy"),
     (r"\bARS[0-9]*\b|\bCEN[0-9]*\b", "ARS / CEN", "Yeast", "1-2", "", "yeast low copy"),
     (r"\boriC\b", "oriC", BACTERIA, "1 (chromosome)", "", "the chromosome's own origin"),
@@ -213,6 +213,8 @@ def annotated_elements(editor):
         if not f.spans:   # (a remote location: no base of this record)
             continue
         kind = feature_kind(f)
+        if not kind and f.kind in ("misc_feature", "regulatory", "misc_RNA", "5'UTR") and re.search(IRES_NAME, f.label or "", re.IGNORECASE):
+            kind = IRES
         if not kind and (f.kind == TSS or re.search(TSS_NAME, f.label or "", re.IGNORECASE)) \
                 and f.kind in (TSS, "misc_feature", "regulatory", "misc_signal"):
             kind = TSS
@@ -224,7 +226,7 @@ def annotated_elements(editor):
     return out
 
 
-LIBRARY_KINDS = {PROMOTER, TERMINATOR, RBS, ORIGIN, POLYA}
+LIBRARY_KINDS = {PROMOTER, TERMINATOR, RBS, ORIGIN, POLYA, "misc_feature"}   # (misc_feature: only an IRES is kept)
 PLANNOTATE = "pLannotate"   # the `origin` of an element only pLannotate found
 
 
@@ -232,11 +234,12 @@ def library_elements(editor):
     """([library elements], [checks]): the known parts found in the sequence by Detect Features' own library and, when the
     setting is on and it is installed, by pLannotate (merged as Detect Features merges them). A pLannotate fragment is
     marked `partial`; what happened to pLannotate, when it was not used, is a check."""
-    hits, checks = annotation.detect(editor, LIBRARY_KINDS), []
+    wanted = lambda h: h.kind in LIBRARY_KINDS and (h.kind != "misc_feature" or re.search(IRES_NAME, h.name, re.IGNORECASE))   # noqa: E731
+    hits, checks = [h for h in annotation.detect(editor, LIBRARY_KINDS) if wanted(h)], []
     if tool_settings.value(TOOL, "use_plannotate"):
         try:
             rows = plannotate_tool.annotate(editor.doc.sequence(), editor.doc.circular)
-            theirs = [h for h in annotation.plannotate_hits(editor, rows) if h.kind in LIBRARY_KINDS]
+            theirs = [h for h in annotation.plannotate_hits(editor, rows) if wanted(h)]
             hits = annotation.merge(hits, theirs)
         except plannotate_tool.PlannotateError as e:   # (not installed, or failed)
             checks.append(SimpleNamespace(severity="info", text=f"pLannotate was not used: {e}"))
@@ -245,7 +248,7 @@ def library_elements(editor):
         if h.covered:   # (an annotation that covers most of it: Detect Features marks a part as known only when it is exact)
             continue
         found = h.origin == annotation.THEIRS
-        out.append(element(h.kind, h.start, h.end, h.strand, h.name, PLANNOTATE if found else "library",
+        out.append(element(IRES if h.kind == "misc_feature" else h.kind, h.start, h.end, h.strand, h.name, PLANNOTATE if found else "library",
                            f"{h.identity * 100:.0f} % identical to {h.source or 'a library part'}",
                            partial=found and h.name.endswith("(fragment)")))
     return out, checks
@@ -388,10 +391,6 @@ def gather_elements(editor, strands, checks):
 
 
 # ---- transcription units and verdicts -----------------------------------------------------------------------------
-def is_eukaryotic(label):
-    return bool(re.search(EUKARYOTIC, label or "", re.IGNORECASE) or re.search(POL3, label or "", re.IGNORECASE))
-
-
 def regulation_notes(label, cds_labels):
     """Notes on what a promoter needs, naming the repressor / activator when the plasmid carries it."""
     out = []
@@ -406,14 +405,15 @@ def regulation_notes(label, cds_labels):
     return out
 
 
-def ends_unit(t, eukaryotic):
-    """Whether `t` ends a unit of a eukaryotic / bacterial promoter. Bacterial RNA polymerase reads through polyA signals
-    and eukaryotic terminators (yeast CYC1, ADH1...); the eukaryotic polymerases ignore bacterial terminators."""
+def ends_unit(t, host):
+    """Whether `t` ends a unit of a promoter of `host`. Bacterial RNA polymerase reads through polyA signals and eukaryotic
+    terminators (yeast CYC1, plant NOS...); a polyA signal ends the unit of any eukaryotic promoter (approximately: it works
+    across kingdoms), a terminator only the units of the cell it belongs to, and bacterial terminators none of them."""
     if t.partial:
         return False
     if t.kind == POLYA:
-        return eukaryotic
-    return t.kind == TERMINATOR and is_eukaryotic(t.label) == eukaryotic
+        return host != BACTERIA
+    return t.kind == TERMINATOR and terminator_host(t.label) == host
 
 
 def oriented_of(el, n):
@@ -434,10 +434,11 @@ def transcription_units(elements, strands, cds_labels):
         exact = exact_tss(el, st, elements)
         if exact is not None:
             tss = exact
-        euk = is_eukaryotic(el.label)
+        host, polymerase = promoter_host(el.label)
+        euk = host != BACTERIA
         best = None
         for t in elements:
-            if t.strand != el.strand or not ends_unit(t, euk):
+            if t.strand != el.strand or not ends_unit(t, host):
                 continue
             ta, tb = oriented_of(t, n)
             d = st.distance(tss, ta)
@@ -457,7 +458,7 @@ def transcription_units(elements, strands, cds_labels):
         # (many annotations run up to the RBS), so a CDS or RBS inside the promoter counts as transcribed. `tss`: +1.
         units.append(SimpleNamespace(promoter=el, strand=el.strand, a=start, b=b, tss=tss, tss_exact=exact is not None,
                                      terminator=term,
-                                     end_note=end_note, eukaryotic=euk, pol3=bool(re.search(POL3, el.label or "", re.I)),
+                                     end_note=end_note, eukaryotic=euk, host=host, pol3=polymerase == POL3,
                                      notes=notes, ending=ending, ending_detail=ending_detail))
     return units
 
@@ -557,30 +558,40 @@ def codon_notes(dna):
     return [f"codon adaptation index {index:.2f} for {table.name}" + (f", {len(rare)} rare codons ({shown})" if rare else "")]
 
 
-def kozak(st, a):
-    """Kozak context of a start codon at oriented `a`: (score 0-2, text). The purine at -3 and the G at +4 matter most
-    (gccRccATGG)."""
+def kozak(st, a, host=ANIMAL):
+    """Context of a start codon at oriented `a`: (score 0-2, text). Animal and plant cells (Kozak): the purine at -3 and the G at
+    +4 matter most (gccRccATGG). Yeast, approximately: an A at -3 and at -1."""
     m3, p4 = st.slice(a - 3, a - 2), st.slice(a + 3, a + 4)
-    score = (m3 in "AG" and m3 != "") + (p4 == "G")
-    return score, f"{st.slice(a - 6, a).lower()}{st.slice(a, a + 4)} ({['weak', 'adequate', 'strong'][score]} Kozak)"
+    if host == YEAST:
+        score, name = (m3 == "A") + (st.slice(a - 1, a) == "A"), "A-rich"
+    else:
+        score, name = (m3 in "AG" and m3 != "") + (p4 == "G"), "Kozak"
+    return score, f"{st.slice(a - 6, a).lower()}{st.slice(a, a + 4)} ({['weak', 'adequate', 'strong'][score]} {name})"
 
 
-def check_host(f, host, units, elements, strands, reach, followed=False):
+PROMOTER_OF = {BACTERIA: "bacterial", ANIMAL: "animal-cell", YEAST: "yeast", PLANT: "plant"}
+NO_END = {ANIMAL: "no polyA signal downstream: the mRNA is not polyadenylated",
+          PLANT: "no polyA signal or terminator downstream: the mRNA is not polyadenylated",
+          YEAST: "no terminator downstream: the mRNA is not cleanly ended"}
+
+
+def check_host(f, host, units, elements, strands, reach, followed=False, others=()):
     """SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters.
-    `followed`: a 2A peptide follows the CDS, so it needs no stop."""
+    `followed`: a 2A peptide follows the CDS, so it needs no stop. `others`: [(label, oriented start, oriented end)] of
+    the other CDSs on its strand (a eukaryotic mRNA is read from its first CDS: a second one needs an IRES)."""
     strand = f.strand or 1
     st = strands[strand]
     n = st.n
     a, b = cds_oriented(f, n, st.circular)
     length = b - a
-    euk = host == EUKARYOTES
+    euk = host != BACTERIA
     coding = cds_bases(f, st)
     problems = protein_problems(coding, stop_ok=followed)
     reasons, predicted = [], False
     # The closest unit reaching the start codon; one that covers the whole CDS wins over one that stops inside.
     covering, partial = None, None
     for u in units:
-        if u.strand != strand or u.eukaryotic != euk:
+        if u.strand != strand or u.host != host:
             continue
         d = st.distance(u.a, a)
         if d is None or d >= u.b - u.a:
@@ -597,9 +608,8 @@ def check_host(f, host, units, elements, strands, reach, followed=False):
             reasons.append(f"{u.terminator.label if u.terminator else 'the end of the sequence'} stops the transcript "
                            f"from {u.promoter.label} inside the CDS")
         else:
-            blocked = blocked_by(a, strand, elements, strands, euk)
-            what = "eukaryotic promoter" if euk else "bacterial promoter"
-            reasons.append(f"no {what} upstream on this strand" + (f" ({blocked})" if blocked else ""))
+            blocked = blocked_by(a, strand, elements, strands, host)
+            reasons.append(f"no {PROMOTER_OF[host]} promoter upstream on this strand" + (f" ({blocked})" if blocked else ""))
         return SimpleNamespace(verdict=NO, unit=None, rbs=None, reasons=reasons + problems)
     d, unit = covering
     predicted |= unit.promoter.origin == "predicted"
@@ -607,14 +617,24 @@ def check_host(f, host, units, elements, strands, reach, followed=False):
         return SimpleNamespace(verdict=NO, unit=unit, rbs=None, reasons=[
             f"{unit.promoter.label} is a Pol III promoter (guide RNA / shRNA): its transcripts are not translated"])
     if euk:
-        score, text = kozak(st, a)
+        score, text = kozak(st, a, host)
         rbs = SimpleNamespace(label=text, origin="sequence", detail=text, weak=score == 0, oriented=(a - 6, a + 4),
                               element=None)
         verdict = YES if score else LIKELY
         if not score:
-            reasons.append(f"weak Kozak context: {text}")
+            reasons.append(f"weak {'A-rich' if host == YEAST else 'Kozak'} context: {text}")
         if not unit.terminator:
-            reasons.append("no polyA signal downstream: the mRNA is not polyadenylated")
+            reasons.append(NO_END[host])
+            verdict = UNLIKELY
+        before = previous_cds(a, unit, others, st)
+        if before is None:
+            up = upstream_atg(st, a, unit, host)
+            if up:
+                reasons.append(up)
+                verdict = {YES: LIKELY}.get(verdict, verdict)
+        elif not ires_between(before[2], a, strand, elements, st):
+            reasons.append(f"second CDS of the mRNA from {unit.promoter.label}, with no IRES between it and {before[0]} and no 2A "
+                           f"peptide: ribosomes mostly translate only the first")
             verdict = UNLIKELY
     else:
         rbs = find_rbs(a, strand, elements, st, reach)
@@ -642,20 +662,61 @@ def check_host(f, host, units, elements, strands, reach, followed=False):
             reasons.append(unit.end_note)
         if d > FAR:
             reasons.append(f"{d / 1000:.1f} kb downstream of {unit.promoter.label}, with no terminator in between")
+    elif euk and unit.b - unit.a > FAR:
+        reasons.append(f"{unit.terminator.label} is {(unit.b - unit.a) / 1000:.1f} kb from {unit.promoter.label}: a very long transcript")
     if problems:
         reasons += problems
         verdict = {YES: UNLIKELY, LIKELY: UNLIKELY}.get(verdict, verdict)
     return SimpleNamespace(verdict=verdict, unit=unit, rbs=rbs, reasons=reasons + codon_notes(coding))
 
 
+def previous_cds(a, unit, others, st):
+    """(label, start, end) of the CDS just before the CDS starting at oriented `a` on the same mRNA (it starts in `unit` and
+    ends before `a`), or None when this one is the first."""
+    best, here = None, st.distance(unit.a, a)   # (positions counted from the start of the unit: a CDS before this one has a smaller one)
+    for label, pa, pb in others:
+        first, last = st.distance(unit.a, pa), st.distance(unit.a, pb)
+        if None not in (here, first, last) and first < here and last <= here and (best is None or here - last < best[0]):
+            best = (here - last, (label, pa, pb))
+    return best[1] if best else None
+
+
+def ires_between(pb, a, strand, elements, st):
+    """An IRES on `strand` between oriented `pb` (the end of the CDS before) and `a`."""
+    n, span = st.n, st.distance(pb, a)
+    for el in elements:
+        if el.kind == IRES and el.strand == strand:
+            d = st.distance(pb, oriented_of(el, n)[0])
+            if d is not None and d < span:
+                return True
+    return False
+
+
+def upstream_atg(st, a, unit, host):
+    """A note on the first ATG in the 5' UTR (from +1, at most UTR_MAX bases) of the CDS at oriented `a` whose context is adequate or
+    strong: it may take ribosomes before the real start (a weak one is skipped over). "" when there is none."""
+    d = st.distance(unit.tss, a)
+    if not d:
+        return ""
+    lo = a - min(d, UTR_MAX)
+    region = st.slice(lo, a)
+    for i in range(len(region) - 2):
+        if region[i:i + 3] == "ATG":
+            score, text = kozak(st, lo + i, host)
+            if score:
+                frame = "in frame" if (a - lo - i) % 3 == 0 else "out of frame"
+                return f"upstream ATG {a - lo - i} bp before the start codon, {frame}, {text}: it may take ribosomes before the start"
+    return ""
+
+
 RANK = {YES: 0, LIKELY: 1, UNLIKELY: 2, NO: 3}
 
 
-def check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=False, by_host=None):
+def check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=False, by_host=None, others=()):
     """SimpleNamespace(feature, hosts {host: check_host result}, host (the best one), verdict, unit, rbs, reasons) for
     one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie). `by_host`
     gives the per-host results ready made (a CDS read through a 2A peptide)."""
-    by_host = by_host or {h: check_host(f, h, units, elements, strands, reach, followed) for h in hosts}
+    by_host = by_host or {h: check_host(f, h, units, elements, strands, reach, followed, others) for h in hosts}
     best = min(hosts, key=lambda h: RANK[by_host[h].verdict])
     r = by_host[best]
     return SimpleNamespace(feature=f, hosts=by_host, host=best, verdict=r.verdict, unit=r.unit, rbs=r.rbs,
@@ -685,13 +746,13 @@ def find_rbs(cds_a, strand, elements, st, reach):
     return None
 
 
-def blocked_by(cds_a, strand, elements, strands, eukaryotic=False):
+def blocked_by(cds_a, strand, elements, strands, host=BACTERIA):
     """A promoter upstream whose transcript a terminator stops before the CDS: "P blocked by T", else ""."""
     st = strands[strand]
     n = st.n
     best = None
     for p in elements:
-        if p.kind == PROMOTER and not p.partial and p.strand == strand and is_eukaryotic(p.label) == eukaryotic:
+        if p.kind == PROMOTER and not p.partial and p.strand == strand and promoter_host(p.label)[0] == host:
             d = st.distance(oriented_of(p, n)[1], cds_a)
             if d is not None and d < n and (best is None or d < best[0]):
                 best = (d, p)
@@ -700,7 +761,7 @@ def blocked_by(cds_a, strand, elements, strands, eukaryotic=False):
     d, p = best
     tss = oriented_of(p, n)[1]
     for t in elements:
-        if t.strand == strand and ends_unit(t, eukaryotic):
+        if t.strand == strand and ends_unit(t, host):
             td = st.distance(tss, oriented_of(t, n)[0])
             if td is not None and td < d:
                 return f"{p.label} is stopped by {t.label} before it"
@@ -741,12 +802,14 @@ def check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, c
     before it, so it takes that one's verdict (and only has its own coding problems)."""
     after, before = two_a_links(cds_features, two_a, strands, circ)
     done = {}
+    where = {id(f): (f.label,) + cds_oriented(f, strands[f.strand or 1].n, circ) for f in cds_features}
+    others_of = lambda f: [where[id(g)] for g in cds_features if g is not f and (g.strand or 1) == (f.strand or 1)]   # noqa: E731
 
     def judge(f):
         if id(f) in done:
             return done[id(f)]
         if id(f) not in after:
-            done[id(f)] = check_cds(f, units, elements, strands, reach, hosts, id(f) in before)
+            done[id(f)] = check_cds(f, units, elements, strands, reach, hosts, id(f) in before, others=others_of(f))
             return done[id(f)]
         head, t = after[id(f)]
         problems = protein_problems(cds_bases(f, strands[f.strand or 1]), start_ok=True, stop_ok=id(f) in before)
@@ -782,8 +845,8 @@ def run(editor):
     labels = [f.label for f in cds_features]
     units = transcription_units(elements, strands, labels)
     reach = tool_settings.value(TOOL, "rbs_reach")
-    # Eukaryotic cells are a host of their own only when the plasmid has a eukaryotic promoter.
-    hosts = (BACTERIA, EUKARYOTES) if any(u.eukaryotic for u in units) else (BACTERIA,)
+    # A cell is a host of its own only when the plasmid has a promoter of it.
+    hosts = (BACTERIA,) + tuple(h for h in EUKARYOTES if any(u.host == h for u in units))
     cds = check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, circ)
     # RBS predicted for a CDS become elements too (so they can be added as features).
     for c in cds:
@@ -867,7 +930,7 @@ def element_feature(el, n):
     quals = [("label", el.label)]
     if el.detail:
         quals.append(("note", f"{el.origin}: {el.detail}"))
-    kind = el.kind if el.kind != POLYA else "polyA_signal"
+    kind = {POLYA: "polyA_signal", IRES: "misc_feature"}.get(el.kind, el.kind)
     return (kind, site_location(el.start % n, el.start % n + (el.end - el.start), el.strand, n), quals)
 
 
@@ -1137,7 +1200,7 @@ class CheckupDialog(ToolDialog):
         placed = set()
         for k, u in sorted(enumerate(r.units), key=lambda ku: unit_extent(ku[1], n)[0]):
             s, e = unit_extent(u, n)
-            notes = ("eukaryotic · " if u.eukaryotic else "") + u.ending_detail + (
+            notes = (f"{u.host} · " if u.eukaryotic else "") + u.ending_detail + (
                 f" · {'; '.join(u.notes)}" if u.notes else "") + ("" if u.tss_exact else " · +1 estimated")
             item = QTreeWidgetItem(tree, [unit_label(u), f"{self._loc(s, e, u.strand)}  {e - s:,} bp"]
                                    + [""] * len(r.hosts) + [notes])

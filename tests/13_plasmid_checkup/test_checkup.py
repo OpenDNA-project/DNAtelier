@@ -4,7 +4,6 @@ unit features (app/units.py) those checkups add to a document."""
 
 import os
 import random
-import re
 from pathlib import Path
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -13,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 import pytest
 from dnatelier_core import Document
 import checkup as C
+import checkup_names as N
 import exports
 import genetic_code
 import plannotate_tool
@@ -170,15 +170,15 @@ def test_13_02_eukaryotic_hosts_and_unit_ends():
                     ("U6 promoter", "promoter", filler(200, 11), 1), ("odd", "CDS", gene(seed=4), 1),
                     ("pA2", "polyA_signal", POLYA, 1)])
     r = C.run(ed)
-    assert r.hosts == (C.BACTERIA, C.EUKARYOTES)
+    assert r.hosts == (C.BACTERIA, C.ANIMAL)
     v = {c.feature.label: c for c in r.cds}
-    egfp_euk = v["egfp"].hosts[C.EUKARYOTES]
+    egfp_euk = v["egfp"].hosts[C.ANIMAL]
     assert egfp_euk.verdict == C.YES and "strong Kozak" in egfp_euk.rbs.label, egfp_euk.reasons
-    assert v["egfp"].hosts[C.BACTERIA].verdict == C.NO and v["egfp"].host == C.EUKARYOTES
-    assert v["odd"].hosts[C.EUKARYOTES].verdict == C.NO and "Pol III" in v["odd"].hosts[C.EUKARYOTES].reasons[0]
+    assert v["egfp"].hosts[C.BACTERIA].verdict == C.NO and v["egfp"].host == C.ANIMAL
+    assert v["odd"].hosts[C.ANIMAL].verdict == C.NO and "Pol III" in v["odd"].hosts[C.ANIMAL].reasons[0]
     # the Pol III promoters of plants, worms, flies and yeast are recognised by name too
     for name in ("AtU6 promoter", "OsU3 promoter", "dU6-1 promoter", "CeU6 promoter", "SNR52 promoter", "RPR1 promoter", "H1-2O2 promoter", "TREmod/U6 promoter"):
-        assert C.is_eukaryotic(name) and re.search(C.POL3, name), name
+        assert C.promoter_host(name)[1] == N.POL3, name
 
     # --- a 2A peptide joins two CDSs into one protein: the first has no stop, the second no start, the 2A is no gene ---
     t2a = "GAGGGCAGAGGAAGTCTTCTAACATGCGGTGACGTGGAGGAGAATCCCGGCCCT"
@@ -186,8 +186,8 @@ def test_13_02_eukaryotic_hosts_and_unit_ends():
                     ("T2A", "CDS", t2a, 1), ("mch", "CDS", gene(seed=52)[3:], 1), ("pA", "polyA_signal", POLYA, 1)], circular=False)
     v = verdicts(ed)
     assert sorted(v) == ["egfp", "mch"], "the 2A peptide is not judged as a gene"
-    assert v["egfp"].hosts[C.EUKARYOTES].verdict == C.YES, v["egfp"].hosts[C.EUKARYOTES].reasons
-    mch = v["mch"].hosts[C.EUKARYOTES]
+    assert v["egfp"].hosts[C.ANIMAL].verdict == C.YES, v["egfp"].hosts[C.ANIMAL].reasons
+    mch = v["mch"].hosts[C.ANIMAL]
     assert mch.verdict == C.YES and "one protein with egfp, cut at the T2A peptide" in mch.reasons[0] and len(mch.reasons) == 1, mch.reasons
     # without the 2A the same two CDSs are two broken genes
     alone = verdicts(construct([("CMV promoter", "promoter", filler(200, 51), 1), (None, "", KOZAK, 1), ("egfp", "CDS", "ATGG" + gene()[4:-3], 1),
@@ -197,7 +197,7 @@ def test_13_02_eukaryotic_hosts_and_unit_ends():
     # --- weak Kozak and no polyA ---
     ed = construct([("CMV promoter", "promoter", filler(200, 14), 1), (None, "", "TTTTTT", 1),
                     ("weak", "CDS", "ATGA" + gene()[4:], 1), (None, "", filler(300, 15), 1)], circular=False)
-    euk = verdicts(ed)["weak"].hosts[C.EUKARYOTES]
+    euk = verdicts(ed)["weak"].hosts[C.ANIMAL]
     assert any("weak Kozak" in x for x in euk.reasons) and any("no polyA" in x for x in euk.reasons)
     assert euk.verdict == C.UNLIKELY
 
@@ -215,8 +215,8 @@ def test_13_02_eukaryotic_hosts_and_unit_ends():
     assert by["CMV promoter"].terminator.label == "bGH polyA", "rrnB T1 does not stop the eukaryotic one"
     v = {c.feature.label: c for c in r.cds}
     assert v["after"].hosts[C.BACTERIA].verdict == C.YES
-    assert v["kanR"].hosts[C.EUKARYOTES].verdict == C.NO and v["kanR"].hosts[C.BACTERIA].verdict == C.YES
-    assert v["egfp"].hosts[C.EUKARYOTES].verdict == C.YES and v["egfp"].hosts[C.BACTERIA].verdict == C.NO
+    assert v["kanR"].hosts[C.ANIMAL].verdict == C.NO and v["kanR"].hosts[C.BACTERIA].verdict == C.YES
+    assert v["egfp"].hosts[C.ANIMAL].verdict == C.YES and v["egfp"].hosts[C.BACTERIA].verdict == C.NO
 
 
 def test_13_03_how_far_a_unit_runs_and_how_it_ends():
@@ -444,3 +444,67 @@ def test_13_06_unit_features_keep_their_geometry_and_survive_a_file_round_trip(t
     assert not any(units.is_tu(f) for f in back.shown)
     assert units.TU_KEY not in exports.gff3_text(ed), "the program's own qualifier stays out of exports"
     assert "_tu=" not in exports.gff3_text(back) and "_tu" not in exports.tbl_text(back)
+
+
+def test_13_07_each_cell_has_its_own_promoters_terminators_and_start_rules():
+    """A promoter's name says which cell it works in (a table from pLannotate's own names, and patterns for labels people write),
+    a plasmid is judged in each cell it has a promoter for (yeast and plant cells beside animal ones), a terminator ends only the
+    units of its own cell, a second CDS of a eukaryotic mRNA needs an IRES, and an ATG with a good context before the first CDS
+    is noted."""
+    # --- names ---
+    names = {"CMV promoter": (C.ANIMAL, N.POL2), "hPGK promoter": (C.ANIMAL, N.POL2), "polyhedrin promoter": (C.ANIMAL, N.POL2),
+             "CeU6 promoter": (C.ANIMAL, N.POL3), "ADH1 promoter": (C.YEAST, N.POL2), "SNR52 promoter": (C.YEAST, N.POL3),
+             "CaMV 35S promoter": (C.PLANT, N.POL2), "NOS promoter": (C.PLANT, N.POL2), "AtU6 promoter": (C.PLANT, N.POL3),
+             "T7 promoter": (C.BACTERIA, "phage"), "araBAD promoter": (C.BACTERIA, "bacterial"), "Pcons": (C.BACTERIA, "bacterial"),
+             "TEF1 promoter": (C.YEAST, N.POL2), "hEF1a promoter": (C.ANIMAL, N.POL2)}
+    assert {k: C.promoter_host(k) for k in names} == names
+    assert [C.terminator_host(x) for x in ("CYC1 terminator", "NOS terminator", "IE1 terminator", "rrnB T1 terminator", "T7Te terminator", "tR?")] == [
+        C.YEAST, C.PLANT, C.ANIMAL, C.BACTERIA, C.BACTERIA, C.BACTERIA]
+
+    # --- a yeast unit and a plant unit, each ended by a terminator of its own cell (the animal polyA is accepted by both) ---
+    y = "ATGA" + gene(seed=21)[4:]   # (an A at -1 and at -3 below: a strong yeast context)
+    ed = construct([("ADH1 promoter", "promoter", filler(200, 71), 1), (None, "", "AAA", 1), ("yg", "CDS", y, 1),
+                    ("NOS terminator", "terminator", filler(60, 72), 1), ("CYC1 terminator", "terminator", filler(60, 73), 1),
+                    (None, "", filler(80, 74), 1), ("CaMV 35S promoter", "promoter", filler(200, 75), 1), (None, "", KOZAK, 1),
+                    ("pg", "CDS", "ATGG" + gene(seed=22)[4:], 1), ("CYC1 b", "terminator", filler(60, 76), 1),
+                    ("NOS b", "terminator", filler(60, 77), 1)])
+    r = C.run(ed)
+    assert r.hosts == (C.BACTERIA, C.YEAST, C.PLANT)
+    by = {u.promoter.label: u for u in r.units}
+    assert by["ADH1 promoter"].terminator.label == "CYC1 terminator" and by["ADH1 promoter"].host == C.YEAST
+    assert by["CaMV 35S promoter"].terminator.label == "NOS b" and by["CaMV 35S promoter"].host == C.PLANT
+    v = {c.feature.label: c for c in r.cds}
+    assert v["yg"].hosts[C.YEAST].verdict == C.YES and "strong A-rich" in v["yg"].hosts[C.YEAST].rbs.label, v["yg"].hosts[C.YEAST].reasons
+    assert v["yg"].hosts[C.PLANT].verdict == C.NO and "no plant promoter upstream" in v["yg"].hosts[C.PLANT].reasons[0]
+    assert v["pg"].hosts[C.PLANT].verdict == C.YES and v["pg"].hosts[C.YEAST].verdict == C.NO and v["pg"].host == C.PLANT
+    no_end = verdicts(construct([("ADH1 promoter", "promoter", filler(200, 71), 1), (None, "", "AAA", 1), ("yg", "CDS", y, 1),
+                                 (None, "", filler(80, 78), 1)], circular=False))["yg"].hosts[C.YEAST]
+    assert no_end.verdict == C.UNLIKELY and "no terminator downstream" in no_end.reasons[0]
+
+    # --- a second CDS of an animal-cell mRNA needs an IRES ---
+    g1, g2 = "ATGG" + gene(seed=23)[4:], "ATGG" + gene(seed=24)[4:]
+    cassette = lambda between: construct([("CMV promoter", "promoter", filler(200, 79), 1), (None, "", KOZAK, 1), ("g1", "CDS", g1, 1),  # noqa: E731
+                                          *between, (None, "", KOZAK, 1), ("g2", "CDS", g2, 1), ("pA", "polyA_signal", POLYA, 1)])
+    both = verdicts(cassette([("IRES", "misc_feature", filler(120, 80), 1)]))
+    assert both["g1"].hosts[C.ANIMAL].verdict == both["g2"].hosts[C.ANIMAL].verdict == C.YES
+    one = verdicts(cassette([(None, "", filler(120, 80), 1)]))
+    assert one["g1"].hosts[C.ANIMAL].verdict == C.YES
+    g2_euk = one["g2"].hosts[C.ANIMAL]
+    assert g2_euk.verdict == C.UNLIKELY and "no IRES between it and g1" in g2_euk.reasons[0], g2_euk.reasons
+    # pLannotate calls its IRES elements misc_feature; one of them is found as an element
+    assert any(e.kind == C.IRES for e in C.run(cassette([("IRES", "misc_feature", filler(120, 80), 1)])).elements)
+
+    # --- an upstream ATG: noted when its context is adequate or strong, ignored when weak ---
+    cds = "ATGG" + gene(seed=25)[4:]
+    note = lambda utr: verdicts(construct([("CMV promoter", "promoter", filler(200, 81), 1), (None, "", utr + KOZAK, 1),   # noqa: E731
+                                           ("g", "CDS", cds, 1), ("pA", "polyA_signal", POLYA, 1)]))["g"].hosts[C.ANIMAL]
+    strong = note("GCCATGGGT")
+    assert strong.verdict == C.LIKELY and any(x.startswith("upstream ATG") and "strong Kozak" in x for x in strong.reasons), strong.reasons
+    weak = note("TTTATGAAT")
+    assert weak.verdict == C.YES and not any("upstream ATG" in x for x in weak.reasons), weak.reasons
+    assert note("").verdict == C.YES
+
+    # --- a polyA signal very far from its promoter ---
+    far = verdicts(construct([("CMV promoter", "promoter", filler(200, 82), 1), (None, "", KOZAK, 1), ("g", "CDS", cds, 1),
+                              (None, "", filler(3200, 83), 1), ("pA", "polyA_signal", POLYA, 1)]))["g"].hosts[C.ANIMAL]
+    assert any("very long transcript" in x for x in far.reasons), far.reasons
