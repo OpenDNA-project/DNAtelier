@@ -73,7 +73,8 @@ import track_import
 import track_panel
 from sequence_view import SequenceView
 from terminal import Terminal
-from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, pane
+from checkup_panel import CANCEL_QUESTION, CheckupPanel
+from workspace import DEFAULT as DEFAULT_LAYOUT, Workspace, companions_layout
 from cas9 import Cas9Dialog
 import tool_settings
 import codon_dialog
@@ -879,6 +880,8 @@ class MainWindow(QMainWindow):
         same_file = bool(record) and old is not None and bool(old.fasta_record) and Path(old.path) == Path(path)
         if same_file and record == old.fasta_record:
             return True
+        if not self.confirm_cancel_checkup():
+            return False
         if not same_file:
             if not self.confirm_discard():
                 return False
@@ -1597,9 +1600,8 @@ class MainWindow(QMainWindow):
             if found:
                 ws.setCurrentIndex(i)
                 return found[0].build()
-        tool = ws.ordered_panes(ws.add_tab(None, pane(name), select=True))[0]
-        tool._add_companions(name)
-        return tool.build()
+        root = ws.add_tab(None, companions_layout(name), select=True)
+        return next(p for p in ws.panes(root) if p.view_name == name).build()
 
     def align_clipboard(self):
         """Tools > Align Clipboard: the Local Align pane, the clipboard as its query, aligned."""
@@ -2094,6 +2096,16 @@ class MainWindow(QMainWindow):
 
     def has_unsaved(self):
         return self.editor is not None and (self.editor.doc.modified or any(d.modified for d in self.record_docs.values()))
+
+    def confirm_cancel_checkup(self):
+        """True when no Plasmid Checkup is in progress here, or the user cancels it: leaving the file (another file, another record, another tab of
+        files) throws the checkup's working copy away, so it is asked first, No by default. The document was never changed by it."""
+        running = [p.view for p in self.workspace.panes() if isinstance(p.view, CheckupPanel) and p.view.in_progress] if self.workspace else []   # (an empty page has no panes)
+        if running and QMessageBox.question(self, "Plasmid Checkup", CANCEL_QUESTION, QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return False
+        for panel in running:
+            panel.cancel()
+        return True
 
     def confirm_discard(self):
         """True if it is OK to drop the current document (saved, or user agreed)."""

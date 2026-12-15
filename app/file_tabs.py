@@ -592,7 +592,7 @@ class FileHost(QWidget):
         page.windowTitleChanged.connect(lambda title, page=page: self._retitled(page))
         if files_mode() == "panel" and len(self.files.pages) == 2 and self.files_open is None:
             self.files_open = True   # (a second file: the panel is the way back to the first; once closed, it stays closed)
-        self.select(page)
+        self.select(page, ask=False)   # (a file opened in a tab of its own: the page left is not asked)
 
     def new_page(self):
         """A page with nothing in it, added after the others and shown."""
@@ -600,12 +600,18 @@ class FileHost(QWidget):
         self.add_page(page)
         return page
 
-    def select(self, page):
+    def select(self, page, ask=True):
+        """Show `page`. A Plasmid Checkup in progress in the page being left asks first ("Cancel the Plasmid Checkup?"); No stays where it was and gives False."""
+        current = self.files.current
+        if ask and current is not None and page is not current and not current.confirm_cancel_checkup():
+            self.sync()   # (the strips show the tab that is still the current one)
+            return False
         self.files.current = page
         self.stack.setCurrentWidget(page)
         self.setWindowTitle(page.windowTitle())
         self.sync()
         page.focus_view()
+        return True
 
     def _retitled(self, page):
         if page is self.files.current:
@@ -667,7 +673,7 @@ class FileHost(QWidget):
         if after is None:
             self.new_page()
         elif was_shown:
-            self.select(after)
+            self.select(after, ask=False)
         else:
             self.sync()
         return True
@@ -675,7 +681,7 @@ class FileHost(QWidget):
     def _confirm(self, page):
         """False if the user cancels closing `page`: an unsaved file is shown first, so the question is asked over it."""
         if page.has_unsaved():
-            self.select(page)
+            self.select(page, ask=False)
         return page.confirm_discard()
 
     def close_others(self, page):

@@ -122,6 +122,9 @@ def conclude(copy, annotate_phase):
     state = annotate_phase.plannotate
     said = [C.check("info", f"pLannotate was not used: {state.text}")] if state.name in ("missing", "error") else []
     r.origins, r.origin_notes, r.checks = C.plasmid_checks(copy, r, said)
+    for el in r.elements:   # (a feature a phase wrote is not the document's: no index to select)
+        if el.feature is not None and el.feature >= copy.base:
+            el.feature = None
     return r
 
 
@@ -137,7 +140,4 @@ def run_chain(editor, busy=None, choose=lambda proposal: proposal.ticked):
     second.applied = apply_elements(copy, choose(second))
     r = conclude(copy, first)
     r.copy, r.phases, r.note = copy, [first, second], second.note
-    for el in r.elements:   # (the features a phase wrote are not the document's: no index to select)
-        if el.feature is not None and el.feature >= copy.base:
-            el.feature = None
     return r

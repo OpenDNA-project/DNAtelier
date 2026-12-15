@@ -11,6 +11,7 @@ A pane builds its view the first time it is shown, and drops it when it shows so
 or its tab closes: tabs never visited, and panes hidden behind another tab, cost nothing.
 """
 import re
+from collections import namedtuple
 
 import icons
 import validate
@@ -24,7 +25,7 @@ from PySide6.QtWidgets import (
 from annotation import DetectDialog
 from assembly_panel import AssemblyPanel
 from cas9 import Cas9Dialog
-from checkup import CheckupDialog
+from checkup_panel import CheckupPanel
 from display_panel import QuickFilters
 from feature_table import FeatureTable
 from genome_view import GenomeView
@@ -55,7 +56,7 @@ VIEWS = {
     "Detect ORFs": lambda w: OrfDialog(w, w.editor).embed(),
     "Digest": lambda w: DigestDialog(w, w.editor).embed(),
     "Detect Features": lambda w: DetectDialog(w, w.editor).embed(),
-    "Plasmid Checkup": lambda w: CheckupDialog(w, w.editor).embed(),
+    "Plasmid Checkup": lambda w: CheckupPanel(w, w.editor).embed(),
 }
 
 
@@ -78,8 +79,14 @@ def open_tool(window, choice):
     if name in TAB_TOOLS:
         TAB_TOOLS[name](window, sub or None)
     return name in TAB_TOOLS
-# Picked in a pane, these tools bring the views they are read beside (added to the tab when it lacks them).
-COMPANIONS = {"Plasmid Checkup": ("Map", "Sequence")}
+class Companions(namedtuple("Companions", "views across down")):
+    """The views a tool is read beside, and how the tab is laid out with them: the tool and its companions share the width as `across` says (weights,
+    not pixels: Qt shares the window out in this ratio, even before it is shown), the companions are one under the other in the room of the second
+    weight, sharing its height as `down` says."""
+
+
+# Picked in a pane (or in a new tab), these tools bring the views they are read beside (added to the tab when it lacks them).
+COMPANIONS = {"Plasmid Checkup": Companions(("Map", "Sequence"), across=(6000, 4000), down=(5000, 5000))}
 TOOLS = "Tools"
 
 
@@ -91,6 +98,14 @@ def grouped_views():
 
 def split(direction, sizes, *children):
     return {"split": direction, "sizes": list(sizes), "children": list(children)}
+
+
+def companions_layout(view):
+    """A new tab for a tool: the tool and, when COMPANIONS has some for it, its companions as that entry lays them out (else just the tool)."""
+    plan = COMPANIONS.get(view)
+    if plan is None:
+        return pane(view)
+    return split("h", plan.across, pane(view), split("v", plan.down, *[pane(v) for v in plan.views]))
 
 
 def pane(view, state=None):
@@ -216,11 +231,20 @@ class Pane(QWidget):
             root = root.parentWidget()
         shown = {p.view_name for p in self.workspace.panes(root)} if root is not None else set()
         beside, orientation = self, Qt.Horizontal
-        for view in COMPANIONS.get(name, ()):
+        plan = COMPANIONS.get(name)
+        added = []
+        for view in plan.views if plan else ():
             if view not in shown:
                 beside = self.workspace.split(beside, orientation)
                 beside.set_view(view)
+                added.append(beside)
                 orientation = Qt.Vertical
+        if plan and len(added) == len(plan.views):   # none of them was there: laid out as the plan says
+            across, down = self.parentWidget(), added[0].parentWidget()
+            if across.count() == 2:
+                across.setSizes(list(plan.across))
+            if down is not across and down.count() == len(plan.views):
+                down.setSizes(list(plan.down))
 
 
 class TabBar(QTabBar):
@@ -464,7 +488,7 @@ class Workspace(QTabWidget):
     def new_tab(self, view):
         """A new tab with just `view` in it (an Assembly choice shows its own tab instead, as in a pane's picker)."""
         if not open_tool(self.window, view):
-            self.add_tab(None, pane(view), select=True)
+            self.add_tab(None, companions_layout(view), select=True)
 
     def duplicate_tab(self, i):
         """Same layout (views and sizes) in a new tab right after it."""

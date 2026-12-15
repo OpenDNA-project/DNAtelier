@@ -34,7 +34,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Plasmid Checkup: the verdicts are no longer cut to "Not ex…"; long unit names show whole.
 - Plasmid Checkup: the plasmid checks have a title with their count, warnings in bold; the remarks on the origins are no longer shown twice.
 - Plasmid Checkup: an empty table says why it is empty, the panel says "Checking the plasmid…" until the first answer, and the column headers and the reasons of a gene have tooltips.
-- Plasmid Checkup: plainer titles and summary line; element types read "polyA signal" and "origin"; the button is "Add Ticked Elements to the Document"; Ctrl+C copies a row of the units tree.
+- Plasmid Checkup: plainer titles; element types read "polyA signal" and "origin"; Ctrl+C copies a row of the units tree.
+- Plasmid Checkup: opens beside the map over the sequence (60 % / 40 % of the tab), and runs nothing until you press Run Checkup. The phases appear one at a time as boxes with the rows to tick (Apply Ticked and Continue); a confirmed phase folds to one line; the map and the sequence draw the temporary copy as you go; phase 4 holds the plasmid checks, origins and selection genes, and Add to Document writes everything accepted in one Undo step. It no longer refreshes by itself after an edit; changing file while a checkup is running asks "Cancel the Plasmid Checkup?".
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.

@@ -221,9 +221,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `unit_label(u)` — "Ptac → rrnB T1 (intrinsic)": the promoter, the terminator and, for bacteria, how it terminates.
 - `unit_feature(u, n)` — The unit as an mRNA feature the views draw as a unit (units.py): thin over the promoter, thick from +1, a T at its terminator.
 - `element_feature(el, n)` — (no description)
-- `small_font(widget, scale=SMALL)` — (no description)
-- `overlay_of(result, n, added=())` — The checkup's results as temporary features of the document (Editor.set_overlay): the units (but those already added to the document: `added`, their locations), and the library / predicted elements. [(kind, spans, strand, qualifiers)].
-- `clear_overlay(editor)` — (no description)
 
 ## app/checkup_names.py
 
@@ -234,6 +231,13 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `knows_terminator(label)` — Whether a terminator's name is one terminator_host knows.
 - `promoter_host(label)` — (host, polymerase) of a promoter by its name: the cell it works in (BACTERIA when it is not known) and its polymerase.
 - `terminator_host(label)` — The cell a terminator works in by its name (BACTERIA when it is not known).
+
+## app/checkup_panel.py
+
+- `small_font(widget, scale=SMALL)` — (no description)
+- `spans(s, e, n)` — [(start, end)] of the bases s..e of a sequence of n (two pieces across the origin), as Editor.set_overlay takes them.
+- `clear_overlay(editor)` — (no description)
+- `freeze(table)` — The ticks of a confirmed phase are shown but cannot be changed.
 
 ## app/checkup_phases.py
 
@@ -1513,6 +1517,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `open_tool(window, choice)` — Open the tab tool named by a picker choice ("Assembly", or "Assembly: Golden Gate"); False when it is not a tab tool.
 - `grouped_views()` — [(group, [view names, or SEPARATOR])]: Views, Annotations as written in GROUPS, then every other view as a Tool.
 - `split(direction, sizes, *children)` — (no description)
+- `companions_layout(view)` — A new tab for a tool: the tool and, when COMPANIONS has some for it, its companions as that entry lays them out (else just the tool).
 - `pane(view, state=None)` — A pane's layout entry. `state`: what its view says about itself (get_state / set_state of the view: the Digest's ticked enzymes, the Sequence's letter size...), kept in a DNAtelier Project.
 
 ## app/wsl.py
