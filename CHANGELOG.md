@@ -7,7 +7,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **Features**
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
-- Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
+- Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one), with a small gap between names, instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
 - Online features (PDB search, structure downloads, NCBI, updates) no longer fail with "certificate verify failed" on a Windows computer that has not met the site's certificate before.

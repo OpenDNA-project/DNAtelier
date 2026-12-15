@@ -1332,7 +1332,7 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
     - **3D structure…** looks up or predicts a structure ([section 3](#c11-s3)). It is greyed with no amino acid before the first stop.
     - **Letters**: one letter (`A`) or three (`Ala`; `Ter` for a stop, `Xaa` for an unknown residue, `Sec` and `Pyl` when the protein has them). One letter is the default. The same choice is on **Tools > Settings > Views > Protein**, and the two follow each other; it is remembered.
     - **Frame**: `+1 +2 +3 −1 −2 −3`, only for a DNA selection (a CDS has its own frame).
-- **3 · The letters.** Blocks of 10, rows as wide as the pane; the number of each row's first residue at the left, the end of each block numbered above. `*` is a stop (`Ter` with three letters). Fewer residues fit on a row with three letters; the tracks stay under each residue.
+- **3 · The letters.** Blocks of 10, rows as wide as the pane; the number of each row's first residue at the left, the end of each block numbered above. `*` is a stop (`Ter` with three letters). Fewer residues fit on a row with three letters, a small gap between the names; the tracks stay under each residue.
     - **Select letters** with the mouse: their codons are selected in the sequence, and every view scrolls there. What you select in the sequence is marked here (a blue bar and `[ ]`).
     - A selection inside the shown CDS keeps it shown; selecting another CDS switches to it.
 - **4 · The track legend.** One check box per track: **Selection**, **Structure** and **Confidence** (these two need a 3D model), **Hydrophobicity**, **Size**, **Charge** and **Property**. Each ticked track is drawn under every line of letters; your choice is remembered.

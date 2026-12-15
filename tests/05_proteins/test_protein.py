@@ -18,19 +18,20 @@ def test_05_01_mass_pi_charge_and_numbered_layout():
     assert protein.until_stop("MK*AA") == "MK"
 
     # --- the layout (one letter or three a residue), the names of the three-letter table, and the index round trip
-    for cell, name in ((1, "A"), (3, "Ala")):
+    gap = protein.GAP
+    for cell, name, unit in ((1, "A", "A"), (3, "Ala", "Ala" + gap)):   # (unit: what a residue takes in the text)
         lines = protein.layout("A" * 120, cell=cell).split("\n")
-        assert len(lines) == 3 and lines[0] == "     1  " + " ".join([name * 10] * 5) and lines[1].lstrip().startswith("51"), cell
+        assert len(lines) == 3 and lines[0] == "     1  " + " ".join([unit * 10] * 5) and lines[1].lstrip().startswith("51"), cell
         assert [l.count(name) for l in lines] == [50, 50, 20], cell   # (residues a row)
         for i in range(120):   # every character of a residue gives the residue back, whichever of its characters it is
             line, off = protein.offset_of(i, cell=cell)
             assert lines[line][off:off + cell] == name, (cell, i)
-            assert all(protein.index_at(off + k, line, cell=cell) == i for k in range(cell)), (cell, i)
+            assert all(protein.index_at(off + k, line, cell=cell) == i for k in range(len(unit))), (cell, i)
         for per_line in (10, 30):   # another row width: the same round trip, rows of per_line residues
             rows = protein.layout("A" * 95, per_line, cell).split("\n")
             assert [r.count(name) for r in rows] == [per_line] * (95 // per_line) + [95 % per_line], (cell, per_line)
             assert all(protein.index_at(*reversed(protein.offset_of(i, per_line, cell)), per_line, cell) == i for i in range(95)), (cell, per_line)
-    assert protein.layout("M*XUOZ", cell=3) == "     1  MetTerXaaSecPylXaa"   # stop, unknown, selenocysteine, pyrrolysine
+    assert protein.layout("M*XUOZ", cell=3) == "     1  " + gap.join(["Met", "Ter", "Xaa", "Sec", "Pyl", "Xaa", ""])   # stop, unknown, selenocysteine, pyrrolysine
     assert protein.layout("M*XUOZ") == "     1  M*XUOZ"
 
     # --- every residue's mass against Biopython's ProtParam (independent table), alone and in one chain
@@ -55,5 +56,5 @@ def test_05_01_mass_pi_charge_and_numbered_layout():
 
     # --- offset_of by hand: a block of ten takes 10 characters (30 with three letters) and a space
     assert [protein.offset_of(i) for i in (0, 10, 50)] == [(0, 8), (0, 19), (1, 8)]
-    assert [protein.offset_of(i, cell=3) for i in (0, 1, 10, 50)] == [(0, 8), (0, 11), (0, 39), (1, 8)]
-    assert protein.index_at(39, 0, cell=3) == protein.index_at(38, 0, cell=3) == 10 and protein.index_at(37, 0, cell=3) == 9   # (the space is the next block's)
+    assert [protein.offset_of(i, cell=3) for i in (0, 1, 10, 50)] == [(0, 8), (0, 12), (0, 49), (1, 8)]
+    assert [protein.index_at(o, 0, cell=3) for o in (46, 47, 48, 49)] == [9, 9, 10, 10]   # (the gap is its name's; the space is the next block's)  # (the space is the next block's)

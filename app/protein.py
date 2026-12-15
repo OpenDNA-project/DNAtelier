@@ -81,6 +81,14 @@ def isoelectric_point(protein):
     return (low + high) / 2
 
 
+GAP = " "   # after each three-letter name: the view draws it small (protein_tracks.GAP_SCALE), so the names do not run together
+
+
+def stride(cell):
+    """Characters a residue takes in the text: 1 for a letter; a three-letter name and its GAP."""
+    return 4 if cell == 3 else 1
+
+
 def cell_width():
     """Characters an amino acid takes in the Protein view: 1 (A) or 3 (Ala), as chosen in Settings."""
     return int(tool_settings.value(TOOL, "letters"))
@@ -88,22 +96,22 @@ def cell_width():
 
 def index_at(offset, block_number, per_line=PER_LINE, cell=1):
     """The amino acid (0-based) at `offset` characters into the line `block_number` of the text (`per_line` amino acids a line, each
-    `cell` characters wide). Any character of a name is its amino acid; the space after a block is the next block's first."""
-    group, rest = divmod(max(0, offset - MARGIN), BLOCK * cell + 1)
-    return block_number * per_line + min(group * BLOCK + rest // cell, per_line - 1)
+    `cell` characters wide, plus the GAP of a name). Any character of a name is its amino acid; the space after a block is the next block's first."""
+    group, rest = divmod(max(0, offset - MARGIN), BLOCK * stride(cell) + 1)
+    return block_number * per_line + min(group * BLOCK + rest // stride(cell), per_line - 1)
 
 
 def offset_of(i, per_line=PER_LINE, cell=1):
     """(line, characters into the line of the first character of) amino acid `i` in the text (`per_line` amino acids a line, each `cell` characters wide)."""
     line, col = divmod(i, per_line)
-    return line, MARGIN + col * cell + col // BLOCK
+    return line, MARGIN + col * stride(cell) + col // BLOCK
 
 
 def layout(protein, per_line=PER_LINE, cell=1):
     """The text: numbered lines of `per_line` amino acids in blocks of BLOCK, each written with `cell` characters (1: the letter; 3: its
-    name, `Ter` for a stop, `Xaa` for one it has no name for)."""
+    name, `Ter` for a stop, `Xaa` for one it has no name for, then a GAP)."""
     if cell == 3:
-        protein = [LETTER3.get(a, "Xaa") for a in protein]
+        protein = [LETTER3.get(a, "Xaa") + GAP for a in protein]
     lines = []
     for start in range(0, len(protein), per_line):
         chunk = protein[start:start + per_line]

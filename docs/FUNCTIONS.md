@@ -936,10 +936,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `mass(protein)` — Average mass in Da of the chain `protein` (letters it does not know, such as X, are left out).
 - `charge(protein, ph)` — Net charge of the free chain at `ph`.
 - `isoelectric_point(protein)` — The pH where the net charge is zero (bisection: the charge falls as the pH rises).
+- `stride(cell)` — Characters a residue takes in the text: 1 for a letter; a three-letter name and its GAP.
 - `cell_width()` — Characters an amino acid takes in the Protein view: 1 (A) or 3 (Ala), as chosen in Settings.
-- `index_at(offset, block_number, per_line=PER_LINE, cell=1)` — The amino acid (0-based) at `offset` characters into the line `block_number` of the text (`per_line` amino acids a line, each `cell` characters wide). Any character of a name is its amino acid; the space after a block is the next block's first.
+- `index_at(offset, block_number, per_line=PER_LINE, cell=1)` — The amino acid (0-based) at `offset` characters into the line `block_number` of the text (`per_line` amino acids a line, each `cell` characters wide, plus the GAP of a name). Any character of a name is its amino acid; the space after a block is the next block's first.
 - `offset_of(i, per_line=PER_LINE, cell=1)` — (line, characters into the line of the first character of) amino acid `i` in the text (`per_line` amino acids a line, each `cell` characters wide).
-- `layout(protein, per_line=PER_LINE, cell=1)` — The text: numbered lines of `per_line` amino acids in blocks of BLOCK, each written with `cell` characters (1: the letter; 3: its name, `Ter` for a stop, `Xaa` for one it has no name for).
+- `layout(protein, per_line=PER_LINE, cell=1)` — The text: numbered lines of `per_line` amino acids in blocks of BLOCK, each written with `cell` characters (1: the letter; 3: its name, `Ter` for a stop, `Xaa` for one it has no name for, then a GAP).
 
 ## app/protein_tracks.py
 
