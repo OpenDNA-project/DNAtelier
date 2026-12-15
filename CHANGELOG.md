@@ -12,6 +12,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Plasmid Checkup also uses pLannotate's promoters, terminators, RBS, polyA signals and origins when it is installed (Settings > Plasmid Checkup, `--no-plannotate` on the command line); its fragments are reported as partial and start or end nothing.
 - Added: Plasmid Checkup: plasmid checks, warnings first: no selection gene recognised in a plasmid with a bacterial origin, several selection genes in one cell, and notes on a transcript running through an origin, over genes of the other strand, or out of a terminator that may not stop it.
 - Added: Plasmid Checkup (command line): the answer lists the transcription units and how each one ends (intrinsic, rho-dependent?, polyA, runs on), as the window shows them.
+- Changed: Plasmid Checkup (command line): every host entry of a CDS has the same keys, with the number of its unit; what a promoter needs (inducer, T7 polymerase) is in the unit's notes only.
 - Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
 
 **Bugfixes**
@@ -26,6 +27,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 **UI/UX**
 - Plasmid Checkup: the plasmid checks are a short list above the tables instead of extra lines of the summary.
+- Plasmid Checkup: what a promoter needs (its inducer, T7 polymerase) and how its unit ends are said once, on the unit, not repeated on each gene; the reasons of a gene are listed most important first and are shorter, in plainer words.
 - Recode CDS: Draw Again is a blue button.
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.

@@ -433,8 +433,8 @@ def oriented_of(el, n):
 
 def transcription_units(elements, strands, cds_labels):
     """One unit per promoter: SimpleNamespace(promoter, strand, a, b (oriented: promoter start to terminator end),
-    terminator or None, end_note, eukaryotic, pol3, notes). The first terminator downstream of the transcription start
-    (the promoter's 3' end) ends it."""
+    terminator or None, eukaryotic, pol3, notes (what the promoter needs: stated once, here, not on each CDS), ending,
+    ending_detail). The first terminator downstream of the transcription start (the promoter's 3' end) ends it."""
     units = []
     for el in elements:
         if el.kind != PROMOTER or el.partial:
@@ -457,11 +457,9 @@ def transcription_units(elements, strands, cds_labels):
                 best = (d, t, tb - ta)
         if best:
             d, term, tlen = best
-            b, end_note = tss + d + tlen, f"ends at {term.label}"
-        elif st.circular:
-            b, end_note = start + n, "no terminator: runs around the whole plasmid"
+            b = tss + d + tlen
         else:
-            b, end_note = n, "no terminator: runs to the end of the sequence"
+            b = start + n if st.circular else n
         notes = regulation_notes(el.label, cds_labels)
         term = best[1] if best else None
         ending, ending_detail = termination(term, euk, st)
@@ -469,7 +467,7 @@ def transcription_units(elements, strands, cds_labels):
         # (many annotations run up to the RBS), so a CDS or RBS inside the promoter counts as transcribed. `tss`: +1.
         units.append(SimpleNamespace(promoter=el, strand=el.strand, a=start, b=b, tss=tss, tss_exact=exact is not None,
                                      terminator=term,
-                                     end_note=end_note, eukaryotic=euk, host=host, pol3=polymerase == POL3,
+                                     eukaryotic=euk, host=host, pol3=polymerase == POL3,
                                      notes=notes, ending=ending, ending_detail=ending_detail))
     return units
 
@@ -500,7 +498,8 @@ def termination(term, eukaryotic, st):
     hairpin + T tract of an intrinsic terminator (with the predicted terminators' settings): found, it is "intrinsic";
     not found, it may be rho-dependent (or not a terminator at all), which this check cannot tell."""
     if term is None:
-        return "runs on", "no terminator: transcription is not stopped"
+        return "runs on", ("no terminator: transcription runs around the whole plasmid" if st.circular
+                           else "no terminator: transcription runs to the end of the sequence")
     if term.kind == POLYA:
         return "polyA", f"polyA signal ({term.label}): cleavage and polyadenylation"
     if eukaryotic:
@@ -512,8 +511,8 @@ def termination(term, eukaryotic, st):
     hits = predict_terminators(piece, tool_settings.value(TOOL, "min_stem"))
     if hits:
         return "intrinsic", f"intrinsic (rho-independent): {term.label}, {hits[0].detail}"
-    return "rho-dependent?", (f"{term.label}: no hairpin + T tract found in it, so not intrinsic as far as this check "
-                              f"can tell; rho-dependent, or not a terminator")
+    return "rho-dependent?", (f"no hairpin and T run found in {term.label}: not shown to be intrinsic; it may depend on rho, "
+                              f"or not be a terminator")
 
 
 def cds_oriented(f, n, circular):
@@ -580,6 +579,16 @@ def kozak(st, a, host=ANIMAL):
     return score, f"{st.slice(a - 6, a).lower()}{st.slice(a, a + 4)} ({['weak', 'adequate', 'strong'][score]} {name})"
 
 
+# A CDS's reasons are told most important first: what decided the verdict, then the doubts, then the notes (inside a tier in
+# the order they were found). What is true of the whole unit (its inducer, how it ends) is on the unit, not repeated here.
+DECIDED, DOUBT, NOTE = 0, 1, 2
+
+
+def ordered(reasons):
+    """The texts of [(tier, text)]: the DECIDED ones, then the DOUBT ones, then the NOTE ones."""
+    return [text for _, text in sorted(reasons, key=lambda r: r[0])]   # (sorted keeps the order inside a tier)
+
+
 PROMOTER_OF = {BACTERIA: "bacterial", ANIMAL: "animal-cell", YEAST: "yeast", PLANT: "plant"}
 NO_END = {ANIMAL: "no polyA signal downstream: the mRNA is not polyadenylated",
           PLANT: "no polyA signal or terminator downstream: the mRNA is not polyadenylated",
@@ -598,7 +607,7 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
     euk = host != BACTERIA
     coding = cds_bases(f, st)
     problems = protein_problems(coding, stop_ok=followed)
-    reasons, predicted = [], False
+    reasons = []   # [(tier, text)]
     # The closest unit reaching the start codon; one that covers the whole CDS wins over one that stops inside.
     covering, partial = None, None
     for u in units:
@@ -616,69 +625,68 @@ def check_host(f, host, units, elements, strands, reach, followed=False, others=
     if covering is None:
         if partial:
             u = partial[1]
-            reasons.append(f"{u.terminator.label if u.terminator else 'the end of the sequence'} stops the transcript "
-                           f"from {u.promoter.label} inside the CDS")
+            reasons.append((DECIDED, f"the transcript from {u.promoter.label} ends at "
+                                     f"{u.terminator.label if u.terminator else 'the end of the sequence'}, inside the CDS"))
         else:
             blocked = blocked_by(a, strand, elements, strands, host)
-            reasons.append(f"no {PROMOTER_OF[host]} promoter upstream on this strand" + (f" ({blocked})" if blocked else ""))
-        return SimpleNamespace(verdict=NO, unit=None, rbs=None, reasons=reasons + problems)
+            reasons.append((DECIDED, f"no {PROMOTER_OF[host]} promoter upstream on this strand" + (f": {blocked}" if blocked else "")))
+        return SimpleNamespace(verdict=NO, unit=None, rbs=None, reasons=ordered(reasons) + problems)
     d, unit = covering
-    predicted |= unit.promoter.origin == "predicted"
+    guessed = ["promoter"] if unit.promoter.origin == "predicted" else []
     if unit.pol3:
         return SimpleNamespace(verdict=NO, unit=unit, rbs=None, reasons=[
-            f"{unit.promoter.label} is a Pol III promoter (guide RNA / shRNA): its transcripts are not translated"])
+            f"{unit.promoter.label} drives a guide RNA or shRNA (Pol III): it is not translated"])
     if euk:
         score, text = kozak(st, a, host)
         rbs = SimpleNamespace(label=text, origin="sequence", detail=text, weak=score == 0, oriented=(a - 6, a + 4),
                               element=None)
         verdict = YES if score else LIKELY
         if not score:
-            reasons.append(f"weak {'A-rich' if host == YEAST else 'Kozak'} context: {text}")
+            reasons.append((DOUBT, f"start codon context {text}"))
         if not unit.terminator:
-            reasons.append(NO_END[host])
+            reasons.append((DECIDED, NO_END[host]))
             verdict = UNLIKELY
         before = previous_cds(a, unit, others, st)
         if before is None:
             up = upstream_atg(st, a, unit, host)
             if up:
-                reasons.append(up)
+                reasons.append((DOUBT, up))
                 verdict = {YES: LIKELY}.get(verdict, verdict)
         elif not ires_between(before[2], a, strand, elements, st):
-            reasons.append(f"second CDS of the mRNA from {unit.promoter.label}, with no IRES between it and {before[0]} and no 2A "
-                           f"peptide: ribosomes mostly translate only the first")
+            reasons.append((DECIDED, f"second CDS of the mRNA from {unit.promoter.label}: no IRES or 2A peptide between it and "
+                                     f"{before[0]}, so ribosomes mostly translate only {before[0]}"))
             verdict = UNLIKELY
     else:
         rbs = find_rbs(a, strand, elements, st, reach)
         if rbs is None:
-            reasons.append("no RBS before the start codon")
+            reasons.append((DECIDED, "no RBS before the start codon"))
             verdict = UNLIKELY
         else:
             ra, _ = rbs.oriented
             if st.distance(unit.a, ra) is None or st.distance(unit.a, ra) > d:
-                reasons.append(f"transcription starts after the RBS ({rbs.label}): it is not in the mRNA")
+                reasons.append((DECIDED, f"the RBS ({rbs.label}) lies before the transcription start, so it is not in the mRNA"))
                 verdict = UNLIKELY
             else:
                 verdict = YES
                 if rbs.weak:
-                    reasons.append(f"weak RBS ({rbs.detail})")
+                    reasons.append((DOUBT, f"weak RBS ({rbs.detail})"))
                     verdict = LIKELY
-                predicted |= rbs.origin == "predicted"
-    if verdict == YES and predicted:
+                if rbs.origin == "predicted":
+                    guessed.append("RBS")
+    if verdict == YES and guessed:
         verdict = LIKELY
-    if predicted:
-        reasons.append("relies on predicted elements")
-    reasons += unit.notes
+    if guessed:
+        reasons.append((DOUBT, f"the {' and the '.join(guessed)} {'is' if len(guessed) == 1 else 'are'} predicted, not annotated"))
     if not unit.terminator:
-        if not euk:
-            reasons.append(unit.end_note)
         if d > FAR:
-            reasons.append(f"{d / 1000:.1f} kb downstream of {unit.promoter.label}, with no terminator in between")
+            reasons.append((NOTE, f"{d / 1000:.1f} kb downstream of {unit.promoter.label}, with no terminator in between"))
     elif euk and unit.b - unit.a > FAR:
-        reasons.append(f"{unit.terminator.label} is {(unit.b - unit.a) / 1000:.1f} kb from {unit.promoter.label}: a very long transcript")
+        reasons.append((NOTE, f"{unit.terminator.label} is {(unit.b - unit.a) / 1000:.1f} kb from {unit.promoter.label}: a very long transcript"))
     if problems:
-        reasons += problems
+        reasons += [(DECIDED, p) for p in problems]
         verdict = {YES: UNLIKELY, LIKELY: UNLIKELY}.get(verdict, verdict)
-    return SimpleNamespace(verdict=verdict, unit=unit, rbs=rbs, reasons=reasons + codon_notes(coding))
+    reasons += [(NOTE, x) for x in codon_notes(coding)]
+    return SimpleNamespace(verdict=verdict, unit=unit, rbs=rbs, reasons=ordered(reasons))
 
 
 def previous_cds(a, unit, others, st):
@@ -716,7 +724,7 @@ def upstream_atg(st, a, unit, host):
             score, text = kozak(st, lo + i, host)
             if score:
                 frame = "in frame" if (a - lo - i) % 3 == 0 else "out of frame"
-                return f"upstream ATG {a - lo - i} bp before the start codon, {frame}, {text}: it may take ribosomes before the start"
+                return f"upstream ATG {a - lo - i} bp before the start codon, {frame}, {text}: ribosomes may start there instead"
     return ""
 
 

@@ -753,6 +753,10 @@ def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     (unit,) = full["units"]
     assert (unit["promoter"], unit["terminator"], unit["strand"], unit["cds"], unit["host"]) == ("Pgx", "Tgx", 1, ["gx"], "Bacteria") and unit["ending"] in ("intrinsic", "rho-dependent?") and unit["ending_detail"]
     assert unit["start"] <= 40 and unit["end"] >= 160 and gx["hosts"]["Bacteria"]["ending"] == unit["ending"]
+    # one shape per host entry, with or without a unit (null where there is none); `unit` points into `units`, where the inducer notes are said once
+    shape = ["verdict", "unit", "promoter", "terminator", "ending", "ending_detail", "rbs", "reasons"]
+    assert all(list(h) == shape for a in (bare, full) for c in a["cds"] for h in c["hosts"].values())
+    assert gx["hosts"]["Bacteria"]["unit"] == 0 and bare["cds"][0]["hosts"]["Bacteria"]["unit"] is None and "notes" in unit
     # the window's own function gives the same verdicts
     import checkup
     import tool_settings

@@ -94,7 +94,8 @@ def verdicts(ed):
 def test_13_01_bacterial_cds_verdicts():
     """The verdict of each CDS in bacteria: an annotated unit expresses it; with only the CDS annotated, the promoter, RBS
     and terminator are predicted from their motifs (on either strand) and the verdict relies on them; a terminator before
-    or inside the CDS blocks / truncates it; the wrong strand and a missing RBS; coding problems and regulation notes."""
+    or inside the CDS blocks / truncates it; the wrong strand and a missing RBS; coding problems and regulation notes (said
+    once, on the unit); the reasons of a CDS told most important first."""
     # --- an annotated unit expresses its CDS ---
     ed = construct([(None, "", filler(200, 1), 1), ("Pcons", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1),
                     ("gfp", "CDS", gene(), 1), ("T1", "terminator", T1, 1), (None, "", filler(300, 2), 1)])
@@ -117,7 +118,7 @@ def test_13_01_bacterial_cds_verdicts():
         assert {("promoter", "predicted", strand), ("terminator", "predicted", strand),
                 ("RBS", "predicted", strand)} <= kinds, f"strand {strand}"
         c = r.cds[0]
-        assert c.verdict == C.LIKELY and "relies on predicted elements" in c.reasons, (strand, c.reasons)
+        assert c.verdict == C.LIKELY and "the promoter and the RBS are predicted, not annotated" in c.reasons, (strand, c.reasons)
         # prediction switched off: nothing is predicted, the RBS included (it was still looked for)
         with pytest.MonkeyPatch.context() as m:
             real = tool_settings.value
@@ -164,9 +165,12 @@ def test_13_01_bacterial_cds_verdicts():
     broken = "ATG" + "GCT" * 10 + "TAA" + "GCT" * 10 + "TAA"
     ed = construct([("Ptac", "promoter", PROMOTER, 1), ("rbs", "RBS", RBS, 1), ("broken", "CDS", broken, 1),
                     ("rbs2", "RBS", RBS, 1), ("lacI", "CDS", gene(seed=3), 1), ("T1", "terminator", T1, 1)])
-    v = verdicts(ed)
-    assert v["broken"].verdict == C.UNLIKELY and any("truncated protein" in r for r in v["broken"].reasons)
-    assert any("IPTG-inducible (lacI on the plasmid)" in r for r in v["lacI"].reasons), v["lacI"].reasons
+    r = C.run(ed)
+    v = {c.feature.label: c for c in r.cds}
+    assert v["broken"].verdict == C.UNLIKELY and any("truncated protein" in x for x in v["broken"].reasons)
+    # what the promoter needs is said once, on its unit: not on either of the CDSs it carries
+    assert r.units[0].notes == ["IPTG-inducible (lacI on the plasmid)"] and r.units[0].cds == ["broken", "lacI"]
+    assert not any("IPTG" in x for c in r.cds for h in c.hosts.values() for x in c.reasons + h.reasons), [c.reasons for c in r.cds]
     assert v["lacI"].verdict == C.YES   # inducible is a note, not a doubt
     # TRE (the tet response element) is a word start, not three letters inside another name; its inducer is doxycycline
     assert C.regulation_notes("streptomycin promoter", []) == []
@@ -175,6 +179,14 @@ def test_13_01_bacterial_cds_verdicts():
     assert C.regulation_notes("lacI promoter", []) == C.regulation_notes("lacIq promoter", []) == []
     assert C.regulation_notes("T5 promoter", ["lacI"]) == ["IPTG-inducible (lacI on the plasmid)"]
     assert C.regulation_notes("PLtetO-1 promoter", []) == ["anhydrotetracycline-inducible (the host must provide the regulator)"]
+
+    # --- the reasons of a CDS: what decided the verdict, then the doubts, then the notes ---
+    assert C.ordered([(C.NOTE, "n1"), (C.DOUBT, "d1"), (C.DECIDED, "a1"), (C.NOTE, "n2"), (C.DECIDED, "a2")]) == ["a1", "a2", "d1", "n1", "n2"]
+    # a broken CDS after a weak, predicted RBS (4 of 6 bases of AGGAGG, 4 bp before the start): the truncation first, then the two doubts
+    ed = construct([("Pcons", "promoter", PROMOTER, 1), (None, "", "AAAAGGTTTT", 1), ("w", "CDS", broken, 1), ("T1", "terminator", T1, 1)])
+    texts = verdicts(ed)["w"].reasons
+    place = [next(i for i, x in enumerate(texts) if key in x) for key in ("truncated protein", "weak RBS", "is predicted, not annotated")]
+    assert place == sorted(place) and len(set(place)) == 3, texts
 
 
 def test_13_02_eukaryotic_hosts_and_unit_ends():
@@ -252,7 +264,9 @@ def test_13_03_how_far_a_unit_runs_and_how_it_ends():
         assert u.terminator is None and u.b - u.a == ed.length - (0 if circular else u.a)
         v = {c.feature.label: c for c in r.cds}
         assert v["near"].verdict == v["far"].verdict == C.YES
-        assert any("no terminator" in x for x in v["near"].reasons)
+        # how a unit ends is said once, on the unit: not on its CDSs (only the far one's distance is)
+        assert u.ending == "runs on" and u.ending_detail.endswith("around the whole plasmid" if circular else "to the end of the sequence")
+        assert not any("no terminator" in x for x in v["near"].reasons), v["near"].reasons
         assert any("kb downstream of P" in x for x in v["far"].reasons), v["far"].reasons
 
     # --- a unit around the origin, added as an mRNA feature ---
@@ -383,7 +397,7 @@ def test_13_05_library_parts_on_a_real_plasmid(monkeypatch):
     (ara,) = [f for f in ed.features if f.label == "araBAD promoter"]
     prom = v["eilR"].unit.promoter
     assert prom.origin == "annotated" and [(prom.start, prom.end)] == [tuple(x) for x in ara.spans] and prom.strand == ara.strand
-    assert any("arabinose" in x and "araC on the plasmid" in x for x in v["eilR"].reasons)
+    assert v["eilR"].unit.notes == ["arabinose-inducible, glucose-repressed (araC on the plasmid)"] and not any("arabinose" in x for x in v["eilR"].reasons)
 
     # --- pLannotate's parts ---
     P, R, G = len(PROMOTER), len(RBS), len(gene())
@@ -521,7 +535,7 @@ def test_13_07_each_cell_has_its_own_promoters_terminators_and_start_rules():
     one = verdicts(cassette([(None, "", filler(120, 80), 1)]))
     assert one["g1"].hosts[C.ANIMAL].verdict == C.YES
     g2_euk = one["g2"].hosts[C.ANIMAL]
-    assert g2_euk.verdict == C.UNLIKELY and "no IRES between it and g1" in g2_euk.reasons[0], g2_euk.reasons
+    assert g2_euk.verdict == C.UNLIKELY and "no IRES or 2A peptide between it and g1" in g2_euk.reasons[0], g2_euk.reasons
     # pLannotate calls its IRES elements misc_feature; one of them is found as an element
     assert any(e.kind == C.IRES for e in C.run(cassette([("IRES", "misc_feature", filler(120, 80), 1)])).elements)
 
