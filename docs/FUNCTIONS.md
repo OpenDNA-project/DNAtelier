@@ -127,6 +127,15 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `drop_all(path, record=None)` — The recovery copy of this file (record).
 - `sweep()` — At start: delete the copies of files that no longer exist and are older than SWEEP_DAYS. A copy of a file that is still there is never deleted: it waits until the file is opened.
 
+## app/blast.py
+
+- `email_problem(email)` — Why `email` cannot be sent as the contact address, or ''.
+- `contact()` — The saved contact email address ('' when there is none yet).
+- `submit(protein, email)` — The job id of the search of `protein` (clean: see uniprot_match.protein_problem) with contact address `email`.
+- `parse(reply)` — The `Hit`s of EBI's JSON answer, the best first, at most `SHOWN`. StructureError when it is not understood.
+- `search(protein, email, progress=None, cancelled=None, poll=POLL)` — The `Hit`s of `protein` (see `parse`; [] when BLAST finds none), or None when `cancelled()` became true. `email`: the contact address EBI requires. `progress(text)` says what is happening (for a window). `poll`: seconds between two questions. StructureError when EBI cannot be reached, is busy, fails, or has not answered after `MAX_WAIT` seconds.
+- `change(feature, hit)` — The edit (`Document.edit_features`) that stores `hit` on CDS `feature` in place of an earlier note of the same kind (one similar protein is kept): one undo step in the window, a new file for the command line.
+
 ## app/button_style.py
 
 - `set_role(button, role)` — Give `button` a colour role of theme.BUTTON_ROLES, in bold. Returns the button.
@@ -283,6 +292,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_structure(args)` — A structure for one CDS as the 3D structure window gets it (structure.get: cache, AlphaFold DB, PDB, ESMFold), its PDB file written to a folder, and the fields the window's info panel shows.
 - `entry_fields(e)` — One UniProtKB entry as the command prints it.
 - `cmd_match(args)` — The UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does it (uniprot_match). Read-only unless --write: then a new file with the matched accessions added as db_xref.
+- `blast_fields(h)` — One BLAST hit as the command prints it.
+- `cmd_similar(args)` — `match --similar`: the best Swiss-Prot proteins that resemble the protein of one CDS, as the Protein view's Find Similar Proteins… lists them (blast: BLAST at EMBL-EBI, the protein sequence and a contact email address are sent). Read-only unless --write (with --pick): then a new file with the pick as an /inference note.
 - `cmd_domains(args)` — The UniProt and Pfam domains of a CDS's protein as the Protein view's Domains… button gets them (domains.find; a CDS with no accession is matched to UniProt by checksum first, as Match to UniProt does), placed on the CDS's codons; those already in the file as features are left out. Read-only unless --write: then a new file with the domains as features (and the matched accession, as the window stores it).
 - `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
 - `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, applied as the window applies it: exports.apply_project), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
@@ -1402,6 +1413,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `checksum(protein)` — The MD5 UniParc searches by: of the upper-case amino acids, in capitals.
 - `protein_problem(protein)` — Why `protein` (a translation, its final stop already removed) is not searched, or ''.
+- `query(doc, f)` — (the protein of CDS `f`, its final stop removed; the reason it is not searched, or '').
 - `targets(doc, features)` — A `Target` for each CDS of `features`, in order.
 - `source_organism(doc)` — The organism the file's source feature names, or ''.
 - `readable(name)` — A protein name in readable words: underscores and doubled spaces gone, no trailing punctuation, a capital first letter ("beta-lactamase" -> "Beta-lactamase"); '' stays ''.

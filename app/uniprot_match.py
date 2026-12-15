@@ -123,21 +123,22 @@ def protein_problem(protein):
     return ""
 
 
+def query(doc, f):
+    """(the protein of CDS `f`, its final stop removed; the reason it is not searched, or '')."""
+    from exports import protein_of   # here: exports imports the views
+    try:
+        protein = protein_of(doc, f)
+    except Exception as e:   # a CDS the view cannot show must not stop a batch
+        return "", f"it cannot be translated ({e})"
+    return protein, protein_problem(protein)
+
+
 def targets(doc, features):
     """A `Target` for each CDS of `features`, in order."""
-    from exports import protein_of   # here: exports imports the views
     out = []
     for f in features:
         linked = structure.accession_of(f.qualifiers)
-        if linked:
-            out.append(Target(f, linked=linked))
-            continue
-        try:
-            protein = protein_of(doc, f)
-        except Exception as e:   # a CDS the view cannot show must not stop a batch
-            out.append(Target(f, reason=f"it cannot be translated ({e})"))
-            continue
-        out.append(Target(f, protein, reason=protein_problem(protein)))
+        out.append(Target(f, linked=linked) if linked else Target(f, *query(doc, f)))
     return out
 
 

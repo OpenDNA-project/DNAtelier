@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
 )
 
+import blast
 import button_style
 import domains
 import domains_ui
@@ -196,10 +197,14 @@ class ProteinView(QWidget):
         self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, enabled=False,
                                        toolTip="Write the fetched domains to the file as features (one undo step): they are drawn as domains again when the file is opened")
         self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref). "
-                                 + uniprot_match.NOTICE)
+                                 + uniprot_match.NOTICE + " Find Similar Proteins… (in the menu) is another search: it sends the protein sequence itself (and a contact email address) to the BLAST service of EMBL-EBI.")
         menu = QMenu(self.match)
+        menu.setToolTipsVisible(True)
         self.match_this = menu.addAction("This Protein", self.match_protein)
         menu.addAction("Every CDS of the File", self.match_file)
+        self.match_similar = menu.addAction("Find Similar Proteins…", self.find_similar)
+        self.match_similar.setToolTip("Search Swiss-Prot for proteins that resemble this one (BLAST at EMBL-EBI), for when there is no exact match, and store the one you pick "
+                                      "on the CDS as an inference note. " + blast.NOTICE)
         self.match.setMenu(menu)
         self.tracks = TrackLegend(self._update_tracks)
         letters = QWidget()   # the letters and, on their right, the buttons of the tracks
@@ -332,6 +337,7 @@ class ProteinView(QWidget):
         self.title.setText(message)
         button_style.set_ready(self.fold, False, "Select a CDS (click it) or a stretch of DNA first")
         self.match_this.setEnabled(False)
+        self.match_similar.setEnabled(False)
         self.get_domains_button.setEnabled(False)
         self.view3d.hide()
         self.text.protein = ""
@@ -352,6 +358,7 @@ class ProteinView(QWidget):
         self.title.setText(f"{src['title']} · {len(chain):,} aa" + (" + stop" if len(chain) < len(protein) else ""))
         button_style.set_ready(self.fold, chain, "No amino acids before the first stop codon")
         self.match_this.setEnabled(src["kind"] == "CDS")
+        self.match_similar.setEnabled(src["kind"] == "CDS")
         self.get_domains_button.setEnabled(src["kind"] == "CDS" and bool(chain))
         self._show_3d(chain)
         if not chain:
@@ -448,6 +455,12 @@ class ProteinView(QWidget):
         f = self._cds()
         if f is not None:
             uniprot_ui.Matcher(self, [f]).start()
+
+    def find_similar(self):
+        """Search Swiss-Prot for proteins similar to the CDS shown (BLAST at EMBL-EBI: uniprot_ui.Similar)."""
+        f = self._cds()
+        if f is not None:
+            uniprot_ui.Similar(self, f).start()
 
     def match_file(self):
         """Match every CDS of the file that has no UniProt cross-reference yet."""

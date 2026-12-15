@@ -1375,6 +1375,17 @@ def pdb_text(b):
     return "".join(f"ATOM  {i:5d}  CA  ALA A{i:4d}      11.000  12.000  13.000  1.00{b:6.2f}           C  \n" for i in range(1, 4))
 
 
+def hsp(identity, start, end, evalue, bits):
+    """One alignment of a BLAST hit, as EMBL-EBI's JSON answer holds it (`identity`: percent of the aligned positions)."""
+    return {"hsp_num": 1, "hsp_bit_score": bits, "hsp_expect": evalue, "hsp_identity": identity, "hsp_query_from": start, "hsp_query_to": end, "hsp_align_len": end - start + 1}
+
+
+# (accession, UniProt's protein name, organism, [alignments]) of a BLAST hit: unsorted on purpose (the order of the answer is not trusted)
+GENERIC_HITS = [("Q00002", "Beta-lactamase SHV-1", "Klebsiella pneumoniae", [hsp(83.3, 1, 36, 2e-8, 40.0)]),
+                ("P00001", "beta-lactamase_TEM", "Escherichia coli", [hsp(94.4, 1, 36, 4e-20, 80.5)]),
+                ("O00003", "Uncharacterized protein", "Bacillus subtilis", [hsp(83.3, 1, 12, 1e-3, 22.0), hsp(75.0, 20, 31, 5e-3, 20.0)])]
+
+
 GENERIC_ENTRY = ("MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR", [("Domain", "Test domain", 3, 12)], [("PF00001", "Test Pfam domain", "domain", "IPR000001", [(5, 20)])])
 
 
@@ -1386,12 +1397,13 @@ class Services:
     [(type, description, start, end)], its InterPro results [(accession, name, type, integrated, [(start, end)])])} for the domains; an accession
     that is not in it has the generic entry GENERIC_ENTRY, `None` an accession UniProt does not know. `down`: every call fails."""
 
-    def __init__(self, monkeypatch, entries=None, protein="", down=False, entry_of=None):
+    def __init__(self, monkeypatch, entries=None, protein="", down=False, entry_of=None, similar=None):
         import domains
         import structure
         import uniprot_match
         import uniprot_match as um
         self.entries, self.protein, self.down, self.calls, self.entry_of = entries, protein, down, [], entry_of or {}
+        self.similar, self.sent, self.requests = similar, [], {}
         self.by_md5 = {um.checksum(p): e for p, e in (entries or {}).items()}
         monkeypatch.setattr(structure, "fetch", self)
         monkeypatch.setattr(uniprot_match.time, "sleep", lambda s: None)
@@ -1448,7 +1460,33 @@ class Services:
             return pdb_text(12.0).encode()
         if "esmatlas" in url:
             return pdb_text(0.5).encode()
+        if "www.ebi.ac.uk/Tools/services/rest/ncbiblast/" in url:
+            return self.blast(url, data)
         raise AssertionError(url)
+
+    def blast(self, url, data):
+        """Canned EMBL-EBI BLAST (`similar`: {protein: [hit as GENERIC_HITS]}, a protein not in it has no hits; None: GENERIC_HITS for every protein): a
+        submission gives a job id, the first question answers RUNNING and the next FINISHED, and the results are the JSON of the hits of the protein sent.
+        `sent`: the fields of every submission."""
+        from urllib.parse import parse_qsl
+        path = url.split("/ncbiblast/", 1)[1]
+        if path == "run":
+            fields = dict(parse_qsl(data.decode()))
+            if data is None or fields["database"] != "uniprotkb_swissprot" or fields["program"] != "blastp":
+                raise AssertionError(url)
+            self.sent.append(fields)
+            job = f"ncbiblast-R{len(self.requests)}"
+            self.requests[job] = {"protein": fields["sequence"], "asked": 0}
+            return job.encode()
+        kind, job = path.split("/")[:2]
+        request = self.requests[job]
+        if kind == "status":
+            request["asked"] += 1
+            return b"RUNNING" if request["asked"] == 1 else b"FINISHED"
+        hits = GENERIC_HITS if self.similar is None else self.similar.get(request["protein"], [])
+        return json.dumps({"query_len": len(request["protein"]), "hits": [
+            {"hit_num": i, "hit_acc": acc, "hit_id": f"{acc}_TEST", "hit_desc": f"{name} OS={organism} OX=1 GN=bla PE=1 SV=1", "hit_uni_de": name, "hit_os": organism,
+             "hit_uni_os": organism, "hit_uni_gn": "bla", "hit_len": 286, "hit_hsps": hsps} for i, (acc, name, organism, hsps) in enumerate(hits, 1)]}).encode()
 
     @staticmethod
     def row(accession, organism, reviewed):
@@ -1704,3 +1742,82 @@ def test_14_50_domains_command_gives_the_domains_the_protein_view_gets_and_write
     Services(monkeypatch, down=True)
     code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--write", tmp_path / "down.gb")
     assert code == 1 and "could not be fetched" in err and not (tmp_path / "down.gb").exists()
+
+
+def test_14_51_match_similar_command_gives_the_hits_of_find_similar_proteins_and_writes_the_pick_as_an_inference(tmp_path, capsys, monkeypatch):
+    """`match --similar` runs the search the Protein view's Find Similar Proteins… runs (blast, on canned EMBL-EBI BLAST replies): the hits best first with their
+    figures, the protein sequence and the contact address sent and nothing else, a pick written to a new file as `/inference` (never a db_xref, never twice,
+    next to an exact match's db_xref), no hits, a CDS that cannot be searched, a service that fails; and the mistakes that are one line."""
+    import blast
+    import structure
+    import tool_settings
+    import uniprot_match as um
+    one, two = "MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR", "MTSLKEWRDVAK"
+    gb, doc = protein_plasmid(tmp_path, [("one", one), ("orphan", two), ("stopped", "M*K"), ("linked", one)], linked=("linked",))
+    net = Services(monkeypatch, similar={one: GENERIC_HITS})   # (the other protein has no hits)
+    mail = "someone@example.org"
+    got = answer(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail)
+    best, second, third = got["similar"]
+    assert [h["accession"] for h in got["similar"]] == ["P00001", "Q00002", "O00003"], "best e-value first, whatever order BLAST answered in"
+    assert (best["name"], best["organism"], best["identity_percent"], best["coverage_percent"], best["evalue"], best["inference"], best["url"]) == (
+        "Beta-lactamase TEM", "Escherichia coli", 94.4, 100.0, 4e-20, "similar to AA sequence:UniProtKB:P00001", "https://www.uniprot.org/uniprotkb/P00001/entry")
+    assert second["name"] == "Beta-lactamase SHV-1"
+    assert (third["name"], third["identity_percent"], third["coverage_percent"]) == ("Uncharacterized protein", 83.3, 66.7), "the best alignment's identity; the two alignments' union as coverage"
+    assert got["cds"] == "one" and got["amino_acids"] == len(one) and "P00001" in got["summary"] and "94 % identity over 100 %" in got["summary"]
+    assert got["settings"]["match"]["sends"]["value"] == blast.SENDS and "sequence itself" in blast.SENDS and "email" in blast.SENDS
+    # what is sent: the protein, the contact address and the search's own parameters; nothing else, and only EMBL-EBI is asked
+    assert net.sent == [{"email": mail, "program": "blastp", "stype": "protein", "database": "uniprotkb_swissprot", "sequence": one, "alignments": "10", "scores": "10", "exp": blast.EXPECT}]
+    assert all(u.startswith("https://www.ebi.ac.uk/Tools/services/rest/ncbiblast/") for u in net.calls) and not any(one in u or mail in u for u in net.calls), "(a submission is a POST: nothing in an address)"
+    assert blast.contact() == "", "an address given on the command line is never saved"
+    # the same hits as the search the window runs
+    assert [h.accession for h in blast.search(one, mail)] == ["P00001", "Q00002", "O00003"]
+    # --pick with --write: a new file with the note on the CDS and nothing else changed; the input is untouched
+    before = Path(gb).read_bytes()
+    new = tmp_path / "similar.gb"
+    written = answer(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail, "--pick", "q00002", "--write", new)
+    assert written["written"] == {"file": str(new), "stored": 1, "inference": "similar to AA sequence:UniProtKB:Q00002"}
+
+    def notes(path, label):
+        return [q for f in Document(str(path)).features() if f.label == label for q in f.qualifiers if q[0] in ("inference", "db_xref")]
+    assert notes(new, "one") == [("inference", "similar to AA sequence:UniProtKB:Q00002")], "an inference, never a UniProt db_xref"
+    assert notes(new, "orphan") == [] and Path(gb).read_bytes() == before
+    # a second pick replaces the first (one similar protein is kept); an existing UniProt db_xref stays beside it, and a later exact match adds its own
+    again = answer(capsys, "match", new, "--cds", "one", "--similar", "--email", mail, "--pick", "O00003", "--write", tmp_path / "again.gb")
+    assert again["written"]["inference"].endswith("O00003") and notes(tmp_path / "again.gb", "one") == [("inference", "similar to AA sequence:UniProtKB:O00003")]
+    kept = answer(capsys, "match", gb, "--cds", "linked", "--similar", "--email", mail, "--pick", "P00001", "--write", tmp_path / "kept.gb")
+    assert notes(tmp_path / "kept.gb", "linked") == [("db_xref", "UniProtKB/Swiss-Prot:P00000"), ("inference", "similar to AA sequence:UniProtKB:P00001")] and kept["written"]["stored"] == 1
+    Services(monkeypatch)
+    exact = answer(capsys, "match", tmp_path / "again.gb", "--cds", "one", "--write", tmp_path / "exact.gb")
+    assert exact["cds"][0]["status"] == "matched" and notes(tmp_path / "exact.gb", "one") == [("inference", "similar to AA sequence:UniProtKB:O00003"), ("db_xref", "UniProtKB/Swiss-Prot:P0TEST1")]
+    assert structure.accession_of([q for f in Document(str(tmp_path / "again.gb")).features() if f.label == "one" for q in f.qualifiers]) == "", "a similarity is not an accession"
+    # the address saved in Settings is used when none is given
+    net = Services(monkeypatch, similar={one: GENERIC_HITS})
+    code, out, err = run(capsys, "match", gb, "--cds", "one", "--similar")
+    assert code == 1 and err.startswith("ERROR: ") and "contact email" in err and "--email" in err and err.count("\n") == 1 and not net.calls, "refused before the network is used"
+    tool_settings.set_value(blast.TOOL, "email", mail)
+    try:
+        assert answer(capsys, "match", gb, "--cds", "one", "--similar")["similar"][0]["accession"] == "P00001" and net.sent[0]["email"] == mail
+    finally:
+        tool_settings.set_value(blast.TOOL, "email", "")
+    # no hits: said, not an error, and nothing is written for --pick
+    net = Services(monkeypatch, similar={one: GENERIC_HITS})
+    none = answer(capsys, "match", gb, "--cds", "orphan", "--similar", "--email", mail)
+    assert none["similar"] == [] and none["summary"] == "no similar protein in Swiss-Prot" and any("no protein in Swiss-Prot similar" in w for w in none["warnings"])
+    code, out, err = run(capsys, "match", gb, "--cds", "orphan", "--similar", "--email", mail, "--pick", "P00001", "--write", tmp_path / "nohit.gb")
+    assert code == 1 and "is not one of the 0 hits" in err and not (tmp_path / "nohit.gb").exists()
+    # mistakes are one line; those that need no search are refused before the network is used
+    asked = len(net.calls)
+    for argv, words in (((gb, "--all", "--similar"), "one CDS"), ((gb, "--similar"), "--cds NAME"), ((gb, "--cds", "one", "--similar", "--write", tmp_path / "x.gb"), "--pick ACCESSION"),
+                        ((gb, "--cds", "stopped", "--similar", "--email", mail), "internal stop"), ((gb, "--cds", "nope", "--similar"), "No feature called"),
+                        ((gb, "--cds", "one", "--similar", "--email", "nobody", "--pick", "P00001"), "contact email address"),
+                        ((gb, "--cds", "one", "--similar", "--email", mail, "--pick", "P00001", "--write", new), "already exists")):
+        code, out, err = run(capsys, "match", *argv)
+        assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1, (words, err)
+    assert len(net.calls) == asked
+    code, out, err = run(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail, "--pick", "Z99999")
+    assert code == 1 and "Z99999 is not one of the 3 hits: P00001, Q00002, O00003" in err and err.count("\n") == 1
+    # a busy service stores nothing
+    Services(monkeypatch, down=True)
+    broken = tmp_path / "broken.gb"
+    code, out, err = run(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail, "--pick", "P00001", "--write", broken)
+    assert code == 1 and "BLAST service could not be searched" in err and "busy" in err and "Nothing was stored" in err and not broken.exists() and um.checksum(one) not in err

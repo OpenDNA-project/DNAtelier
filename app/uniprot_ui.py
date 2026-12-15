@@ -7,17 +7,21 @@ from html import escape
 from PySide6.QtCore import QObject, QTimer, QUrl, Qt, Signal
 from PySide6.QtGui import QDesktopServices, QPalette
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QMessageBox, QProgressDialog, QPushButton, QVBoxLayout,
+    QAbstractItemView, QDialog, QDialogButtonBox, QLabel, QLineEdit, QMessageBox, QProgressDialog, QPushButton, QVBoxLayout,
 )
 
+import blast
 import button_style
+import tool_settings
 import uniprot_match
 from data_table import DataTable
 from structure import StructureError
-from uikit import fit_columns
+from uikit import dispose_progress, fit_columns, in_background
 
 TITLE = "Match to UniProt"
+SIMILAR_TITLE = "Find Similar Proteins"
 SKIP_REST = 2   # what PickDialog returns for "Skip the Rest"
+FIND_SIMILAR = 3   # what ResultDialog returns for "Find Similar Proteins…"
 OPEN_TIP = "Click to open this entry on uniprot.org (in your web browser)"
 
 
@@ -34,6 +38,56 @@ def _table(columns):
     table.verticalHeader().hide()
     table.setWordWrap(False)
     return table
+
+
+def _progress_window(parent, title, text, modality):
+    """A progress window with Cancel: a label that wraps (so the window stays as wide as a sentence), at least 480 px wide, busy bar when its range is 0."""
+    bar = QProgressDialog("", "Cancel", 0, 0, parent)
+    label = QLabel(text, wordWrap=True)
+    label.setTextFormat(Qt.RichText)
+    bar.setLabel(label)
+    bar.setWindowTitle(title)
+    bar.setWindowModality(modality)
+    bar.setMinimumWidth(480)
+    bar.setMinimumDuration(0)
+    bar.setAutoClose(False)
+    bar.setAutoReset(False)
+    return bar
+
+
+def _close(bar):
+    """Put a progress window away (dispose_progress: no timer left to show it again over the next window), also when its window is gone already."""
+    try:
+        dispose_progress(bar)
+    except RuntimeError:
+        pass
+
+
+def _ask_email(parent):
+    """The contact email address EBI requires, asked once and kept in Settings > Protein: a small window (the text wraps; Search stays off until the address
+    looks right). '' if cancelled."""
+    dialog = QDialog(parent)
+    dialog.setWindowTitle(SIMILAR_TITLE)
+    dialog.setMinimumWidth(460)
+    label = QLabel("<b>What email address should EMBL-EBI have?</b><br>Its BLAST service requires a contact address with every search; it is used only to reach "
+                   "you if a search misbehaves. It is sent to EBI with the protein sequence, and kept in <b>Settings > Protein</b>.", wordWrap=True)
+    field = QLineEdit(placeholderText="name@example.org")
+    buttons = QDialogButtonBox()
+    go = buttons.addButton("Search", QDialogButtonBox.AcceptRole)
+    buttons.addButton("Cancel", QDialogButtonBox.RejectRole)
+    go.setEnabled(False)
+    field.textChanged.connect(lambda text: go.setEnabled(not blast.email_problem(text)))
+    button_style.dialog(buttons)
+    buttons.accepted.connect(dialog.accept)
+    buttons.rejected.connect(dialog.reject)
+    layout = QVBoxLayout(dialog)
+    layout.addWidget(label)
+    layout.addWidget(field)
+    layout.addWidget(buttons)
+    if dialog.exec() != QDialog.Accepted:
+        return ""
+    tool_settings.set_value(blast.TOOL, "email", field.text().strip())
+    return field.text().strip()
 
 
 def _fit(dialog, table, stretch):
@@ -57,8 +111,8 @@ def _fit(dialog, table, stretch):
     dialog.widen = widen
 
 
-def _put_entry(table, row, first, entry):
-    """Write the cells of UniProt `entry` from column `first`: accession (looks like a link), protein, organism, status."""
+def _put_entry(table, row, first, entry, status=True):
+    """Write the cells of UniProt `entry` from column `first`: accession (looks like a link), protein, organism, and its status (unless `status` is false)."""
     link = table.put(row, first, entry.accession, tip=OPEN_TIP)
     font = link.font()
     font.setUnderline(True)
@@ -66,7 +120,8 @@ def _put_entry(table, row, first, entry):
     link.setForeground(table.palette().color(QPalette.Link))
     table.put(row, first + 1, entry.name or "(no name)", tip=f"<span>{escape(entry.name)}<br>UniProt entry name: {escape(entry.entry_name)}</span>")
     table.put(row, first + 2, entry.species, tip=f"<span>{escape(entry.organism)}</span>")
-    table.put(row, first + 3, entry.status)
+    if status:
+        table.put(row, first + 3, entry.status)
 
 
 def _open(entry):
@@ -83,7 +138,39 @@ class _Fitted(QDialog):
             QTimer.singleShot(80, self.widen)
 
 
-class PickDialog(_Fitted):
+class _Choice(_Fitted):
+    """A table of `self.entries` (`self.table`) to pick one from: the store button, Open on UniProt, and a closing button (Escape)."""
+
+    def _finish(self, label, store_text, close_text, skip=False):
+        buttons = QDialogButtonBox()
+        self.store = buttons.addButton(store_text, QDialogButtonBox.AcceptRole)
+        self.open = QPushButton("Open on UniProt", clicked=lambda: _open(self.chosen()), toolTip="Open the selected entry on uniprot.org, in your web browser")
+        buttons.addButton(self.open, QDialogButtonBox.ActionRole)
+        buttons.addButton(close_text, QDialogButtonBox.RejectRole)
+        if skip:
+            buttons.addButton("Skip the Rest", QDialogButtonBox.DestructiveRole).clicked.connect(lambda: self.done(SKIP_REST))
+        self.store.setEnabled(False)
+        self.open.setEnabled(False)
+        button_style.dialog(buttons)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+
+        def selected():
+            self.store.setEnabled(bool(self.table.selectedItems()))
+            self.open.setEnabled(bool(self.table.selectedItems()))
+        self.table.itemSelectionChanged.connect(selected)
+        self.table.cellClicked.connect(lambda row, column: _open(self.entries[self.table.data_row(row)]) if column == 0 else None)
+        self.table.itemDoubleClicked.connect(lambda item: self.accept() if item.column() else None)
+        layout = QVBoxLayout(self)
+        layout.addWidget(label)
+        layout.addWidget(self.table, 1)
+        layout.addWidget(buttons)
+
+    def chosen(self):
+        return self.entries[self.table.selected_data_rows()[0]]
+
+
+class PickDialog(_Choice):
     """The entries that match a protein exactly, to pick one from (never a guess), or to leave the CDS without."""
 
     def __init__(self, parent, name, entries, more=False, organism=""):
@@ -110,38 +197,13 @@ class PickDialog(_Fitted):
                 self.table.put(row, 5, f"{e.length:,} aa" if e.length else "", right=True)
                 self.table.put(row, 6, "✓ same species" if uniprot_match.same_organism(e, organism) else "")
         _fit(self, self.table, 1)
-        buttons = QDialogButtonBox()
-        self.store = buttons.addButton("Store This Entry", QDialogButtonBox.AcceptRole)
-        self.store.setEnabled(False)
-        self.open = QPushButton("Open on UniProt", clicked=lambda: _open(self.chosen()), enabled=False,
-                                toolTip="Open the selected entry on uniprot.org, in your web browser")
-        buttons.addButton(self.open, QDialogButtonBox.ActionRole)
-        buttons.addButton("Leave Empty", QDialogButtonBox.RejectRole)
-        if more:
-            buttons.addButton("Skip the Rest", QDialogButtonBox.DestructiveRole).clicked.connect(lambda: self.done(SKIP_REST))
-        button_style.dialog(buttons)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-
-        def selected():
-            self.store.setEnabled(bool(self.table.selectedItems()))
-            self.open.setEnabled(bool(self.table.selectedItems()))
-        self.table.itemSelectionChanged.connect(selected)
-        self.table.cellClicked.connect(lambda row, column: _open(self.entries[self.table.data_row(row)]) if column == 0 else None)
-        self.table.itemDoubleClicked.connect(lambda item: self.accept() if item.column() else None)
-        layout = QVBoxLayout(self)
-        layout.addWidget(label)
-        layout.addWidget(self.table, 1)
-        layout.addWidget(buttons)
-
-    def chosen(self):
-        return self.entries[self.table.selected_data_rows()[0]]
+        self._finish(label, "Store This Entry", "Leave Empty", skip=more)
 
 
 class ResultDialog(_Fitted):
     """What a press of the button did: sentences, then a table with a row for each CDS."""
 
-    def __init__(self, parent, rows, intro, stored):
+    def __init__(self, parent, rows, intro, stored, similar=False):
         super().__init__(parent)
         self.entries = [m.entry for _, m in rows]
         self.setWindowTitle(TITLE)
@@ -162,6 +224,8 @@ class ResultDialog(_Fitted):
         _fit(self, self.table, 3)
         self.table.cellClicked.connect(self._clicked)
         buttons = QDialogButtonBox(QDialogButtonBox.Ok)
+        if similar:   # (pressing it is the consent: its tooltip says that the sequence is sent)
+            buttons.addButton(QPushButton("Find Similar Proteins…", clicked=lambda: self.done(FIND_SIMILAR), toolTip=blast.NOTICE), QDialogButtonBox.ActionRole)
         button_style.dialog(buttons)
         buttons.accepted.connect(self.accept)
         layout = QVBoxLayout(self)
@@ -196,13 +260,8 @@ class Matcher(QObject):
         relay.progress.connect(self._progress)
         relay.done.connect(self._done)
         self.what = (f"the checksum of {escape(search[0].feature.label or 'the protein')}" if len(ask) == 1 else f"the checksums of {len(ask)} proteins")
-        self.bar = QProgressDialog(f"Looking up {self.what} at UniProt (only the checksum is sent)…", "Cancel", 0, 0 if len(ask) == 1 else len(ask),
-                                   self.view.window())
-        self.bar.setWindowTitle(TITLE)
-        self.bar.setWindowModality(Qt.WindowModal)
-        self.bar.setMinimumDuration(0)
-        self.bar.setAutoClose(False)
-        self.bar.setAutoReset(False)
+        self.bar = _progress_window(self.view.window(), TITLE, f"Looking up {self.what} at UniProt (only the checksum is sent)…", Qt.WindowModal)
+        self.bar.setMaximum(0 if len(ask) == 1 else len(ask))
         self.bar.canceled.connect(self._cancel)
         self.bar.show()
 
@@ -229,8 +288,7 @@ class Matcher(QObject):
 
     def _done(self, matches, error):
         if self.bar is not None:
-            self.bar.hide()
-            self.bar.deleteLater()
+            _close(self.bar)
             self.bar = None
         parent = self.view.window()
         if error:
@@ -272,4 +330,123 @@ class Matcher(QObject):
             intro = [f"Stored <b>{escape(m.entry.xref)}</b> on {escape(t.feature.label or 'the CDS')}."]
         else:
             intro = [escape(s) for s in uniprot_match.sentences([m for _, m in rows])]
-        ResultDialog(parent, rows, intro, bool(changes)).exec()
+        offer = self.single and self.then is None and m.status in ("none", "obsolete")   # (no exact match: a similar protein may still be of use)
+        if offer:
+            intro.append("<b>Find Similar Proteins…</b> searches Swiss-Prot for close relatives of this protein with BLAST at EMBL-EBI. It sends the protein sequence, and a contact email address that EBI requires, to EBI.")
+        result = ResultDialog(parent, rows, intro, bool(changes), offer)
+        if result.exec() == FIND_SIMILAR:
+            Similar(self.view, t.feature).start()
+
+
+class SimilarDialog(_Choice):
+    """The best matches of a similarity search, to pick one from (it is stored as "similar to", never as the protein's own entry) or none."""
+
+    def __init__(self, parent, name, hits):
+        super().__init__(parent)
+        self.entries = hits
+        self.setWindowTitle(f"{SIMILAR_TITLE}: {name}")
+        self.resize(940, 400)   # (the width: see _fit)
+        label = QLabel(f"<p><b>The {len(hits)} most similar Swiss-Prot proteins to {escape(name)}</b>, best first (BLAST at EMBL-EBI).</p>"
+                       "<p>A similar protein is not the same protein: storing one writes <i>similar to AA sequence:UniProtKB:ACCESSION</i> in the CDS's "
+                       "<b>inference</b> note, never a UniProt cross-reference.</p>", wordWrap=True)
+        self.table = _table(["Accession", "Protein", "Organism", "Identity", "Coverage", "E-value"])
+        with self.table.refilling(len(hits)):
+            for row, h in enumerate(hits):
+                _put_entry(self.table, row, 0, h, status=False)
+                self.table.put(row, 3, f"{h.identity:.1f} %", key=h.identity, right=True)
+                self.table.put(row, 4, f"{h.coverage:.1f} %", key=h.coverage, right=True)
+                self.table.put(row, 5, h.evalue_text, key=h.evalue, right=True)
+        for column, tip in ((3, "Identity: the share of the alignment's positions with the same amino acid"),
+                            (4, "Coverage: the share of your protein that lies inside the alignment"), (5, "E-value: how often a match this good happens by chance (smaller is better)")):
+            self.table.horizontalHeaderItem(column).setToolTip(tip)
+        _fit(self, self.table, 1)
+        self._finish(label, "Store as Similar Protein", "Close")
+
+
+class Similar(QObject):
+    """One press of "Find Similar Proteins…" for CDS `feature` of `view`: pressing it is the consent (the tooltips say that the protein sequence goes to
+    the BLAST service). The search (blast.py, which the command line calls too) runs in a worker thread behind a progress window that does not block the
+    program; the best matches are offered in a table; a pick is stored on the CDS as an inference note, in one undo step. One search at a time."""
+    busy = False   # (until the worker thread ends, even after Cancel: it is the service that is being asked)
+    said = Signal(str)   # what the search is doing now
+
+    def __init__(self, view, feature):
+        super().__init__(view)
+        self.view, self.editor, self.feature = view, view.editor, feature
+        self.name = feature.label or "the CDS"
+        self.bar, self.cancelled = None, False
+
+    def start(self):
+        parent = self.view.window()
+        self.protein, reason = uniprot_match.query(self.editor.doc, self.feature)
+        if reason or Similar.busy:
+            QMessageBox.information(parent, SIMILAR_TITLE, f"{self.name} cannot be searched: {reason}." if reason
+                                    else "A similarity search is already running (or is still stopping): try again in a moment. One search at a time.")
+        email = "" if reason or Similar.busy else blast.contact() or _ask_email(parent)   # (EBI requires one: asked for once, kept in Settings > Protein)
+        if not email:
+            self.deleteLater()
+            return
+        self.said.connect(self._text)
+        self.bar = _progress_window(parent, SIMILAR_TITLE, self._label(f"Sending the protein sequence of {escape(self.name)} and your contact email address to the "
+                                                                       "BLAST service of EMBL-EBI (www.ebi.ac.uk)…"), Qt.NonModal)
+        self.bar.canceled.connect(self._cancel)
+        self.bar.show()
+
+        def work():   # (in_background raises an error on this thread: it is turned into the text _done shows instead)
+            try:
+                return blast.search(self.protein, email, self.said.emit, lambda: self.cancelled), None
+            except StructureError as e:
+                return None, str(e)
+            except Exception as e:   # a bug must not leave the window locked
+                return None, f"Unexpected error: {e}"
+        Similar.busy = True
+        in_background(SIMILAR_TITLE, work, lambda result: self._done(*result))
+
+    def _label(self, text):
+        return f"<p><b>{text}</b></p><p>Usually under a minute, longer when the service is busy. You can keep working; Cancel stops the search.</p>"
+
+    def _text(self, text):
+        if self.bar is not None:
+            self.bar.setLabelText(self._label(text))
+
+    def _cancel(self):
+        self.cancelled = True   # (the worker stops asking within a fraction of a second, and _done closes the bar)
+
+    def _close_bar(self):
+        if self.bar is not None:
+            _close(self.bar)
+            self.bar = None
+
+    def _done(self, hits, error):
+        Similar.busy = False
+        self._close_bar()
+        try:
+            parent = self.view.window()
+        except RuntimeError:   # the Protein view was closed meanwhile
+            return
+        if not self.cancelled:
+            if error:
+                QMessageBox.warning(parent, SIMILAR_TITLE, f"The BLAST service could not be searched: {error}\n\nNothing was stored.")
+            elif not hits:
+                QMessageBox.information(parent, SIMILAR_TITLE, f"The BLAST service found no protein in Swiss-Prot similar to {self.name} (e-value limit {blast.EXPECT}).")
+            else:
+                self._store(parent, hits)
+        self.deleteLater()
+
+    def _store(self, parent, hits):
+        dialog = SimilarDialog(parent, self.name, hits)
+        if dialog.exec() != QDialog.Accepted:
+            return   # (nothing is stored unasked)
+        f = self.editor.by_index.get(self.feature.index)
+        if f is None or uniprot_match.query(self.editor.doc, f)[0] != self.protein:
+            QMessageBox.information(parent, SIMILAR_TITLE, "The CDS changed during the search: nothing was stored. Search again.")
+            return
+        hit = dialog.chosen()
+        try:
+            self.editor.edit_features(blast.change(f, hit))   # one undo step
+        except (OSError, ValueError) as e:
+            QMessageBox.warning(parent, SIMILAR_TITLE, f"The note could not be stored: {e}")
+            return
+        self.editor.select_feature(f.index)   # (the edit leaves nothing selected)
+        QMessageBox.information(parent, SIMILAR_TITLE, f"Stored <b>{escape(hit.inference)}</b> on {escape(self.name)} (an inference note: a similar protein, not the "
+                                f"same one). Ctrl+Z takes it back.")

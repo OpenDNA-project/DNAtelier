@@ -744,6 +744,8 @@ def cmd_match(args):
         raise UserError("name the CDS to match with --cds NAME (a label or #INDEX), or every CDS of the file with --all.")
     if args.pick and not args.cds:
         raise UserError("--pick ACCESSION chooses among the entries of one CDS: give --cds too.")
+    if args.similar:
+        return cmd_similar(args)
     doc = C.load(args.file)
     target = new_path(args.write) if args.write else None   # (before the network is used)
     features = [cds_of(doc, args.cds)] if args.cds else [f for f in doc_editor(doc).features if f.kind == "CDS"]   # (the window's "Every CDS of the File")
@@ -787,6 +789,52 @@ def cmd_match(args):
             out["written"] = {"file": str(target), "stored": len(edits)}
         else:
             out["warnings"].append("Nothing was matched, so no file was written.")
+    return out
+
+
+def blast_fields(h):
+    """One BLAST hit as the command prints it."""
+    return {"accession": h.accession, "name": h.name, "organism": h.organism, "identity_percent": round(h.identity, 1), "coverage_percent": round(h.coverage, 1),
+            "evalue": h.evalue, "bit_score": h.bits, "length": h.length, "inference": h.inference, "url": h.url}
+
+
+def cmd_similar(args):
+    """`match --similar`: the best Swiss-Prot proteins that resemble the protein of one CDS, as the Protein view's Find Similar Proteins… lists them (blast:
+    BLAST at EMBL-EBI, the protein sequence and a contact email address are sent). Read-only unless --write (with --pick): then a new file with the pick as an /inference note."""
+    import blast
+    import structure
+    import uniprot_match as U
+    if args.all:
+        raise UserError("--similar searches one CDS: give --cds NAME (a label or #INDEX), not --all.")
+    if args.write and not args.pick:
+        raise UserError("--write stores one similar protein: say which with --pick ACCESSION (without --write the hits are only listed).")
+    doc = C.load(args.file)
+    target = new_path(args.write) if args.write else None   # (before the network is used)
+    f = cds_of(doc, args.cds)
+    protein, reason = U.query(doc, f)
+    if reason:
+        raise UserError(f"{args.cds!r} cannot be searched: {reason}.")
+    email = (args.email or blast.contact()).strip()
+    if problem := blast.email_problem(email):
+        raise UserError(f"{problem} Give it with --email ADDRESS (not saved) or save it in Settings > Protein.")
+    try:
+        hits = blast.search(protein, email)
+    except structure.StructureError as e:
+        raise UserError(f"The BLAST service could not be searched: {e} Nothing was stored.")
+    chosen = [h for h in hits if h.accession == (args.pick or "").strip().upper()]
+    if args.pick and not chosen:
+        raise UserError(f"{args.pick} is not one of the {len(hits)} hits: {', '.join(h.accession for h in hits) or 'BLAST found none'}.")
+    best = hits[0] if hits else None
+    summary = (f"{len(hits)} similar Swiss-Prot proteins, the best {best.accession} ({best.name}): {best.identity:.0f} % identity over {best.coverage:.0f} % of the protein"
+               if best else "no similar protein in Swiss-Prot")
+    settings = {"match": {"sends": {"value": blast.SENDS},
+                          "similar": {"value": {"program": blast.PROGRAM, "database": blast.DATABASE, "evalue_limit": float(blast.EXPECT), "hits": blast.SHOWN}, "source": "DNAtelier"}}}
+    out = answer(settings, caps=[] if hits else ["BLAST found no protein in Swiss-Prot similar to this one."], summary=summary, cds=f.label, index=f.index,
+                 amino_acids=len(protein), similar=[blast_fields(h) for h in hits])
+    if target is not None:
+        doc.edit_features(blast.change(f, chosen[0]))   # (the document was read for this command alone)
+        doc.write_genbank(str(target), None)
+        out["written"] = {"file": str(target), "stored": 1, "inference": chosen[0].inference}
     return out
 
 
@@ -1228,12 +1276,15 @@ def register(sub, cli):
     s.add_argument("--accession", help="a UniProt accession for AlphaFold DB (default: the CDS's UniProt db_xref)")
     s.add_argument("--pdb", help="fetch this PDB entry (a code such as 1BTL) instead of searching")
     s.set_defaults(run=cmd_structure)
-    s = sub.add_parser("match", help="the UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does; --write saves a copy with the accessions as db_xref; sends only checksums")
+    s = sub.add_parser("match", help="the UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does; --write saves a copy with the accessions as db_xref; sends only checksums. "
+                                     "--similar (one CDS) lists the most similar Swiss-Prot proteins instead, by BLAST at EMBL-EBI: it SENDS THE PROTEIN SEQUENCE and a contact email address to EBI")
     s.add_argument("file")
     s.add_argument("--cds", help="one CDS: its label, or #INDEX")
     s.add_argument("--all", action="store_true", help="every CDS of the file (those with a UniProt db_xref are left as they are)")
-    s.add_argument("--pick", help="with --cds: the accession to store when several identical entries are listed")
-    s.add_argument("--write", help="write a copy of the file with the matched accessions added as db_xref to this new GenBank file")
+    s.add_argument("--similar", action="store_true", help="with --cds: no exact match but the 10 most similar Swiss-Prot proteins (BLAST at EMBL-EBI; sends the protein sequence and a contact email address, takes under a minute)")
+    s.add_argument("--email", help="with --similar: the contact email address EBI requires (default: the one saved in Settings > Protein; never saved by this option)")
+    s.add_argument("--pick", help="with --cds: the accession to store when several identical entries are listed (with --similar: the hit to store as a similarity note)")
+    s.add_argument("--write", help="write a copy of the file with the matched accessions added as db_xref (with --similar --pick: the pick added as an inference note) to this new GenBank file")
     s.set_defaults(run=cmd_match)
     s = sub.add_parser("domains", help="the UniProt and Pfam domains of a CDS's protein, placed on its codons, as the Protein view's Domains… button gets them; --write saves a copy with them as features; sends the UniProt accession (or, to find it, the protein's checksum)")
     s.add_argument("file")
