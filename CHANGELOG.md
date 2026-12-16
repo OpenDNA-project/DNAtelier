@@ -5,6 +5,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.10.1 (2026-12-16)
+
 **Features**
 - Added: The 3D view draws a structure as Cartoon (the default), Tube, Lines, Sticks, Ball-and-stick or Spacefill, chosen apart from its colouring.
 - Added: Two new colourings in the 3D view: B-factor (the flexible parts of a crystal structure) and Single colour, a colour you pick.
