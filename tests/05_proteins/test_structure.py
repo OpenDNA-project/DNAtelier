@@ -390,6 +390,14 @@ def test_05_19_a_pdb_or_mmcif_file_is_read_to_look_at_with_no_protein_to_match(t
     (tmp_path / "notes.txt").write_text("hello\n")
     with pytest.raises(StructureError, match="neither a PDB file"):
         structure.from_file(tmp_path / "notes.txt")
+    wide = CIF.replace("ATOM   7 C CA . MET A 1 1 99.0 99.0 99.0 10.0 1 A 2\n", "") + \
+        "HETATM 8 O O . HOH D . . -1234.5 5.0 6.0 30.0 10001 D 1\nHETATM 9 O O . HOH D . . 1.0 2.0 3.0 30.0 -1001 D 1\n"
+    water = {w.key: w.atoms[0][2] for w in structure.read_model(structure.pdb_from_cif(wide)).water}
+    assert water == {"HOH D10001": (-1234.5, 5.0, 6.0), "HOH D-1001": (1.0, 2.0, 3.0)}, "a number of 5 characters and a coordinate past -999 still fit"
+    with pytest.raises(StructureError, match="too long"):
+        structure.pdb_from_cif(wide.replace("10001", "100001"))
+    (tmp_path / "ligand.pdb").write_text(line(1, "ATP", "A", 1, (0, 0, 0), record="HETATM"))
+    assert structure.read_model(structure.from_file(tmp_path / "ligand.pdb").pdb).ligands[0].key == "ATP A1", "HETATM records alone are a structure"
     with pytest.raises(StructureError, match="no atoms"):
         structure.pdb_from_cif("data_x\n_entity.id 1\n")
     with pytest.raises(StructureError, match="not readable"):

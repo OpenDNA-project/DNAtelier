@@ -493,6 +493,9 @@ def pdb_from_cif(text):
     def got(row, *names):
         return next((v for n in names if (v := row.get(n, ".")) not in (".", "?")), "")
 
+    def fitted(value):   # (a coordinate in the 8 characters of its column: fewer decimals past +-999 Å)
+        return next(s for d in (3, 2, 1, 0) if len(s := f"{value:8.{d}f}") <= 8)
+
     def chain_of(row):
         return got(row, "auth_asym_id", "label_asym_id") or "A"
     names = list(dict.fromkeys(map(chain_of, atoms)))
@@ -508,10 +511,13 @@ def pdb_from_cif(text):
                 continue
             chain = short[chain_of(a)]
             entity_of.setdefault(chain, got(a, "label_entity_id"))
-            x, y, z = (float(a[k]) for k in ("Cartn_x", "Cartn_y", "Cartn_z"))
+            x, y, z = (fitted(float(a[k])) for k in ("Cartn_x", "Cartn_y", "Cartn_z"))
+            number = (got(a, 'auth_seq_id', 'label_seq_id') or '0') + got(a, 'pdbx_PDB_ins_code')[:1]
+            if len(number) > 5:   # (columns 23-27: the number and its insertion code, as read_model reads them)
+                raise StructureError(f"A residue number of this mmCIF file ({number}) is too long for a PDB file (5 characters at most).")
             body.append(f"{got(a, 'group_PDB') or 'ATOM':<6}{n % 100000:>5} {got(a, 'auth_atom_id', 'label_atom_id')[:4]:<4}{alt or ' '}"
-                        f"{got(a, 'auth_comp_id', 'label_comp_id')[:3]:>3} {chain}{got(a, 'auth_seq_id', 'label_seq_id') or '0':>4}"
-                        f"{got(a, 'pdbx_PDB_ins_code')[:1] or ' '}   {x:8.3f}{y:8.3f}{z:8.3f}  1.00{float(got(a, 'B_iso_or_equiv') or 0):6.2f}"
+                        f"{got(a, 'auth_comp_id', 'label_comp_id')[:3]:>3} {chain}{number:>5}"
+                        f"   {x}{y}{z}  1.00{float(got(a, 'B_iso_or_equiv') or 0):6.2f}"
                         f"          {got(a, 'type_symbol')[:2]:>2}")
     except (KeyError, ValueError):
         raise StructureError("The atoms of this mmCIF file are not readable (a coordinate is missing or is not a number).") from None
@@ -534,7 +540,7 @@ def from_file(path):
         raise StructureError(f"{path.name} could not be read: {e}") from None
     if "_atom_site." in text:
         pdb, kind = pdb_from_cif(text), "mmCIF"
-    elif looks_like_pdb(text):
+    elif looks_like_pdb(text) or re.search(r"^HETATM", text, re.M):   # (a file of ligands alone, or of residues the PDB lists as HETATM)
         pdb, kind = text, "PDB"
     else:
         raise StructureError(f"{path.name} is neither a PDB file (no ATOM records) nor an mmCIF file (no _atom_site table).")

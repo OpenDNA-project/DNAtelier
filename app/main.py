@@ -855,15 +855,16 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Import Structure File", "", "Structure files (*.pdb *.ent *.cif *.mmcif);;All files (*)")
         if not path:
             return None
+        error = None
         QApplication.setOverrideCursor(Qt.WaitCursor)   # (a big file is read and drawn here: seconds)
         try:
-            found = structure.from_file(path)
-            return self.show_structure_tab(found, Path(path).name)
+            return self.show_structure_tab(structure.from_file(path), Path(path).name)
         except structure.StructureError as e:
-            QMessageBox.warning(self, "Structure File", f"{path}\n\n{e}")
-            return None
+            error = e
         finally:
             QApplication.restoreOverrideCursor()
+        QMessageBox.warning(self, "Structure File", f"{path}\n\n{error}")
+        return None
 
     def show_structure_tab(self, found, name):
         """The structure `found` (a structure.Structure) as a tab called `name`, a new one for each file."""
