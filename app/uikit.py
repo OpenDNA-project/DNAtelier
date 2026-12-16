@@ -418,13 +418,20 @@ class HideWhileWorking:
     def bring(self):
         bring_to_front(self)
 
-    def cancel_then_bring(self, cancel):
-        """The Cancel of the pill, for the dialog's own `cancel`: it, then the window comes back to say how it ended (nothing waits
-        behind a cancelled pill)."""
-        def run():
+    def start_process(self, name, cancel, key=None, close=True):
+        """Set `self.process`, the dialog's Process, for the work starting now (`key`: the class's KEY by default). The pill's Show
+        brings the window back; its Cancel runs the dialog's own `cancel`, then the window comes back to say how it ended (nothing
+        waits behind a cancelled pill); `close` (dismissing a finished pill) deletes the window."""
+        def cancel_then_bring():
             cancel()
             self.bring()
-        return run
+        self.process = Process(name, self, getattr(self, "KEY", None) if key is None else key, self.bring, self.hide,
+                               cancel_then_bring, self.deleteLater if close else None)
+
+    def end_process(self, kind, outcome):
+        """The work ended: `self.process` is cleared, then finished (`Process.finish`: `outcome()` now, or behind the pill)."""
+        process, self.process = self.process, None
+        process.finish(kind, outcome)
 
     def hide_work(self):
         if self.process is not None:
@@ -689,7 +696,8 @@ class Process:
         self.started = time.monotonic()
         _processes.append(self)
         if owner is not None:
-            owner.destroyed.connect(lambda *_: self.close_quietly())
+            self._owner_gone = lambda *_: self.close_quietly()
+            owner.destroyed.connect(self._owner_gone)   # (disconnected in _remove: the owner's signal would keep this alive)
         process_changes.changed.emit()
 
     @property
@@ -703,6 +711,11 @@ class Process:
     def progress(self, done, total, percent=False):
         """`done` of `total` steps (total 0: unknown); `percent`: say it as a percentage."""
         self.done, self.total, self.percent = done, total, percent
+        process_changes.changed.emit()
+
+    def rename(self, name):
+        """A new name for the pill (a status that moves on: a clock, the megabytes received)."""
+        self.name = name
         process_changes.changed.emit()
 
     def progress_text(self):
@@ -787,6 +800,11 @@ class Process:
             self.removed = True
             if self in _processes:
                 _processes.remove(self)
+            if self.owner is not None:
+                try:
+                    self.owner.destroyed.disconnect(self._owner_gone)
+                except (RuntimeError, TypeError):   # the owner is deleted already
+                    pass
             try:
                 process_changes.changed.emit()
             except RuntimeError:   # the program is closing: the signal's object is gone

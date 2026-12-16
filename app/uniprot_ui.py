@@ -1,7 +1,6 @@
 """The Protein view's "Match to UniProt" button: pressing it is the consent (the button's tooltip says what is sent), the proteins are looked up
 in a worker thread (a progress window with Hide and Cancel that says what is being asked), the entries to choose among are offered one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
 The lookup itself is uniprot_match.py (no window code), which the command line calls too."""
-import threading
 from dataclasses import replace
 from html import escape
 
@@ -17,18 +16,13 @@ import tool_settings
 import uniprot_match
 from data_table import DataTable
 from structure import StructureError
-from uikit import finish_progress, fit_columns, in_background, progress_window
+from uikit import finish_progress, fit_columns, in_background, progress_window, show_running
 
 TITLE = "Match to UniProt"
 SIMILAR_TITLE = "Find Similar Proteins"
 SKIP_REST = 2   # what PickDialog returns for "Skip the Rest"
 FIND_SIMILAR = 3   # what ResultDialog returns for "Find Similar Proteins…"
 OPEN_TIP = "Click to open this entry on uniprot.org (in your web browser)"
-
-
-class _Relay(QObject):
-    progress = Signal(int, int)    # proteins looked up so far, to look up
-    done = Signal(object, object)  # the [Match] (None: cancelled), the error text
 
 
 def _table(columns):
@@ -236,13 +230,14 @@ class ResultDialog(_Fitted):
 class Matcher(QObject):
     """One press of the button: `features` are the CDS to match (one for "This Protein"), in `view`'s editor. `then(accession)`: the Domains…
     button's first step: the accession of a match goes to `then` instead of to a window of results (any other outcome is shown as usual)."""
+    progress = Signal(int, int)   # proteins looked up so far, to look up
 
     def __init__(self, view, features, then=None):
         super().__init__(view)
         self.view, self.editor, self.single, self.then = view, view.editor, len(features) == 1, then
         self.items = uniprot_match.targets(self.editor.doc, features)
         self.organism = uniprot_match.source_organism(self.editor.doc)
-        self.cancelled, self.bar = False, None
+        self.bar = None
 
     def start(self):
         search = [t for t in self.items if t.protein and not t.reason and not t.linked]
@@ -250,31 +245,20 @@ class Matcher(QObject):
         if not ask:   # nothing to send: the answer is the reasons
             self._done(uniprot_match.run(self.items), None)
             return
-        relay = _Relay(self)
-        relay.progress.connect(self._progress)
-        relay.done.connect(self._done)
+        self.progress.connect(self._progress)
         self.what = (f"the checksum of {escape(search[0].feature.label or 'the protein')}" if len(ask) == 1 else f"the checksums of {len(ask)} proteins")
         self.bar = progress_window(self.view.window(), TITLE, f"Looking up {self.what} at UniProt (only the checksum is sent)…", Qt.WindowModal,
                                    name=f"{TITLE}: {search[0].feature.label or 'CDS' if len(ask) == 1 else f'{len(ask)} proteins'}", owner=self.view)
         self.bar.setMaximum(0 if len(ask) == 1 else len(ask))
-        self.bar.canceled.connect(self._cancel)
         self.bar.show()
-
-        def work():
-            matches, error = answer(lambda: uniprot_match.run(self.items, self.organism, relay.progress.emit, lambda: self.cancelled))
-            try:
-                relay.done.emit(matches, error)
-            except RuntimeError:
-                pass   # the window is closing: the relay is already gone
-        threading.Thread(target=work, daemon=True).start()
+        process = self.bar.process   # (its `cancelled`: the window's Cancel or the pill's)
+        in_background(TITLE, lambda: answer(lambda: uniprot_match.run(self.items, self.organism, self.progress.emit, lambda: process.cancelled)),
+                      lambda result: self._done(*result), pill=False)
 
     def _progress(self, done, total):
         if self.bar is not None and total > 1:
             self.bar.setLabelText(f"Looking up {self.what} at UniProt (only the checksums are sent)… protein {done + 1} of {total}")
             self.bar.setValue(done)
-
-    def _cancel(self):
-        self.cancelled = True
 
     def _done(self, matches, error):
         bar, self.bar = self.bar, None
@@ -376,34 +360,35 @@ class Similar(QObject):
     """One press of "Find Similar Proteins…" for CDS `feature` of `view`: pressing it is the consent (the tooltips say that the protein sequence goes to
     the BLAST service). The search (blast.py, which the command line calls too) runs in a worker thread behind a progress window that does not block the
     program; the best matches are offered in a table; a pick is stored on the CDS as an inference note, in one undo step. One search at a time."""
-    busy = False   # (until the worker thread ends, even after Cancel: it is the service that is being asked)
+    KEY = "similar"   # (a second press shows the search that runs, or waits behind its pill)
     said = Signal(str)   # what the search is doing now
 
     def __init__(self, view, feature):
         super().__init__(view)
         self.view, self.editor, self.feature = view, view.editor, feature
         self.name = feature.label or "the CDS"
-        self.bar, self.cancelled = None, False
+        self.bar, self.process = None, None
 
     def start(self):
         parent = self.view.window()
+        if show_running(self.KEY):
+            self.deleteLater()
+            return
         self.protein, reason = uniprot_match.query(self.editor.doc, self.feature)
-        if reason or Similar.busy:
-            QMessageBox.information(parent, SIMILAR_TITLE, f"{self.name} cannot be searched: {reason}." if reason
-                                    else "A similarity search is already running (or is still stopping): try again in a moment. One search at a time.")
-        email = "" if reason or Similar.busy else blast.contact() or _ask_email(parent)   # (EBI requires one: asked for once, kept in Settings > Protein)
+        if reason:
+            QMessageBox.information(parent, SIMILAR_TITLE, f"{self.name} cannot be searched: {reason}.")
+        email = "" if reason else blast.contact() or _ask_email(parent)   # (EBI requires one: asked for once, kept in Settings > Protein)
         if not email:
             self.deleteLater()
             return
         self.said.connect(self._text)
         self.bar = progress_window(parent, SIMILAR_TITLE, self._label(f"Sending the protein sequence of {escape(self.name)} and your contact email address to the "
                                                                        "BLAST service of EMBL-EBI (www.ebi.ac.uk)…"), Qt.NonModal,
-                                   name=f"{SIMILAR_TITLE}: {self.name}", owner=self.view)
-        self.bar.canceled.connect(self._cancel)
+                                   name=f"{SIMILAR_TITLE}: {self.name}", owner=self.view, key=self.KEY)
         self.bar.show()
-
-        Similar.busy = True   # (in_background would raise an error on the GUI thread: `answer` turns it into the text _done shows instead)
-        in_background(SIMILAR_TITLE, lambda: answer(lambda: blast.search(self.protein, email, self.said.emit, lambda: self.cancelled)),
+        process = self.process = self.bar.process   # (its `cancelled`: the window's Cancel or the pill's; the worker stops asking within a moment)
+        # (in_background would raise an error on the GUI thread: `answer` turns it into the text _done shows instead)
+        in_background(SIMILAR_TITLE, lambda: answer(lambda: blast.search(self.protein, email, self.said.emit, lambda: process.cancelled)),
                       lambda result: self._done(*result), pill=False)
 
     def _label(self, text):
@@ -413,11 +398,7 @@ class Similar(QObject):
         if self.bar is not None:
             self.bar.setLabelText(self._label(text))
 
-    def _cancel(self):
-        self.cancelled = True   # (the worker stops asking within a fraction of a second, and _done closes the bar)
-
     def _done(self, hits, error):
-        Similar.busy = False
         bar, self.bar = self.bar, None
         finish_progress(bar, "failed" if error else "choose" if hits else "done", lambda: self._show(hits, error))   # (hidden: waits for a click)
 
@@ -426,7 +407,7 @@ class Similar(QObject):
             parent = self.view.window()
         except RuntimeError:   # the Protein view was closed meanwhile
             return
-        if not self.cancelled:
+        if not self.process.cancelled:
             if error:
                 QMessageBox.warning(parent, SIMILAR_TITLE, f"The BLAST service could not be searched: {error}\n\nNothing was stored.")
             elif not hits:

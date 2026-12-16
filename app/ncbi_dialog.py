@@ -21,7 +21,7 @@ from storage import local_dir
 from structure_dialog import StructureDialog
 from data_table import DataTable
 from file_tabs import usable_page
-from uikit import HideWhileWorking, Process, fit_columns, hide_button, no_auto_default, plural
+from uikit import HideWhileWorking, fit_columns, hide_button, no_auto_default, plural
 
 COLUMNS = ["Accession", "Title", "Length", "Organism", "Updated"]
 
@@ -291,7 +291,7 @@ class GenomeDialog(HideWhileWorking, QDialog):
     def _run(self, work, what, cancellable=False):
         if cancellable:   # a download (a search is short and stays in the window)
             self.process_name = what.rstrip("…")
-            self.process = Process(self.process_name, self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self.cancel), self.deleteLater)
+            self.start_process(self.process_name, self.cancel)
         self.token = token = object()
         self.stop.set()   # a download still running for an older request stops
         stop = self.stop = threading.Event()
@@ -342,8 +342,7 @@ class GenomeDialog(HideWhileWorking, QDialog):
         if token is self.token:
             self.status.setText(f"Downloading… {got / 1e6:,.1f} MB")
             if self.process is not None:   # (the pill's name carries the size: the download's total is not known)
-                self.process.name = f"{self.process_name}: {got / 1e6:,.1f} MB"
-                self.process.progress(got, 0)
+                self.process.rename(f"{self.process_name}: {got / 1e6:,.1f} MB")
 
     def _done(self, token, result, error):
         if token is not self.token:

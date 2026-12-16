@@ -1263,14 +1263,15 @@ class SequenceView(QAbstractScrollArea):
         g = units.geometry(f, self.editor.length, self.editor.doc.circular)
         if g is not None:
             return self._draw_unit(p, f, g, base0, n, y)
-        if any(k == CAS9_KEY for k, _ in f.qualifiers):
+        keys = {k for k, _ in f.qualifiers}   # (read once: each read of `qualifiers` copies them from the core)
+        if CAS9_KEY in keys:
             layout = feature_layout(f, self.editor.length)
             if layout is not None:   # (None: the feature was resized by hand: it is drawn as any other)
                 return self._draw_cas9(p, f, layout, base0, n, y)
         color = self.editor.colors[f.index]
         h = self.lane_h
         parts = units.pieces(f, self.editor.length, self.editor.circular)   # (cut at the origin: a row lies inside the sequence)
-        if any(k == DOMAIN_KEY for k, _ in f.qualifiers):   # a domain: dashed outline, no fill
+        if DOMAIN_KEY in keys:   # a domain: dashed outline, no fill
             for fs, fe in parts:
                 a, b = max(fs, base0), min(fe, base0 + n)
                 if a < b:

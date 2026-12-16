@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 
 import button_style
 import track_hub
-from uikit import HideWhileWorking, Process, ask, hide_button, plural, run_busy
+from uikit import HideWhileWorking, ask, hide_button, plural, run_busy
 from user_error import UserError
 
 
@@ -125,7 +125,7 @@ class HubDialog(HideWhileWorking, QDialog):
         self.buttons.button(QDialogButtonBox.Cancel).setText("Cancel All")
         self.retry.hide()
         self.hide_button.show()
-        self.process = Process(f"Track hub: {self.hub.label}", self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._cancel_all), self.deleteLater)
+        self.start_process(f"Track hub: {self.hub.label}", self._cancel_all)
         self.timer.start()
 
     def _cancel(self):
@@ -183,10 +183,9 @@ class HubDialog(HideWhileWorking, QDialog):
             return
         self.timer.stop()
         self.hide_button.hide()
-        process, self.process = self.process, None
         bad = [t for t in self.transfers if t.state != "done"]
         if not bad:
-            return process.finish("done", self._finish)   # (hidden: loaded when its pill is clicked)
+            return self.end_process("done", self._finish)   # (hidden: loaded when its pill is clicked)
         got = len(self.transfers) - len(bad)
         self.summary.setText(f"{got} of {len(self.transfers)} copied; {len(bad)} failed or stopped (see State). Retry Failed copies them "
                              "again; Load Tracks keeps those that came.")
@@ -194,7 +193,7 @@ class HubDialog(HideWhileWorking, QDialog):
         self.buttons.button(QDialogButtonBox.Cancel).setText("Close")
         genome_ok = self.genome_transfer is None or self.genome_transfer.state == "done"
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(genome_ok and got > 0)
-        process.finish("failed", self.bring)   # (hidden: the window, with what failed, comes back when its pill is clicked)
+        self.end_process("failed", self.bring)   # (hidden: the window, with what failed, comes back when its pill is clicked)
 
     def _finish(self):
         self.copied = track_hub.copied([t for t in self.transfers if t.track is not None])

@@ -1187,10 +1187,8 @@ class Editor(QObject):
         made = []
         for kind, spans, strand, qualifiers in features:
             label = next((v for k, v in qualifiers if k == "label" and v), kind)
-            parts = ",".join(f"{s + 1}..{e}" for s, e in spans)
-            loc = parts if len(spans) == 1 else f"join({parts})"
             made.append(SimpleNamespace(index=0, kind=kind, label=label, spans=list(spans), strand=strand,
-                                        qualifiers=list(qualifiers), location=f"complement({loc})" if strand < 0 else loc,
+                                        qualifiers=list(qualifiers), location=units.location_text(spans, strand, self.length),
                                         temporary=True))
         if made:
             self.overlays[owner] = made

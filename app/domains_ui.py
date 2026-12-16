@@ -21,7 +21,6 @@ class Fetcher(QObject):
     def __init__(self, view, f):
         super().__init__(view)
         self.view, self.editor, self.feature = view, view.editor, f
-        self.cancelled = False
 
     def start(self):
         if not domains.enabled():
@@ -45,24 +44,21 @@ class Fetcher(QObject):
         sent = f"UniProt{' and InterPro' if 'Pfam' in sources else ''}"
         bar = progress_window(self.view.window(), TITLE, f"Fetching the domains of {escape(accession)} from {sent} (only the accession is sent)…", Qt.WindowModal,
                               name=f"{TITLE}: {accession}", owner=self.view)
-        bar.canceled.connect(self._cancel)
         bar.show()
         self.protein = got.protein
         in_background("Domains", lambda: uniprot_ui.answer(lambda: domains.find(self.protein, accession, sources)),   # (the error becomes the text _done shows)
                       lambda result: self._done(bar, *result), pill=False)
 
-    def _cancel(self):
-        self.cancelled = True
-
     def _done(self, bar, found, error):
-        finish_progress(bar, "failed" if error else "done", lambda: self._show(found, error))   # (hidden: waits for a click)
+        process = bar.process   # (its `cancelled`: the window's Cancel or the pill's)
+        finish_progress(bar, "failed" if error else "done", lambda: self._show(found, error, process.cancelled))   # (hidden: waits for a click)
 
-    def _show(self, found, error):
+    def _show(self, found, error, cancelled):
         try:
             parent = self.view.window()
         except RuntimeError:   # the Protein view was closed meanwhile
             return
-        if self.cancelled:
+        if cancelled:
             self.deleteLater()
             return
         if error:

@@ -39,7 +39,7 @@ import parts_library
 from parts_library import describe, load_parts
 from tools import ToolDialog
 from hit_table import HIT_COLUMNS, HIT_FILTERED, HitTable, hit_cells, hit_tip
-from uikit import Activity, HideWhileWorking, Process, clock, hide_button, no_auto_default, plural, run_busy, show_running
+from uikit import Activity, HideWhileWorking, clock, hide_button, no_auto_default, plural, run_busy, show_running
 
 TOOL = "Detect Features"
 tool_settings.register(TOOL, [
@@ -435,7 +435,7 @@ class InstallDialog(HideWhileWorking, QDialog):
         self.proc.readyRead.connect(self._read)
         self.proc.finished.connect(self._finished)
         self.proc.errorOccurred.connect(lambda _: self._finished(-1) if self.proc.state() == QProcess.NotRunning else None)
-        self.process = Process(self.windowTitle(), self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._stop), self.deleteLater)
+        self.start_process(self.windowTitle(), self._stop)
         self.clock = QTimer(self, interval=1000, timeout=self._tick)   # (the pill says how long it has run)
         self.clock.start()
         argv = runner.command_line(["-lc", plannotate_tool.install_script(plannotate, terminal)])
@@ -443,8 +443,7 @@ class InstallDialog(HideWhileWorking, QDialog):
         self.activity.start()
 
     def _tick(self):
-        self.process.name = f"{self.windowTitle()}: {clock(time.monotonic() - self.activity.began)}"
-        self.process.progress(0, 0)   # (a busy bar; this tells the pill the name changed)
+        self.process.rename(f"{self.windowTitle()}: {clock(time.monotonic() - self.activity.began)}")
 
     def _read(self):
         text = runner.strip_escapes(bytes(self.proc.readAll()).decode("utf-8", "replace"))
@@ -471,9 +470,8 @@ class InstallDialog(HideWhileWorking, QDialog):
         self.hide_button.hide()
         self.ok = code == 0
         plannotate_tool.forget()   # (what is installed has changed, whatever the window shows)
-        process, self.process = self.process, None
         self.ended.emit()
-        process.finish("done" if self.ok else "failed", self.bring)   # (hidden: the log comes back when the pill is clicked)
+        self.end_process("done" if self.ok else "failed", self.bring)   # (hidden: the log comes back when the pill is clicked)
 
 
 def start_install(parent, **what):
