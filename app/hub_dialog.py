@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 
 import button_style
 import track_hub
-from uikit import HideWhileWorking, Process, ask, plural, run_busy
+from uikit import HideWhileWorking, Process, ask, hide_button, plural, run_busy
 from user_error import UserError
 
 
@@ -65,9 +65,8 @@ class HubDialog(HideWhileWorking, QDialog):
         self.retry = self.buttons.addButton("Retry Failed", QDialogButtonBox.ActionRole)
         self.retry.clicked.connect(self._retry)
         self.retry.hide()
-        self.hide_button = self.buttons.addButton("Hide", QDialogButtonBox.ActionRole)
-        self.hide_button.setToolTip("Put this window away: the copies go on, and the status bar has their button")
-        self.hide_button.clicked.connect(self.hide_work)
+        self.hide_button = hide_button(self.hide_work, "the copies go on")
+        self.buttons.addButton(self.hide_button, QDialogButtonBox.ActionRole)
         self.hide_button.hide()
         button_style.dialog(self.buttons)
         self.rows = QTreeWidget(headerHidden=False, rootIsDecorated=False)
@@ -126,7 +125,7 @@ class HubDialog(HideWhileWorking, QDialog):
         self.buttons.button(QDialogButtonBox.Cancel).setText("Cancel All")
         self.retry.hide()
         self.hide_button.show()
-        self.process = Process(f"Track hub: {self.hub.label}", self, self.KEY, self.bring, self.hide, self._cancel_shown)
+        self.process = Process(f"Track hub: {self.hub.label}", self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._cancel_all))
         self.timer.start()
 
     def _cancel(self):
@@ -141,11 +140,6 @@ class HubDialog(HideWhileWorking, QDialog):
         self.process.mark_cancelled()
         for t in self.transfers:
             t.cancel()
-
-    def _cancel_shown(self):
-        """Cancel of the pill: the window comes back to say what was copied and what was not (nothing waits behind a cancelled pill)."""
-        self._cancel_all()
-        self.bring()
 
     def _confirm_genome(self, genome, count, folder):
         """Say how big the genome download is, and ask."""
@@ -172,7 +166,7 @@ class HubDialog(HideWhileWorking, QDialog):
     def _tick(self):
         """Show every row; when all are over, load them if all came, else say what failed (Retry Failed, or load the rest)."""
         over = sum(t.finished() for t in self.transfers)
-        if self.process is not None and (over, len(self.transfers)) != (self.process.done, self.process.total):
+        if (over, len(self.transfers)) != (self.process.done, self.process.total):
             self.process.progress(over, len(self.transfers))   # (the pill counts files)
         for i, t in enumerate(self.transfers):
             item = self.rows.topLevelItem(i)

@@ -21,7 +21,7 @@ from storage import local_dir
 from structure_dialog import StructureDialog
 from data_table import DataTable
 from file_tabs import usable_page
-from uikit import HideWhileWorking, Process, fit_columns, no_auto_default, plural
+from uikit import HideWhileWorking, Process, fit_columns, hide_button, no_auto_default, plural
 
 COLUMNS = ["Accession", "Title", "Length", "Organism", "Updated"]
 
@@ -36,7 +36,7 @@ _relay = _Relay()
 
 
 class Cancelled(Exception):
-    """The user stopped a download (Cancel, or the window was closed)."""
+    """The user stopped a download (Cancel, or a newer request)."""
 
 
 class NcbiDialog(QDialog):
@@ -264,7 +264,7 @@ class GenomeDialog(HideWhileWorking, QDialog):
         # While NCBI answers: a moving bar (a download's size is not known beforehand), and for a download a Cancel.
         self.progress = QProgressBar(minimum=0, maximum=0, textVisible=False, maximumWidth=160)
         self.cancel_button = QPushButton("Cancel", clicked=self.cancel, toolTip="Stop the download (nothing half-written is kept)")
-        self.hide_button = QPushButton("Hide", clicked=self.hide_work, toolTip="Put this window away: the download goes on, and the status bar has its button")
+        self.hide_button = hide_button(self.hide_work, "the download goes on")
         for w in (self.progress, self.hide_button, self.cancel_button):
             keep = w.sizePolicy()
             keep.setRetainSizeWhenHidden(True)   # the buttons beside them do not move when they show
@@ -291,7 +291,7 @@ class GenomeDialog(HideWhileWorking, QDialog):
     def _run(self, work, what, cancellable=False):
         if cancellable:   # a download (a search is short and stays in the window)
             self.process_name = what.rstrip("…")
-            self.process = Process(self.process_name, self, self.KEY, self.bring, self.hide, self._cancel_shown)
+            self.process = Process(self.process_name, self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self.cancel))
         self.token = token = object()
         self.stop.set()   # a download still running for an older request stops
         stop = self.stop = threading.Event()
@@ -326,11 +326,6 @@ class GenomeDialog(HideWhileWorking, QDialog):
         self.status.setText("Cancelling the download…")
         if self.process is not None:
             self.process.mark_cancelled()
-
-    def _cancel_shown(self):
-        """Cancel of the pill: the window comes back to say how it ended (a cancelled download leaves nothing waiting behind its pill)."""
-        self.cancel()
-        self.bring()
 
     def done(self, result):   # closed (Close, Escape, the window's ✕): a download running is only put away (Cancel stops it), a search stops
         if self.process is None:
@@ -412,7 +407,7 @@ class GenomeDialog(HideWhileWorking, QDialog):
                 return
         key = self._key()
 
-        def work(token, stop):   # `stop`: this request's flag (Cancel, closing the window or a newer request sets it)
+        def work(token, stop):   # `stop`: this request's flag (Cancel or a newer request sets it)
             def progress(got):
                 if stop.is_set():
                     raise Cancelled()   # download_genome removes the half-written files on the way out

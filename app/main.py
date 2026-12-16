@@ -91,7 +91,7 @@ from autosave import autosave_path
 from add_record import AddRecordsDialog
 import msa
 import multigb
-from uikit import ask, find_process, in_background, limit_tall_boxes, plural, run_busy
+from uikit import ask, in_background, limit_tall_boxes, plural, run_busy, show_running
 
 tool_settings.register_page(genetic_code.TOOL, codon_dialog.UsageBox)   # the codon usage line of the Genetic code page
 tool_settings.register_page(colors.TOOL, color_dialog.KindList)   # the standard colour of each annotation type
@@ -234,16 +234,13 @@ class MainWindow(QMainWindow):
         self.tip_label.setStyleSheet("color: gray")
         self.statusBar().addWidget(self.tip_label, 1)
         # Qt hides the tip under a message only when the tip is visible: a message that reached a file tab in the background left
-        # both drawn on top of each other once that tab was shown. Follow the message itself instead.
-        self.statusBar().messageChanged.connect(lambda message: self._place_tip())
-        self.process_bar.shown.connect(lambda shown: self._place_tip())
+        # both drawn on top of each other once that tab was shown. Follow the message itself (and the pills) instead.
+        self.statusBar().messageChanged.connect(self._place_tip)
+        self.process_bar.shown.connect(self._place_tip)
         self._place_tip()
         self.next_tip()
         self.tip_timer = QTimer(self, interval=TIP_MS, timeout=self.next_tip)
         self.tip_timer.start()
-        # A job with no window (uikit.in_background) shows after a second: the bar looks again twice a second.
-        self.jobs_timer = QTimer(self, interval=500, timeout=self.process_bar.refresh)
-        self.jobs_timer.start()
         # Display filter in a side panel (its content is made per document, in show_document).
         self.display_dock = QDockWidget("Display", self, objectName="display")
         self.display_dock.setWidget(QLabel())
@@ -733,10 +730,8 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def import_genome(self):
-        running = find_process(GenomeDialog.KEY)   # a download under way (or waiting behind its pill): its window, not a second one
-        if running is not None:
-            return running.show()
-        GenomeDialog(self).show()
+        if not show_running(GenomeDialog.KEY):   # a download under way (or waiting behind its pill): its window, not a second one
+            GenomeDialog(self).show()
 
     def import_as_chromosome(self, path=None):
         """Import > DNA > Sequence File as New Chromosome: the sequences of another file become new records of the open file. A
@@ -1900,9 +1895,8 @@ class MainWindow(QMainWindow):
         into the folder chosen, several at once; one on this computer: read where they are); then load them in the hub's groups,
         with its short labels and colours, those it hides at first hidden."""
         from hub_dialog import HubDialog
-        running = find_process(HubDialog.KEY)   # copies under way (or waiting behind their pill): their window, not a second one
-        if running is not None:
-            return running.show()
+        if show_running(HubDialog.KEY):   # copies under way (or waiting behind their pill): their window, not a second one
+            return
         dialog = HubDialog(self.window(), self.editor)
         dialog.accepted.connect(lambda: self._hub_copied(dialog))
         dialog.show()

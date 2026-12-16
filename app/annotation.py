@@ -37,7 +37,7 @@ import parts_library
 from parts_library import describe, load_parts
 from tools import ToolDialog
 from data_table import DataTable
-from uikit import Activity, HideWhileWorking, Process, clock, find_process, fit_columns, no_auto_default, plural, run_busy
+from uikit import Activity, HideWhileWorking, Process, clock, fit_columns, hide_button, no_auto_default, plural, run_busy, show_running
 
 TOOL = "Detect Features"
 tool_settings.register(TOOL, [
@@ -302,7 +302,7 @@ class InstallDialog(HideWhileWorking, QDialog):
         self.resize(720, 360)
         self.log = QPlainTextEdit(readOnly=True)
         self.button = QPushButton("Stop", clicked=self._stop)
-        self.hide_button = QPushButton("Hide", clicked=self.hide_work, toolTip="Put this window away: the install goes on, and the status bar has its button")
+        self.hide_button = hide_button(self.hide_work, "the install goes on")
         self.activity = Activity()
         buttons = QHBoxLayout()
         buttons.addStretch()
@@ -317,7 +317,7 @@ class InstallDialog(HideWhileWorking, QDialog):
         self.proc.readyRead.connect(self._read)
         self.proc.finished.connect(self._finished)
         self.proc.errorOccurred.connect(lambda _: self._finished(-1) if self.proc.state() == QProcess.NotRunning else None)
-        self.process = Process(self.windowTitle(), self, self.KEY, self.bring, self.hide, self._stop_shown)
+        self.process = Process(self.windowTitle(), self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._stop))
         self.clock = QTimer(self, interval=1000, timeout=self._tick)   # (the pill says how long it has run)
         self.clock.start()
         argv = runner.command_line(["-lc", plannotate_tool.install_script(plannotate, terminal)])
@@ -342,11 +342,6 @@ class InstallDialog(HideWhileWorking, QDialog):
                 self.process.mark_cancelled()
             self.proc.kill()
 
-    def _stop_shown(self):
-        """Cancel of the pill: the window comes back to say how it ended (nothing waits behind a cancelled pill)."""
-        self._stop()
-        self.bring()
-
     def _finished(self, code, *_):
         if self.proc.state() != QProcess.NotRunning or self.process is None:   # (finished and errorOccurred both end here)
             return
@@ -366,9 +361,7 @@ class InstallDialog(HideWhileWorking, QDialog):
 def start_install(parent, **what):
     """Install window: a new one for `what` (InstallDialog's options), shown; or, when an install runs (or waits behind its pill), that
     one's window, and None. `parent` is any widget: the dialog is a child of its window, so closing a pane or a file leaves it running."""
-    running = find_process(InstallDialog.KEY)
-    if running is not None:
-        running.show()
+    if show_running(InstallDialog.KEY):
         return None
     dialog = InstallDialog(parent.window(), **what)
     dialog.show()
@@ -492,8 +485,8 @@ class DetectDialog(ToolDialog):
         self.credit.setText(f"pLannotate features: {plannotate_tool.CITATION} <a href='https://doi.org/{plannotate_tool.DOI}'>doi:{plannotate_tool.DOI}</a>")
 
     def install_plannotate(self):
-        if find_process(InstallDialog.KEY) is not None:   # (an install is under way: its window, not a second question)
-            return start_install(self)
+        if show_running(InstallDialog.KEY):   # (an install is under way: its window, not a second question)
+            return
         where = "inside WSL" if runner.use_wsl() else "(conda)"
         if QMessageBox.question(self, "Install pLannotate", INSTALL_QUESTION.format(where=where), QMessageBox.Yes | QMessageBox.No,
                                 QMessageBox.No) != QMessageBox.Yes:

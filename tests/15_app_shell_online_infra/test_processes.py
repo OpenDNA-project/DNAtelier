@@ -1,5 +1,6 @@
 """The registry of background processes (uikit.Process): what the status bar's pills are drawn from. No widget is built here: the
 registry holds callbacks and a state, and says by a signal when anything moved."""
+import pytest
 import shiboken6
 from PySide6.QtCore import QObject
 
@@ -12,6 +13,14 @@ def _clear():
         p.drop()
 
 
+@pytest.fixture(autouse=True)
+def _no_processes():
+    """Each test starts, and leaves the registry, with no process listed."""
+    _clear()
+    yield
+    _clear()
+
+
 def _watch():
     count = []
     uikit.process_changes.changed.connect(lambda: count.append(1))
@@ -19,7 +28,6 @@ def _watch():
 
 
 def test_15_46_a_process_is_listed_while_it_runs_and_reports_its_progress():
-    _clear()
     count = _watch()
     p = Process("Match to UniProt")
     assert uikit.processes() == [p] and p.state == "running" and p.progress_text() == ""   # (no total: a busy bar)
@@ -33,7 +41,6 @@ def test_15_46_a_process_is_listed_while_it_runs_and_reports_its_progress():
 
 
 def test_15_47_cancel_calls_the_owners_callback_once_and_only_while_running():
-    _clear()
     calls = []
     p = Process("Domains", cancel=lambda: calls.append("cancel"))
     p.cancel()
@@ -44,7 +51,6 @@ def test_15_47_cancel_calls_the_owners_callback_once_and_only_while_running():
 
 
 def test_15_48_an_outcome_while_the_window_is_shown_runs_at_once_while_hidden_it_waits_for_a_click():
-    _clear()
     shown = []
     p = Process("Find Similar Proteins", show=lambda: shown.append("show"), hide=lambda: shown.append("hide"))
     ran = []
@@ -60,7 +66,6 @@ def test_15_48_an_outcome_while_the_window_is_shown_runs_at_once_while_hidden_it
 
 
 def test_15_49_dismissing_a_finished_process_drops_its_outcome_and_a_cancelled_hidden_one_leaves_none():
-    _clear()
     ran = []
     p = Process("Domains", hide=lambda: None)
     p.hide()
@@ -77,7 +82,6 @@ def test_15_49_dismissing_a_finished_process_drops_its_outcome_and_a_cancelled_h
 
 
 def test_15_50_closing_the_owner_cancels_its_processes_quietly_and_leaves_the_others():
-    _clear()
     log = []
     tab, other = QObject(), QObject()
     mine = Process("Match to UniProt", tab, cancel=lambda: log.append("cancel"), close=lambda: log.append("window closed"))
@@ -87,11 +91,9 @@ def test_15_50_closing_the_owner_cancels_its_processes_quietly_and_leaves_the_ot
     assert log == ["cancel", "window closed"] and mine.removed and uikit.processes() == [kept, theirs]
     mine.finish("done", lambda: log.append("late result"))   # the worker ends afterwards: nothing lands in a tab that is gone
     assert "late result" not in log
-    _clear()
 
 
 def test_15_51_a_job_with_no_window_shows_after_a_second_and_has_no_buttons():
-    _clear()
     done = []
     uikit.in_background("Autosave", lambda: 1, done.append).join()
     assert uikit.processes(after=-1) == []
@@ -104,7 +106,6 @@ def test_15_51_a_job_with_no_window_shows_after_a_second_and_has_no_buttons():
 
 
 def test_15_52_a_tool_opened_again_finds_the_process_it_registered():
-    _clear()
     p = Process("3D Structure: pUC19", key=("structure", "pUC19", "MKV"))
     assert uikit.find_process(("structure", "pUC19", "MKV")) is p
     assert uikit.find_process(("structure", "other", "MKV")) is None

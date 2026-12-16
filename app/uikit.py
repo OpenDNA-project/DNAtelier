@@ -285,20 +285,32 @@ class _BusyDialog(QProgressDialog):
 
 
 def dispose_progress(dialog):
-    """Put a progress dialog away for good, now (run_busy's busy dialog, the background genome search).
+    """Put a progress dialog away for good, now (run_busy's busy dialog, a progress_window's).
 
     QProgressDialog shows itself from a timer of its own (minimumDuration), and hide() / close() do not stop that timer;
     deleteLater() is not enough either, as Qt does not delete an object while a dialog opened after it runs its own event loop
     (the next question, the Import as New Chromosome dialog...). The timer then fired inside that dialog and showed the busy
     dialog again, which ignores Escape and its close button: it stayed on screen for ever, over a window that no longer answered.
     reset() stops the timer, and the dialog is deleted at once."""
-    dialog.working = False   # (_BusyDialog: it may close now)
+    dialog.working = False   # (_BusyDialog, _ProgressWindow: it may close now)
     dialog.reset()
     dialog.hide()
     try:
         shiboken6.delete(dialog)
     except RuntimeError:   # already deleted with its window
         pass
+
+
+def bring_to_front(window):
+    """Show a window, above the others and active (what a status bar pill's Show does)."""
+    window.show()
+    window.raise_()
+    window.activateWindow()
+
+
+def hide_button(slot, goes_on="the work goes on", **props):
+    """The Hide button of a window that runs a process (see HideWhileWorking); `goes_on` says in its tooltip what goes on meanwhile."""
+    return QPushButton("Hide", clicked=slot, toolTip=f"Put this window away: {goes_on}, and the status bar has its button", **props)
 
 
 class _ProgressWindow(QDialog):
@@ -319,7 +331,7 @@ class _ProgressWindow(QDialog):
         self.cancel_button = QPushButton("Cancel", clicked=self.cancel)
         buttons = QHBoxLayout()
         buttons.addStretch()
-        buttons.addWidget(QPushButton("Hide", clicked=lambda: self.hide_asked.emit(), toolTip="Put this window away: the work goes on, and the status bar has its button"))   # (a lambda: clicked passes `checked`, the Signal takes none)
+        buttons.addWidget(hide_button(lambda: self.hide_asked.emit()))   # (a lambda: clicked passes `checked`, the Signal takes none)
         buttons.addWidget(self.cancel_button)
         layout = QVBoxLayout(self)
         layout.addWidget(self.label, 1)
@@ -371,16 +383,11 @@ def progress_window(parent, title, text, modality, name=None, owner=None, key=No
     bar = _ProgressWindow(parent, title, text)
     bar.setWindowModality(modality)
 
-    def show():
-        bar.show()
-        bar.raise_()
-        bar.activateWindow()
-
     def hide():
         bar.hide()   # (first: Qt lifts a window's block only when it hides while still modal; switched before, the main window stayed blocked for good)
         bar.setWindowModality(Qt.NonModal)   # (shown again later, it stays out of the way)
 
-    bar.process = Process(name or title, owner, key, show, hide, bar.cancel, lambda: close_progress(bar))
+    bar.process = Process(name or title, owner, key, lambda: bring_to_front(bar), hide, bar.cancel, lambda: close_progress(bar))
     bar.hide_asked.connect(bar.process.hide)
     bar.canceled.connect(bar.process.mark_cancelled)
     return bar
@@ -394,6 +401,14 @@ def close_progress(bar):
         pass
 
 
+def finish_progress(bar, kind, outcome):
+    """The end of a lookup: its progress window is put away, then `outcome()` shows the result now, or, when the window was hidden,
+    when its pill is clicked (`Process.finish`; `kind`: "done", "failed" or "choose")."""
+    process = bar.process
+    close_progress(bar)
+    process.finish(kind, outcome)
+
+
 class HideWhileWorking:
     """Mixin for a non-modal QDialog that runs a long process (`self.process`, a Process, set while it runs; first in the bases:
     `class D(HideWhileWorking, QDialog)`). Escape, the window's ✕ and a Hide button (`hide_work`) put the window away while the process
@@ -401,9 +416,15 @@ class HideWhileWorking:
     process = None
 
     def bring(self):
-        self.show()
-        self.raise_()
-        self.activateWindow()
+        bring_to_front(self)
+
+    def cancel_then_bring(self, cancel):
+        """The Cancel of the pill, for the dialog's own `cancel`: it, then the window comes back to say how it ended (nothing waits
+        behind a cancelled pill)."""
+        def run():
+            cancel()
+            self.bring()
+        return run
 
     def hide_work(self):
         if self.process is not None:
@@ -772,6 +793,14 @@ def processes(after=SHOW_AFTER):
     """The processes the status bar shows, oldest first: all but the plain jobs younger than `after` seconds."""
     now = time.monotonic()
     return [p for p in list(_processes) if not p.plain or now - p.started > after]
+
+
+def show_running(key):
+    """Show the window of the process registered with `key` (a single-instance tool that runs, or waits behind its pill): False if none."""
+    running = find_process(key)
+    if running is not None:
+        running.show()
+    return running is not None
 
 
 def find_process(key):

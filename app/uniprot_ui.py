@@ -1,5 +1,5 @@
 """The Protein view's "Match to UniProt" button: pressing it is the consent (the button's tooltip says what is sent), the proteins are looked up
-in a worker thread (a progress window with Cancel that says what is being asked), the entries to choose among are offered one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
+in a worker thread (a progress window with Hide and Cancel that says what is being asked), the entries to choose among are offered one by one, store the matches on the CDS as ONE undo step, and say what was done in a table.
 The lookup itself is uniprot_match.py (no window code), which the command line calls too."""
 import threading
 from dataclasses import replace
@@ -17,7 +17,7 @@ import tool_settings
 import uniprot_match
 from data_table import DataTable
 from structure import StructureError
-from uikit import close_progress, fit_columns, in_background, progress_window
+from uikit import finish_progress, fit_columns, in_background, progress_window
 
 TITLE = "Match to UniProt"
 SIMILAR_TITLE = "Find Similar Proteins"
@@ -50,6 +50,12 @@ def answer(call):
         return None, str(e)
     except Exception as e:
         return None, f"Unexpected error: {e}"
+
+
+def _current_cds(editor, index, protein):
+    """CDS `index` as it is now, or None when it went or its protein is no longer `protein` (the file was edited while a lookup ran)."""
+    f = editor.by_index.get(index)
+    return f if f is not None and uniprot_match.query(editor.doc, f)[0] == protein else None
 
 
 def _ask_email(parent):
@@ -275,11 +281,9 @@ class Matcher(QObject):
         if bar is None:   # (nothing was asked: the answer is the reasons)
             self._show(matches, error)
             return
-        process = bar.process
-        close_progress(bar)
         # a window that was hidden keeps the answer behind its pill until it is clicked; else it shows now
         kind = "failed" if error else "choose" if matches and any(m.status == "choose" for m in matches) else "done"
-        process.finish(kind, lambda: self._show(matches, error))
+        finish_progress(bar, kind, lambda: self._show(matches, error))
 
     def _show(self, matches, error):
         parent = self.view.window()
@@ -296,13 +300,11 @@ class Matcher(QObject):
         went is not written to (skipped, with the reason), and the others are written from their current qualifiers."""
         out = []
         for t, m in rows:
-            f = self.editor.by_index.get(t.feature.index) if m.status == "matched" else None
             if m.status != "matched":
                 out.append((t, m))
-            elif f is None or uniprot_match.query(self.editor.doc, f)[0] != t.protein:
-                out.append((t, uniprot_match.Match("skipped", reason="the CDS changed while it was looked up")))
-            else:
-                out.append((replace(t, feature=f), m))
+                continue
+            f = _current_cds(self.editor, t.feature.index, t.protein)
+            out.append((replace(t, feature=f), m) if f is not None else (t, uniprot_match.Match("skipped", reason="the CDS changed while it was looked up")))
         return out
 
     def _store(self, matches):
@@ -417,9 +419,7 @@ class Similar(QObject):
     def _done(self, hits, error):
         Similar.busy = False
         bar, self.bar = self.bar, None
-        process = bar.process
-        close_progress(bar)
-        process.finish("failed" if error else "choose" if hits else "done", lambda: self._show(hits, error))   # (hidden: waits for a click)
+        finish_progress(bar, "failed" if error else "choose" if hits else "done", lambda: self._show(hits, error))   # (hidden: waits for a click)
 
     def _show(self, hits, error):
         try:
@@ -439,8 +439,8 @@ class Similar(QObject):
         dialog = SimilarDialog(parent, self.name, hits)
         if dialog.exec() != QDialog.Accepted:
             return   # (nothing is stored unasked)
-        f = self.editor.by_index.get(self.feature.index)
-        if f is None or uniprot_match.query(self.editor.doc, f)[0] != self.protein:
+        f = _current_cds(self.editor, self.feature.index, self.protein)
+        if f is None:
             QMessageBox.information(parent, SIMILAR_TITLE, "The CDS changed during the search: nothing was stored. Search again.")
             return
         hit = dialog.chosen()

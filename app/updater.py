@@ -46,7 +46,7 @@ import button_style
 import project
 import tool_settings
 from storage import local_dir, window_state
-from uikit import Process
+from uikit import Process, bring_to_front
 
 def release_asset(tag, system=None):
     """The file this system installs, in the release of `tag` (what release.yml publishes); its checksum is a line of CHECKSUMS.
@@ -758,16 +758,11 @@ class UpdateDialog(QDialog):
         self.bar.setRange(0, 0)
         self.bar.show()
         self.status.setText("Downloading…")
-        self.process = Process("Update download", show=self._bring, cancel=self.reject)
+        self.process = Process("Update download", show=lambda: bring_to_front(self), cancel=self.reject)
         def work(progress):
             self.folder.mkdir(parents=True, exist_ok=True)
             return download_update(self.update, self.folder, progress, self._fetch, self.cancel)
         _Job(work, self._downloaded, self._on_progress)
-
-    def _bring(self):
-        self.show()
-        self.raise_()
-        self.activateWindow()
 
     def _on_progress(self, done, total):
         if total:

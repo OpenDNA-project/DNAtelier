@@ -2,7 +2,7 @@
 finished one says "Done, click to see", "Failed, click to see" or "Choose a match", and a click opens its result). Two pills show in full; more fold
 into one "N running" button whose menu lists them with the same Show and Cancel. A job with no window is a grey pill with no buttons.
 The pills hold no state: they are redrawn from the registry's list each time it says something moved."""
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QTimer, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QMenu, QProgressBar, QToolButton, QWidget
 
 import theme
@@ -30,7 +30,7 @@ class Pill(QFrame):
     def __init__(self, process):
         super().__init__()
         self.setObjectName("pill")
-        self.process, self.style = process, None
+        self.process, self.sheet = process, None   # (sheet: the style sheet now set; `style` is a QWidget method)
         self.label = QLabel()
         self.link = QToolButton(autoRaise=True, toolTip="Open the result", clicked=process.open)
         self.bar = QProgressBar()
@@ -65,10 +65,10 @@ class Pill(QFrame):
         self.close_button.setVisible(waiting or (active and p.can_cancel))
         self.close_button.setToolTip("Dismiss" if waiting else "Cancel")
         colour = _colour(p.state)
-        style = f"#pill {{ border: {0 if p.plain else 1}px solid {colour}; border-radius: 8px }} QLabel, QToolButton {{ color: {colour} }}"
-        if style != self.style:   # (the theme can change between two refreshes)
-            self.style = style
-            self.setStyleSheet(style)
+        sheet = f"#pill {{ border: {0 if p.plain else 1}px solid {colour}; border-radius: 8px }} QLabel, QToolButton {{ color: {colour} }}"
+        if sheet != self.sheet:   # (the theme can change between two refreshes)
+            self.sheet = sheet
+            self.setStyleSheet(sheet)
 
 
 class ProcessBar(QWidget):
@@ -85,6 +85,7 @@ class ProcessBar(QWidget):
         self.row.addWidget(self.fold)
         self.has_pills = False
         uikit.process_changes.changed.connect(self.refresh)   # (a method of a widget: a signal from a worker thread arrives on the GUI thread)
+        QTimer(self, interval=500, timeout=self.refresh).start()   # (a job with no window shows after a second: nothing else says when)
         self.refresh()
 
     def refresh(self):
@@ -95,7 +96,7 @@ class ProcessBar(QWidget):
         for p in listed:
             if p not in self.pills:
                 self.pills[p] = Pill(p)
-                self.row.insertWidget(self.row.count() - 1, self.pills[p])
+                self.row.insertWidget(self.row.count() - 1, self.pills[p])   # (before the fold button, the last of the row)
             self.pills[p].refresh()
             self.pills[p].setVisible(not folded)
         self.fold.setVisible(folded)
@@ -103,10 +104,11 @@ class ProcessBar(QWidget):
             self.fold.setText(f"{len(listed)} running ▾" if all(p.state == "running" for p in listed) else f"{len(listed)} processes ▾")
             worst = "failed" if any(p.state == "failed" for p in listed) else "done" if any(p.state != "running" for p in listed) else "running"
             self.fold.setStyleSheet(f"QToolButton {{ color: {_colour(worst)} }}")
-        self.setVisible(bool(listed))
-        if bool(listed) != self.has_pills:
-            self.has_pills = bool(listed)
-            self.shown.emit(self.has_pills)
+        any_shown = bool(listed)
+        self.setVisible(any_shown)
+        if any_shown != self.has_pills:
+            self.has_pills = any_shown
+            self.shown.emit(any_shown)
 
     def _fill_menu(self):
         """The folded button's menu: each process with the same Show and Cancel (Open result and Dismiss for a finished one) as its pill."""

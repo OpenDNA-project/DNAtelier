@@ -10,7 +10,7 @@ from PySide6.QtWidgets import QMessageBox
 import domains
 import structure
 import uniprot_ui
-from uikit import close_progress, in_background, progress_window
+from uikit import finish_progress, in_background, progress_window
 
 TITLE = "Domains"
 
@@ -21,7 +21,7 @@ class Fetcher(QObject):
     def __init__(self, view, f):
         super().__init__(view)
         self.view, self.editor, self.feature = view, view.editor, f
-        self.bar, self.cancelled = None, False
+        self.cancelled = False
 
     def start(self):
         if not domains.enabled():
@@ -43,22 +43,19 @@ class Fetcher(QObject):
         got = self.editor.cds_domains(f)
         sources = domains.enabled()   # (read here: the worker thread must not read the Settings)
         sent = f"UniProt{' and InterPro' if 'Pfam' in sources else ''}"
-        self.bar = progress_window(self.view.window(), TITLE, f"Fetching the domains of {escape(accession)} from {sent} (only the accession is sent)…", Qt.WindowModal,
-                                   name=f"{TITLE}: {accession}", owner=self.view)
-        self.bar.canceled.connect(self._cancel)
-        self.bar.show()
+        bar = progress_window(self.view.window(), TITLE, f"Fetching the domains of {escape(accession)} from {sent} (only the accession is sent)…", Qt.WindowModal,
+                              name=f"{TITLE}: {accession}", owner=self.view)
+        bar.canceled.connect(self._cancel)
+        bar.show()
         self.protein = got.protein
         in_background("Domains", lambda: uniprot_ui.answer(lambda: domains.find(self.protein, accession, sources)),   # (the error becomes the text _done shows)
-                      lambda result: self._done(*result), pill=False)
+                      lambda result: self._done(bar, *result), pill=False)
 
     def _cancel(self):
         self.cancelled = True
 
-    def _done(self, found, error):
-        bar, self.bar = self.bar, None
-        process = bar.process
-        close_progress(bar)
-        process.finish("failed" if error else "done", lambda: self._show(found, error))   # (hidden: waits for a click)
+    def _done(self, bar, found, error):
+        finish_progress(bar, "failed" if error else "done", lambda: self._show(found, error))   # (hidden: waits for a click)
 
     def _show(self, found, error):
         try:
