@@ -21,8 +21,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - The colours of the 3D view's cartoon no longer flicker while the view turns.
 
 **UI/UX**
-- Changed: An identity bar under the Protein view's title shows the protein's mass and charge, its UniProt entry (or Match to UniProt) and its linked PDB entries, each a click away.
-- Changed: Domains… shows how many domains were fetched, and Add Domains as Features shows only when there is something new to write.
+- Changed: Under its buttons, the Protein view says what the protein already has: its UniProt entry, how many domains, the structure shown and the PDB entries the CDS links (a click shows one); its mass and charge moved up under the title.
+- Changed: Add Domains as Features shows only when there is something new to write.
 - Changed: The 3D view's controls moved to a toolbar along its bottom edge.
 - Changed: Highlighting residues in 3D now only greys the rest; the drawing no longer thickens or fades.
 

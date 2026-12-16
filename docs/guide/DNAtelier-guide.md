@@ -1342,13 +1342,14 @@ Open it with the pane view picker (**Protein**, Views column). **Click a CDS** i
 - **2 · The boxes and buttons**, from left to right:
     - **Letters**: one letter (`A`) or three (`Ala`; `Ter` for a stop, `Xaa` for an unknown residue, `Sec` and `Pyl` when the protein has them). One letter is the default. The same choice is on **Tools > Settings > Protein**, and the two follow each other; it is remembered.
     - **Frame**: `+1 +2 +3 −1 −2 −3`, only for a DNA selection (a CDS has its own frame).
-    - **Domains…** fetches the domains of the protein from UniProt and Pfam and draws them; once fetched it reads **Domains (4)**. **Add Domains as Features** shows when fetched domains are not in the file yet, and writes them there ([section 3](#c11-s3)). **Domains…**, **Add Domains as Features**, **This Protein** and **Find Similar Proteins…** need a CDS, not a stretch of DNA.
+    - **Match to UniProt ▾** finds the UniProt entry of the protein and stores it on the CDS. Its menu: **This Protein**, **Every CDS of the File**, and **Find Similar Proteins…** for a protein with no exact match ([section 3](#c11-s3)).
+    - **Domains…** fetches the domains of the protein from UniProt and Pfam and draws them. **Add Domains as Features** shows when fetched domains are not in the file yet, and writes them there ([section 3](#c11-s3)). **Domains…**, **Add Domains as Features**, **This Protein** and **Find Similar Proteins…** need a CDS, not a stretch of DNA.
     - **3D Structure…** looks up or predicts a structure ([section 3](#c11-s3)). It is greyed with no amino acid before the first stop.
-- **The identity bar**, under the title: what the protein already has, so you go online only for what it lacks.
-    - Its **properties**: `286 aa · 31.52 kDa · pI 5.92 · charge −4.4 at pH 7`.
-    - **UniProt P62593 ✓** when the CDS has a UniProt `db_xref`: click it to open the entry on uniprot.org. Without one it reads **Match to UniProt**: click it to match this protein. Its menu (▾): **Open in UniProt**, **This Protein**, **Every CDS of the File**, and **Find Similar Proteins…** for a protein with no exact match ([section 3](#c11-s3)).
-    - **PDB 1BTL**, one chip per PDB entry the CDS links in its `db_xref` (six at most, then **+N**). A click shows that entry in 3D: at once when it was got before, otherwise through the 3D Structure window, which sends only the code.
-    - **3D: AF-P62593-F1**, the structure shown: hover for where it comes from, click to bring back a 3D view you closed.
+- **What the protein already has**, on the line under the title and the buttons, so you go online only for what it lacks:
+    - under the title, its **properties**: `286 aa · 31.52 kDa · pI 5.92 · charge −4.4 at pH 7`;
+    - under **Match to UniProt**, its UniProt entry (`P62593`, a link to uniprot.org), or *not matched*;
+    - under **Domains…**, how many domains were fetched or written (*none fetched*, *out of date*);
+    - under **3D Structure…**, the structure shown (`shown: AF-P62593-F1`: click it to bring back a 3D view you closed; hover for where it comes from) and the PDB entries the CDS links in its `db_xref` (`PDB 1BTL, 2XYZ`, six at most, then **+N**). Click an entry to show it in 3D: at once when it was got before, otherwise through the 3D Structure window, which sends only the code.
 - **A structure got before opens by itself.** When the cache holds a structure for the protein (from AlphaFold DB with its accession, the PDB or ESMFold), the 3D view shows it as soon as the protein is shown: nothing is asked online. Press **3D Structure…** for another one.
 - **3 · The letters.** Blocks of 10, rows as wide as the pane; the number of each row's first residue at the left, the end of each block numbered above. `*` is a stop (`Ter` with three letters). Fewer residues fit on a row with three letters; the tracks stay under each residue.
     - **Select letters** with the mouse: their codons are selected in the sequence, and every view scrolls there. What you select in the sequence is marked here (a blue bar and `[ ]`).

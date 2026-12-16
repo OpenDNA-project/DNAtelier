@@ -1,7 +1,7 @@
 """The 3D view of the Protein panel with a complex: its toolbar, the Complex section, and the two selections (offscreen)."""
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QImage, QTextDocumentFragment
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
 
@@ -104,10 +104,10 @@ def test_16_41_partner_chains_and_ligands_make_a_3d_only_selection_and_the_bindi
     assert not section.isVisible() and view.extra == set(), "the Complex section goes with the 3D view"
 
 
-def test_16_42_the_identity_bar_says_what_the_cds_has_and_a_cached_structure_shows_at_once(app, tmp_path, monkeypatch):
-    """A CDS with a UniProt db_xref and two PDB links: the bar reads "UniProt P12345 ✓" with a chip per entry, and the structure the cache
-    holds for its protein is shown in 3D as soon as the CDS is, with nothing asked online; its PDB chip shows it again, with no window.
-    A CDS with neither: Match to UniProt, no chip, no 3D view."""
+def test_16_42_the_fields_under_the_buttons_say_what_the_cds_has_and_a_cached_structure_shows_at_once(app, tmp_path, monkeypatch):
+    """A CDS with a UniProt db_xref and two PDB links: under Match to UniProt its entry (a link to uniprot.org), under 3D Structure… the
+    two entries and the structure shown, which the cache held and the 3D view shows as soon as the CDS is, with nothing asked online;
+    the link of that entry shows it again, with no window. A CDS with neither: "not matched", "none yet", no 3D view."""
     monkeypatch.setattr(structure, "fetch", lambda *a, **k: pytest.fail("nothing may be asked online"))
     bare = "ATGGCTGAAAAATTTGGTTAA"   # M A E K F G *
     doc = Document.new_sequence("s", DNA + "TAA" + "GGGGG" + bare, False)
@@ -120,14 +120,15 @@ def test_16_42_the_identity_bar_says_what_the_cds_has_and_a_cached_structure_sho
     view.resize(900, 700)
     view.show()
     pick = lambda label: (editor.select_feature(next(f.index for f in editor.features if f.label == label)), view.refresh(True))
-    chips = lambda: [view.links.layout().itemAt(n).widget() for n in range(view.links.layout().count())]
+    plain = lambda field: QTextDocumentFragment.fromHtml(field.text()).toPlainText()
     pick("kin")
-    assert view.match.text() == "UniProt P12345 ✓" and [c.text() for c in chips()] == ["PDB 9XYZ", "PDB 1ABC"]
+    assert view.match.text() == "Match to UniProt" and view.get_domains_button.text() == "Domains…", "the buttons stay buttons"
+    assert plain(view.uniprot_field) == "P12345" and "uniprot.org/uniprotkb/P12345" in view.uniprot_field.text()
+    assert plain(view.structure_field) == "shown: 9XYZ · PDB 9XYZ, 1ABC" and plain(view.domains_field) == "none fetched"
     assert view.view3d.isVisibleTo(view) and view.view3d.protein == "MKFGEDLW", "the cached structure, shown at once"
-    assert view.model_chip.isVisibleTo(view) and view.model_chip.text() == "3D: 9XYZ"
     view.view3d._close()
-    chips()[0].click()
-    assert view.view3d.isVisibleTo(view) and not view.dialogs, "the chip of the cached entry shows it again, with no window"
+    view.structure_field.linkActivated.emit("pdb:9XYZ")
+    assert view.view3d.isVisibleTo(view) and not view.dialogs, "the cached entry's link shows it again, with no window"
     pick("bare")
-    assert view.match.text() == "Match to UniProt" and chips() == [] and not view.model_chip.isVisibleTo(view)
+    assert (plain(view.uniprot_field), plain(view.structure_field)) == ("not matched", "none yet")
     assert not view.view3d.isVisibleTo(view), "no structure for this protein"
