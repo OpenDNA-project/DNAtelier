@@ -545,6 +545,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/feature_table.py
 
 - `feature_actions(menu, parent, editor, index)` — Edit / Delete (and, for a CDS, its translation on/off) for feature `index`.
+- `show_in_protein_view(window, editor, index)` — Select CDS `index` (the Protein view follows the selection), then show this file's Protein tab, opening one if there is none.
 - `cds_dialog(parent, editor, index)` — Open Tools > Recode CDS (codon_tools) on CDS `index`: the dialog reads the selected feature.
 - `copy_translation(editor, f)` — The protein of CDS `f` (without its stop) on the clipboard.
 - `features_actions(menu, parent, editor, indices)` — Delete / Hide / Show (and, for CDSs, their translation on/off) for several features at once.

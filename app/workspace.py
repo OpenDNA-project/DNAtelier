@@ -466,6 +466,14 @@ class Workspace(QTabWidget):
         if not open_tool(self.window, view):
             self.add_tab(None, pane(view), select=True)
 
+    def show_view(self, view):
+        """Switch to the first tab that has a `view` pane, else open one (so asking five times leaves one tab, not five)."""
+        tab = next((i for i in range(self.count()) if self.is_layout(i) and any(p.view_name == view for p in self.panes(self.widget(i)))), None)
+        if tab is None:
+            self.new_tab(view)
+        else:
+            self.setCurrentIndex(tab)
+
     def duplicate_tab(self, i):
         """Same layout (views and sizes) in a new tab right after it."""
         if not self.is_layout(i):

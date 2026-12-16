@@ -6,6 +6,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 ## Unreleased
 
 **Features**
+- Added: Show in Protein View, first in a CDS's right-click menu (Features table, Sequence, Map and Alignment views): selects the CDS and switches to the file's Protein tab, or opens one.
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
 - Added: Protein view: Match to UniProt finds the UniProt entry with exactly the protein's sequence (only its checksum is sent) and stores it on the CDS as a db_xref, for one CDS or for every CDS of the file, in one undo step.
 - Added: Protein view: Find Similar Proteins… lists the 10 Swiss-Prot proteins closest to a protein with no exact match (BLAST at EMBL-EBI) and stores your pick on the CDS as a "similar to" note, not as a UniProt cross-reference. It sends the protein sequence and a contact email address (asked once, kept in Settings > Protein).

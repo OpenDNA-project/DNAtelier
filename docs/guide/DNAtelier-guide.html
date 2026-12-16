@@ -903,6 +903,7 @@ you hid, the display switches and the pane layout.</p>
 </ul>
 </li>
 <li><strong>Right-click a CDS</strong> (Sequence, Map, Alignment view or Features table):<ul>
+<li><strong>Show in Protein View</strong> (first; one CDS at a time): selects the CDS and switches to the file's first Protein tab, or opens one if it has none (<a href="#c11-s2">chapter 11</a>)</li>
 <li><strong>Copy Translation</strong>: the protein <strong>without its final stop</strong>, to the clipboard (<code>Translation of &lt;label&gt; copied (N aa).</code>)</li>
 <li><strong>Show Translation</strong> (checkable, per CDS; greyed when <em>CDS translations</em> is off). With several features selected: <code>Show Translation (N CDS)</code>.</li>
 </ul>
@@ -927,7 +928,7 @@ you hid, the display switches and the pane layout.</p>
 <ul>
 <li><strong>Click a feature</strong> to select it everywhere; <strong>double-click</strong> to edit it. <strong>Click the backbone</strong> to put the cursor there, <strong>drag</strong> to select. The Sequence view scrolls to what you picked.</li>
 <li><strong>Click a primer arrow</strong> to select it.</li>
-<li><strong>Right-click</strong> a feature for its menu (Edit, Delete, Hide and, for a CDS, Copy Translation, Show Translation, Recode CDS…), or a selection for the Sequence view's menu.</li>
+<li><strong>Right-click</strong> a feature for its menu (Edit, Delete, Hide and, for a CDS, Show in Protein View, Copy Translation, Show Translation, Recode CDS…), or a selection for the Sequence view's menu.</li>
 <li>A <strong>circular</strong> map always shows everything. A <strong>linear</strong> one zooms: wheel (around the pointer), <code>Shift</code>+wheel or middle-button drag to pan, or the slider at the right edge. This zoom is the map's own.</li>
 </ul>
 <p>Nothing on the map changes the bases: to edit, work in the Sequence view.</p>
@@ -1156,7 +1157,7 @@ you hid, the display switches and the pane layout.</p>
 <li><strong>Delete feature</strong></li>
 <li><strong>Hide feature</strong> / <strong>Show feature</strong></li>
 <li><strong>Edit feature</strong></li>
-<li>for a CDS only: <strong>Copy Translation</strong> and <strong>Show Translation</strong> (<a href="#c6-s3">chapter 6, section 3</a>)</li>
+<li>for a CDS only: <strong>Show in Protein View</strong> (selects it and switches to the file's Protein tab, or opens one), <strong>Copy Translation</strong> and <strong>Show Translation</strong> (<a href="#c6-s3">chapter 6, section 3</a>)</li>
 </ul>
 </li>
 <li><strong>Hidden</strong> is a display choice: the feature stays in the file, the table (greyed) and the search, it is only not drawn.</li>
@@ -1413,7 +1414,7 @@ you hid, the display switches and the pane layout.</p>
 </ul>
 <p><a id="c11-s2"></a></p>
 <h2>2. The Protein view</h2>
-<p>Open it with the pane view picker (<strong>Protein</strong>, Views column). <strong>Click a CDS</strong> in any view, or <strong>select a stretch of DNA</strong> (1 to 300,000 bases), and its protein appears. The picker shows a <strong>WIP</strong> badge on this view.</p>
+<p>Open it with the pane view picker (<strong>Protein</strong>, Views column). <strong>Click a CDS</strong> in any view (or right-click it &gt; <strong>Show in Protein View</strong>, which switches to the file's Protein tab and opens one if there is none), or <strong>select a stretch of DNA</strong> (1 to 300,000 bases), and its protein appears. The picker shows a <strong>WIP</strong> badge on this view.</p>
 <figure class=lg style="--w:1688px"><figcaption class=legend><ul>
 <li><strong>1 · The title.</strong> The CDS, its location and length (<code>Translation of S–E in frame +1</code> for a selection).</li>
 <li><strong>2 · The boxes and buttons</strong>, from left to right:<ul>
@@ -2770,7 +2771,7 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 </tr>
 <tr>
 <td>Right-click a CDS</td>
-<td>Copy Translation, Show Translation</td>
+<td>Show in Protein View, Copy Translation, Show Translation</td>
 </tr>
 </tbody>
 </table>

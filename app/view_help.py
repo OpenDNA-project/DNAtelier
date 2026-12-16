@@ -63,7 +63,7 @@ ENTRIES = {
          "A file with several chromosomes lists them above the map: a click opens one."],
         ["Click a feature to select it everywhere, double-click to edit it, hover it for its name.",
          "Click or drag the backbone to place the cursor or to select bases.",
-         "Right-click a feature to edit, delete or hide it, or to show its translation."],
+         "Right-click a feature to edit, delete or hide it, or to show its translation; a CDS also offers Show in Protein View."],
         ["The linear map's zoom is its own: the letters of the Sequence view do not follow it.",
          "A map of a whole genome leaves out the smallest features until you zoom in; it says so under the drawing."],
         [("Click, drag", "Place the cursor, or select bases on the backbone"),
@@ -96,8 +96,8 @@ ENTRIES = {
          "The filter box above the list, and a ▼ on a column whose values you narrowed."],
         ["Click a row to select the feature everywhere (Ctrl or Shift+click for several); double-click to edit it.",
          "Delete removes the features you picked, as one undo step.",
-         "Right-click for delete, hide, Add to Features Database, or Show only Type = X; a CDS also offers Copy Translation, "
-         "Show Translation and Recode CDS.",
+         "Right-click for delete, hide, Add to Features Database, or Show only Type = X; a CDS also offers Show in Protein View, "
+         "Copy Translation, Show Translation and Recode CDS.",
          "Type in the filter box to narrow the list to the names that match."],
         ["Hiding is a display choice: the feature stays in the file and in what you save.",
          "A feature with a fuzzy or joined location keeps it: editing the bases moves every piece."],
@@ -128,7 +128,7 @@ ENTRIES = {
          "Domains are labelled bars drawn as a dashed outline with no fill, in the colour of their source (UniProt or Pfam): "
          "hover one for its details, click it to select its codons.",
          "Length, mass, isoelectric point and charge under the letters, computed up to the first stop."],
-        ["Click a CDS in any view to show it, or select DNA and pick a frame (+1 to −3).",
+        ["Click a CDS in any view to show it (or right-click it > Show in Protein View, which opens this view if it is not open), or select DNA and pick a frame (+1 to −3).",
          "Select letters to select their codons in the DNA; what you select in the DNA is marked here.",
          "<b>Match to UniProt ▾</b> finds the UniProt entry with exactly this sequence and stores it on the CDS as a db_xref "
          "(This Protein, or Every CDS of the File). With no exact match, <b>Find Similar Proteins…</b> lists the closest "

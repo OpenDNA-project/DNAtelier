@@ -419,6 +419,10 @@ def feature_actions(menu, parent, editor, index):
     menu.addAction("Edit Feature", lambda: editor.edit_feature_requested.emit(index))
     if f.kind == "CDS":
         menu.addSeparator()
+        window = page_of(parent) or parent.window()
+        if hasattr(window, "workspace"):   # (no workspace: no tabs to show the Protein view in)
+            menu.addAction("Show in Protein View", lambda: show_in_protein_view(window, editor, index)).setToolTip(
+                "Select this CDS and show its protein: the file's Protein tab, or a new one if it has none")
         menu.addAction("Copy Translation", lambda: copy_translation(editor, f))
         a = menu.addAction("Show Translation", lambda: editor.toggle_translation(index))
         a.setCheckable(True)
@@ -426,6 +430,12 @@ def feature_actions(menu, parent, editor, index):
         a.setEnabled(editor.show_cds_translation)  # all off in the display panel
         menu.addAction("Recode CDS…", lambda: cds_dialog(parent, editor, index)).setToolTip(
             "Rewrite this CDS for a genetic code and the codons a host prefers, keeping the protein (or only change the code)")
+
+
+def show_in_protein_view(window, editor, index):
+    """Select CDS `index` (the Protein view follows the selection), then show this file's Protein tab, opening one if there is none."""
+    editor.select_feature(index)
+    window.workspace.show_view("Protein")
 
 
 def cds_dialog(parent, editor, index):

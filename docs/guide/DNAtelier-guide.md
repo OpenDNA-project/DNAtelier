@@ -830,6 +830,7 @@ Items that change the bases are greyed while the DNA is locked.
     - **CDS translations** (on by default)
     - **3-frame translation** (off)
 - **Right-click a CDS** (Sequence, Map, Alignment view or Features table):
+    - **Show in Protein View** (first; one CDS at a time): selects the CDS and switches to the file's first Protein tab, or opens one if it has none ([chapter 11](#c11-s2))
     - **Copy Translation**: the protein **without its final stop**, to the clipboard (`Translation of <label> copied (N aa).`)
     - **Show Translation** (checkable, per CDS; greyed when *CDS translations* is off). With several features selected: `Show Translation (N CDS)`.
 - **How a CDS is read**: its own `/transl_table` always wins over the setting; `/codon_start` and simple `/transl_except` (such as selenocysteine) are honoured. When DNAtelier cannot follow an annotation, it draws the CDS plainly and says why in the hover.
@@ -859,7 +860,7 @@ The whole sequence at once: a **circle** when the file is circular, a **line** w
 
 - **Click a feature** to select it everywhere; **double-click** to edit it. **Click the backbone** to put the cursor there, **drag** to select. The Sequence view scrolls to what you picked.
 - **Click a primer arrow** to select it.
-- **Right-click** a feature for its menu (Edit, Delete, Hide and, for a CDS, Copy Translation, Show Translation, Recode CDS…), or a selection for the Sequence view's menu.
+- **Right-click** a feature for its menu (Edit, Delete, Hide and, for a CDS, Show in Protein View, Copy Translation, Show Translation, Recode CDS…), or a selection for the Sequence view's menu.
 - A **circular** map always shows everything. A **linear** one zooms: wheel (around the pointer), `Shift`+wheel or middle-button drag to pan, or the slider at the right edge. This zoom is the map's own.
 
 Nothing on the map changes the bases: to edit, work in the Sequence view.
@@ -1090,7 +1091,7 @@ The dialog says **Invalid feature** when the location or a qualifier cannot be r
     - **Delete feature**
     - **Hide feature** / **Show feature**
     - **Edit feature**
-    - for a CDS only: **Copy Translation** and **Show Translation** ([chapter 6, section 3](#c6-s3))
+    - for a CDS only: **Show in Protein View** (selects it and switches to the file's Protein tab, or opens one), **Copy Translation** and **Show Translation** ([chapter 6, section 3](#c6-s3))
 - **Hidden** is a display choice: the feature stays in the file, the table (greyed) and the search, it is only not drawn.
 - **Recolor Annotations by Type** (Feature menu) gives every feature its type's standard colour. One undo step.
 
@@ -1325,7 +1326,7 @@ A progress window (**Background Genome**, with Cancel) shows while it runs. A ge
 
 ## 2. The Protein view
 
-Open it with the pane view picker (**Protein**, Views column). **Click a CDS** in any view, or **select a stretch of DNA** (1 to 300,000 bases), and its protein appears. The picker shows a **WIP** badge on this view.
+Open it with the pane view picker (**Protein**, Views column). **Click a CDS** in any view (or right-click it > **Show in Protein View**, which switches to the file's Protein tab and opens one if there is none), or **select a stretch of DNA** (1 to 300,000 bases), and its protein appears. The picker shows a **WIP** badge on this view.
 
 ![The Protein view of the Ampicilin CDS, with 5 numbered areas](images/protein_view_annotated.png)
 
@@ -2285,7 +2286,7 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 | Click a CDS | Show its protein in the Protein view |
 | Drag over letters | Select those residues and their codons |
 | `Shift`+click (3D view) | Extend the residue selection |
-| Right-click a CDS | Copy Translation, Show Translation |
+| Right-click a CDS | Show in Protein View, Copy Translation, Show Translation |
 
 
 ---
