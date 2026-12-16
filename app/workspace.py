@@ -489,8 +489,11 @@ class Workspace(QTabWidget):
         self.setCurrentIndex(i + 1)
 
     def close_tab(self, i):
-        if not self.is_layout(i):   # a tool: take it out, its owner keeps it
-            self.take_tool(self.widget(i))
+        if not self.is_layout(i):   # a tool: take it out, its owner keeps it (a structure file's tab is let go: its owner forgets it)
+            tool = self.widget(i)
+            self.take_tool(tool)
+            if getattr(tool, "let_go_on_close", False):
+                tool.deleteLater()
             self.tool_closed.emit()
         elif self.can_close(i):
             w = self.widget(i)

@@ -455,7 +455,7 @@ class StructureView(QWidget):
         font = self.title.font()
         font.setBold(True)
         self.title.setFont(font)
-        close = QToolButton(text="✕", toolTip="Hide the 3D view", autoRaise=True, clicked=self._close)
+        close = self.close_button = QToolButton(text="✕", toolTip="Hide the 3D view", autoRaise=True, clicked=self._close)
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.addWidget(self.title, 1)

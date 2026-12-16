@@ -45,7 +45,7 @@ import ncbi
 from ncbi_dialog import GenomeDialog, NcbiDialog
 import structure
 from structure_dialog import StructureDialog
-from structure_window import StructureWindow
+from structure_window import StructureTab
 from search_bar import SearchBar
 from range_boxes import RangeBoxes
 import single_instance
@@ -851,7 +851,7 @@ class MainWindow(QMainWindow):
         return self.structure_window
 
     def import_structure(self):
-        """Import > Proteins > Structure File: a PDB or mmCIF file, in a 3D window of its own (to look at: it is matched to no protein)."""
+        """Import > Proteins > Structure File: a PDB or mmCIF file, as a tab of this window (to look at: it is matched to no protein)."""
         path, _ = QFileDialog.getOpenFileName(self, "Import Structure File", "", "Structure files (*.pdb *.ent *.cif *.mmcif);;All files (*)")
         if not path:
             return None
@@ -860,9 +860,17 @@ class MainWindow(QMainWindow):
         except structure.StructureError as e:
             QMessageBox.warning(self, "Structure File", f"{path}\n\n{e}")
             return None
-        window = StructureWindow(self, found, Path(path).name)
-        window.show()
-        return window
+        return self.show_structure_tab(found, Path(path).name)
+
+    def show_structure_tab(self, found, name):
+        """The structure `found` (a structure.Structure) as a tab called `name`, a new one for each file; a closed tab is forgotten."""
+        title, n = name, 1
+        while title in self.tool_tabs:
+            n += 1
+            title = f"{name} ({n})"
+        tab = self.show_tool_tab(title, lambda: StructureTab(found, name))
+        tab.destroyed.connect(lambda _=None, title=title: self.tool_tabs.pop(title, None))
+        return tab
 
     def _fill_recent_menu(self):
         """File > Open Recent: the files of the start page's list (pinned ones first), each opened here or in a new window."""

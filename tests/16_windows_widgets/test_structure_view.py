@@ -1,4 +1,6 @@
 """The 3D view of the Protein panel with a complex: its toolbar, the Complex section, and the two selections (offscreen)."""
+from pathlib import Path
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QImage, QTextDocumentFragment
@@ -134,26 +136,41 @@ def test_16_42_the_fields_under_the_buttons_say_what_the_cds_has_and_a_cached_st
     assert not view.view3d.isVisibleTo(view), "no structure for this protein"
 
 
-def test_16_43_a_structure_file_opens_in_a_window_of_its_own_with_every_chain_a_partner(app, tmp_path):
-    """Import > Proteins > Structure File: the 3D view and the Complex section of a file with a target, a binder and an ATP, with no protein: nothing
-    is "in the model", both chains are listed, a chip or a click makes the selection, a ligand's site selects the chains' residues around it
-    (the radius of the Settings), and the view's ✕ closes the window."""
-    from structure_window import StructureWindow
+def test_16_43_a_structure_file_opens_as_a_tab_of_the_window_with_every_chain_a_partner(app, tmp_path, monkeypatch):
+    """Import > Proteins > Structure File: a tab of the window (even with no file open) with the 3D view, the Complex section and the buttons of
+    the 3D Structure window. A file with a target, a binder and an ATP, with no protein: nothing is "in the model", every chain is listed, a
+    chip or a click makes the selection, a ligand's site selects the residues around it (the radius of the Settings). The same file twice is
+    two tabs; the page opens in the browser and the PDB is saved; a closed tab is forgotten by the window."""
+    import main
+    from PySide6.QtCore import QEvent
+    from PySide6.QtGui import QDesktopServices
+    from PySide6.QtWidgets import QFileDialog
+    monkeypatch.setenv("DNATELIER_DATA_DIR", str(tmp_path / "data"))
+    monkeypatch.setattr(tool_settings, "_cache", {})
     path = tmp_path / "design.pdb"
     path.write_text(complex_pdb())
-    found = structure.from_file(path)
-    window = StructureWindow(None, found, path.name)
-    window.show()
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", staticmethod(lambda *a, **k: (str(path), "")))
+    page = main.new_window()
+    tab = page.import_structure()
     QApplication.processEvents()
-    canvas = window.view.canvas
-    assert window.windowTitle() == "design.pdb" and "In the model" not in window.view.shown_fields
-    assert canvas.partners == ["A", "B", "D"] and [b[0].toPlainText() for b in window.complex.blocks] == ["MKFGEDLW", "AAA", "MKFGEDLW"]
-    window._picked("ATP A900", False)
-    assert window.extra == {"ATP A900"}
-    window.complex.ligand_picked.emit("ATP A900", False)
-    window._site("ATP A900")
-    assert window.extra == {2, 3, 8, "ATP A900"}, "residues 3 and 4 of chain A and the first base of the DNA, within the radius"
-    window.complex.cleared.emit()
-    assert window.extra == set()
-    window.view._close()
-    assert not window.isVisible()
+    assert page.tool_host.indexOf(tab) >= 0 and page.tool_host.tabText(0) == "design.pdb", "a tab, though no file is open"
+    canvas = tab.view.canvas
+    assert "In the model" not in tab.view.shown_fields and not tab.view.close_button.isVisible()
+    assert canvas.partners == ["A", "B", "D"] and [b[0].toPlainText() for b in tab.complex.blocks] == ["MKFGEDLW", "AAA", "MKFGEDLW"]
+    tab._picked("ATP A900", False)
+    assert tab.extra == {"ATP A900"}
+    tab._site("ATP A900")
+    assert tab.extra == {2, 3, 8, "ATP A900"}, "residues 3 and 4 of chain A and the first base of the DNA, within the radius"
+    tab.complex.cleared.emit()
+    assert tab.extra == set()
+    opened, saved = [], tmp_path / "saved.pdb"
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(saved), "")))
+    tab.open_in_browser()
+    tab.save_pdb()
+    assert "3Dmol" in Path(opened[0]).read_text(encoding="utf-8") and saved.read_text() == tab.found.pdb
+    second = page.import_structure()
+    assert second is not tab and page.tool_host.tabText(1) == "design.pdb (2)"
+    page.tool_host.close_tab(0)
+    QApplication.sendPostedEvents(None, QEvent.DeferredDelete)
+    assert list(page.tool_tabs) == ["design.pdb (2)"], "the closed tab is let go, not kept"
