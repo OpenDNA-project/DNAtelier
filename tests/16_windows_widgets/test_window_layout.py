@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 DEMO = Path(__file__).resolve().parents[2] / "demo"
@@ -70,3 +71,52 @@ def test_16_26_a_maximised_window_is_never_shrunk_to_fit_the_screen(app, tmp_pat
     host._fit_height(200)   # what a resize while Windows maximises the window asks for, the state then still "normal"
     QApplication.processEvents()
     assert host.isMaximized() and host.height() == height, "shrunk, the old status bar stayed drawn under it"
+
+
+def test_16_37_a_view_that_lives_in_its_own_tab_opens_there_from_any_pane_and_from_the_menus(app, tmp_path, monkeypatch):
+    import workspace
+    host = open_files(tmp_path, monkeypatch, ["demo_vector.gb"])
+    page = host.files.current
+    ws = page.workspace
+    first = ws.currentWidget()
+    tabs = ws.count()
+    assert {"Assembly", "Recombineering", "Synthesis", "Plasmid Checkup"} == set(workspace.TAB_TOOLS)
+    pane = next(p for p in ws.panes(first) if p.view_name == "Features")
+    pane.set_view("Plasmid Checkup")   # what the picker does with its choice
+    QApplication.processEvents()
+    assert ws.count() == tabs + 1 and ws.currentWidget() is not first, "its own tab, shown"
+    assert pane.view_name == "Features" and pane.picker.current() == "Features", "the picking pane keeps its view"
+    assert sorted(p.view_name for p in ws.panes(ws.currentWidget())) == ["Map", "Plasmid Checkup", "Sequence"]
+    assert [p.view_name for p in ws.panes(first)].count("Plasmid Checkup") == 0, "nothing squeezed into the first tab"
+    tab = ws.currentWidget()
+    ws.setCurrentWidget(first)
+    pane.set_view("Plasmid Checkup")
+    assert ws.count() == tabs + 1 and ws.currentWidget() is tab, "picked again: the same tab is shown"
+    ws.setCurrentWidget(first)
+    assert page.open_pane("Plasmid Checkup") is next(p for p in ws.panes(tab) if p.view_name == "Plasmid Checkup").view
+    assert ws.count() == tabs + 1 and ws.currentWidget() is tab, "the menus and keys land on the same tab as the picker"
+    other = next(p for p in ws.panes(tab) if p.view_name == "Map")   # picked from a pane of that very tab
+    other.set_view("Plasmid Checkup")
+    assert ws.count() == tabs + 1 and other.view_name == "Map"
+    ws.close_tab(ws.indexOf(tab))   # closed: the next pick opens a tab again
+    pane.set_view("Plasmid Checkup")
+    assert ws.count() == tabs + 1 and ws.currentWidget() is not first
+    new = ws.split(next(p for p in ws.panes(ws.currentWidget()) if p.view_name == "Plasmid Checkup"), Qt.Horizontal)
+    assert new.view_name == "Sequence", "a split of a pane that holds an own-tab view starts on the Sequence: one checkup at a time"
+
+
+def test_16_38_the_picker_marks_the_views_that_open_in_their_own_tab(app, tmp_path, monkeypatch):
+    import workspace
+    from PySide6.QtWidgets import QLabel, QPushButton
+    host = open_files(tmp_path, monkeypatch, ["demo_vector.gb"])
+    pane = host.files.current.workspace.panes()[0]
+    popup = pane.picker.open_popup()
+    items = {b.property("view"): b for b in popup.findChildren(QPushButton, "item")}
+    assert set(workspace.TAB_TOOLS) <= set(items) and "Map" in items and "Digest" in items
+    for name, item in items.items():
+        marks = item.findChildren(QLabel, "ownTab")
+        if name in workspace.TAB_TOOLS:
+            assert len(marks) == 1 and not marks[0].pixmap().isNull() and "Opens in its own tab" in item.toolTip(), name
+        else:
+            assert marks == [] and "Opens in its own tab" not in item.toolTip(), name
+    popup.close()

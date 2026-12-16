@@ -15,7 +15,7 @@
   <a href="https://github.com/OpenDNA-project/DNAtelier/releases/latest"><strong>Windows</strong></a> (10/11) ·
   <a href="https://github.com/OpenDNA-project/DNAtelier/releases/latest"><strong>macOS</strong></a> (14+, Apple Silicon or Intel) ·
   <a href="https://github.com/OpenDNA-project/DNAtelier/releases/latest"><strong>Linux</strong></a> (AppImage)
-  · <a href="docs/guide/DNAtelier-guide.md#chapter-0">25-minute tutorial</a>
+  · <a href="https://opendna-project.github.io/DNAtelier/guide/#chapter-0">25-minute tutorial</a>
   · <a href="https://opendna-project.github.io/DNAtelier/"><strong>Website</strong></a>
 </p>
 
@@ -101,9 +101,9 @@ From simple DNA sequence reading to genome assembly, through Terminal pipelines 
 Download it for **Windows 10/11**, **macOS 14+** (Apple Silicon or Intel) or **Linux** (an AppImage, glibc 2.35+) from the
 **[Releases page](https://github.com/OpenDNA-project/DNAtelier/releases/latest)**, which says what each file needs.
 
-New here? The **[tutorial](docs/guide/DNAtelier-guide.md#chapter-0)** takes about twenty-five minutes, offline, on files that ship with
+New here? The **[tutorial](https://opendna-project.github.io/DNAtelier/guide/#chapter-0)** takes about twenty-five minutes, offline, on files that ship with
 the program (also in *Help > Tutorial*): sequencing reads show a stretch missing from a clone, Detect Features names it, and a KLD
-insertion puts it back. The **[guide](docs/guide/DNAtelier-guide.md)** covers every view and every tool.
+insertion puts it back. The **[guide](https://opendna-project.github.io/DNAtelier/guide/)** covers every view and every tool.
 
 ## Privacy, bugs, licence
 

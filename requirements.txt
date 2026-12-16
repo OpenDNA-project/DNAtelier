@@ -3,3 +3,5 @@
 PySide6-Essentials>=6.8
 maturin>=1.7,<2
 keyring>=24   # the IDT login of the Synthesis tab: Windows Credential Manager, macOS Keychain, Linux Secret Service
+truststore>=0.9   # online features trust the system's certificates (a Windows machine lacks roots it never met in a browser)
+certifi   # the fallback certificate list when truststore cannot be used

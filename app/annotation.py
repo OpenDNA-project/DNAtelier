@@ -13,14 +13,16 @@ DNAtelier, pLannotate, or both when they found the same thing in the same place)
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import QProcess, QSignalBlocker, Qt
+from PySide6.QtCore import QProcess
 from PySide6.QtWidgets import (
-    QAbstractItemView, QDialog, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QDialog, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
 from dnatelier_core import Document, find_parts
 
 import button_style
+import checkup
+import checkup_names
 import genes
 import genetic_code
 import multigb
@@ -29,12 +31,12 @@ import runner
 import tool_settings
 import units
 import wsl
-from editor import annotations, site_location
+from editor import COLOR_KEYS, annotations, site_location
 import parts_library
 from parts_library import describe, load_parts
 from tools import ToolDialog
-from data_table import DataTable
-from uikit import Activity, fit_columns, no_auto_default, plural, run_busy
+from hit_table import HIT_COLUMNS, HIT_FILTERED, HitTable, hit_cells, hit_tip
+from uikit import Activity, no_auto_default, plural, run_busy
 
 TOOL = "Detect Features"
 tool_settings.register(TOOL, [
@@ -107,9 +109,8 @@ def detect(editor, kinds=None, run=None):
         hits.append(SimpleNamespace(name=p.name, kind=p.kind, start=s, end=e, strand=strand, identity=identity,
                                     protein=protein, source=p.source, collection=p.collection, organism=p.organism,
                                     strength=p.strength, units=p.units, measured=describe(p), origin=OWN, also=None,
-                                    reversed=reversed_twin(editor, p.kind, s, e, strand),
                                     covered=already_there(editor, p.kind, s, e, strand, exact=False)))
-        hits[-1].known = hits[-1].reversed is None and already_there(editor, p.kind, s, e, strand)
+        place(editor, hits[-1])
     # Library parts on the same bases (two KanR variants, one promoter annotated on opposite
     # strands by two records, "rrnB" vs "5S RNA, T1, T2, rrnB"): keep one, preferring a
     # specific type over misc_feature, then the best identity, then the longest.
@@ -125,13 +126,14 @@ def detect(editor, kinds=None, run=None):
 def plannotate_hits(editor, rows):
     """pLannotate's rows (plannotate_tool.annotate) as hits shaped like detect()'s, `origin` THEIRS, `source` "pLannotate: <its database>"
     (snapgene, fpbase, swissprot, Rfam). A fragment keeps pLannotate's own mark, "(fragment)", after the name."""
-    return [SimpleNamespace(name=r["name"] + (" (fragment)" if r["fragment"] else ""), kind=r["kind"], start=r["start"], end=r["end"],
+    hits = [SimpleNamespace(name=r["name"] + (" (fragment)" if r["fragment"] else ""), kind=r["kind"], start=r["start"], end=r["end"],
                             strand=r["strand"], identity=r["identity"], protein=r["database"] in PROTEIN_DATABASES,
                             source=f"{plannotate_tool.NAME}: {r['database']}", collection="", organism="", strength="", units="", measured="",
                             origin=THEIRS, also=None, database=r["database"], note=r["note"],
-                            reversed=(twin := reversed_twin(editor, r["kind"], r["start"], r["end"], r["strand"])),
-                            known=twin is None and already_there(editor, r["kind"], r["start"], r["end"], r["strand"]),
                             covered=already_there(editor, r["kind"], r["start"], r["end"], r["strand"], exact=False)) for r in rows]
+    for h in hits:
+        place(editor, h)
+    return hits
 
 
 def same_thing(own, theirs):
@@ -155,12 +157,14 @@ def merge(own, theirs):
     return sorted(out + alone, key=lambda h: (h.start, h.end))
 
 
-def detect_all(editor, kinds=None, run=None):
+def detect_all(editor, kinds=None, run=None, plannotate=None, own_run=None):
     """(hits, state): detect()'s hits merged with pLannotate's (merge) when the setting is on and pLannotate is installed. `state.text` says
     what happened to pLannotate: not asked for (`state.name` "off"), not installed ("missing"), failed ("error", with the reason), or
-    ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect()."""
-    own = detect(editor, kinds, run)
-    if not tool_settings.value(TOOL, "use_plannotate"):
+    ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect().
+    `plannotate`: whether to ask pLannotate, True or False (the Plasmid Checkup has a setting of its own); None: Detect Features' setting.
+    `own_run`: how the Features Database search is run, when that is not `run` (the checkup hands only pLannotate to its busy dialog)."""
+    own = detect(editor, kinds, own_run or run)
+    if not (tool_settings.value(TOOL, "use_plannotate") if plannotate is None else plannotate):
         return own, SimpleNamespace(name="off", text="")
     try:
         rows = plannotate_tool.annotate(editor.doc.sequence(), editor.doc.circular, run)
@@ -195,18 +199,24 @@ def same_place(a, b, share=0.9):
     return overlap(a, b) >= share * max(a.end - a.start, b.end - b.start)
 
 
-def already_there(editor, kind, s, e, strand, exact=True):
-    """An existing feature covers exactly the bases of this hit (a part that only overlaps one is not annotated: it may be another
-    part); with `exact` False, it covers most of them or lies mostly inside them (a shorter annotation of the same thing).
+def covering(editor, kind, s, e, strand, exact=True, of=min):
+    """The file's features that cover exactly the bases of this hit (a part that only overlaps one is not annotated: it may be another
+    part); with `exact` False, that cover most of them or lie mostly inside them (a shorter annotation of the same thing), of any type
+    (`of`: min lets a short hit inside a long feature pass; max asks that they cover most of each other).
     Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand."""
-    probe = SimpleNamespace(start=s, end=e)
+    probe, found = SimpleNamespace(start=s, end=e), []
     for f in annotations(editor.doc.features_in(s, e)):   # the file's: hiding one, or a tool's temporary ones, changes nothing
         if f.kind == genes.GENE or (kind == "CDS" and f.strand != strand) or units.is_site(f):   # (a site between two bases covers none)
             continue
         fs, fe = genes.span_of([f], editor.length, editor.circular)
-        if (fs, fe) == (s, e) if exact else overlap(probe, SimpleNamespace(start=fs, end=fe)) >= 0.8 * min(e - s, fe - fs):
-            return True
-    return False
+        if (fs, fe) == (s, e) if exact else overlap(probe, SimpleNamespace(start=fs, end=fe)) >= 0.8 * of(e - s, fe - fs):
+            found.append(f)
+    return found
+
+
+def already_there(editor, kind, s, e, strand, exact=True):
+    """An existing feature covers this hit (see covering)."""
+    return bool(covering(editor, kind, s, e, strand, exact))
 
 
 # Types whose direction is their function: a hit found the other way round from the file's feature is ticked to turn that feature round.
@@ -229,6 +239,8 @@ def status(h):
     if h.reversed is not None:
         here, found = ("→", "←") if h.reversed.strand > 0 else ("←", "→")
         return f"annotated the other way ({here} in the file, {found} found)"
+    if h.update is not None:
+        return f"annotated differently ({h.update.label or h.update.kind})"
     return "annotated" if h.known else "new"
 
 
@@ -244,35 +256,141 @@ def turned(location):
     return f"complement({text})"
 
 
-def turn_features(target, hits):
-    """Turn round the file's feature of each hit that found it the other way (`target`: an Editor, one undo step per feature, or a Document).
-    Its name, notes and colour stay."""
-    for h in hits:
-        f = h.reversed
-        target.set_feature(f.index, f.kind, turned(f.location), [tuple(q) for q in f.qualifiers])
+def place(editor, h):
+    """Where a hit stands against the file's own features, written on the hit: `reversed` (the file's feature of the same type on exactly
+    these bases the other way round, or None), `known` (a feature covers exactly the same bases), `update` (the file's feature the hit would
+    replace, see update_target), `exact_bases` (that feature lies on exactly the hit's bases), `shared` (how many bases of the hit it covers) and `same_start`
+    (an update starts where that feature does, see _same_start)."""
+    h.reversed = reversed_twin(editor, h.kind, h.start, h.end, h.strand)
+    h.known = h.reversed is None and already_there(editor, h.kind, h.start, h.end, h.strand)
+    h.update, h.exact_bases = (None, False) if h.reversed is not None else update_target(editor, h)
+    old = h.reversed or h.update
+    h.shared = 0 if old is None else _shared_bases(editor, h, old)
+    h.same_start = h.update is not None and _same_start(editor, h, h.update)
 
 
-def features_for(editor, chosen):
-    """Feature tuples for the ticked hits."""
-    n = editor.length
-    return [(h.kind, site_location(h.start, h.end, h.strand, n), [("label", h.name), ("note", note_for(h))]) for h in chosen]
+def _shared_bases(editor, h, f):
+    """How many bases of the hit the file's feature `f` covers."""
+    s, e = genes.span_of([f], editor.length, editor.circular)
+    return overlap(h, SimpleNamespace(start=s, end=e))
+
+
+def _same_start(editor, h, f):
+    """The file's feature `f` starts on the hit's first base on the hit's strand: a reading frame of `f` still fits the hit."""
+    s, e = genes.span_of([f], editor.length, editor.circular)
+    return f.strand == h.strand and (e == h.end if h.strand < 0 else s == h.start)
+
+
+def update_target(editor, h):
+    """(the file's feature `h` would replace, whether it lies on exactly the hit's bases): of the features that cover most of the same bases
+    as the hit, each most of the other (whatever its type; the same strand for a CDS), the one of the hit's type first, then the one
+    sharing most bases. (None, False) when there is none, or when it already is this part: same type, same bases, same name."""
+    found = covering(editor, h.kind, h.start, h.end, h.strand, exact=False, of=max)
+    n, circular = editor.length, editor.circular
+    span = lambda f: genes.span_of([f], n, circular)   # noqa: E731
+    best = max(found, key=lambda f: (f.kind == h.kind, _shared_bases(editor, h, f)), default=None)
+    if best is None:
+        return None, False
+    exact = span(best) == (h.start, h.end)
+    return (None, False) if exact and best.kind == h.kind and checkup_names.key(best.label) == checkup_names.key(h.name) else (best, exact)
+
+
+def recognised(kind, label):
+    """Whether the Plasmid Checkup's rules read this name for a part of this type: a promoter or terminator of a known cell, a known replication
+    origin, a selection gene."""
+    if kind == "promoter":
+        return checkup_names.knows_promoter(label)
+    if kind == "terminator":
+        return checkup_names.knows_terminator(label)
+    if kind == "CDS":
+        return checkup_names.selection([("label", label)]) is not None
+    if kind == "rep_origin":
+        return checkup.origin_kind(label) is not None
+    return False
+
+
+EXACT = 0.9999   # identity of a DNA match to the very sequence of the part
+
+
+def is_fragment(h):
+    """pLannotate found only a part of the feature it names (its name ends "(fragment)")."""
+    return h.name.endswith("(fragment)")
+
+
+def update_default(h):
+    """Whether an update row is ticked at the start: the hit lies on exactly the file feature's bases and matches the part's own sequence (not
+    as a protein, not a fragment), and the file's name for it is not one the rules read that merely differs (an AmpR is not made a bla)."""
+    old = h.update
+    kept = recognised(h.kind, old.label) and checkup_names.key(old.label) != checkup_names.key(h.name)
+    return h.exact_bases and h.identity >= EXACT and not h.protein and not is_fragment(h) and not kept
+
+
+def feature_of(h, n):
+    """The feature tuple a hit adds: its type and place, its name, and a /note saying who found it."""
+    return (h.kind, site_location(h.start, h.end, h.strand, n), [("label", h.name), ("note", note_for(h))])
+
+
+def update_feature(h, n):
+    """The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), the file feature's colours and, for a CDS,
+    its genetic code (/transl_table) and, when the hit starts on the same base on the same strand, its reading frame (/codon_start), and the old label and notes in one more /note, "Replaced <old label>: <its notes>"."""
+    old, (kind, location, qualifiers) = h.update, feature_of(h, n)
+    keep = ("codon_start", "transl_table") if h.same_start else ("transl_table",)
+    kept = [(k, v) for k, v in old.qualifiers if k in COLOR_KEYS or (kind == "CDS" and k in keep)]
+    notes = "; ".join(v for k, v in old.qualifiers if k == "note")
+    return kind, location, qualifiers + kept + [("note", f"Replaced {old.label or old.kind}" + (f": {notes}" if notes else ""))]
+
+
+def one_per_feature(chosen):
+    """([hits to apply], [hits skipped]): of the hits that would change the same file feature (replace it, or turn it round) only the best stays: on
+    exactly its bases first, then sharing most bases with it, then found by the Features Database rather than by pLannotate alone (the first listed
+    when still equal). The other hits, and the hits that add, are as given."""
+    rank = lambda h: (h.exact_bases, h.shared, h.origin != THEIRS)   # noqa: E731
+    which = lambda h: None if h.reversed is None and h.update is None else (getattr(h, "record", None), (h.reversed or h.update).index)   # noqa: E731   (a feature's number is its own record's)
+    best = {}
+    for h in chosen:
+        if which(h) is not None and (which(h) not in best or rank(h) > rank(best[which(h)])):
+            best[which(h)] = h
+    kept, skipped = [], []
+    for h in chosen:
+        (kept if which(h) is None or best[which(h)] is h else skipped).append(h)
+    return kept, skipped
+
+
+def _is_new(h):
+    """A hit that adds a feature: it is not the other way round, not an update and not already there."""
+    return h.reversed is None and h.update is None and not h.known
 
 
 def default_choice(hits):
-    """The hits Add writes unless the user ticks otherwise: the new ones, and those found the other way of a type whose direction
-    is its function (TURN_KINDS). The window ticks these; the command line's --add writes them."""
-    return [h for h in hits if (h.reversed is None and not h.known) or (h.reversed is not None and h.kind in TURN_KINDS)]
+    """The hits Add writes unless the user ticks otherwise: the new ones (not the fragments pLannotate finds of a part), those found the other way
+    of a type whose direction is its function (TURN_KINDS), and the updates that are sure (update_default), one hit at most for a file feature
+    (one_per_feature). The window ticks these; the command line's --add writes them."""
+    return one_per_feature([h for h in hits if (_is_new(h) and not is_fragment(h))
+                            or (h.reversed is not None and h.kind in TURN_KINDS) or (h.update is not None and update_default(h))])[0]
 
 
-def add_hits(target, chosen):
-    """Write the chosen hits into `target` (an Editor, undoable, or a Document): turn round the file's feature of each hit found the
-    other way, add the others. Returns (added, turned)."""
-    turn = [h for h in chosen if h.reversed is not None]
-    fresh = [h for h in chosen if h.reversed is None]
-    turn_features(target, turn)   # (first: adding features may renumber them, and these are found by number)
-    if fresh:
-        target.add_features(features_for(target, fresh))
-    return len(fresh), len(turn)
+def apply_hits(target, chosen):
+    """Write the chosen hits into `target` (an Editor, undoable, or a Document) as ONE batched feature edit, one undo step: the file's feature of
+    a hit found the other way is turned round (its name and notes stay), the file's feature of an update row is replaced by the hit's, the
+    others are added. Where several hits would change one feature, the best is applied (one_per_feature). Returns (added, turned, updated)."""
+    n, changes, count = target.length, [], [0, 0, 0]
+    for h in one_per_feature(chosen)[0]:
+        old = h.reversed or h.update
+        if h.reversed is not None:
+            changes.append((old.index, (old.kind, turned(old.location), [tuple(q) for q in old.qualifiers])))
+            count[1] += 1
+        elif h.update is not None:
+            changes.append((old.index, update_feature(h, n)))
+            count[2] += 1
+        else:
+            changes.append((None, feature_of(h, n)))
+            count[0] += 1
+    if changes:
+        first = len(getattr(target, "doc", target).features())
+        target.edit_features(changes)
+        if count[0] and hasattr(target, "select_feature"):
+            target.select_feature(first)
+    return tuple(count)
 
 
 def install_wsl(parent):
@@ -341,17 +459,12 @@ INSTALL_QUESTION = (
 
 
 class DetectDialog(ToolDialog):
-    COLUMNS = ["Name", "Type", "Location", "Identity", "Strength", "Source", "Found by", "In the file"]
-
     def __init__(self, parent, editor):
         super().__init__(parent)
         self.editor, self.hits = editor, []
         self.others = {}   # multi-record file: record name -> its Editor (the other chromosomes are searched too)
-        self.columns = self.COLUMNS + (["Record"] if editor.multi_genbank else [])
-        self.table = DataTable(self.columns, filtered=["Type", "Source", "Found by", "In the file"])
-        self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.setEditTriggers(QAbstractItemView.NoEditTriggers)
-        fit_columns(self.table, stretch=len(self.columns) - 1, fill=True)
+        self.columns = HIT_COLUMNS + (["Record"] if editor.multi_genbank else [])
+        self.table = HitTable(self.columns, HIT_FILTERED + (["Record"] if editor.multi_genbank else []))
         self.table.currentCellChanged.connect(lambda row, *_: self._select(self.table.data_row(row)))
         self.info = QLabel(wordWrap=True)   # (wrapped: the right half must be able to shrink to half the window)
         self.credit = QLabel(openExternalLinks=True, wordWrap=True)   # who made pLannotate, with the paper's DOI, while its features are listed (wrapped: never widens the pane)
@@ -417,34 +530,25 @@ class DetectDialog(ToolDialog):
                 for h in found:
                     h.record = name
                 self.hits += found
-        # (signals blocked: each tick written would ask _can_add about a half-filled table; unblocked even if the refill fails)
-        ticked = set(map(id, default_choice(self.hits)))
-        with QSignalBlocker(self.table), self.table.refilling(len(self.hits)):
-            for i, h in enumerate(self.hits):
-                length = (self.others[h.record] if h.record else self.editor).length
-                loc = f"{h.start + 1:,}–{(h.end - 1) % length + 1:,} {'→' if h.strand > 0 else '←'}"
-                ident = f"{h.identity * 100:.0f} %{' (protein)' if h.protein else ''}"
-                where = [h.record or self.editor.fasta_record] if self.editor.multi_genbank else []
-                keys = {2: (h.record or "", h.start, h.end), 3: h.identity}   # Location and Identity sort by number; the rest by their text
-                for c, v in enumerate([h.name, h.kind, loc, ident, h.measured, h.source, h.origin, status(h)] + where):
-                    item = self.table.put(i, c, v, key=keys.get(c), right=c == 3)
-                    if c == 0:
-                        item.setFlags(item.flags() | Qt.ItemIsUserCheckable)
-                        item.setCheckState(Qt.Checked if id(h) in ticked else Qt.Unchecked)
-                        if h.reversed is not None:
-                            item.setToolTip("Annotated in the other direction: ticked, Add turns the file's feature round (its name and notes stay)")
-                        elif h.known:
-                            item.setToolTip("Already annotated")
-                        elif h.origin == BOTH:
-                            item.setToolTip(f"Found by both. pLannotate calls it {h.also.name} ({h.also.source.split(': ')[-1]}, {h.also.identity * 100:.0f} % identity).")
+        def cells(h):
+            length = (self.others[h.record] if h.record else self.editor).length
+            texts, keys = hit_cells(h, length)
+            keys[2] = (h.record or "", h.start, h.end)   # (sorted by record first)
+            return texts + ([h.record or self.editor.fasta_record] if self.editor.multi_genbank else []), keys
+        ticked = default_choice(self.hits)
+        self.table.fill(self.hits, cells, ticked, hit_tip)
         self._can_add()
-        new = sum(not h.known and h.reversed is None for h in self.hits)
+        new = sum(map(_is_new, ticked))
+        fragments = sum(is_fragment(h) and _is_new(h) for h in self.hits)
         other_way = sum(h.reversed is not None for h in self.hits)
+        differently = sum(h.update is not None for h in self.hits)
         by = {o: sum(h.origin == o for h in self.hits) for o in (OWN, THEIRS, BOTH)}
         who = f" ({by[OWN]} by DNAtelier, {by[THEIRS]} by pLannotate, {by[BOTH]} by both)" if plannotate.name == "ran" else ""
         problem = {"missing": " pLannotate is not installed.", "error": f" pLannotate: {plannotate.text}"}.get(plannotate.name, "")
         turns = f" {other_way} annotated the other way (Add turns the ticked ones round)." if other_way else ""
-        button_style.set_status(self.info, f"{plural(len(self.hits), 'feature')} found{who}, {new} not annotated yet (ticked).{turns}{problem}",
+        loose = f", {plural(fragments, 'fragment')} (not ticked)" if fragments else ""
+        updates = f" {differently} annotated differently (Add replaces the ticked ones, keeping your name and notes in a note)." if differently else ""
+        button_style.set_status(self.info, f"{plural(len(self.hits), 'feature')} found{who}, {new} not annotated yet (ticked){loose}.{turns}{updates}{problem}",
                                 "bad" if plannotate.name == "error" else None)
         self.credit.setVisible(plannotate.name == "ran")
         self.credit.setText(f"pLannotate features: {plannotate_tool.CITATION} <a href='https://doi.org/{plannotate_tool.DOI}'>doi:{plannotate_tool.DOI}</a>")
@@ -467,15 +571,10 @@ class DetectDialog(ToolDialog):
             ed.reveal.emit(h.start)
 
     def _can_add(self):
-        ticked = any(self.table.item(r, 0).checkState() == Qt.Checked for r in range(self.table.rowCount()))
-        button_style.set_ready(self.add_button, ticked, "Tick a feature first")
-
-    def ticked(self):
-        rows = range(self.table.rowCount())
-        return [self.hits[self.table.data_row(r)] for r in rows if self.table.item(r, 0).checkState() == Qt.Checked]
+        button_style.set_ready(self.add_button, bool(self.table.ticked()), "Tick a feature first")
 
     def add(self):
-        chosen = self.ticked()
+        chosen = self.table.ticked()
         here = [h for h in chosen if not h.record]
         away = {}
         for h in chosen:
@@ -488,10 +587,10 @@ class DetectDialog(ToolDialog):
                 f"({', '.join(away)}). They are written straight into the file (no undo). Continue?",
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
-        add_hits(self.editor, here)
+        apply_hits(self.editor, here)
         for name, hits in away.items():
             other = self.others[name]
-            add_hits(other, hits)
+            apply_hits(other, hits)
             try:
                 multigb.save_record_of(other)
             except OSError as e:   # (the file is open elsewhere, the disk is full: said, and the other sequences are still tried)

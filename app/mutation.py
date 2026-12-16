@@ -19,8 +19,8 @@ from user_error import UserError
 
 THREE = {"Ala": "A", "Arg": "R", "Asn": "N", "Asp": "D", "Cys": "C", "Gln": "Q", "Glu": "E", "Gly": "G", "His": "H", "Ile": "I",
          "Leu": "L", "Lys": "K", "Met": "M", "Phe": "F", "Pro": "P", "Ser": "S", "Thr": "T", "Trp": "W", "Tyr": "Y", "Val": "V",
-         "Ter": "*"}
-LETTER3 = {v: k for k, v in THREE.items()}
+         "Ter": "*", "Sec": "U", "Pyl": "O", "Xaa": "X"}
+LETTER3 = {v: k for k, v in THREE.items()}   # (the Protein view's three-letter names too)
 AA = "(?:" + "|".join(THREE) + "|[A-Z*])"
 POS = r"-?\d+"
 DNA_FORMS = [   # (kind, pattern); delins before del

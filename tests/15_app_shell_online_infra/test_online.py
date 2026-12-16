@@ -160,3 +160,45 @@ def test_15_31_hub_files_are_copied_four_at_a_time_and_a_silent_server_can_be_ca
     again = [again[0].again()]
     track_hub.start(again)[0].join(5)
     assert again[0].state == "done" and (tmp_path / "out" / "t5.bw").read_bytes() == b"https://example.org/t5.bw"
+
+
+def test_15_44_every_online_request_trusts_the_systems_certificates_or_the_bundled_list(monkeypatch):
+    """A Windows computer lacks the root certificates it never met in a browser: the PDB's servers were refused until the process trusted the system store."""
+    import ssl
+    import sys
+    import truststore
+    import system_certs
+    monkeypatch.setattr(ssl, "_create_default_https_context", ssl._create_default_https_context)   # (put back after the test)
+    monkeypatch.setattr(system_certs, "SOURCE", "")
+    try:
+        assert system_certs.use_system_certificates() == "system"
+        assert isinstance(ssl.create_default_context(), truststore.SSLContext), "requests do not use the system's store"
+        truststore.extract_from_ssl()
+        monkeypatch.setitem(sys.modules, "truststore", None)   # an import that fails: the bundled list takes over
+        assert system_certs.use_system_certificates() == "certifi"
+        context = ssl._create_default_https_context()
+        assert context.verify_mode == ssl.CERT_REQUIRED and context.get_ca_certs(), "the fallback list is empty or does not verify"
+    finally:
+        truststore.extract_from_ssl()
+
+
+def test_15_45_the_certificate_check_tells_a_refused_certificate_from_a_server_that_answers_an_error(monkeypatch):
+    """Self-test > Check Online Certificates: a server that answers 403 has a good certificate, a refused or unreachable one does not."""
+    import ssl
+    import urllib.error
+    import system_certs
+    refused = ssl.SSLCertVerificationError(1, "[SSL: CERTIFICATE_VERIFY_FAILED] certificate verify failed")
+    refused.verify_message = "unable to get local issuer certificate"
+    outcomes = {"ok": None, "forbidden": urllib.error.HTTPError("u", 403, "Forbidden", {}, None),
+                "refused": urllib.error.URLError(refused), "down": urllib.error.URLError(ConnectionRefusedError("no route"))}
+
+    def fake_open(request, timeout):
+        outcome = outcomes[request.full_url.split("/")[2]]
+        if outcome is not None:
+            raise outcome
+        return io.BytesIO()
+
+    monkeypatch.setattr(system_certs.urllib.request, "urlopen", fake_open)
+    rows = system_certs.check_hosts([f"https://{host}/" for host in outcomes])
+    assert [(host, passed) for host, passed, _ in rows] == [("ok", True), ("forbidden", True), ("refused", False), ("down", False)]
+    assert "unable to get local issuer certificate" in rows[2][2] and "no route" in rows[3][2]

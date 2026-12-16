@@ -10,11 +10,12 @@ import time
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import QLabel, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QMessageBox, QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget
 
 from dnatelier_core import Document
 
 import button_style
+import system_certs
 import units
 from primer_panel import MARKS
 from uikit import fit_columns, right_aligned, run_busy
@@ -484,9 +485,19 @@ class SelfTestPanel(QWidget):
         run = QPushButton("Run All")
         run.clicked.connect(self.run_all)
         layout = QVBoxLayout(self)
-        layout.addLayout(button_style.run_row(run=run))
+        online = QPushButton("Check Online Certificates", toolTip="Tries the secure connection to the services DNAtelier uses (PDB, AlphaFold DB, "
+                             "UniProt, InterPro, NCBI); nothing of yours is sent")
+        online.clicked.connect(self.check_online)
+        layout.addLayout(button_style.run_row(online, run=run))
         layout.addWidget(self.table)
         layout.addWidget(self.status)
+
+    def check_online(self):
+        """The secure connection to each online service (the one check that needs the network, so not in the list above)."""
+        rows = run_busy(self, "Checking the online services…", system_certs.check_hosts)
+        lines = [f"{'✓' if ok else '✗'} {host}: {what}" for host, ok, what in rows]
+        trusted = {"system": "the system's certificates", "certifi": "the bundled certificate list"}.get(system_certs.SOURCE, "Python's own list")
+        QMessageBox.information(self, "Online Certificates", f"Trusting {trusted}.\n\n" + "\n".join(lines))
 
     def run_all(self):
         # Every check in a thread, behind a busy dialog if they take a while (the window stays alive); then the table is filled.

@@ -325,6 +325,7 @@ _SHAPES = {
     "eye-off": '<path d="M10.585 10.587a2 2 0 0 0 2.829 2.828"/><path d="M16.681 16.673a8.717 8.717 0 0 1-4.681 1.327c-3.6 0-6.6-2-9-6'
               'c1.272-2.12 2.712-3.678 4.32-4.674m2.86-1.146a9.055 9.055 0 0 1 1.82-.18c3.6 0 6.6 2 9 6c-.666 1.11-1.379 2.067-2.138 2.87"/>'
               '<path d="M3 3l18 18"/>',
+    "own-tab": '<path d="M12 6h-6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/><path d="M11 13l9-9"/><path d="M15 4h5v5"/>',
     "pin": '<path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5-1.5l1.5-4l4-4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>',
 }
 
@@ -337,6 +338,11 @@ def toolbar_icon(name, palette=None):
 def eye_pixmap(shown, color):
     """An open or a struck-through eye in `color` (QColor): a track shown or hidden in the Tracks panel."""
     return _pixmap(_outline(_SHAPES["eye" if shown else "eye-off"]), color)
+
+
+def own_tab_pixmap(color):
+    """A square with an arrow out of its corner, in `color` (QColor): beside a picker entry that opens in a tab of its own."""
+    return _pixmap(_outline(_SHAPES["own-tab"]), color)
 
 
 PIN_COLOR = "#1e88e5"   # the pin of a pinned track

@@ -5,10 +5,13 @@ other grouped list."""
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt, Signal
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+import icons
 import theme
 import tool_settings
 import wip
 
+OWN_TAB_SIZE = 13   # px: the own-tab mark
+OWN_TAB_TIP = "Opens in its own tab"
 INDENT = 16   # px: left padding of an item: the same as its heading's, so each column lines up (the columns already group them)
 
 
@@ -50,10 +53,11 @@ class ViewPicker(QPushButton):
     """Shows the current view's name; a click opens the popup. `groups()` returns [(category, [view names])] when it opens."""
     chosen = Signal(str)
 
-    def __init__(self, groups, submenus=None):
+    def __init__(self, groups, submenus=None, own_tab=()):
         super().__init__()
         # `submenus`: {view name: [labels]}: hovering that view shows the labels in a column beside; a label emits "view: label".
-        self.groups, self.name, self.popup, self.submenus = groups, "", None, submenus or {}
+        # `own_tab`: the views that open in a tab of their own: their entry carries a small mark and says so in its tooltip.
+        self.groups, self.name, self.popup, self.submenus, self.own_tab = groups, "", None, submenus or {}, own_tab
         # As wide as the longest view name it can show: picking "Plasmid Checkup" after "Map" no longer widens the button and
         # pushes the options and help buttons beside it along.
         names = [n for _, group in groups() for n in group if n]
@@ -96,14 +100,22 @@ class ViewPicker(QPushButton):
                 item.installEventFilter(hover)
                 if name in self.submenus:
                     side[name] = self._submenu(name)
-                if name in wip.VIEWS and wip.is_wip(wip.VIEWS[name]):   # an unfinished view: its tag after its name
+                marks, tips = QHBoxLayout(item), []   # at the right end of the entry: the WIP tag of an unfinished view, then the own-tab mark
+                marks.setContentsMargins(0, 0, 16, 0)
+                marks.setSpacing(wip.GAP)
+                marks.addStretch()
+                room = item.fontMetrics().horizontalAdvance(item.text()) + 2 * INDENT   # (the popup's padding is not applied yet: sizeHint would leave it out)
+                if name in wip.VIEWS and wip.is_wip(wip.VIEWS[name]):
                     tag = wip.Badge(wip.VIEWS[name], mouse=False)
-                    tagged = QHBoxLayout(item)
-                    tagged.setContentsMargins(0, 0, 16, 0)
-                    tagged.addStretch()
-                    tagged.addWidget(tag)
-                    item.setMinimumWidth(item.sizeHint().width() + tag.width() + 2 * wip.GAP)
-                    item.setToolTip(wip.tip(wip.VIEWS[name]))
+                    marks.addWidget(tag)
+                    room += tag.width() + wip.GAP
+                    tips.append(wip.tip(wip.VIEWS[name]))
+                if name in self.own_tab:
+                    marks.addWidget(self._own_tab_mark())
+                    room += OWN_TAB_SIZE + wip.GAP
+                    tips.append(OWN_TAB_TIP)
+                item.setMinimumWidth(room)
+                item.setToolTip("\n\n".join(tips))
                 box.addWidget(item)
             box.addStretch()
             row.addWidget(column)
@@ -128,6 +140,15 @@ class ViewPicker(QPushButton):
         heading.setObjectName("heading")
         box.addWidget(heading)
         return column, box
+
+    @staticmethod
+    def _own_tab_mark():
+        """The small icon of an entry that opens in a tab of its own, in the popup's text colour."""
+        mark = QLabel(objectName="ownTab", scaledContents=True)
+        mark.setAttribute(Qt.WA_TransparentForMouseEvents)
+        mark.setFixedSize(OWN_TAB_SIZE, OWN_TAB_SIZE)
+        mark.setPixmap(icons.own_tab_pixmap(theme.color("group_item_fg")))
+        return mark
 
     def _item(self, text, choice):
         """A flat button of the popup that chooses `choice`."""

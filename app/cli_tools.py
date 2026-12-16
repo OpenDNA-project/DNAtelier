@@ -524,7 +524,8 @@ ANNOTATE_FLAGS = {"min_dna": "--min-dna", "min_protein": "--min-protein", "min_l
 def hit_fields(h, n):
     """One hit of the Detect Features list as the command line prints it. `found_by`: DNAtelier, pLannotate or both (then `plannotate` is its own hit)."""
     out = {"name": h.name, "kind": h.kind, "start": h.start + 1, "end": end1(h.end, n), "strand": h.strand, "identity": round(h.identity, 4), "protein_match": bool(h.protein),
-           "already_annotated": h.known, "annotated_other_way": h.reversed is not None, "found_by": h.origin, "source": h.source, "strength": h.measured}
+           "already_annotated": h.known, "annotated_other_way": h.reversed is not None, "replaces": h.update.label if h.update is not None else None,
+           "found_by": h.origin, "source": h.source, "strength": h.measured}
     if h.also:
         out["plannotate"] = {"name": h.also.name, "database": h.also.database, "identity": round(h.also.identity, 4)}
     return out
@@ -546,31 +547,56 @@ def cmd_annotate(args):
         out["warnings"].append(f"pLannotate was not used: {plannotate.text}" + (" Install it with: DNAtelier-cli wsltools install --only plannotate" if plannotate.name == "missing" else ""))
     if args.add:
         target = new_path(args.add)
-        added, turned = annotation.add_hits(doc, annotation.default_choice(hits))   # (what the window ticks, written as its Add writes it)
+        added, turned, updated = annotation.apply_hits(doc, annotation.default_choice(hits))   # (what the window ticks, written as its Apply writes it)
         doc.write_genbank(str(target), None)
-        out["added"] = {"file": str(target), "features": added, "turned_round": turned, "skipped_already_annotated": len(hits) - added - turned}
+        out["added"] = {"file": str(target), "features": added, "turned_round": turned, "updated": updated, "skipped_already_annotated": len(hits) - added - turned - updated}
     return out
 
 
-CHECKUP_FLAGS = {"min_promoter": "--min-promoter", "min_stem": "--min-stem", "rbs_reach": "--rbs-reach"}
+CHECKUP_FLAGS = {"min_promoter": "--min-promoter", "min_stem": "--min-stem", "rbs_reach": "--rbs-reach", "use_plannotate": "--no-plannotate"}
+
+
+def phases_json(res, n):
+    """What phases 1 and 2 of the checkup proposed and which of the proposals the defaults kept (`applied`): phase 1's rows are those of `annotate`."""
+    one, two = res.phases
+    ticked = lambda phase, row: any(row is x for x in phase.ticked)   # noqa: E731
+    return [{"phase": 1, "name": one.name, "plannotate": one.plannotate.name,
+             "proposals": [{**hit_fields(h, n), "applied": ticked(one, h)} for h in one.rows]},
+            {"phase": 2, "name": two.name, "note": two.note,
+             "proposals": [{"kind": e.kind, "label": e.label, "detail": e.detail, "start": e.start + 1, "end": end1(e.end, n), "strand": e.strand,
+                            "applied": ticked(two, e)} for e in two.rows]}]
 
 
 def cmd_checkup(args):
     import checkup
     doc = C.load(args.file)
     args.predict, args.library = (False if args.no_predict else None), (False if args.no_library else None)   # (a switch left alone keeps the saved value)
+    args.use_plannotate = False if args.no_plannotate else None
     with tool_settings_block(checkup.TOOL, {**CHECKUP_FLAGS, "predict": "--no-predict", "library": "--no-library"}, args) as settings:
         res = checkup.run(doc_editor(doc))
     from mutation import arc
     n = doc.length
     span = lambda el: {"start": el.start + 1, "end": end1(el.end, n), "strand": el.strand}
     cds = []
+    unit_no = {id(u): i for i, u in enumerate(res.units)}
+
+    def host(r):   # (every host entry has the same keys, null where there is no unit; `unit` is the place of its unit in `units`, where its inducer / polymerase `notes` are, said once)
+        return {"verdict": r.verdict, "unit": unit_no.get(id(r.unit)),
+                "promoter": r.unit.promoter.label if r.unit else None, "terminator": r.unit.terminator.label if r.unit and r.unit.terminator else None,
+                "ending": r.unit.ending if r.unit else None, "ending_detail": r.unit.ending_detail if r.unit else None,
+                "rbs": r.rbs.label if r.rbs else None, "reasons": r.reasons}
+
     for c in res.cds:
         f = c.feature
         cds.append({"cds": f.label, **C.span_fields(doc, *arc(f, n, doc.circular)), "strand": f.strand, "verdict": c.verdict, "best_host": c.host, "reasons": c.reasons,
-                    "hosts": {h: {"verdict": r.verdict, "promoter": r.unit.promoter.label if r.unit else None, "terminator": r.unit.terminator.label if r.unit and r.unit.terminator else None,
-                                  "rbs": r.rbs.label if r.rbs else None, "reasons": r.reasons} for h, r in c.hosts.items()}})
-    return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds,
+                    "hosts": {h: host(r) for h, r in c.hosts.items()}})
+    units = []   # (the transcription units the window draws as a tree: the same objects)
+    for u in res.units:
+        s, e = checkup.unit_extent(u, n)
+        units.append({"promoter": u.promoter.label, "start": s + 1, "end": end1(e, n), "strand": u.strand, "terminator": u.terminator.label if u.terminator else None,
+                      "ending": u.ending, "ending_detail": u.ending_detail, "tss_exact": u.tss_exact, "host": u.host, "eukaryotic": u.eukaryotic, "pol3": u.pol3, "notes": u.notes, "cds": u.cds})
+    return answer({"checkup": settings}, note=res.note, hosts=list(res.hosts), cds=cds, units=units, checks=[{"severity": c.severity, "text": c.text, **({"start": c.where[0] % n + 1, "end": end1(c.where[1], n)} if c.where else {})} for c in res.checks],
+                  phases=phases_json(res, n),
                   elements=[{"kind": e.kind, "label": e.label, "origin": e.origin, "detail": e.detail, **span(e)} for e in res.elements],
                   origins=[{"label": o.element.label, **span(o.element), "name": o.name, "host": o.host, "copies_per_cell": o.copies, "incompatibility_group": o.group, "note": o.note} for o in res.origins], origin_notes=list(res.origin_notes))
 
@@ -1011,6 +1037,7 @@ def register(sub, cli):
     s.add_argument("--rbs-reach", dest="rbs_reach", type=int, help="an RBS counts within this many bp of the start codon (20)")
     s.add_argument("--no-predict", action="store_true", help="use only annotated features and library parts, no motif prediction")
     s.add_argument("--no-library", action="store_true", help="do not use library parts")
+    s.add_argument("--no-plannotate", action="store_true", help="do not use pLannotate's parts")
     s.set_defaults(run=cmd_checkup)
     s = sub.add_parser("gibson", help="Gibson / HiFi assembly of fragments in a table (source file, region, orientation): primers with overlaps, checks and the assembled plasmid")
     s.add_argument("action", choices=["check", "run"])

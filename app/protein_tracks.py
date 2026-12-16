@@ -11,7 +11,8 @@ its last with that position below the tracks. Under the letters, one track per r
   Charge           "+" for K and R (pale for H, partly charged at pH 7), "−" for D and E
   Property         Zappo colour blocks: aliphatic, aromatic, positive, negative, polar, P and G, C
 The legend (TrackLegend) shows each track with samples drawn by the same code (draw_cell), and a check box to switch it (remembered in
-window.ini). Rows hold as many groups of ten as the width allows (wanted_per_line). Hover a cell for its value.
+window.ini). Rows hold as many groups of ten as the width allows (wanted_per_line). Hover a cell for its value. A residue is one
+letter or a three-letter name (`cell` characters wide): its track cell is as wide as the name.
 
 The text is a QTextEdit (a QPlainTextEdit ignores the room asked for above and under its lines): each line gets margins as tall as the
 numbers and tracks need, and paintEvent draws them there.
@@ -151,11 +152,11 @@ class TrackText(QTextEdit):
     ({index: (ss, pLDDT)} of the residues in the 3D model) and `marked` (the residues selected), then call set_tracks. `relayout`
     is called when the width calls for another number of groups of ten a row (see wanted_per_line)."""
 
-    def __init__(self, offset_of, index_at, relayout, per_line=50, block=10, margin=8):
+    def __init__(self, offset_of, index_at, relayout, per_line=50, block=10, margin=8, cell=1):
         super().__init__(readOnly=True, lineWrapMode=QTextEdit.NoWrap, acceptRichText=False)
         self.document().setUndoRedoEnabled(False)
         self.offset_of, self.index_at, self.relayout = offset_of, index_at, relayout
-        self.per_line, self.block, self.margin = per_line, block, margin
+        self.per_line, self.block, self.margin, self.cell = per_line, block, margin, cell
         self.protein, self.model, self.marked, self.tracks = "", {}, set(), ["Selection"]
 
     # ---- the rows ---------------------------------------------------------------------------------------------------------------------
@@ -164,7 +165,7 @@ class TrackText(QTextEdit):
         else a row more or less could show or hide the bar and change the count again."""
         room = self.width() - 2 * self.frameWidth() - self.verticalScrollBar().sizeHint().width() - 2 * self.document().documentMargin() - 6
         chars = room / max(1.0, QFontMetricsF(self.font()).horizontalAdvance("M"))
-        return max(1, int((chars - self.margin + 1) // (self.block + 1))) * self.block
+        return max(1, int((chars - self.margin + 1) // (self.block * self.cell + 1))) * self.block
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -200,15 +201,15 @@ class TrackText(QTextEdit):
         cursor.mergeBlockFormat(fmt)
 
     def _rows(self, block):
-        """(x of each amino acid of the line `block`, the width of a letter, the y of the first track), in viewport coordinates."""
+        """(x of each amino acid of the line `block`, the width of a residue (a letter or a name), the y of the first track), in viewport coordinates."""
         line = block.layout().lineAt(0)
         origin = block.layout().position()
         dx, dy = -self.horizontalScrollBar().value(), -self.verticalScrollBar().value()
-        width = QFontMetricsF(self.font()).horizontalAdvance("M")
+        width = QFontMetricsF(self.font()).horizontalAdvance("M") * self.cell
         first = block.blockNumber() * self.per_line
         xs = {}
         for i in range(first, min(first + self.per_line, len(self.protein))):
-            x = line.cursorToX(self.offset_of(i, self.per_line)[1])
+            x = line.cursorToX(self.offset_of(i, self.per_line, self.cell)[1])
             xs[i] = origin.x() + (x[0] if isinstance(x, tuple) else x) + dx
         return xs, width, origin.y() + line.y() + line.height() + PAD + dy
 
