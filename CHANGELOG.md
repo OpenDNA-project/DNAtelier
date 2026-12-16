@@ -48,6 +48,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Help > Tutorial shows the tutorial plasmid already open instead of opening a second copy of it.
 - Synthesis: the columns of IDT's answer are as wide as their content asks; the last one no longer takes most of the width.
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
+- Protein view: a fetched domain across the origin of a circular sequence has a valid location before it is added to the file.
 
 **UI/UX**
 - Status bar: every background process (lookups, the structure fetch, the update download, Align Folder, Synthesis) is a small pill at the right with its progress, Show and Cancel (✕); three or more fold into "N running ▾". The grey tip gives way while a pill shows, and "Running in the background: …" is gone (a job with no window is a grey pill).
@@ -75,6 +76,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Plasmid Checkup: after Add to Document, Undo makes the checkup say the changes were taken back and ask you to run it again.
 - Plasmid Checkup: changing file, or View > Reset View Tabs, while a checkup is running asks "Cancel the Plasmid Checkup?".
 - Recode CDS: Draw Again is a blue button.
+- Find Similar Proteins pressed while a search runs brings that search's window back instead of saying "try again in a moment".
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.
 - User Guide: the text stops at the width of the pictures and each picture's legend sits at its right; "Good to know" and "From the command line" are tinted boxes in the text. In chapter 1, "What each numbered area does" is part of the first section. In the main window picture's legend, each area leads to its explanation; the Display switches show their icons.
