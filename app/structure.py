@@ -100,6 +100,15 @@ def accession_of(qualifiers):
     return ""
 
 
+def accession_for(qualifiers, given=""):
+    """(the UniProt accession to use, where it comes from) for a CDS's `qualifiers`: `given` (the command line's --accession), else the
+    CDS's own db_xref; ("", "none") with neither."""
+    if given:
+        return given, "command line"
+    own = accession_of(qualifiers)
+    return (own, "the CDS's db_xref") if own else ("", "none")
+
+
 def scale_bfactors(pdb, factor):
     """The PDB text with every B-factor multiplied by `factor` (columns 61-66)."""
     out = []
@@ -245,14 +254,21 @@ def pdb_links(qualifiers):
     return codes
 
 
+def aligned_blocks(a, b):
+    """(op, a1, a2, b1, b2) of the stretches of sequences `a` and `b` that line up: identical ones ("equal") and ones replaced letter for letter
+    ("replace"); the rest (an insertion, a deletion, a replacement of another length) does not line up and is left out."""
+    for op, a1, a2, b1, b2 in SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if op == "equal" or (op == "replace" and a2 - a1 == b2 - b1):
+            yield op, a1, a2, b1, b2
+
+
 def similarity(protein, other):
     """(identity, covered) of the amino acids `other` against `protein`: identity over the stretch of the protein they line up with
     (the same letters / its length), covered = that stretch / the protein."""
     same, ends = 0, []
-    for op, a1, a2, b1, b2 in SequenceMatcher(None, protein, other, autojunk=False).get_opcodes():
-        if op == "equal" or (op == "replace" and a2 - a1 == b2 - b1):
-            same += (a2 - a1) if op == "equal" else 0
-            ends += [a1, a2]
+    for op, a1, a2, _, _ in aligned_blocks(protein, other):
+        same += (a2 - a1) if op == "equal" else 0
+        ends += [a1, a2]
     if not ends:
         return 0.0, 0.0
     span = max(ends) - min(ends)
@@ -431,6 +447,22 @@ def store(sequence, accession, structure):
 
 
 # ---- asking ---------------------------------------------------------------------------------------------------------------------------
+
+
+def for_code(sequence, code):
+    """The Structure of the PDB entry `code` for the amino acids `sequence`, described as the window's Linked entries list describes it
+    (identity, coverage, chains), and kept in the cache as the window keeps an entry picked from a list. An entry already in the cache is not fetched again."""
+    seq, code = clean(sequence), code.strip().upper()
+    if not re.fullmatch(r"[0-9][0-9A-Z]{3}", code):
+        raise StructureError(f"{code!r} is not a PDB code (four characters, such as 1BTL).")
+    if (hit := cached(seq, "", "PDB")) and hit.info.get("Entry") == code:
+        return hit
+    hits = linked_pdb(seq, [code])
+    if not hits:
+        raise StructureError(f"PDB {code} was not found, or it holds no protein chain.")
+    found = pdb_entry(hits[0])
+    store(seq, "", found)
+    return found
 
 
 def get(sequence, source="Auto", accession="", command="", use_cache=True, job=None):
@@ -622,9 +654,8 @@ def residue_map(protein, residues):
     found = []
     for ks in chains.values():
         pairs = []
-        for op, a1, a2, b1, b2 in SequenceMatcher(None, protein, "".join(residues[k].aa for k in ks), autojunk=False).get_opcodes():
-            if op == "equal" or (op == "replace" and a2 - a1 == b2 - b1):   # a substitution keeps its place
-                pairs += [(a1 + d, ks[b1 + d]) for d in range(a2 - a1)]
+        for _, a1, a2, b1, _ in aligned_blocks(protein, "".join(residues[k].aa for k in ks)):   # (a substitution keeps its place)
+            pairs += [(a1 + d, ks[b1 + d]) for d in range(a2 - a1)]
         found.append(pairs)
     best = max(map(len, found), default=0)
     out = {}

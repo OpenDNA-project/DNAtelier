@@ -26,7 +26,7 @@ import secret_store
 import synthesis_salis as salis
 import theme
 import vienna_install
-from uikit import no_auto_default, plural
+from uikit import Process, no_auto_default, plural
 from user_error import UserError
 
 SECONDS_PER_KB = 10   # measured: folding is the slow part (about 10 s per 1,000 bases on a laptop)
@@ -48,9 +48,11 @@ def duration(seconds):
 class Section(QGroupBox):
     """A box of the tab with a status line, a progress bar and one background job at a time (a newer job makes an older answer stale)."""
 
+    PILL = "Synthesis"   # what its pill in the status bar is called
+
     def __init__(self, title, panel):
         super().__init__(title)
-        self.panel, self.token, self.stop, self.buttons = panel, None, threading.Event(), []
+        self.panel, self.token, self.stop, self.buttons, self.process = panel, None, threading.Event(), [], None
         self.status = QLabel("Not run yet.", wordWrap=True, textFormat=Qt.RichText)
         self.verdict = QLabel(textFormat=Qt.RichText, wordWrap=True)
         self.progress = QProgressBar()
@@ -68,6 +70,9 @@ class Section(QGroupBox):
     def busy(self, what, cancellable):
         self.token = token = object()
         self.stop = threading.Event()
+        if self.process is not None:
+            self.process.drop()
+        self.process = Process(self.PILL, show=self.panel.window.show_synthesis, cancel=self.cancel if cancellable else None)   # (no Hide: it lives in its tab)
         for b in self.buttons:
             b.setEnabled(False)
         self.status.setText(what)
@@ -104,10 +109,12 @@ class Section(QGroupBox):
         if token is self.token and total:
             self.progress.setRange(0, total)
             self.progress.setValue(done)
+            self.process.progress(done, total, percent=True)
 
     def _done(self, token, result, error):
         if token is not self.token:
             return   # an answer for an older job, or for the other section
+        self.process.drop()
         self.progress.hide()
         self.cancel_button.hide()
         for b in self.buttons:
@@ -132,6 +139,8 @@ class Section(QGroupBox):
 
 
 class SalisSection(Section):
+    PILL = "Synthesis calculator"
+
     def __init__(self, panel):
         super().__init__(f"Synthesis Success Calculator · {salis.CITATION_SHORT} · runs on this computer", panel)
         self.setToolTip(salis.CITATION + "\n\nNothing is sent anywhere: the model runs here. It reads the sequence as a straight piece.")
@@ -266,6 +275,7 @@ class SalisSection(Section):
 class IdtSection(Section):
     """IDT's own complexity screen: needs the user's IDT API account; sends the sequence and the login to idtdna.com."""
     KEY = "idt"   # the name the login is kept under in secret_store
+    PILL = "Synthesis: IDT"
 
     def __init__(self, panel):
         super().__init__("Integrated DNA Technologies (IDT) · complexity screen · sends your sequence to idtdna.com", panel)

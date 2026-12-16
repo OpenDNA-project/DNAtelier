@@ -42,7 +42,7 @@ def test_03_25_detect_features_calls_a_part_known_only_when_a_feature_covers_exa
         "complement(101..160)", "101..160", "join(1..3,5..9)"]
 
 
-def test_03_26_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_for_an_exact_match(tmp_path, monkeypatch):
+def test_03_27_a_hit_that_covers_a_feature_of_the_file_is_an_update_ticked_only_for_an_exact_match(tmp_path, monkeypatch):
     """Detect Features lists a hit on bases the file already annotates differently as an update row that replaces the feature (kind,
     location, label, notes; the user's old label and notes kept in a "Replaced ..." note, the source named; the feature's reading frame,
     genetic code and colours kept, the reading frame only when the hit starts on the same base). It is ticked only

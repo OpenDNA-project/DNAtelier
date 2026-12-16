@@ -24,7 +24,7 @@
 ## Open and local
 
 Your files stay where they are, in the formats you and other programs already use. DNAtelier goes online only for what you ask of it
-(NCBI import, 3D structures, the auto updater) and says so first. No account, no lag, data secured, works offline.
+(NCBI import, 3D structures, UniProt matches, domains and similar proteins, the auto updater) and says what it sends. No account, no lag, data secured, works offline.
 
 | File types | Extensions |
 |---|---|
@@ -76,7 +76,7 @@ From simple DNA sequence reading to genome assembly, through Terminal pipelines 
 | **Main views** | **Sequence** | Show the DNA sequence, features, primers and restriction sites. The main view |
 | | **Map** | Circular or linear map, allows switching between chromosomes when opening a multi fasta/gb file |
 | | **Alignment** | Show reads alignments (BAM), coverage and variants, plus GFF, BED, VCF, bigWig, bigBed, wig. Can import UCSC genome browser track hubs |
-| | **Protein** | The protein of a CDS or a selected stretch of DNA, with the option to fetch a 3D structure from the PDB or AlphaFold DB, or to predict one with ESMFold (online) |
+| | **Protein** | The protein of a CDS or a selected stretch of DNA, with one- or three-letter names, domains from UniProt and Pfam, the UniProt entry of the protein, similar proteins, and a 3D structure from the PDB or AlphaFold DB or predicted with ESMFold (the online ones only when you press their button) |
 | **Annotations** | Features | Table of every feature; filter, edit, colour, show or hide them one by one or in batch. The Features Database can store your own annotations for easy reuse across your whole collection of sequences |
 | | Primers | Table of the file's primers with where each binds, and the location of off targets if any. Scoring and specificity can also be checked against a specified background genome. The Primer Database keeps them centralized across all files |
 | **Assembly** | Gibson / HiFi | Plans fragments, overlaps and oligos automatically |

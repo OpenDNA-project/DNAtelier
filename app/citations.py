@@ -54,6 +54,15 @@ PANELS = {
          "10.1016/S0168-9525(00)02024-2",
          "The pKa values of the isoelectric point and charge (those of EMBOSS's iep). The mass is the sum of average residue masses "
          "(as on ExPASy) plus water; both are estimates for the free chain."),
+        ("UniProt Consortium. UniProt: the Universal Protein Knowledgebase in 2025. Nucleic Acids Res 53, D609-D617 (2025).",
+         "10.1093/nar/gkae1010",
+         "Domains…: the domain, repeat, zinc finger, DNA binding, motif, signal and transmembrane features UniProt lists for a protein "
+         "(rest.uniprot.org, CC BY 4.0)."),
+        ("Blum M, Andreeva A, Florentino LC, et al. InterPro: the protein sequence classification resource in 2025. Nucleic Acids Res 53, "
+         "D444-D456 (2025).", "10.1093/nar/gkae1082",
+         "Domains…: the Pfam entries of a protein, asked of InterPro's API (www.ebi.ac.uk/interpro; its downloadable data is CC0 1.0)."),
+        ("Mistry J, Chuguransky S, Williams L, et al. Pfam: The protein families database in 2021. Nucleic Acids Res 49, D412-D419 (2021).",
+         "10.1093/nar/gkaa913", "The Pfam domains, repeats and motifs drawn by Domains…."),
         ("Kyte J, Doolittle RF. A simple method for displaying the hydropathic character of a protein. J Mol Biol 157, 105-132 (1982).",
          "10.1016/0022-2836(82)90515-0", "The hydrophobicity colours of the letters and of the 3D view (the Kyte-Doolittle scale)."),
         ("Zamyatnin AA. Protein volume in solution. Prog Biophys Mol Biol 24, 107-123 (1972).", "10.1016/0079-6107(72)90005-3",

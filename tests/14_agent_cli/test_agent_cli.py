@@ -65,6 +65,13 @@ def answer(capsys, *argv):
     assert code == 0, err
     return json.loads(text)
 
+
+def refused(capsys, words, *argv):
+    """The command stops with one `ERROR:` line holding `words` and nothing on stdout (the line is returned)."""
+    code, out, err = run(capsys, *argv)
+    assert code == 1 and out == "" and err.startswith("ERROR: ") and words in err and err.count("\n") == 1, (words, err)
+    return err
+
 READS = ROOT / "app" / "agent" / "examples" / "pBAD30_eilR_clone_reads.bam"
 
 
@@ -199,9 +206,10 @@ def test_14_03_every_recipe_example_still_runs(capsys, tmp_path, monkeypatch):
     the tool is caught here)."""
     monkeypatch.chdir(tmp_path)   # (an example that writes a file writes it here)
     fake_ncbi(monkeypatch, tmp_path)        # (and none of them reaches the network)
+    Services(monkeypatch)                   # (nor `match` and `structure`: UniProt, the PDB, AlphaFold DB and the ESM Atlas answer from here)
     code, out, _ = run(capsys, "skills", "list")
     names = [line.split(":")[0] for line in out.splitlines()]
-    assert code == 0 and {"index", "inspect", "kld", "pcr", "recombineering", "sites", "guides", "repeats", "search", "align", "msa", "codon", "export", "order", "variants", "checkup", "annotate", "gibson", "ncbi", "synthesis"} <= set(names)
+    assert code == 0 and {"index", "inspect", "kld", "pcr", "recombineering", "sites", "guides", "repeats", "search", "align", "msa", "codon", "export", "order", "variants", "checkup", "annotate", "gibson", "ncbi", "synthesis", "match", "structure", "domains"} <= set(names)
     for name in names:
         if name == "synthesis" and not synthesis_salis.have_vienna():
             continue   # (needs ViennaRNA, which is optional)
@@ -1380,3 +1388,475 @@ def test_14_45_inspect_on_a_file_of_several_records_answers_each_in_turn_as_the_
     gb.write_text("".join((tmp_path / n).read_text(encoding="utf-8").rstrip("\n") + "\n" for n in ("one.gb", "two1.gb")), encoding="utf-8")
     both = answer(capsys, "inspect", gb)["records"]
     assert [(r["name"], r["length"], r["circular"]) for r in both] == [("p_one", 60, True), ("p_two", 40, False)] and "features" in both[0]
+
+
+# ---- structure and match: the 3D structure window and Match to UniProt, against canned replies of the services --------------------------
+
+CODONS = {"M": "ATG", "A": "GCT", "E": "GAA", "K": "AAA", "F": "TTT", "G": "GGT", "L": "CTG", "S": "TCT", "T": "ACC", "W": "TGG", "R": "CGT", "D": "GAT", "V": "GTT"}
+
+
+def coding(protein):
+    """DNA that translates to `protein` (a "*" in it is a stop) and then stops."""
+    return "".join("TAA" if a == "*" else CODONS[a] for a in protein) + "TAA"
+
+
+def protein_plasmid(tmp_path, proteins, organism="Escherichia coli", linked=(), name="prot.gb"):
+    """(path, Document) of a circular plasmid with one forward CDS per (label, protein), 30 bp apart, and a source feature naming `organism`;
+    the labels in `linked` carry a UniProt db_xref already."""
+    seq, features = "", []
+    for label, protein in proteins:
+        seq += dna(30, len(seq))
+        qualifiers = [("label", label)] + ([("db_xref", "UniProtKB/Swiss-Prot:P00000")] if label in linked else [])
+        features.append(("CDS", f"{len(seq) + 1}..{len(seq) + len(protein) * 3 + 3}", qualifiers))
+        seq += coding(protein)
+    doc = Document.new_sequence("prot", seq + dna(30, 99), True)
+    doc.add_features([("source", f"1..{doc.length}", [("organism", organism)])] + features)
+    doc.write_genbank(str(tmp_path / name), None)
+    return tmp_path / name, Document(str(tmp_path / name))
+
+
+def pdb_text(b):
+    """Three alpha carbons with the B-factor `b` (pLDDT in a prediction)."""
+    return "".join(f"ATOM  {i:5d}  CA  ALA A{i:4d}      11.000  12.000  13.000  1.00{b:6.2f}           C  \n" for i in range(1, 4))
+
+
+def hsp(identity, start, end, evalue, bits):
+    """One alignment of a BLAST hit, as EMBL-EBI's JSON answer holds it (`identity`: percent of the aligned positions)."""
+    return {"hsp_num": 1, "hsp_bit_score": bits, "hsp_expect": evalue, "hsp_identity": identity, "hsp_query_from": start, "hsp_query_to": end, "hsp_align_len": end - start + 1}
+
+
+# (accession, UniProt's protein name, organism, [alignments]) of a BLAST hit: unsorted on purpose (the order of the answer is not trusted)
+GENERIC_HITS = [("Q00002", "Beta-lactamase SHV-1", "Klebsiella pneumoniae", [hsp(83.3, 1, 36, 2e-8, 40.0)]),
+                ("P00001", "beta-lactamase_TEM", "Escherichia coli", [hsp(94.4, 1, 36, 4e-20, 80.5)]),
+                ("O00003", "Uncharacterized protein", "Bacillus subtilis", [hsp(83.3, 1, 12, 1e-3, 22.0), hsp(75.0, 20, 31, 5e-3, 20.0)])]
+
+
+GENERIC_ENTRY = ("MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR", [("Domain", "Test domain", 3, 12)], [("PF00001", "Test Pfam domain", "domain", "IPR000001", [(5, 20)])])
+
+
+class Services:
+    """Canned UniProt, PDB, AlphaFold DB and ESM Atlas in place of `structure.fetch`, the one network call of both commands; `calls` lists
+    the addresses asked. `entries`: {protein: [(accession, organism, reviewed)]}: the active UniProtKB entries of the protein's UniParc
+    record (an empty list: a record with no active entry); a protein that is not in it is unknown to UniParc. None: every protein has
+    the one reviewed entry P0TEST1. `protein`: what the PDB entry 1ABC holds. `entry_of`: {accession: (the entry's sequence, its UniProt features
+    [(type, description, start, end)], its InterPro results [(accession, name, type, integrated, [(start, end)])])} for the domains; an accession
+    that is not in it has the generic entry GENERIC_ENTRY, `None` an accession UniProt does not know. `down`: every call fails."""
+
+    def __init__(self, monkeypatch, entries=None, protein="", down=False, entry_of=None, similar=None):
+        import domains
+        import structure
+        import uniprot_match
+        self.entries, self.protein, self.down, self.calls, self.entry_of = entries, protein, down, [], entry_of or {}
+        self.similar, self.sent, self.requests = similar, [], {}
+        self.by_md5 = {uniprot_match.checksum(p): e for p, e in (entries or {}).items()}
+        monkeypatch.setattr(structure, "fetch", self)
+        monkeypatch.setattr(uniprot_match.time, "sleep", lambda s: None)
+        for f in [*structure.cache_dir().iterdir(), *domains.cache_dir().iterdir()]:   # (an answer kept by an earlier run would answer without the network)
+            f.unlink()
+
+    def record(self, upi):
+        """The entries of a UniParc record (its identifier is UPI and the first 8 characters of the checksum)."""
+        if self.entries is None:
+            return [("P0TEST1", "Escherichia coli", True)]
+        return next(e for md5, e in self.by_md5.items() if md5[:8] == upi[3:])
+
+    def __call__(self, url, data=None, headers=None, timeout=30):
+        import structure
+        self.calls.append(url)
+        if self.down:
+            raise structure.StructureError("rest.uniprot.org answered 503 Service Unavailable.")
+        if "rest.uniprot.org/uniparc" in url:
+            md5 = re.search(r"checksum:([0-9A-F]{32})", url).group(1)
+            known = self.entries is None or md5 in self.by_md5
+            return json.dumps({"results": [{"uniParcId": f"UPI{md5[:8]}"}] if known else []}).encode()
+        if re.search(r"rest\.uniprot\.org/uniprotkb/\w+\.json", url):   # one entry, for its domains
+            acc = re.search(r"uniprotkb/(\w+)\.json", url).group(1)
+            reference, features, _ = self.entry_of.get(acc, GENERIC_ENTRY) or (None, None, None)
+            if reference is None:
+                raise structure.StructureError("rest.uniprot.org answered 400 Bad Request.")
+            return json.dumps({"primaryAccession": acc, "uniProtkbId": f"{acc}_TEST", "sequence": {"value": reference, "length": len(reference)},
+                               "features": [{"type": t, "description": d, "location": {"start": {"value": s, "modifier": "EXACT"}, "end": {"value": e, "modifier": "EXACT"}}}
+                                            for t, d, s, e in features]}).encode()
+        if "ebi.ac.uk/interpro/api/entry/pfam/protein/uniprot/" in url:
+            acc = url.split("/uniprot/")[1].split("?")[0]
+            results = (self.entry_of.get(acc, GENERIC_ENTRY) or (0, 0, []))[2]
+            return json.dumps({"count": len(results), "results": [
+                {"metadata": {"accession": a, "name": n, "type": t, "integrated": i, "source_database": "pfam"},
+                 "proteins": [{"accession": acc.lower(), "entry_protein_locations": [{"fragments": [{"start": s, "end": e, "dc-status": "CONTINUOUS"} for s, e in frags]}]}]}
+                for a, n, t, i, frags in results]}).encode() if results else b""   # (InterPro answers nothing, not an empty list, for a protein with no Pfam entry)
+        if "rest.uniprot.org/uniprotkb" in url:
+            rows = [e for e in self.record(re.search(r"uniparc:(UPI\w+)", url).group(1)) if e[2] or "reviewed:true" not in url]
+            return json.dumps({"results": [self.row(*e) for e in rows]}).encode()
+        if "alphafold.ebi.ac.uk/api" in url:
+            return json.dumps([{"modelEntityId": f"AF-{url.rsplit('/', 1)[1]}-F1", "globalMetricValue": 91.5, "uniprotDescription": "Test protein",
+                                "pdbUrl": "https://alphafold.ebi.ac.uk/files/model.pdb"}]).encode()
+        if url.endswith("model.pdb"):
+            return pdb_text(91.5).encode()
+        if "search.rcsb.org" in url:
+            return json.dumps({"result_set": [{"identifier": "1ABC_1", "score": 1.0}], "total_count": 1}).encode()
+        if "data.rcsb.org/graphql" in url:
+            entity = {"entity_poly": {"pdbx_seq_one_letter_code_can": self.protein}, "rcsb_entity_source_organism": [{"ncbi_scientific_name": "Crambe hispanica"}],
+                      "rcsb_polymer_entity_container_identifiers": {"auth_asym_ids": ["A"]}}
+            entry = {"rcsb_id": "1ABC", "struct": {"title": "Crambin"}, "exptl": [{"method": "X-RAY DIFFRACTION"}], "rcsb_entry_info": {"resolution_combined": [1.5]}}
+            return json.dumps({"data": {"entries": [{**entry, "polymer_entities": [entity]}], "polymer_entities": []}}
+                              if "entity_poly" in json.loads(data)["query"] else {"data": {"entries": [entry], "polymer_entities": [{"rcsb_id": "1ABC_1", **entity}]}}).encode()
+        if "files.rcsb.org" in url:
+            return pdb_text(12.0).encode()
+        if "esmatlas" in url:
+            return pdb_text(0.5).encode()
+        if "www.ebi.ac.uk/Tools/services/rest/ncbiblast/" in url:
+            return self.blast(url, data)
+        raise AssertionError(url)
+
+    def blast(self, url, data):
+        """Canned EMBL-EBI BLAST (`similar`: {protein: [hit as GENERIC_HITS]}, a protein not in it has no hits; None: GENERIC_HITS for every protein): a
+        submission gives a job id, the first question answers RUNNING and the next FINISHED, and the results are the JSON of the hits of the protein sent.
+        `sent`: the fields of every submission."""
+        from urllib.parse import parse_qsl
+        path = url.split("/ncbiblast/", 1)[1]
+        if path == "run":
+            fields = dict(parse_qsl(data.decode()))
+            if data is None or fields["database"] != "uniprotkb_swissprot" or fields["program"] != "blastp":
+                raise AssertionError(url)
+            self.sent.append(fields)
+            job = f"ncbiblast-R{len(self.requests)}"
+            self.requests[job] = {"protein": fields["sequence"], "asked": 0}
+            return job.encode()
+        kind, job = path.split("/")[:2]
+        request = self.requests[job]
+        if kind == "status":
+            request["asked"] += 1
+            return b"RUNNING" if request["asked"] == 1 else b"FINISHED"
+        hits = GENERIC_HITS if self.similar is None else self.similar.get(request["protein"], [])
+        return json.dumps({"query_len": len(request["protein"]), "hits": [
+            {"hit_num": i, "hit_acc": acc, "hit_id": f"{acc}_TEST", "hit_desc": f"{name} OS={organism} OX=1 GN=bla PE=1 SV=1", "hit_uni_de": name, "hit_os": organism,
+             "hit_uni_os": organism, "hit_uni_gn": "bla", "hit_len": 286, "hit_hsps": hsps} for i, (acc, name, organism, hsps) in enumerate(hits, 1)]}).encode()
+
+    @staticmethod
+    def row(accession, organism, reviewed):
+        names = {"recommendedName": {"fullName": {"value": "Test protein"}}} if reviewed else {"submissionNames": [{"fullName": {"value": "Test protein"}}]}
+        return {"entryType": "UniProtKB reviewed (Swiss-Prot)" if reviewed else "UniProtKB unreviewed (TrEMBL)", "primaryAccession": accession,
+                "uniProtkbId": f"{accession}_TEST", "organism": {"scientificName": organism}, "proteinDescription": names,
+                "genes": [{"geneName": {"value": "tst"}}], "sequence": {"length": 6}}
+
+
+def test_14_48_match_command_gives_the_entries_and_choices_of_match_to_uniprot(tmp_path, capsys, monkeypatch):
+    """`match` runs the lookup the Protein view's button runs (uniprot_match, on canned UniParc and UniProtKB replies): one entry, the reviewed entry among
+    several, the file's organism as tie-break, a list left to choose when still ambiguous, no match, an obsolete record, a CDS that already has a UniProt
+    cross-reference, an internal stop; --pick resolves a list, --write saves a new file and never overwrites; only checksums are sent."""
+    import structure
+    import uniprot_match as um
+    proteins = {"solo": "MAEKFG", "reviewed": "MLSTWR", "tie": "MDVKLS", "amb": "MWRDVT", "none": "MTSLKE", "old": "MRRDDV", "linked": "MGGLLS", "stopped": "M*K"}
+    entries = {proteins["solo"]: [("Q1", "Klebsiella pneumoniae", False)],
+               proteins["reviewed"]: [("Q2", "Salmonella typhi", False), ("P2", "Bacillus subtilis", True)],
+               proteins["tie"]: [("P3", "Salmonella typhi", True), ("P4", "Escherichia coli (strain K12)", True), ("Q4", "Escherichia coli", False)],
+               proteins["amb"]: [("Q5", "Klebsiella pneumoniae", False), ("P5", "Bacillus subtilis", True), ("P6", "Salmonella typhi", True)],
+               proteins["old"]: []}
+    gb, doc = protein_plasmid(tmp_path, list(proteins.items()), linked=("linked",))
+    net = Services(monkeypatch, entries)
+    got = answer(capsys, "match", gb, "--all")
+    by = {r["cds"]: r for r in got["cds"]}
+    assert [(k, r["status"]) for k, r in by.items()] == [("solo", "matched"), ("reviewed", "matched"), ("tie", "matched"), ("amb", "choose"), ("none", "no_exact_match"),
+                                                          ("old", "obsolete"), ("linked", "skipped"), ("stopped", "skipped")]
+    assert [(by[k]["accession"], by[k]["reviewed"]) for k in ("solo", "reviewed", "tie")] == [("Q1", False), ("P2", True), ("P4", True)]
+    assert [c["accession"] for c in by["amb"]["candidates"]] == ["P5", "P6"], "reviewed entries only, Bacillus before Salmonella (by accession)"
+    assert "P0000" in by["linked"]["reason"] and "internal stop" in by["stopped"]["reason"] and "known to UniParc" in by["old"]["reason"]
+    assert any("amb" in w and "--pick" in w for w in got["warnings"]) and got["summary"] == um.summary([um.Match("matched")] * 3 + [um.Match("choose"), um.Match("none"), um.Match("obsolete"),
+                                                                                                    um.Match("skipped"), um.Match("linked")])
+    # the same answers as the lookup the window runs
+    items = um.targets(doc, [f for f in doc.features() if f.kind == "CDS"])
+    direct = um.run(items, um.source_organism(doc))
+    assert [(m.status, m.entry.accession if m.entry else None) for m in direct] == [("matched", "Q1"), ("matched", "P2"), ("matched", "P4"), ("choose", None), ("none", None),
+                                                                                    ("obsolete", None), ("linked", None), ("skipped", None)]
+    assert all(u.startswith("https://rest.uniprot.org/") for u in net.calls) and not any(p in u for u in net.calls for p in proteins.values() if len(p) > 3), "only checksums are sent"
+    assert "MD5" in got["settings"]["match"]["sends"]["value"] and "not the sequence" in got["settings"]["match"]["sends"]["value"]
+    before = Path(gb).read_bytes()
+    # --pick resolves the list; a pick that is not listed, or that is not needed, is said
+    picked = answer(capsys, "match", gb, "--cds", "amb", "--pick", "p6")
+    assert picked["cds"][0]["status"] == "matched" and picked["cds"][0]["accession"] == "P6" and picked["cds"][0]["db_xref"] == "UniProtKB/Swiss-Prot:P6"
+    refused(capsys, "P5, P6", "match", gb, "--cds", "amb", "--pick", "Q5")
+    assert any("--pick ignored" in w for w in answer(capsys, "match", gb, "--cds", "solo", "--pick", "Q1")["warnings"])
+    # --write: a new file with the matched accessions; the old cross-reference and the input are untouched, and nothing is overwritten
+    new = tmp_path / "matched.gb"
+    written = answer(capsys, "match", gb, "--all", "--write", new)
+    assert written["written"] == {"file": str(new), "stored": 3}
+    stored = {f.label: structure.accession_of(f.qualifiers) for f in Document(str(new)).features() if f.kind == "CDS"}
+    assert stored == {"solo": "Q1", "reviewed": "P2", "tie": "P4", "amb": "", "none": "", "old": "", "linked": "P00000", "stopped": ""}
+    assert [q[1] for f in Document(str(new)).features() if f.label == "reviewed" for q in f.qualifiers if q[0] == "db_xref"] == ["UniProtKB/Swiss-Prot:P2"]
+    assert Path(gb).read_bytes() == before
+    asked = len(net.calls)
+    code, out, err = run(capsys, "match", gb, "--all", "--write", new)
+    assert code == 1 and "already exists" in err and len(net.calls) == asked, "refused before the network is used"
+    nothing = tmp_path / "nothing.gb"
+    only = answer(capsys, "match", gb, "--cds", "none", "--write", nothing)
+    assert not nothing.exists() and any("no file was written" in w for w in only["warnings"])
+    # mistakes are one line, and a service that fails stores nothing
+    for argv, words in (((gb,), "--cds NAME"), ((gb, "--cds", "solo", "--all"), "--cds NAME"), ((gb, "--all", "--pick", "Q1"), "give --cds too"),
+                        ((gb, "--cds", "nope"), "No feature called"), ((gb, "--cds", "#0"), "not a CDS")):
+        refused(capsys, words, "match", *argv)
+    Services(monkeypatch, entries, down=True)
+    broken = tmp_path / "broken.gb"
+    code, out, err = run(capsys, "match", gb, "--all", "--write", broken)
+    assert code == 1 and "UniProt could not be searched" in err and "Nothing was stored" in err and not broken.exists()
+
+
+def test_14_49_structure_command_gets_the_structure_the_window_gets_and_shares_its_cache(tmp_path, capsys, monkeypatch):
+    """`structure` gets what the 3D structure window gets (structure.get / for_code, on canned AlphaFold DB, PDB and ESM Atlas replies): the PDB file in a folder
+    and the window's info fields; a cache shared with the window (the second run asks nothing), a UniProt accession from the file or given, a PDB code,
+    the ESMFold size limit, and what is sent."""
+    import structure
+    small = "MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR"
+    gb, doc = protein_plasmid(tmp_path, [("small", small), ("tagged", small), ("big", "M" + "A" * 400)])
+    chain = small                       # (the Protein view's chain: the amino acids up to the first stop)
+    net = Services(monkeypatch, protein=small)
+    # ESMFold: the prediction, its pLDDT on 0-100, the file in the folder, and the same structure as the window's call
+    got = answer(capsys, "structure", gb, "--cds", "small", "--source", "esmfold", "--out", tmp_path / "o1")
+    assert (got["source"], got["from_cache"], got["amino_acids"], got["mean_plddt"]) == ("ESMFold", False, len(small), 50.0) and got["info"]["Mean pLDDT"] == "50.0"
+    assert (tmp_path / "o1" / "small.pdb").read_text() == structure.get(chain, "ESMFold").pdb and got["file"] == str(tmp_path / "o1" / "small.pdb")
+    assert got["bytes"] == (tmp_path / "o1" / "small.pdb").stat().st_size and "esmatlas" in got["settings"]["structure"]["sends"]["value"]
+    asked = len(net.calls)
+    again = answer(capsys, "structure", gb, "--cds", "small", "--source", "esmfold", "--out", tmp_path / "o2")
+    assert again["from_cache"] is True and len(net.calls) == asked, "the cache the window fills answers without the network"
+    # auto: for each source in turn the cache, then the source: AlphaFold DB by accession, then the PDB, then ESMFold
+    net = Services(monkeypatch, protein=small)
+    af = answer(capsys, "structure", gb, "--cds", "small", "--accession", "p12345", "--out", tmp_path / "o4")
+    assert af["source"] == "AlphaFold DB" and af["info"]["UniProt"] == "P12345" and af["info"]["Link"] == "https://alphafold.ebi.ac.uk/entry/P12345" and af["mean_plddt"] == 91.5
+    assert af["settings"]["structure"]["accession"] == {"value": "p12345", "source": "command line"} and net.calls[0].endswith("/P12345"), "the accession is the first thing asked"
+    assert (tmp_path / "o4" / "small.pdb").read_text() == structure.get(chain, "AlphaFold DB", "p12345").pdb
+    asked = len(net.calls)
+    assert answer(capsys, "structure", gb, "--cds", "small", "--accession", "P12345", "--out", tmp_path / "o3")["from_cache"] is True and len(net.calls) == asked
+    # the accession a UniProt db_xref holds on the CDS is used, as the Protein view hands it to the window
+    doc.edit_features([(f.index, (f.kind, f.location, f.qualifiers + [("db_xref", "UniProtKB/Swiss-Prot:P69905")])) for f in doc.features() if f.label == "tagged"])
+    doc.write_genbank(str(tmp_path / "tagged.gb"), None)
+    net = Services(monkeypatch, protein=small)
+    tagged = answer(capsys, "structure", tmp_path / "tagged.gb", "--cds", "tagged", "--out", tmp_path / "o5")
+    assert tagged["info"]["UniProt"] == "P69905" and tagged["settings"]["structure"]["accession"] == {"value": "P69905", "source": "the CDS's db_xref"}
+    # no accession: auto goes on to the PDB (the best entry of 90 % identity or more), whose entry is described as the window describes it
+    net = Services(monkeypatch, protein=small)
+    pdb = answer(capsys, "structure", gb, "--cds", "small", "--out", tmp_path / "o6")
+    assert (pdb["source"], pdb["info"]["Entry"], pdb["info"]["Method"], pdb["info"]["Link"]) == ("PDB", "1ABC", "X-ray diffraction", "https://www.rcsb.org/structure/1ABC")
+    assert "mean_plddt" not in pdb and "search.rcsb.org" in net.calls[0] and "RCSB PDB" in pdb["settings"]["structure"]["sends"]["value"]
+    # a PDB code: that entry, with its identity and coverage against the protein; kept in the cache as the window keeps an entry it was shown
+    net = Services(monkeypatch, protein=small)
+    code1 = answer(capsys, "structure", gb, "--cds", "small", "--pdb", "1abc", "--out", tmp_path / "o7")
+    assert (code1["info"]["Entry"], code1["info"]["Identity"], code1["info"]["Chain covers"], code1["info"]["Chains"]) == ("1ABC", "100%", "100% of the protein", "A")
+    assert "only the PDB code" in code1["settings"]["structure"]["sends"]["value"]
+    asked = len(net.calls)
+    assert answer(capsys, "structure", gb, "--cds", "small", "--pdb", "1ABC", "--out", tmp_path / "o8")["from_cache"] is True and len(net.calls) == asked
+    # the ESMFold limit is named, and a protein over it is never sent
+    net = Services(monkeypatch)
+    code, out, err = run(capsys, "structure", gb, "--cds", "big", "--source", "esmfold", "--out", tmp_path / "o9")
+    assert code == 1 and out == "" and f"{structure.ESM_MAX} amino acids" in err and err.count("\n") == 1 and not net.calls and not (tmp_path / "o9" / "big.pdb").exists()
+    # mistakes are one line each and reach no service
+    for argv, words in (((gb, "--cds", "nope", "--out", tmp_path / "x"), "No feature called"), ((gb, "--cds", "#0", "--out", tmp_path / "x"), "not a CDS"),
+                        ((gb, "--cds", "small", "--pdb", "1ABC", "--source", "pdb", "--out", tmp_path / "x"), "do not combine"),
+                        ((gb, "--cds", "small", "--source", "alphafold", "--out", tmp_path / "x"), "needs a UniProt accession"),
+                        ((gb, "--cds", "small", "--pdb", "ZZ", "--out", tmp_path / "x"), "not a PDB code"),
+                        ((gb, "--cds", "small", "--source", "esmfold", "--out", tmp_path / "o1"), "already exists")):
+        refused(capsys, words, "structure", *argv)
+    assert not net.calls
+    # every source down: one line, with what each said
+    Services(monkeypatch, down=True)
+    code, out, err = run(capsys, "structure", gb, "--cds", "small", "--out", tmp_path / "down")
+    assert code == 1 and err.startswith("ERROR: No structure found.") and "ESMFold" in err and err.count("\n") == 1 and not (tmp_path / "down").exists()
+    assert set(cli.parser()._subparsers._group_actions[0].choices["structure"]._option_string_actions["--source"].choices) == set(cli_tools.STRUCTURE_SOURCES)
+
+
+def reverse_circle(tmp_path, protein, name="rev.gb", turn=40):
+    """(path, the bases of each amino acid as a set of 0-based positions, per amino acid in order) of a circular plasmid with ONE CDS on the reverse strand
+    that runs over the origin: the CDS lies at 30..(30 + 3 * len + 3) of a linear sequence, which is turned `turn` bases after its start (so the origin lies inside it)."""
+    L = dna(30, 1) + mutation.reverse_complement(coding(protein)) + dna(30, 2)
+    n, s0 = len(L), 30
+    e0 = s0 + 3 * len(protein) + 3
+    r = s0 + turn
+    seq = L[r:] + L[:r]
+    start = (s0 - r) % n   # 0-based start of the CDS in the turned sequence: its end lies past the origin
+    doc = Document.new_sequence("rev", seq, True)
+    doc.add_features([("CDS", f"complement(join({start + 1}..{n},1..{e0 - r}))", [("label", "rev")])])
+    doc.write_genbank(str(tmp_path / name), None)
+    # aa k (0-based) reads on L[e0 - 3 - 3k: e0 - 3k]: the first amino acid is at the high end of the CDS on the reverse strand, the stop codon at its low end
+    return tmp_path / name, [{(p - r) % n for p in range(e0 - 3 - 3 * k, e0 - 3 * k)} for k in range(len(protein))], n
+
+
+def runs_text(cells, n):
+    """The GenBank location of a set of 0-based positions on a circle of n, by plain counting: runs of neighbours, joined across the origin."""
+    cells = sorted(cells)
+    runs = []
+    for p in cells:
+        if runs and runs[-1][1] == p:
+            runs[-1][1] = p + 1
+        else:
+            runs.append([p, p + 1])
+    if len(runs) > 1 and runs[0][0] == 0 and runs[-1][1] == n:   # one stretch over the origin: the end part first, then the start
+        runs = [runs[-1]] + runs[:-1]
+    text = ",".join(f"{a + 1}..{b}" for a, b in runs)
+    return f"join({text})" if len(runs) > 1 else text
+
+
+def test_14_50_domains_command_gives_the_domains_the_protein_view_gets_and_writes_them_as_features(tmp_path, capsys, monkeypatch):
+    """`domains` fetches what Domains… fetches (domains.find, on canned UniProt and InterPro replies): the kept types only, Pfam families left out, the
+    bars the Protein view draws (lanes) placed on the codons of a reverse-strand CDS over the origin, an entry that is not exactly the protein mapped
+    residue by residue with a warning, the exact match first when the CDS has no accession, a cache of 30 days, and `--write`: a new file whose features
+    are the domains again when it is opened, none written twice; only accessions and checksums are sent."""
+    import domains
+    import structure
+    protein = "MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR"
+    gb, cells, n = reverse_circle(tmp_path, protein)
+    entry = (protein, [("Signal", "", 1, 4), ("Domain", "Protein kinase", 3, 8), ("Region", "Disordered", 1, 30), ("Chain", "Test chain", 5, 30), ("Motif", "TADI", 30, 30),
+                       ("Transmembrane", "Helical", 20, 30)],
+             [("PF00001", "Test Pfam domain", "domain", "IPR000001", [(5, 20)]), ("PF99999", "Whole-protein family", "family", "IPR999999", [(1, 36)])])
+    net = Services(monkeypatch, entry_of={"P12345": entry})
+    got = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "p12345")
+    names = [(d["source"], d["type"], d["accession"], d["start"], d["end"]) for d in got["domains"]]
+    assert sorted(names, key=lambda t: (t[3], -t[4])) == names, "in the order the Protein view lays them out"
+    assert [(d["source"], d["type"], d["start"], d["end"]) for d in got["domains"]] == [
+        ("UniProt", "signal peptide", 1, 4), ("UniProt", "domain", 3, 8), ("Pfam", "domain", 5, 20), ("UniProt", "transmembrane", 20, 30), ("UniProt", "motif", 30, 30)], \
+        "region, chain and the family are left out"
+    by = {(d["type"], d["accession"]): d for d in got["domains"]}
+    assert by["domain", "P12345"]["name"] == "Protein kinase" and by["signal peptide", "P12345"]["name"] == "Signal peptide" and by["transmembrane", "P12345"]["name"] == "Transmembrane"
+    assert by["domain", "PF00001"]["interpro"] == "IPR000001" and by["domain", "PF00001"]["name"] == "Test Pfam domain" and by["domain", "P12345"]["interpro"] is None
+    assert [d["lane"] for d in got["domains"]] == [1, 2, 1, 2, 1], "overlapping domains are in different lanes: the Protein view's"
+    # where each lies on the DNA: counted base by base on the reverse strand, over the origin
+    for d in got["domains"]:
+        assert d["location"] == f"complement({runs_text(set().union(*cells[d['start'] - 1:d['end']]), n)})", d
+    assert any(d["location"].startswith("complement(join(") and f"..{n}," in d["location"] for d in got["domains"]), "one of them runs over the origin"
+    assert got["amino_acids"] == len(protein) and got["identity"] == 1 and got["entry"] == "P12345_TEST" and got["from_cache"] is False and got["in_file"] == []
+    # the same answers as the function the window calls, and what was sent
+    found = domains.find(protein, "P12345", ["UniProt", "Pfam"])
+    assert [(d.source, d.accession, d.start, d.end) for d in found.domains] == [(d["source"], d["accession"], d["start"], d["end"]) for d in got["domains"]]
+    assert all(u.startswith(("https://rest.uniprot.org/", "https://www.ebi.ac.uk/interpro/")) and protein not in u for u in net.calls)
+    assert len(net.calls) == 2 and "P12345" in got["settings"]["domains"]["sends"]["value"] and "not the sequence" in got["settings"]["domains"]["sends"]["value"]
+    # the answers are kept: the second run asks nothing, an answer older than 30 days is asked again
+    again = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345")
+    assert again["from_cache"] is True and len(net.calls) == 2 and again["domains"] == got["domains"]
+    real_now = domains.now
+    monkeypatch.setattr(domains, "now", lambda: real_now() + 31 * 86400)
+    answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345")
+    assert len(net.calls) == 4
+    monkeypatch.setattr(domains, "now", real_now)
+    # a source left out for the run only
+    net = Services(monkeypatch, entry_of={"P12345": entry})
+    uni = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--no-pfam")
+    assert {d["source"] for d in uni["domains"]} == {"UniProt"} and uni["settings"]["domains"]["pfam"] == {"value": False, "source": "command line"} and len(net.calls) == 1
+    code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--no-pfam", "--no-uniprot")
+    assert code == 1 and "switched off" in err and err.count("\n") == 1
+    # --write: a new file; the features are the domains when it is opened, and a second run finds them there and writes nothing
+    new = tmp_path / "domains.gb"
+    written = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--write", new)
+    assert written["written"] == {"file": str(new), "features": 5, "accession_stored": False}
+    back = Document(str(new))
+    marked = [f for f in back.features() if any(k == domains.DOMAIN_KEY for k, _ in f.qualifiers)]
+    assert len(marked) == 5 and all(f.strand == -1 and f.kind == "misc_feature" for f in marked)
+    (cds,) = [f for f in back.features() if f.kind == "CDS"]
+    places = domains.places_of(back, cds)
+    read = [domains.feature_domain(f, places, back.length, "rev") for f in marked]
+    assert sorted((d.source, d.accession, d.start, d.end, d.written) for d in read) == sorted((d["source"], d["accession"], d["start"], d["end"], True) for d in got["domains"])
+    second = answer(capsys, "domains", new, "--cds", "rev", "--accession", "P12345", "--write", tmp_path / "twice.gb")
+    assert second["domains"] == [] and len(second["in_file"]) == 5 and any("already" in w for w in second["warnings"]) and not (tmp_path / "twice.gb").exists()
+    # with no accession the exact match runs first, and the accession it finds goes into the file with the domains
+    net = Services(monkeypatch, entry_of={"P0TEST1": entry})
+    auto = answer(capsys, "domains", gb, "--cds", "rev", "--write", tmp_path / "auto.gb")
+    assert auto["accession"] == "P0TEST1" and auto["settings"]["domains"]["accession"]["source"] == "exact match by checksum" and len(auto["domains"]) == 5
+    assert auto["written"]["accession_stored"] is True and structure.accession_of([f for f in Document(str(tmp_path / "auto.gb")).features() if f.kind == "CDS"][0].qualifiers) == "P0TEST1"
+    assert net.calls[0].startswith("https://rest.uniprot.org/uniparc/") and protein not in "".join(net.calls) and "MD5" in auto["settings"]["domains"]["sends"]["value"]
+    # ... an ambiguous match gives no domains until an accession is given
+    net = Services(monkeypatch, {protein: [("P1", "Bacillus subtilis", True), ("P2", "Salmonella typhi", True)]})
+    amb = answer(capsys, "domains", gb, "--cds", "rev")
+    assert amb["domains"] == [] and amb["accession"] is None and any("--accession" in w and "no domains" in w for w in amb["warnings"]) and len(net.calls) == 2
+    # an entry that is not exactly the protein: mapped where the sequences line up, with its identity said
+    other = protein[:2] + "WW" + protein[2:]   # two residues more after the second: every position after it moves up by two
+    net = Services(monkeypatch, entry_of={"Q55555": (other, [("Domain", "Shifted", 5, 10), ("Domain", "Inside the insertion", 3, 4)], [])})
+    shifted = answer(capsys, "domains", gb, "--cds", "rev", "--accession", "Q55555")
+    assert [(d["name"], d["start"], d["end"]) for d in shifted["domains"]] == [("Shifted", 3, 8)] and shifted["identity"] == 1
+    assert any("not exactly this protein" in w for w in shifted["warnings"]) and any("outside this protein" in w for w in shifted["warnings"])
+    # mistakes are one line, and a service that fails writes nothing
+    with_gene = Document(str(gb))
+    with_gene.add_features([("gene", "1..30", [("label", "geneOnly")])])
+    with_gene.write_genbank(str(tmp_path / "gene.gb"), None)
+    for argv, words in (((gb, "--cds", "nope"), "No feature called"), ((tmp_path / "gene.gb", "--cds", "geneOnly"), "not a CDS"), ((gb, "--cds", "rev", "--accession", "P1"), "6 to 10 letters"),
+                        ((gb, "--cds", "rev", "--accession", "P12345", "--write", new), "already exists")):
+        refused(capsys, words, "domains", *argv)
+    net = Services(monkeypatch, entry_of={"Z99999": None})
+    code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "Z99999", "--write", tmp_path / "unknown.gb")
+    assert code == 1 and "could not be fetched" in err and "Nothing was written" in err and not (tmp_path / "unknown.gb").exists()
+    Services(monkeypatch, down=True)
+    code, out, err = run(capsys, "domains", gb, "--cds", "rev", "--accession", "P12345", "--write", tmp_path / "down.gb")
+    assert code == 1 and "could not be fetched" in err and not (tmp_path / "down.gb").exists()
+
+
+def test_14_51_match_similar_command_gives_the_hits_of_find_similar_proteins_and_writes_the_pick_as_an_inference(tmp_path, capsys, monkeypatch):
+    """`match --similar` runs the search the Protein view's Find Similar Proteins… runs (blast, on canned EMBL-EBI BLAST replies): the hits best first with their
+    figures, the protein sequence and the contact address sent and nothing else, a pick written to a new file as `/inference` (never a db_xref, never twice,
+    next to an exact match's db_xref), no hits, a CDS that cannot be searched, a service that fails; and the mistakes that are one line."""
+    import blast
+    import structure
+    import tool_settings
+    import uniprot_match as um
+    one, two = "MAEKFGLSTWRDVKLSEAGFMKRTLWSDVAEGKLMR", "MTSLKEWRDVAK"
+    gb, doc = protein_plasmid(tmp_path, [("one", one), ("orphan", two), ("stopped", "M*K"), ("linked", one)], linked=("linked",))
+    net = Services(monkeypatch, similar={one: GENERIC_HITS})   # (the other protein has no hits)
+    mail = "someone@example.org"
+    got = answer(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail)
+    best, second, third = got["similar"]
+    assert [h["accession"] for h in got["similar"]] == ["P00001", "Q00002", "O00003"], "best e-value first, whatever order BLAST answered in"
+    assert (best["name"], best["organism"], best["identity_percent"], best["coverage_percent"], best["evalue"], best["inference"], best["url"]) == (
+        "Beta-lactamase TEM", "Escherichia coli", 94.4, 100.0, 4e-20, "similar to AA sequence:UniProtKB:P00001", "https://www.uniprot.org/uniprotkb/P00001/entry")
+    assert second["name"] == "Beta-lactamase SHV-1"
+    assert (third["name"], third["identity_percent"], third["coverage_percent"]) == ("Uncharacterized protein", 83.3, 66.7), "the best alignment's identity; the two alignments' union as coverage"
+    assert got["cds"] == "one" and got["amino_acids"] == len(one) and "P00001" in got["summary"] and "94 % identity over 100 %" in got["summary"]
+    assert got["settings"]["match"]["sends"]["value"] == blast.SENDS and "sequence itself" in blast.SENDS and "email" in blast.SENDS
+    # what is sent: the protein, the contact address and the search's own parameters; nothing else, and only EMBL-EBI is asked
+    assert net.sent == [{"email": mail, "program": "blastp", "stype": "protein", "database": "uniprotkb_swissprot", "sequence": one, "alignments": "10", "scores": "10", "exp": blast.EXPECT}]
+    assert all(u.startswith("https://www.ebi.ac.uk/Tools/services/rest/ncbiblast/") for u in net.calls) and not any(one in u or mail in u for u in net.calls), "(a submission is a POST: nothing in an address)"
+    assert blast.contact() == "", "an address given on the command line is never saved"
+    # the same hits as the search the window runs
+    assert [h.accession for h in blast.search(one, mail)] == ["P00001", "Q00002", "O00003"]
+    # --pick with --write: a new file with the note on the CDS and nothing else changed; the input is untouched
+    before = Path(gb).read_bytes()
+    new = tmp_path / "similar.gb"
+    written = answer(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail, "--pick", "q00002", "--write", new)
+    assert written["written"] == {"file": str(new), "stored": 1, "inference": "similar to AA sequence:UniProtKB:Q00002"}
+
+    def notes(path, label):
+        return [q for f in Document(str(path)).features() if f.label == label for q in f.qualifiers if q[0] in ("inference", "db_xref")]
+    assert notes(new, "one") == [("inference", "similar to AA sequence:UniProtKB:Q00002")], "an inference, never a UniProt db_xref"
+    assert notes(new, "orphan") == [] and Path(gb).read_bytes() == before
+    # a second pick replaces the first (one similar protein is kept); an existing UniProt db_xref stays beside it, and a later exact match adds its own
+    again = answer(capsys, "match", new, "--cds", "one", "--similar", "--email", mail, "--pick", "O00003", "--write", tmp_path / "again.gb")
+    assert again["written"]["inference"].endswith("O00003") and notes(tmp_path / "again.gb", "one") == [("inference", "similar to AA sequence:UniProtKB:O00003")]
+    kept = answer(capsys, "match", gb, "--cds", "linked", "--similar", "--email", mail, "--pick", "P00001", "--write", tmp_path / "kept.gb")
+    assert notes(tmp_path / "kept.gb", "linked") == [("db_xref", "UniProtKB/Swiss-Prot:P00000"), ("inference", "similar to AA sequence:UniProtKB:P00001")] and kept["written"]["stored"] == 1
+    Services(monkeypatch)
+    exact = answer(capsys, "match", tmp_path / "again.gb", "--cds", "one", "--write", tmp_path / "exact.gb")
+    assert exact["cds"][0]["status"] == "matched" and notes(tmp_path / "exact.gb", "one") == [("inference", "similar to AA sequence:UniProtKB:O00003"), ("db_xref", "UniProtKB/Swiss-Prot:P0TEST1")]
+    assert structure.accession_of([q for f in Document(str(tmp_path / "again.gb")).features() if f.label == "one" for q in f.qualifiers]) == "", "a similarity is not an accession"
+    # the address saved in Settings is used when none is given
+    net = Services(monkeypatch, similar={one: GENERIC_HITS})
+    code, out, err = run(capsys, "match", gb, "--cds", "one", "--similar")
+    assert code == 1 and err.startswith("ERROR: ") and "contact email" in err and "--email" in err and err.count("\n") == 1 and not net.calls, "refused before the network is used"
+    tool_settings.set_value(blast.TOOL, "email", mail)
+    try:
+        assert answer(capsys, "match", gb, "--cds", "one", "--similar")["similar"][0]["accession"] == "P00001" and net.sent[0]["email"] == mail
+    finally:
+        tool_settings.set_value(blast.TOOL, "email", "")
+    # no hits: said, not an error, and nothing is written for --pick
+    net = Services(monkeypatch, similar={one: GENERIC_HITS})
+    none = answer(capsys, "match", gb, "--cds", "orphan", "--similar", "--email", mail)
+    assert none["similar"] == [] and none["summary"] == "no similar protein in Swiss-Prot" and any("no protein in Swiss-Prot similar" in w for w in none["warnings"])
+    code, out, err = run(capsys, "match", gb, "--cds", "orphan", "--similar", "--email", mail, "--pick", "P00001", "--write", tmp_path / "nohit.gb")
+    assert code == 1 and "is not one of the 0 hits" in err and not (tmp_path / "nohit.gb").exists()
+    # mistakes are one line; those that need no search are refused before the network is used
+    asked = len(net.calls)
+    for argv, words in (((gb, "--all", "--similar"), "one CDS"), ((gb, "--similar"), "--cds NAME"), ((gb, "--cds", "one", "--similar", "--write", tmp_path / "x.gb"), "--pick ACCESSION"),
+                        ((gb, "--cds", "stopped", "--similar", "--email", mail), "internal stop"), ((gb, "--cds", "nope", "--similar"), "No feature called"),
+                        ((gb, "--cds", "one", "--similar", "--email", "nobody", "--pick", "P00001"), "contact email address"),
+                        ((gb, "--cds", "one", "--similar", "--email", mail, "--pick", "P00001", "--write", new), "already exists")):
+        refused(capsys, words, "match", *argv)
+    assert len(net.calls) == asked
+    code, out, err = run(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail, "--pick", "Z99999")
+    assert code == 1 and "Z99999 is not one of the 3 hits: P00001, Q00002, O00003" in err and err.count("\n") == 1
+    # a busy service stores nothing
+    Services(monkeypatch, down=True)
+    broken = tmp_path / "broken.gb"
+    code, out, err = run(capsys, "match", gb, "--cds", "one", "--similar", "--email", mail, "--pick", "P00001", "--write", broken)
+    assert code == 1 and "BLAST service could not be searched" in err and "busy" in err and "Nothing was stored" in err and not broken.exists() and um.checksum(one) not in err

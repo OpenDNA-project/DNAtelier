@@ -27,7 +27,9 @@ from PySide6.QtWidgets import (
     QAbstractScrollArea, QApplication, QLabel, QMenu, QSlider, QToolButton, QToolTip, QVBoxLayout, QWidget,
 )
 
-from cut_sites import CAS9_KEY, feature_layout, runs
+from cut_sites import CAS9_KEY, feature_layout
+from domains import DOMAIN_KEY
+import domain_style
 import genetic_code
 import tool_settings
 from editor import arrow, complement, label_font, mono_font, reverse_complement, text_color_on
@@ -1178,7 +1180,7 @@ class SequenceView(QAbstractScrollArea):
             p.setBrush(color)
             for a, b in clip(parts):
                 p.drawRect(QRectF(x(a), y, x(b) - x(a), hb))
-        bars = clip(runs(layout.cells))   # one bar, or two where the site crosses the origin
+        bars = clip(units.runs(layout.cells))   # one bar, or two where the site crosses the origin
         p.setPen(label.darker(140))
         p.setBrush(label)
         for a, b in bars:
@@ -1261,13 +1263,21 @@ class SequenceView(QAbstractScrollArea):
         g = units.geometry(f, self.editor.length, self.editor.doc.circular)
         if g is not None:
             return self._draw_unit(p, f, g, base0, n, y)
-        if any(k == CAS9_KEY for k, _ in f.qualifiers):
+        keys = {k for k, _ in f.qualifiers}   # (read once: each read of `qualifiers` copies them from the core)
+        if CAS9_KEY in keys:
             layout = feature_layout(f, self.editor.length)
             if layout is not None:   # (None: the feature was resized by hand: it is drawn as any other)
                 return self._draw_cas9(p, f, layout, base0, n, y)
         color = self.editor.colors[f.index]
         h = self.lane_h
         parts = units.pieces(f, self.editor.length, self.editor.circular)   # (cut at the origin: a row lies inside the sequence)
+        if DOMAIN_KEY in keys:   # a domain: dashed outline, no fill
+            for fs, fe in parts:
+                a, b = max(fs, base0), min(fe, base0 + n)
+                if a < b:
+                    domain_style.paint(p, QRectF(self.left + (a - base0) * self.cw, y, (b - a) * self.cw, h), color,
+                                       self.palette().color(QPalette.Text), f.label, self.labels)
+            return
         for i, (fs, fe) in enumerate(parts):
             a, b = max(fs, base0), min(fe, base0 + n)
             if a >= b:

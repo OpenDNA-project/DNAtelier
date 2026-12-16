@@ -15,6 +15,7 @@ from editor import complement, gc_percent, primer_bind_features, reverse_complem
 from enzymes import COMMON, find_cuts, find_sites, locate_site, site_spans
 from primer_panel import MARKS, band, hairpin_level, intrinsic_checks, melting_temp, specificity_checks, structure, worst
 import theme
+import units
 from uikit import plural
 from user_error import UserError
 
@@ -1157,22 +1158,6 @@ def auto_primers(frags, method, circular, enzyme="BsaI", min_ov=GIBSON_DEFAULTS[
 # ---- product ------------------------------------------------------------------------------------
 
 
-def wrapped(feature, length):
-    """The location of `feature` when the part of it past base `length` carries on at the start of a circle that long.
-    Written again from its base ranges (a fuzzy `<` or `>` mark is lost, which only matters for a feature that wraps)."""
-    parts = []
-    for s, e in feature.spans:
-        if e <= length:
-            parts.append((s, e))
-        elif s >= length:
-            parts.append((s - length, e - length))
-        else:
-            parts += [(s, length), (0, e - length)]
-    where = ",".join(f"{s + 1}..{e}" for s, e in parts)
-    where = f"join({where})" if len(parts) > 1 else where
-    return f"complement({where})" if feature.strand < 0 else where
-
-
 def placed_features(doc, window, at, length, circular):
     """The features of `doc` over its bases [window[0], window[1]) as (kind, location, qualifiers), clipped to the window,
     for a product of `length` bases where window[0] sits at product position `at`. On a circular product what runs past
@@ -1186,7 +1171,7 @@ def placed_features(doc, window, at, length, circular):
     if hi <= lo or lo >= doc.length:
         return []
     scratch = doc.pcr_product("scratch", lo, hi, "N" * at, "")
-    return [(x.kind, wrapped(x, length) if circular and any(e > length for _, e in x.spans) else x.location, x.qualifiers)
+    return [(x.kind, units.location_text(x.spans, x.strand, length) if circular and any(e > length for _, e in x.spans) else x.location, x.qualifiers)
             for x in scratch.features()]
 
 
@@ -1241,7 +1226,7 @@ def simulate(frags, d, preview=False, tails=True):
                 continue
             s, e = j.pos % n, j.pos % n + len(j.seq)
             what = "overhang" if j.kind == "overhang" else "homology"
-            where = f"{s + 1}..{e}" if e <= n else f"join({s + 1}..{n},1..{e - n})"   # the closing junction wraps round the origin
+            where = units.location_text([(s, e)], 1, n)   # (the closing junction wraps round the origin)
             doc.set_feature(None, "misc_feature", where, [("label", f"{what} {j.seq if len(j.seq) <= 8 else str(len(j.seq)) + ' bp'}"),
                                                           ("note", f"joins {j.left} to {j.right}"), ("ApEinfo_fwdcolor", JOINT_COLOR)])
         for i, (spans, whose) in enumerate(zip(d.tails, d.tail_primers) if tails else ()):   # what the primers added to a fragment (orange)

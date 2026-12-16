@@ -5,11 +5,11 @@ import time
 
 import shiboken6
 
-from PySide6.QtCore import QEvent, QEventLoop, QModelIndex, QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QPalette
+from PySide6.QtCore import QEvent, QEventLoop, QModelIndex, QObject, QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter, QPalette, QPolygonF
 from PySide6.QtWidgets import (
-    QApplication, QHeaderView, QLabel, QMessageBox, QProgressDialog, QPushButton, QSizePolicy, QStyle, QStyleOptionViewItem, QTableView,
-    QTreeView,
+    QApplication, QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox, QProgressBar, QProgressDialog, QPushButton, QSizePolicy, QStyle,
+    QStyleOptionViewItem, QTableView, QTreeView, QVBoxLayout,
 )
 
 import button_style
@@ -285,20 +285,210 @@ class _BusyDialog(QProgressDialog):
 
 
 def dispose_progress(dialog):
-    """Put a progress dialog away for good, now (run_busy's busy dialog, the background genome search).
+    """Put a progress dialog away for good, now (run_busy's busy dialog, a progress_window's).
 
     QProgressDialog shows itself from a timer of its own (minimumDuration), and hide() / close() do not stop that timer;
     deleteLater() is not enough either, as Qt does not delete an object while a dialog opened after it runs its own event loop
     (the next question, the Import as New Chromosome dialog...). The timer then fired inside that dialog and showed the busy
     dialog again, which ignores Escape and its close button: it stayed on screen for ever, over a window that no longer answered.
     reset() stops the timer, and the dialog is deleted at once."""
-    dialog.working = False   # (_BusyDialog: it may close now)
+    dialog.working = False   # (_BusyDialog, _ProgressWindow: it may close now)
     dialog.reset()
     dialog.hide()
     try:
         shiboken6.delete(dialog)
     except RuntimeError:   # already deleted with its window
         pass
+
+
+def bring_to_front(window):
+    """Show a window, above the others and active (what a status bar pill's Show does)."""
+    window.show()
+    window.raise_()
+    window.activateWindow()
+
+
+def hide_button(slot, goes_on="the work goes on", **props):
+    """The Hide button of a window that runs a process (see HideWhileWorking); `goes_on` says in its tooltip what goes on meanwhile."""
+    return QPushButton("Hide", clicked=slot, toolTip=f"Put this window away: {goes_on}, and the status bar has its button", **props)
+
+
+class _ProgressWindow(QDialog):
+    """The window of a lookup in a worker thread: a label that wraps, a bar (busy when its maximum is 0), Hide and Cancel. Hide, Escape and the
+    window's close button all hide it (the work goes on: `hide_asked`); only Cancel cancels (`canceled`). Its Process, when it has one,
+    follows the bar's progress. QProgressDialog's calls the lookups use are kept (setMaximum, setValue, setLabelText)."""
+    canceled = Signal()
+    hide_asked = Signal()
+    working = True
+
+    def __init__(self, parent, title, text):
+        super().__init__(parent)
+        self.process = None
+        self.setWindowTitle(title)
+        self.setMinimumWidth(480)
+        self.label = QLabel(text, wordWrap=True, textFormat=Qt.RichText)
+        self.bar = QProgressBar(minimum=0, maximum=0)
+        self.cancel_button = QPushButton("Cancel", clicked=self.cancel)
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        buttons.addWidget(hide_button(lambda: self.hide_asked.emit()))   # (a lambda: clicked passes `checked`, the Signal takes none)
+        buttons.addWidget(self.cancel_button)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.label, 1)
+        layout.addWidget(self.bar)
+        layout.addLayout(buttons)
+
+    def setLabelText(self, text):
+        self.label.setText(text)
+
+    def setMaximum(self, maximum):
+        self.bar.setMaximum(maximum)
+        self._follow()
+
+    def setValue(self, value):
+        self.bar.setValue(value)
+        self._follow()
+
+    def _follow(self):
+        if self.process is not None:
+            self.process.progress(self.bar.value(), self.bar.maximum())
+
+    def reset(self):   # (dispose_progress calls it on every progress dialog)
+        pass
+
+    def cancel(self):
+        self.cancel_button.setEnabled(False)
+        self.hide()   # (the work stops within a moment; its pill says "Cancelling")
+        self.canceled.emit()
+
+    def reject(self):   # Escape
+        if self.working:
+            self.hide_asked.emit()
+        else:
+            super().reject()
+
+    def closeEvent(self, event):
+        if self.working:
+            event.ignore()
+            self.hide_asked.emit()
+        else:
+            super().closeEvent(event)
+
+
+def progress_window(parent, title, text, modality, name=None, owner=None, key=None):
+    """A progress window with Hide and Cancel for a lookup in a worker thread: a label that wraps (so the window stays as wide as a sentence), at
+    least 480 px wide, busy bar when its maximum is 0. Not shown, not closed by itself: `show()` it, put it away with close_progress.
+    It is a Process (`.process`, named `name` or the title, tied to `owner`) the status bar shows: Hide puts the window away and makes it
+    non-modal, the work goes on, and the lookup's end goes through `process.finish` so that a result waits for a click (`Process.finish`)."""
+    bar = _ProgressWindow(parent, title, text)
+    bar.setWindowModality(modality)
+
+    def hide():
+        bar.hide()   # (first: Qt lifts a window's block only when it hides while still modal; switched before, the main window stayed blocked for good)
+        bar.setWindowModality(Qt.NonModal)   # (shown again later, it stays out of the way)
+
+    bar.process = Process(name or title, owner, key, lambda: bring_to_front(bar), hide, bar.cancel, lambda: close_progress(bar))
+    bar.hide_asked.connect(bar.process.hide)
+    bar.canceled.connect(bar.process.mark_cancelled)
+    return bar
+
+
+def close_progress(bar):
+    """dispose_progress, also when the window of the progress window is gone already."""
+    try:
+        dispose_progress(bar)
+    except RuntimeError:
+        pass
+
+
+def finish_progress(bar, kind, outcome):
+    """The end of a lookup: its progress window is put away, then `outcome()` shows the result now, or, when the window was hidden,
+    when its pill is clicked (`Process.finish`; `kind`: "done", "failed" or "choose")."""
+    process = bar.process
+    close_progress(bar)
+    process.finish(kind, outcome)
+
+
+class HideWhileWorking:
+    """Mixin for a non-modal QDialog that runs a long process (`self.process`, a Process, set while it runs; first in the bases:
+    `class D(HideWhileWorking, QDialog)`). Escape, the window's ✕ and a Hide button (`hide_work`) put the window away while the process
+    runs, the work goes on; only the dialog's own Cancel / Stop ends it. `bring` is the Show of its pill (and what a finished pill opens)."""
+    process = None
+
+    def bring(self):
+        bring_to_front(self)
+
+    def start_process(self, name, cancel, key=None, close=True):
+        """Set `self.process`, the dialog's Process, for the work starting now (`key`: the class's KEY by default). The pill's Show
+        brings the window back; its Cancel runs the dialog's own `cancel`, then the window comes back to say how it ended (nothing
+        waits behind a cancelled pill); `close` (dismissing a finished pill) deletes the window."""
+        def cancel_then_bring():
+            cancel()
+            self.bring()
+        self.process = Process(name, self, getattr(self, "KEY", None) if key is None else key, self.bring, self.hide,
+                               cancel_then_bring, self.deleteLater if close else None)
+
+    def end_process(self, kind, outcome):
+        """The work ended: `self.process` is cleared, then finished (`Process.finish`: `outcome()` now, or behind the pill)."""
+        process, self.process = self.process, None
+        process.finish(kind, outcome)
+
+    def hide_work(self):
+        if self.process is not None:
+            self.process.hide()   # (the Process calls the owner's hide: `self.hide`)
+
+    def done(self, result):   # every way to close (Esc, the window's ✕, accept, reject) ends here
+        if self.process is not None and self.process.state == "running":
+            self.hide_work()
+            return
+        super().done(result)
+
+
+class SmallArrows:
+    """Mixin for a QTreeView with a small indent (a row sits just under its parent): the ▸ / ▾ are drawn at a size of their own, and a
+    click on one, or just beside it, opens or closes the row instead of starting a selection (a quick second click is not an edit).
+    `_opens(index)` says which rows have an arrow (default: those with children). Put it before the Qt class: `class T(SmallArrows, QTreeView)`."""
+    INDENT = 10     # px per level (Qt's 20 pushed the children far right)
+    ARROW = 8       # the ▸ / ▾, px
+    SLACK = 6       # a click this far right of the arrow still opens or closes the row
+
+    def _opens(self, index):
+        return self.model().hasChildren(index)
+
+    def drawBranches(self, painter, rect, index):
+        if not self._opens(index):
+            return
+        c = QPointF(rect.right() - self.indentation() / 2 + 1, rect.center().y())
+        h = self.ARROW / 2
+        points = ([QPointF(c.x() - h, c.y() - h / 2), QPointF(c.x() + h, c.y() - h / 2), QPointF(c.x(), c.y() + h / 2 + 1)]
+                  if self.isExpanded(index) else
+                  [QPointF(c.x() - h / 2, c.y() - h), QPointF(c.x() + h / 2 + 1, c.y()), QPointF(c.x() - h / 2, c.y() + h)])
+        painter.save()
+        painter.setRenderHint(QPainter.Antialiasing)
+        painter.setPen(Qt.NoPen)
+        painter.setBrush(self.palette().color(QPalette.Text))
+        painter.drawPolygon(QPolygonF(points))
+        painter.restore()
+
+    def _on_arrow(self, event):
+        """The index whose arrow (or the little room beside it) the event is on, else None."""
+        index = self.indexAt(event.position().toPoint())
+        if event.button() == Qt.LeftButton and index.isValid() and index.column() == 0 and self._opens(index) \
+                and self.visualRect(index).left() - self.indentation() <= event.position().x() <= self.visualRect(index).left() + self.SLACK:
+            return index
+        return None
+
+    def mousePressEvent(self, event):
+        index = self._on_arrow(event)
+        if index is None:
+            return super().mousePressEvent(event)
+        self.setExpanded(index, not self.isExpanded(index))
+        event.accept()
+
+    def mouseDoubleClickEvent(self, event):   # (a quick second click on the arrow: opened and closed again, not an edit)
+        if self._on_arrow(event) is not None:
+            return self.mousePressEvent(event)
+        super().mouseDoubleClickEvent(event)
 
 
 def show_after(dialog, ms):
@@ -471,16 +661,180 @@ class _Delivery(QObject):
 
 
 _delivery = _Delivery()
-_jobs = {}   # job -> (label, time.monotonic() at its start): what the status bar says is running
 
 
 SYNC_LIMIT = 50_000   # bp: on a longer sequence the analyses that follow every edit run in a background thread (`Latest`)
 
 
-def in_background(label, work, done):
+class _Changes(QObject):
+    changed = Signal()   # a process came, went, moved on or changed state: the status bar redraws its pills
+
+
+process_changes = _Changes()
+_processes = []   # every Process alive, oldest first
+SHOW_AFTER = 1.0   # seconds before a plain job (no window) shows as a pill
+
+
+class Process:
+    """One background process, as the status bar's pill shows it: a name, a progress, a state, and what the pill's buttons do. The
+    code that owns the work (a progress window, a tab's run) gives the callbacks; nothing here touches a widget. It is in
+    `processes()` from its creation until it ends or is dismissed; `process_changes.changed` says when anything moves.
+
+    State: "running"; then, for a process that ended while its window was hidden, "done", "failed" or "choose" (a result that needs a
+    pick) until a click opens the outcome (`open`) or `dismiss` drops it.
+    `show` / `hide` / `cancel` / `close` are the owner's callbacks (None: the pill has no such button; `close` puts the window away for
+    good). `plain`: a job with no window (a grey pill, no buttons, shown after SHOW_AFTER seconds). `owner` (a QObject): the process
+    is cancelled quietly when it is destroyed. `key`: what a single-instance tool looks up (`find_process`)."""
+    WAITING = {"done": "Done, click to see", "failed": "Failed, click to see", "choose": "Choose a match"}
+
+    def __init__(self, name, owner=None, key=None, show=None, hide=None, cancel=None, close=None, plain=False):
+        self.name, self.key, self.plain, self.owner = name, key, plain, owner
+        self._show, self._hide, self._cancel, self._close = show, hide, cancel, close
+        self.state, self.hidden, self.cancelled, self.removed = "running", False, False, False
+        self.done, self.total, self.percent = 0, 0, False   # total 0: not known (a busy bar)
+        self.outcome = None   # what a click on a finished pill runs
+        self.started = time.monotonic()
+        _processes.append(self)
+        if owner is not None:
+            self._owner_gone = lambda *_: self.close_quietly()
+            owner.destroyed.connect(self._owner_gone)   # (disconnected in _remove: the owner's signal would keep this alive)
+        process_changes.changed.emit()
+
+    @property
+    def can_show(self):
+        return self._show is not None
+
+    @property
+    def can_cancel(self):
+        return self._cancel is not None
+
+    def progress(self, done, total, percent=False):
+        """`done` of `total` steps (total 0: unknown); `percent`: say it as a percentage."""
+        self.done, self.total, self.percent = done, total, percent
+        process_changes.changed.emit()
+
+    def rename(self, name):
+        """A new name for the pill (a status that moves on: a clock, the megabytes received)."""
+        self.name = name
+        process_changes.changed.emit()
+
+    def progress_text(self):
+        if not self.total:
+            return ""
+        return f"{100 * self.done // self.total} %" if self.percent else f"{self.done} of {self.total}"
+
+    def show(self):
+        """Bring the window back (running), or open the outcome of a finished process."""
+        if self.state != "running":
+            self.open()
+        elif self._show is not None:
+            self.hidden = False
+            self._show()
+            process_changes.changed.emit()
+
+    def hide(self):
+        """Put the window away: the work goes on, and its outcome waits for a click."""
+        if self.state == "running" and self._hide is not None:
+            self.hidden = True
+            self._hide()
+            process_changes.changed.emit()
+
+    def cancel(self):
+        if self.state == "running" and not self.cancelled and self._cancel is not None:
+            self.cancelled = True
+            self._cancel()
+            process_changes.changed.emit()
+
+    def mark_cancelled(self):
+        """The window's own Cancel was pressed (the pill's goes through `cancel`)."""
+        self.cancelled = True
+        process_changes.changed.emit()
+
+    def finish(self, kind, outcome):
+        """The work ended; `outcome()` shows the result (a message, the pick list). With a window never hidden it runs now, as it always
+        did. Hidden, it waits as `kind` ("done", "failed", "choose") for a click on the pill; hidden and cancelled, nothing is left to show."""
+        if self.removed:
+            return
+        if self.hidden and not self.cancelled:
+            self.state, self.outcome = kind, outcome
+            process_changes.changed.emit()
+            return
+        self._remove()
+        if not (self.hidden and self.cancelled):
+            outcome()
+
+    def open(self):
+        """Run the stored outcome of a finished process (once), and take the pill away."""
+        outcome, self.outcome = self.outcome, None
+        self._remove()
+        if outcome is not None:
+            outcome()
+
+    def dismiss(self):
+        """Drop a finished process and its outcome (a dismissed pick list stores nothing), and its window with it (`close`)."""
+        self.outcome = None
+        self._remove()
+        try:
+            self._close and self._close()
+        except RuntimeError:   # its window is deleted already
+            pass
+
+    def drop(self):
+        """The process is over and there is nothing to show (a plain job, a tab's run)."""
+        self._remove()
+
+    def close_quietly(self):
+        """The file or tab it belongs to is gone: stop the work, put the window away, say nothing."""
+        if self.removed:
+            return
+        for callback in (self._cancel if self.state == "running" else None, self._close):
+            try:
+                callback and callback()
+            except RuntimeError:   # its window is deleted already
+                pass
+        self.outcome = None
+        self._remove()
+
+    def _remove(self):
+        if not self.removed:
+            self.removed = True
+            if self in _processes:
+                _processes.remove(self)
+            if self.owner is not None:
+                try:
+                    self.owner.destroyed.disconnect(self._owner_gone)
+                except (RuntimeError, TypeError):   # the owner is deleted already
+                    pass
+            try:
+                process_changes.changed.emit()
+            except RuntimeError:   # the program is closing: the signal's object is gone
+                pass
+
+
+def processes(after=SHOW_AFTER):
+    """The processes the status bar shows, oldest first: all but the plain jobs younger than `after` seconds."""
+    now = time.monotonic()
+    return [p for p in list(_processes) if not p.plain or now - p.started > after]
+
+
+def show_running(key):
+    """Show the window of the process registered with `key` (a single-instance tool that runs, or waits behind its pill): False if none."""
+    running = find_process(key)
+    if running is not None:
+        running.show()
+    return running is not None
+
+
+def find_process(key):
+    """The running or waiting process registered with `key`, or None (a tool opened again shows its window instead of starting a second)."""
+    return next((p for p in list(_processes) if p.key is not None and p.key == key), None)
+
+
+def in_background(label, work, done, pill=True):
     """Run `work()` in a worker thread without blocking anything; then `done(value)` on the GUI thread (an exception `work` raised is
-    raised there instead). `label` is what the status bar says while it runs (`background_jobs`). Returns the thread (`.join()` waits)."""
-    job = object()
+    raised there instead). `label` is what the status bar says while it runs: a grey pill with no buttons after a second (`pill=False`
+    when the work has a Process of its own, a progress window's). Returns the thread (`.join()` waits)."""
+    job = Process(label, plain=True) if pill else None
 
     def target():
         value = error = None
@@ -489,22 +843,16 @@ def in_background(label, work, done):
         except Exception as e:   # raised on the GUI thread
             error = e
         finally:
-            _jobs.pop(job, None)
+            if job is not None:
+                job.drop()
         try:
             _delivery.done.emit(done, value, error)
         except RuntimeError:   # the program is closing
             pass
 
-    _jobs[job] = (label, time.monotonic())
     thread = threading.Thread(target=target, daemon=True)
     thread.start()
     return thread
-
-
-def background_jobs(after=1.0):
-    """The labels of the `in_background` jobs running for more than `after` seconds, oldest first, each once."""
-    now = time.monotonic()
-    return list(dict.fromkeys(label for label, start in list(_jobs.values()) if now - start > after))   # (a dict keeps its start order)
 
 
 class Latest:

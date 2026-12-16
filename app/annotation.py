@@ -10,12 +10,15 @@ pLannotate (McGuffie & Barrick 2021, plannotate_tool.py), when it is installed, 
 and its features are listed beside the Features Database's: one list, each feature saying who found it (the column "Found by":
 DNAtelier, pLannotate, or both when they found the same thing in the same place) and in which database.
 """
+import time
 from pathlib import Path
 from types import SimpleNamespace
 
-from PySide6.QtCore import QProcess
+import shiboken6
+
+from PySide6.QtCore import QProcess, QTimer, Signal
 from PySide6.QtWidgets import (
-    QDialog, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
+    QDialog, QHBoxLayout, QLabel, QMessageBox, QPlainTextEdit, QPushButton, QSplitter, QVBoxLayout, QWidget,
 )
 
 from dnatelier_core import Document, find_parts
@@ -36,7 +39,7 @@ import parts_library
 from parts_library import describe, load_parts
 from tools import ToolDialog
 from hit_table import HIT_COLUMNS, HIT_FILTERED, HitTable, hit_cells, hit_tip
-from uikit import Activity, no_auto_default, plural, run_busy
+from uikit import Activity, HideWhileWorking, clock, hide_button, no_auto_default, plural, run_busy, show_running
 
 TOOL = "Detect Features"
 tool_settings.register(TOOL, [
@@ -401,54 +404,84 @@ def install_wsl(parent):
         QMessageBox.warning(parent, "Install WSL", "WSL's install did not start: the administrator prompt was refused.")
 
 
-class InstallDialog(QDialog):
-    """Runs the install of pLannotate and/or the Terminal's tools in WSL / bash, its text shown as it comes. `ok`: it finished without error."""
+class InstallDialog(HideWhileWorking, QDialog):
+    """Runs the install of pLannotate and/or the Terminal's tools in WSL / bash, its text shown as it comes. `ok`: it finished without error.
+    Not modal: it is a Process of the status bar (Hide, Show, Cancel; the pill says how long it has run), and `ended` says when it is over,
+    shown or hidden (a hidden one then waits for a click on its pill). Stop kills the install; Escape and the window's ✕ only hide it.
+    Make it with `start_install`: one install at a time."""
+    KEY = "install"
+    ended = Signal()   # the install is over (finished, failed or stopped): the tools' state is out of date
 
     def __init__(self, parent, plannotate=True, terminal=False):
         super().__init__(parent)
+        self.finished.connect(self.deleteLater)
         self.ok = False
         self.setWindowTitle("Install the Optional Tools" if terminal else "Install pLannotate")
         self.resize(720, 360)
         self.log = QPlainTextEdit(readOnly=True)
         self.button = QPushButton("Stop", clicked=self._stop)
+        self.hide_button = hide_button(self.hide_work, "the install goes on")
         self.activity = Activity()
+        buttons = QHBoxLayout()
+        buttons.addStretch()
+        buttons.addWidget(self.hide_button)
+        buttons.addWidget(self.button)
         layout = QVBoxLayout(self)
         layout.addWidget(self.log)
         layout.addWidget(self.activity)
-        layout.addWidget(self.button)
-        self.process = QProcess(self)
-        self.process.setProcessChannelMode(QProcess.MergedChannels)
-        self.process.readyRead.connect(self._read)
-        self.process.finished.connect(self._finished)
-        self.process.errorOccurred.connect(lambda _: self._finished(-1) if self.process.state() == QProcess.NotRunning else None)
+        layout.addLayout(buttons)
+        self.proc = QProcess(self)
+        self.proc.setProcessChannelMode(QProcess.MergedChannels)
+        self.proc.readyRead.connect(self._read)
+        self.proc.finished.connect(self._finished)
+        self.proc.errorOccurred.connect(lambda _: self._finished(-1) if self.proc.state() == QProcess.NotRunning else None)
+        self.start_process(self.windowTitle(), self._stop)
+        self.clock = QTimer(self, interval=1000, timeout=self._tick)   # (the pill says how long it has run)
+        self.clock.start()
         argv = runner.command_line(["-lc", plannotate_tool.install_script(plannotate, terminal)])
-        self.process.start(argv[0], argv[1:])
+        self.proc.start(argv[0], argv[1:])
         self.activity.start()
 
+    def _tick(self):
+        self.process.rename(f"{self.windowTitle()}: {clock(time.monotonic() - self.activity.began)}")
+
     def _read(self):
-        text = runner.strip_escapes(bytes(self.process.readAll()).decode("utf-8", "replace"))
+        text = runner.strip_escapes(bytes(self.proc.readAll()).decode("utf-8", "replace"))
         lines = [runner.settled(line) for line in text.rstrip().split("\n")]
         self.log.appendPlainText("\n".join(lines))
         self.activity.saw(runner.latest(lines))
 
     def _stop(self):
-        if self.process.state() == QProcess.NotRunning:
+        if self.proc.state() == QProcess.NotRunning:
             self.accept()
         else:
-            self.process.kill()
+            if self.process is not None:
+                self.process.mark_cancelled()
+            self.proc.kill()
 
     def _finished(self, code, *_):
+        if self.proc.state() != QProcess.NotRunning or self.process is None:   # (finished and errorOccurred both end here)
+            return
+        self.clock.stop()
         self.activity.stop()
         self.log.appendPlainText("\nDone." if code == 0 else f"\nStopped or failed (exit code {code}): the lines above say why. "
                                  "It is safe to run the install again.")
         self.button.setText("Close")
+        self.hide_button.hide()
         self.ok = code == 0
+        plannotate_tool.forget()   # (what is installed has changed, whatever the window shows)
+        self.ended.emit()
+        self.end_process("done" if self.ok else "failed", self.bring)   # (hidden: the log comes back when the pill is clicked)
 
-    def reject(self):   # Escape or the close box must not leave the install running unseen
-        if self.process.state() != QProcess.NotRunning:
-            self.process.kill()
-            self.process.waitForFinished(3000)
-        super().reject()
+
+def start_install(parent, **what):
+    """Install window: a new one for `what` (InstallDialog's options), shown; or, when an install runs (or waits behind its pill), that
+    one's window, and None. `parent` is any widget: the dialog is a child of its window, so closing a pane or a file leaves it running."""
+    if show_running(InstallDialog.KEY):
+        return None
+    dialog = InstallDialog(parent.window(), **what)
+    dialog.show()
+    return dialog
 
 
 INSTALL_QUESTION = (
@@ -554,14 +587,15 @@ class DetectDialog(ToolDialog):
         self.credit.setText(f"pLannotate features: {plannotate_tool.CITATION} <a href='https://doi.org/{plannotate_tool.DOI}'>doi:{plannotate_tool.DOI}</a>")
 
     def install_plannotate(self):
+        if show_running(InstallDialog.KEY):   # (an install is under way: its window, not a second question)
+            return
         where = "inside WSL" if runner.use_wsl() else "(conda)"
         if QMessageBox.question(self, "Install pLannotate", INSTALL_QUESTION.format(where=where), QMessageBox.Yes | QMessageBox.No,
                                 QMessageBox.No) != QMessageBox.Yes:
             return
-        dialog = InstallDialog(self)
-        dialog.exec()
-        plannotate_tool.forget()
-        self.refresh()
+        dialog = start_install(self)
+        if dialog is not None:
+            dialog.ended.connect(lambda: shiboken6.isValid(self) and self.refresh())   # (the pane may be closed meanwhile)
 
     def _select(self, i):
         if 0 <= i < len(self.hits) and not self.hits[i].record:   # (a hit on another record is not on this sequence)

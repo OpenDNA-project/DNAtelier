@@ -5,8 +5,20 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.10.0 (2026-12-16)
+
 **Features**
+- Added: Show in Protein View, first in a CDS's right-click menu (Features table, Sequence, Map and Alignment views): selects the CDS and switches to the file's Protein tab, or opens one.
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
+- Added: Protein view: Match to UniProt finds the UniProt entry with exactly the protein's sequence (only its checksum is sent) and stores it on the CDS as a db_xref, for one CDS or for every CDS of the file, in one undo step.
+- Added: Protein view: Find Similar Proteins… lists the 10 Swiss-Prot proteins closest to a protein with no exact match (BLAST at EMBL-EBI) and stores your pick on the CDS as a "similar to" note, not as a UniProt cross-reference. It sends the protein sequence and a contact email address (asked once, kept in Settings > Protein).
+- Added: Command line: `DNAtelier-cli match --similar` lists the most similar Swiss-Prot proteins of one CDS (BLAST at EMBL-EBI; `--email` gives the contact address); `--pick` with `--write` saves a new file with the similarity note.
+- Added: Command line: `DNAtelier-cli structure` gets a protein's 3D structure for a CDS as the 3D structure window does (same sources, same cache), writes the PDB file and prints what the database says about it.
+- Added: Command line: `DNAtelier-cli match` finds the UniProt entry of one CDS or of every CDS by exact sequence, as Match to UniProt does; `--write` saves a new file with the accessions added as cross-references.
+- Added: Help > Troubleshooting > Self-Test… has a Check Online Certificates button: it tries the secure connection to each online service (PDB, AlphaFold DB, UniProt, InterPro, NCBI) and says which fail and why.
+- Added: Protein view: Domains… fetches the UniProt and Pfam domains of the protein (domain, repeat, zinc finger, signal peptide, transmembrane...) and draws them; Add Domains as Features writes them to the file, recognised again when it is reopened. Only a UniProt accession is sent; Settings > Protein chooses the sources.
+- Added: Command line: `DNAtelier-cli domains` gives the domains of a CDS's protein as the Domains… button does; `--write` saves a new file with them as features.
+- Added: Hide a running lookup (Match to UniProt, Domains…, Find Similar Proteins, 3D Structure) and keep working: the work goes on, the window comes back from its pill in the status bar, and a result that arrives meanwhile waits there ("Done, click to see", "Choose a match") instead of popping up.
 - Changed: Plasmid Checkup judges each gene in the cell its promoter belongs to: animal, yeast / fungi or plant cells (by the promoter's name, from pLannotate's names), each with its own terminators and start-codon context; "Eukaryotic cells" is now "Animal cells".
 - Added: Plasmid Checkup: a second CDS on a eukaryotic mRNA with no IRES or 2A is Unlikely; an ATG with a good Kozak context before the first CDS is noted; IRES elements are recognised.
 - Added: Plasmid Checkup also uses pLannotate's promoters, terminators, RBS, polyA signals and origins when it is installed (Settings > Plasmid Checkup, `--no-plannotate` on the command line); its fragments are listed as partial: they start, end and count as nothing.
@@ -24,6 +36,9 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Plasmid Checkup: unticking a predicted promoter in phase 2 unticks the RBS predicted for it.
 
 **Bugfixes**
+- Protein view: the domains fetched for a CDS stay on it when a feature before it is deleted or an edit is undone (they vanished, or the note "out of date" appeared on the next CDS).
+- Protein view: the 3D view hidden with its ✕ stays hidden (it came back a moment later when the letters were laid out again).
+- Protein view: a domain bar in the Domains track reacts to a click (it selects exactly its residues and bases) and to hover on every line of letters, not only the last; Add Domains as Features no longer moves the Protein view off the CDS.
 - Plasmid Checkup: a phase that fails no longer leaves the pane stuck on an empty phase: the error is shown and Run Checkup starts again.
 - Plasmid Checkup: Add to Document is greyed when nothing was accepted, instead of reporting "0 changes in one step".
 - Opening a file while a checkup runs and the file has unsaved changes asks about the changes first, so answering No no longer loses the checkup.
@@ -35,8 +50,19 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Help > Tutorial shows the tutorial plasmid already open instead of opening a second copy of it.
 - Synthesis: the columns of IDT's answer are as wide as their content asks; the last one no longer takes most of the width.
 - Settings: the Spacer Finder page says it uses the background genome of Primers (it used to say all of its settings).
+- Protein view: a fetched domain across the origin of a circular sequence has a valid location before it is added to the file.
 
 **UI/UX**
+- Status bar: every background process (lookups, the structure fetch, the update download, Align Folder, Synthesis) is a small pill at the right with its progress, Show and Cancel (✕); three or more fold into "N running ▾". The grey tip gives way while a pill shows, and "Running in the background: …" is gone (a job with no window is a grey pill).
+- Progress windows of Match to UniProt, Domains… and Find Similar Proteins: a Hide button (Esc and the window's ✕ hide too; only Cancel cancels), and Match to UniProt and Domains… no longer block the main window once hidden.
+- Background Genome download, Track Hub copy and the install of pLannotate / the Optional tools: their windows are no longer modal. Hide (Esc and the window's ✕ too) puts the window away while the work goes on, a pill in the status bar brings it back (Show, Cancel; the megabytes, the files done, or how long the install has run), and a result that arrives while hidden waits for a click. Escape no longer kills an install (Stop does).
+- Features list: a tree of rows with no grid lines, like the Primers view: the CDS's small arrow opens its domains (Left and Right keys too).
+- Features list: the domains written to the file are listed as sub-features under their CDS (a small arrow, as in the Primers view, folds and unfolds them, whatever the sort); they hide, show, select, delete and undo like any feature.
+- Match to UniProt and Domains…: pressing the button looks the protein up with no question first; the button's tooltip and the progress window say what is sent. The pick list and the results table of Match to UniProt fit their columns to their text, and the window opens wide enough to show them.
+- Find Similar Proteins and Match to UniProt: the progress window wraps its text (at least 480 px wide), the contact address is asked in a small window, and links (the accession of a table, the links of labels) are a lighter blue on the dark theme.
+- Protein view: a Domains track under the letters (labelled bars drawn as a dashed outline, no fill, in the colour of their source, in extra lines where domains overlap; hover for the details, click to select the codons), and the same bars under the CDS in the sequence view.
+- Match to UniProt: the list of identical entries shows accession (a link to its UniProt page), protein, organism, Swiss-Prot or TrEMBL, gene and length, reviewed entries first; the result is plain sentences and a table of each CDS.
+- Protein view: its quick guide (?) describes Letters, Match to UniProt, Domains… and Find Similar Proteins…, and what each sends; the tooltip of 3D Structure… says what its window sends.
 - Plasmid Checkup opens in a tab of its own (60 % checkup, the map over the sequence in 40 %) from any pane's view picker, instead of squeezing into the tab you were in.
 - The view picker marks the tools that open in a tab of their own (Assembly, Recombineering, Synthesis, Plasmid Checkup) with a small icon and the tooltip "Opens in its own tab".
 - Plasmid Checkup: the plasmid checks are a short list above the tables instead of extra lines of the summary.
@@ -52,6 +78,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Plasmid Checkup: after Add to Document, Undo makes the checkup say the changes were taken back and ask you to run it again.
 - Plasmid Checkup: changing file, or View > Reset View Tabs, while a checkup is running asks "Cancel the Plasmid Checkup?".
 - Recode CDS: Draw Again is a blue button.
+- Find Similar Proteins pressed while a search runs brings that search's window back instead of saying "try again in a moment".
 - Protein view: a Letters box beside Frame switches between one and three letters; it follows the Settings page and the page follows it.
 - Synthesis calculator: Run sits on the line of the status text, the measures take 75 % of the width (25 % each) and the values share the rest.
 - User Guide: the text stops at the width of the pictures and each picture's legend sits at its right; "Good to know" and "From the command line" are tinted boxes in the text. In chapter 1, "What each numbered area does" is part of the first section. In the main window picture's legend, each area leads to its explanation; the Display switches show their icons.

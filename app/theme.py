@@ -152,7 +152,7 @@ def apply_highlight():
     QGuiApplication.setPalette(QPalette())   # back to the system's palette for this scheme
     p = QPalette(QGuiApplication.palette())
     for role, key in ((QPalette.ColorRole.Highlight, "highlight"), (QPalette.ColorRole.HighlightedText, "highlight_text"),
-                      (QPalette.ColorRole.Accent, "accent")):
+                      (QPalette.ColorRole.Accent, "accent"), (QPalette.ColorRole.Link, "link"), (QPalette.ColorRole.LinkVisited, "link")):
         p.setColor(role, color(key))
     QGuiApplication.setPalette(p)
     app = QGuiApplication.instance()
@@ -187,6 +187,8 @@ ROLES = {
     # bases typed, pasted or replaced since the last save (sequence view): blue letters with a thin blue underline,
     # never a background (yellow is the search hit). Blue on white / on the dark base colour, far from the text colour.
     "edited_fg": ("#0b5fff", "#5aa9ff"),
+    # a link (the accession of a table that opens its UniProt entry, the links of labels): the system's link colour can be a dark blue on the dark theme
+    "link": ("#0b5fff", "#6cb2ff"),
     # a cut on the sequence (restriction digest, Cas9): a stroke through each cut strand ending in a small cross (scissors)
     "cut": ("#e53935", "#ff6f66"),
     # a Cas9 / Cas12a guide site: the protospacer box, the PAM box beside it and the bar that names the guide

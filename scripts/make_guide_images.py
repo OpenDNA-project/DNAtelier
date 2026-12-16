@@ -659,7 +659,7 @@ def protein_view():
     top = win.window()
     r = lambda w: rect_of(w, top)
     annotate(top, "protein_view_annotated", [
-        (1, r(pv.title), (-22, r(pv.title)[1] + 13)), (2, union(top, pv.fold, pv.frame), "C"),
+        (1, r(pv.title), (-22, r(pv.title)[1] + 13)), (2, union(top, pv.letters, pv.fold), "C"),
         (3, r(pv.text), (-22, r(pv.text)[1] + 100)), (4, r(pv.tracks), (1620, r(pv.tracks)[1] + 400)), (5, r(pv.props), "C"),
     ], raw="protein_view", pad=44, ring=1)
     ed.doc.modified = False

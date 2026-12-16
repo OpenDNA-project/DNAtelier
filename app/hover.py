@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QToolTip
 import genetic_code
 import theme
 import tool_settings
+from domains import feature_tip
 from tool_settings import Param
 from uikit import plural
 
@@ -82,6 +83,8 @@ def describe(editor, index):
     if f is None:
         return ""
     from cut_sites import cas9_tip, feature_layout
+    if (tip := feature_tip(f)) is not None:   # a domain (fetched or written): where it comes from, its amino acids
+        return tip
     layout = feature_layout(f, editor.length)   # a saved Cas9 / Cas12a guide site: say where it cuts
     if layout is not None:
         return cas9_tip(layout, editor.doc.sequence, editor.length, escape(f.label or f.kind))

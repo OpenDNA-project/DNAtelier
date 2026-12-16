@@ -1,7 +1,8 @@
 """Import > Tracks > Track Hub: the dialog that reads a UCSC track hub (a URL or a local folder), lists its tracks in the hub's own
 groups, all ticked (the hidden and grouped ones too: those the hub hides at first load hidden), with where the files will be
 copied, and then copies them: several at once, one row each with its bar and its own cancel, Cancel stopping all of them at once
-even when a server does not answer. main.import_hub loads what was copied; the hub itself is read by track_hub."""
+even when a server does not answer. Not modal: the copies are a Process of the status bar (Hide, Show, Cancel), and `accepted` (when
+they are over, or, hidden, when its pill is clicked) is what main.import_hub loads the tracks on; the hub itself is read by track_hub."""
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -12,13 +13,16 @@ from PySide6.QtWidgets import (
 
 import button_style
 import track_hub
-from uikit import ask, plural, run_busy
+from uikit import HideWhileWorking, ask, hide_button, plural, run_busy
 from user_error import UserError
 
 
-class HubDialog(QDialog):
+class HubDialog(HideWhileWorking, QDialog):
+    KEY = "hub"   # what Import > Track Hub asks `uikit.find_process` for before it opens another window
+
     def __init__(self, parent, editor):
-        super().__init__(parent)
+        super().__init__(parent)   # (a child of the window, not of the file page: closing the file leaves the copies alone)
+        self.finished.connect(self.deleteLater)
         self.setWindowTitle("Import a Track Hub")
         self.editor, self.hub, self.tracks = editor, None, []
         self.transfers, self.genome_transfer = [], None   # the copies of the files, once begun
@@ -57,10 +61,13 @@ class HubDialog(QDialog):
         self.buttons.button(QDialogButtonBox.Ok).setText("Load Tracks")
         self.on_file.toggled.connect(lambda on: self.buttons.button(QDialogButtonBox.Ok).setText("Load Tracks" if on else "Import Genome and Tracks"))
         self.buttons.accepted.connect(self.accept)
-        self.buttons.rejected.connect(self.reject)
+        self.buttons.rejected.connect(self._cancel)
         self.retry = self.buttons.addButton("Retry Failed", QDialogButtonBox.ActionRole)
         self.retry.clicked.connect(self._retry)
         self.retry.hide()
+        self.hide_button = hide_button(self.hide_work, "the copies go on")
+        self.buttons.addButton(self.hide_button, QDialogButtonBox.ActionRole)
+        self.hide_button.hide()
         button_style.dialog(self.buttons)
         self.rows = QTreeWidget(headerHidden=False, rootIsDecorated=False)
         self.rows.setHeaderLabels(["File", "State", "", ""])
@@ -117,14 +124,22 @@ class HubDialog(QDialog):
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(False)
         self.buttons.button(QDialogButtonBox.Cancel).setText("Cancel All")
         self.retry.hide()
+        self.hide_button.show()
+        self.start_process(f"Track hub: {self.hub.label}", self._cancel_all)
         self.timer.start()
 
-    def reject(self):
-        if self.timer.isActive():   # copying: stop every file at once (a silent server is left behind, unseen)
-            for t in self.transfers:
-                t.cancel()
-            return
-        super().reject()
+    def _cancel(self):
+        """Cancel All while copying, else Cancel or Close (Escape and the window's ✕ only hide it while copying: see `done`)."""
+        if self.process is not None:
+            self._cancel_all()
+        else:
+            self.reject()
+
+    def _cancel_all(self):
+        """Stop every file at once (a silent server is left behind, unseen)."""
+        self.process.mark_cancelled()
+        for t in self.transfers:
+            t.cancel()
 
     def _confirm_genome(self, genome, count, folder):
         """Say how big the genome download is, and ask."""
@@ -150,6 +165,9 @@ class HubDialog(QDialog):
 
     def _tick(self):
         """Show every row; when all are over, load them if all came, else say what failed (Retry Failed, or load the rest)."""
+        over = sum(t.finished() for t in self.transfers)
+        if (over, len(self.transfers)) != (self.process.done, self.process.total):
+            self.process.progress(over, len(self.transfers))   # (the pill counts files)
         for i, t in enumerate(self.transfers):
             item = self.rows.topLevelItem(i)
             bar = self.rows.itemWidget(item, 2)
@@ -164,9 +182,10 @@ class HubDialog(QDialog):
         if not all(t.finished() for t in self.transfers):
             return
         self.timer.stop()
+        self.hide_button.hide()
         bad = [t for t in self.transfers if t.state != "done"]
         if not bad:
-            return self._finish()
+            return self.end_process("done", self._finish)   # (hidden: loaded when its pill is clicked)
         got = len(self.transfers) - len(bad)
         self.summary.setText(f"{got} of {len(self.transfers)} copied; {len(bad)} failed or stopped (see State). Retry Failed copies them "
                              "again; Load Tracks keeps those that came.")
@@ -174,6 +193,7 @@ class HubDialog(QDialog):
         self.buttons.button(QDialogButtonBox.Cancel).setText("Close")
         genome_ok = self.genome_transfer is None or self.genome_transfer.state == "done"
         self.buttons.button(QDialogButtonBox.Ok).setEnabled(genome_ok and got > 0)
+        self.end_process("failed", self.bring)   # (hidden: the window, with what failed, comes back when its pill is clicked)
 
     def _finish(self):
         self.copied = track_hub.copied([t for t in self.transfers if t.track is not None])

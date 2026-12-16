@@ -71,6 +71,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones (not the fragments pLannotate finds of a part), those found the other way of a type whose direction is its function (TURN_KINDS), and the updates that are sure (update_default), one hit at most for a file feature (one_per_feature). The window ticks these; the command line's --add writes them.
 - `apply_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document) as ONE batched feature edit, one undo step: the file's feature of a hit found the other way is turned round (its name and notes stay), the file's feature of an update row is replaced by the hit's, the others are added. Where several hits would change one feature, the best is applied (one_per_feature). Returns (added, turned, updated).
 - `install_wsl(parent)` — The Install WSL… button (the Terminal's banner, Run Setup Again): starts the install as administrator, then says what comes next.
+- `start_install(parent, **what)` — Install window: a new one for `what` (InstallDialog's options), shown; or, when an install runs (or waits behind its pill), that one's window, and None. `parent` is any widget: the dialog is a child of its window, so closing a pane or a file leaves it running.
 
 ## app/assembly.py
 
@@ -113,7 +114,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `junction_cards(d)` — What the map shows in place of each junction: SimpleNamespace(level, title, brief, lines, chips, closing, text). `brief`: (what joins, "Tm · GC"), the two short lines of the compact form; the full card is `title`, `lines` and `chips`. `lines`: a few lines of sequence (the joining bases on both strands, or the two ends with their sites); `chips`: [(short name, level, text)], the checks of that junction.
 - `analyse(frags, method, circular, enzyme='BsaI', min_ov=GIBSON_DEFAULTS['min_overlap'], min_tm=GIBSON_DEFAULTS['overlap_tm'], tm=ANNEAL_TM, enzymes=('EcoRI', 'BamHI'), max_ov=MAX_EXISTING)` — Check `frags` as they are (0 Gibson, 1 Golden Gate, 2 restriction / ligation with the two `enzymes`, 3 recombineering: Gibson's homology check without the Tm and hairpin of an annealing overlap). Raises ValueError for a setup that cannot be analysed at all (e.g. a destination vector without two sites).
 - `auto_primers(frags, method, circular, enzyme='BsaI', min_ov=GIBSON_DEFAULTS['min_overlap'], max_ov=GIBSON_DEFAULTS['max_overlap'], min_tm=GIBSON_DEFAULTS['overlap_tm'], tm=ANNEAL_TM)` — Give every fragment new primers carrying what the method needs at each junction (a homology tail for Gibson; site, spacer and overhang for Golden Gate), designed on the fragments' cores, so primers chosen earlier are replaced. Returns how many fragments got primers.
-- `wrapped(feature, length)` — The location of `feature` when the part of it past base `length` carries on at the start of a circle that long. Written again from its base ranges (a fuzzy `<` or `>` mark is lost, which only matters for a feature that wraps).
 - `placed_features(doc, window, at, length, circular)` — The features of `doc` over its bases [window[0], window[1]) as (kind, location, qualifiers), clipped to the window, for a product of `length` bases where window[0] sits at product position `at`. On a circular product what runs past its end carries on at its start (the bases that close the circle are the first bases of the first fragment). The core can only move features to the right (a paste does it), so they go through a scratch PCR product with `at` filler bases in front of the window.
 - `transfer_primers(doc, frags)` — The primers that made the fragments (typed, picked in a file or designed) as primer_bind features of the product, at the sites where they bind it: the product shows them like any primer of the program, and a file saved from it stores them. A primer is found by its bases, the way the sequence view finds every primer: a Gibson tail is the neighbour's own end, so the whole primer binds; a Golden Gate site and spacer are cut off, so they hang off the product as a tail.
 - `simulate(frags, d, preview=False, tails=True)` — The assembled product as an unsaved Document: each fragment's features moved into place and the primers that made the fragments (transfer_primers), nothing more, so the file Perform Assembly opens carries only what the sequences had. `preview`: also what the panel draws to tell the parts apart, one misc_feature per fragment named after it in the fragment's colour and one per junction (the homology or overhang) in slate; `tails`: and, in a preview, one per primer tail in orange (the junction inspector shows them, the product view of the panel does not).
@@ -134,6 +134,15 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `drop(target)` — (no description)
 - `drop_all(path, record=None)` — The recovery copy of this file (record).
 - `sweep()` — At start: delete the copies of files that no longer exist and are older than SWEEP_DAYS. A copy of a file that is still there is never deleted: it waits until the file is opened.
+
+## app/blast.py
+
+- `email_problem(email)` — Why `email` cannot be sent as the contact address, or ''.
+- `contact()` — The saved contact email address ('' when there is none yet).
+- `submit(protein, email)` — The job id of the search of `protein` (clean: see uniprot_match.protein_problem) with contact address `email`.
+- `parse(reply)` — The `Hit`s of EBI's JSON answer, the best first, at most `SHOWN`. StructureError when it is not understood.
+- `search(protein, email, progress=None, cancelled=None, poll=POLL)` — The `Hit`s of `protein` (see `parse`; [] when BLAST finds none), or None when `cancelled()` became true. `email`: the contact address EBI requires. `progress(text)` says what is happening (for a window). `poll`: seconds between two questions. StructureError when EBI cannot be reached, is busy, fails, or has not answered after `MAX_WAIT` seconds.
+- `change(feature, hit)` — The edit (`Document.edit_features`) that stores `hit` on CDS `feature` in place of an earlier note of the same kind (one similar protein is kept): one undo step in the window, a new file for the command line.
 
 ## app/button_style.py
 
@@ -324,6 +333,14 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cmd_checkup(args)` — (no description)
 - `cmd_gibson(args)` — (no description)
 - `cmd_ncbi(args)` — (no description)
+- `cds_of(doc, name)` — The CDS called `name` (a label, or #INDEX), selected as `feature` selects.
+- `cds_chain(doc, name)` — (the CDS called `name`, its protein up to the first stop as the Protein view reads it, the translation's warning or None).
+- `cmd_structure(args)` — A structure for one CDS as the 3D structure window gets it (structure.get: cache, AlphaFold DB, PDB, ESMFold), its PDB file written to a folder, and the fields the window's info panel shows.
+- `entry_fields(e)` — One UniProtKB entry as the command prints it.
+- `cmd_match(args)` — The UniProt entry with exactly the protein of a CDS (or of every CDS), by checksum as Match to UniProt does it (uniprot_match). Read-only unless --write: then a new file with the matched accessions added as db_xref.
+- `blast_fields(h)` — One BLAST hit as the command prints it.
+- `cmd_similar(args)` — `match --similar`: the best Swiss-Prot proteins that resemble the protein of one CDS, as the Protein view's Find Similar Proteins… lists them (blast: BLAST at EMBL-EBI, the protein sequence and a contact email address are sent). Read-only unless --write (with --pick): then a new file with the pick as an /inference note.
+- `cmd_domains(args)` — The UniProt and Pfam domains of a CDS's protein as the Protein view's Domains… button gets them (domains.find; a CDS with no accession is matched to UniProt by checksum first, as Match to UniProt does), placed on the CDS's codons; those already in the file as features are left out. Read-only unless --write: then a new file with the domains as features (and the matched accession, as the window stores it).
 - `cmd_hub(args)` — A UCSC track hub (a URL, a hub.txt or a folder holding one): `list` its tracks (in the hub's groups, with labels, types and whether the hub hides them at first), `get` copies the files of the tracks DNAtelier reads into a new folder. The same reading and copying as Import > Track Hub; the window then loads them.
 - `track_editor(source, tracks=())` — An Editor with no window for `source` (a sequence file, or a DNAtelier Project with its display, tracks, their order, groups, look and highlighted regions, applied as the window applies it: exports.apply_project), with the track files `tracks` added at the end: (editor, [warnings]). What `print` and `recap` draw and count is what the window shows.
 - `load_track(editor, path)` — A track file given on the command line, loaded on `editor` (track_files.load): (entry or None, [warnings]).
@@ -411,7 +428,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cas9_qualifier(nuclease)` — The value of the /DNAtelier_cas9 qualifier: what is needed to know the PAM, protospacer and cut from the feature's location. `key=value` pairs, no quotes or line breaks, so it is valid GenBank text as it is.
 - `parse_cas9(value)` — The Nuclease a /DNAtelier_cas9 value describes, or None if it is not a usable one (damaged by hand).
 - `cas9_of(feature)` — The Nuclease of a feature saved as a guide site, or None for any other feature.
-- `runs(cells)` — [(start, end)] of the consecutive stretches of a list of positions.
 - `site_cells(feature, length)` — The bases of a feature in top-strand order, left to right (a site across the origin of a circle: the end, then the start).
 - `cas9_layout(nuclease, cells, strand, length)` — Where the parts of a guide site are. `cells`: the positions of its bases, left to right on the top strand (protospacer and PAM together); `strand`: the one the guide reads along. Returns a namespace: `proto` and `pam` (lists of (start, end) runs), `proto_cells`, `pam_cells`, `gaps` (the places the nuclease cuts, as the gap before that base: one for Cas9, two for Cas12a, top strand's first), `top_gap`, `bottom_gap`. None if `cells` is not the length of a site.
 - `feature_layout(feature, length)` — cas9_layout of a feature saved as a guide site (None for another feature, or one whose size no longer fits).
@@ -448,6 +464,43 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `annotations_shown(ed)` — Is any annotation type drawn (with no type in the file: is nothing hidden)?
 - `field_width(widget)` — The width of every criteria field: FIELD, or more when the font is larger (125-200 % text, a bigger system font), so that "999" or "any" and the slim arrows both fit (a fixed 64 px crushed the arrows to a sliver).
+
+## app/domain_style.py
+
+- `paint(p, r, color, text, label, font)` — One bar (the piece of a domain in one row) in rectangle `r`: `color` the source's, `text` the view's text colour, `label` its name.
+
+## app/domains.py
+
+- `enabled()` — The sources switched on in Settings, in SOURCES' order.
+- `notice(accession, sources)` — What a fetch of `sources` sends (the accession only), to which services.
+- `valid_accession(text)` — The UniProt accession `text` names (capitals, trimmed); StructureError when it is not one.
+- `parse_uniprot(text)` — (entry name, the entry's sequence, [Domain]) of UniProt's answer for one entry (the amino-acid ranges are the entry's own).
+- `parse_interpro(text)` — [Domain] of InterPro's answer for the Pfam entries of one protein (empty text: InterPro has none); on the UniProt entry's numbering.
+- `now()` — The time as the cache reads it (one place, so a test can move it).
+- `cache_dir()` — The folder of the cached answers.
+- `position_map(reference, protein)` — {position in `reference` (1-based): position in `protein`} of the residues the two sequences share a place for (identical or replaced one for one); None when they are the same sequence (every position keeps its number).
+- `on_protein(domain, places, length)` — `domain` on the protein's own numbering (a copy), or None when none of its residues is in the protein.
+- `find(protein, accession, sources=None)` — The `Found` domains of the amino acids `protein` (a CDS's, up to its first stop) from the UniProt entry `accession`, in `sources` (default: those switched on in Settings). StructureError when a service cannot be reached or answers badly: nothing is partly returned.
+- `codon_places(spans, strand, frame=0)` — [(base, base, base)] of each codon of a CDS in reading order: `spans` its parts as `units.spans` gives them (a part across the origin of a circle goes on past the length), `strand` its strand, `frame` the bases before the first codon (/codon_start - 1). The one place a join, the strand and the origin are dealt with; bases are not reduced modulo the length.
+- `places_of(doc, f)` — codon_places of CDS feature `f` of `doc`, read the way its annotation says.
+- `runs_of(places, first, last, length=0)` — [(start, end)] (0-based, end excluded, in sequence order: past `length` across the origin of a circle, never starting past it) of the bases of amino acids `first` to `last` (0-based, inclusive) of a CDS whose codons are `places`: one run for a CDS in one piece, several for a join.
+- `bars(domains, places, strand, length=0)` — The `Bar`s of `domains` on a CDS whose codons are `places` (see codon_places) of a sequence of `length` bases: each domain cut to the protein, overlapping ones in extra lanes (the first lane that is free where it starts), longer ones first among those that start together.
+- `lane_count(bar_list)` — How many lanes the bars of `bars` fill.
+- `qualifier_value(d, cds='')` — The value of the /DNAtelier_domain qualifier: what is needed to draw the domain again, `key=value` pairs.
+- `parse_qualifier(value)` — {source, acc, type, start, end, cds (a word, see _word)} a /DNAtelier_domain value says, or None if it is not a usable one (damaged by hand).
+- `qualifiers(d, cds='')` — The qualifiers of the feature that writes domain `d` of the CDS labelled `cds`.
+- `features_of(bar_list, cds, length)` — [(kind, location, qualifiers)] that write `bar_list` (the bars of one CDS, labelled `cds`) as features (Document.add_features).
+- `overlay_of(bar_list, cds)` — [(kind, spans, strand, qualifiers)] for Editor.set_overlay: the same features, shown without being added.
+- `said_by(f)` — What the /DNAtelier_domain qualifier of feature `f` says (see parse_qualifier), or None when it is not a domain.
+- `feature_domain(f, places, length, cds='')` — The written `Domain` a feature of the file holds, when it is one lying on the CDS whose codons are `places` (in a sequence of `length` bases) and that is labelled `cds` (a domain says which CDS it is of: another one's is not this one's); else None. The amino acids are read from the bases the feature covers, so an edit that moves the CDS keeps the domain right.
+- `written_on(features, f, places, length, cds='')` — The written `Domain`s of `features` that lie on CDS `f` (see feature_domain).
+- `new_domains(domains, written)` — The `domains` that are not among the `written` ones (a fetched one that is in the file as a feature already is not shown twice).
+- `nothing_new(found, fresh, sources)` — The sentence that says why a lookup `found` leaves nothing to show when `fresh` (its domains not in the file yet) is empty, else ''.
+- `sends_text(accession, sources, matched)` — What a lookup sends, for the command line's answer: the accession (after a match by checksum, when `matched`), or only the checksum.
+- `of_cds(features, f, places, length, protein, previews, cds='')` — (domains, stale) to show for CDS `f` of a sequence of `length` bases whose codons are `places` and whose protein (up to the first stop) is `protein`: the written ones (the features of `features` that are domains lying on it), then the preview of `previews` ({CDS label: Preview}) without those already written; `stale` is True when a preview was fetched for this CDS and its protein is not the one shown any more (hidden: it would be wrong).
+- `feature_tip(f)` — The tooltip (rich text) of a feature that is a domain, else None.
+- `domain_tip(d)` — The tooltip (rich text) of a domain bar of the Protein view.
+- `rows(domains)` — The domains as the command prints them (plain values).
 
 ## app/editor.py
 
@@ -536,6 +589,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 ## app/feature_table.py
 
 - `feature_actions(menu, parent, editor, index)` — Edit / Delete (and, for a CDS, its translation on/off) for feature `index`.
+- `show_in_protein_view(window, editor, index)` — Select CDS `index` (the Protein view follows the selection), then show this file's Protein tab, opening one if there is none.
 - `cds_dialog(parent, editor, index)` — Open Tools > Recode CDS (codon_tools) on CDS `index`: the dialog reads the selected feature.
 - `copy_translation(editor, f)` — The protein of CDS `f` (without its stop) on the clipboard.
 - `features_actions(menu, parent, editor, indices)` — Delete / Hide / Show (and, for CDSs, their translation on/off) for several features at once.
@@ -597,6 +651,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `all_pages()` — Every file page of every window.
 - `last_host()` — The window in use last (the newest one if none was ever in front), None with no window.
+- `usable_page(page)` — `page` if its file is still open, else the page in front (a process that began on a file goes on after that file is closed), None with no window.
 - `find_open(path)` — The page of any window that shows the file at `path`, or None.
 - `show_page(page)` — Bring an open file's page to the front: its tab, then its window.
 - `page_of(widget)` — The file page (the main.MainWindow) a widget is inside: its window() is the host, which has none of a page's attributes.
@@ -1174,12 +1229,14 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `fetch(url, data=None, headers=None, timeout=TIMEOUT)` — The bytes at `url` (a POST when `data` is given). StructureError when it cannot be reached or says no.
 - `clean(sequence)` — The amino acids of `sequence` as capital letters; StructureError when it has others or is empty.
 - `accession_of(qualifiers)` — The UniProt accession in a feature's db_xref (UniProtKB/Swiss-Prot:P69905), or ''.
+- `accession_for(qualifiers, given='')` — (the UniProt accession to use, where it comes from) for a CDS's `qualifiers`: `given` (the command line's --accession), else the CDS's own db_xref; ("", "none") with neither.
 - `scale_bfactors(pdb, factor)` — The PDB text with every B-factor multiplied by `factor` (columns 61-66).
 - `mean_bfactor(pdb)` — Mean B-factor of the alpha carbons (the mean pLDDT of a prediction), or None. A line with no number there is left out.
 - `looks_like_pdb(text)` — (no description)
 - `from_alphafold(accession)` — (no description)
 - `search_pdb(sequence, identity=0.5, rows=25, details=True)` — [PdbHit] of the PDB entries with a chain like the amino acids `sequence` (RCSB's sequence search, best first). `details`: also ask RCSB's data API for their titles, methods, resolutions, organisms and chains.
 - `pdb_links(qualifiers)` — The PDB codes a feature links in its db_xref ("PDB:1BTL"; ENA records list them), in order, each once.
+- `aligned_blocks(a, b)` — (op, a1, a2, b1, b2) of the stretches of sequences `a` and `b` that line up: identical ones ("equal") and ones replaced letter for letter ("replace"); the rest (an insertion, a deletion, a replacement of another length) does not line up and is left out.
 - `similarity(protein, other)` — (identity, covered) of the amino acids `other` against `protein`: identity over the stretch of the protein they line up with (the same letters / its length), covered = that stretch / the protein.
 - `linked_pdb(sequence, codes=(), accession='', most=100)` — [PdbHit] of the PDB entries linked to the protein: `codes` (the feature's PDB links) and the entries whose chains the PDB maps to the UniProt `accession` (curated by UniProt and the PDB: SIFTS), best match first. Each is compared with `sequence` here, on its chain that matches best; only the codes and the accession are sent. shortcut: the first `most` entries only (a well studied protein has hundreds); raise it if one is missed.
 - `pdb_entry(hit)` — The Structure of the PDB entry of `hit` (a PdbHit): its PDB file, the whole entry with its ligands and other chains.
@@ -1190,6 +1247,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cache_key(sequence, accession, source)` — (no description)
 - `cached(sequence, accession, source)` — (no description)
 - `store(sequence, accession, structure)` — (no description)
+- `for_code(sequence, code)` — The Structure of the PDB entry `code` for the amino acids `sequence`, described as the window's Linked entries list describes it (identity, coverage, chains), and kept in the cache as the window keeps an entry picked from a list. An entry already in the cache is not fetched again.
 - `get(sequence, source='Auto', accession='', command='', use_cache=True, job=None)` — A Structure for the amino acids `sequence` from `source` (see SOURCES); StructureError says why not. A local command's results are not cached (the command may change); `accession` is a UniProt accession for AlphaFold DB; `job`: see from_local (a local command can be stopped through it).
 - `viewer_html(structure, title)` — A self-contained page (3Dmol.js inlined) that shows the structure: cartoon coloured by pLDDT / chain / rainbow, with buttons.
 - `model_of(pdb)` — (residues, ligand atoms) of the first model of the PDB text: the amino acids that have an alpha carbon, in file order (first alternate location only), and [(element, (x, y, z), group)] of the other HETATM records, water left out; `group` names the molecule the atom is part of ("HEM A900": its name, chain and number).
@@ -1396,15 +1454,45 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `no_auto_default(*widgets)` — Enter in a field of a dialog presses its default button, and a dialog with no button box makes the first push button the default: Enter in a filter box opened "New…", added a lane, added every ticked feature. Called on the dialog (or any parent), no push button below it is pressed by Enter unless one is made the default on purpose afterwards.
 - `fit_columns(view, stretch=None, cap=320, min_stretch=120, row_numbers=False, fill=False)` — Columns as wide as what they hold (header included, at most `cap` px, longer text is elided by the view), the one descriptive column `stretch` (a name, a note, a source) taking the room left up to its own content, and no column spread wider than its content: what is left stays empty at the right, instead of a "Strand" column 800 px wide in a tab of its own. A width the user drags is kept. Rows are as tall as the font needs; Qt's row numbers are hidden unless `row_numbers`. `fill`: the `stretch` column (the last one) takes all the room left, so no empty band stays at the right of a results table.
 - `right_aligned(item)` — A table item holding a number: right-aligned (digits line up), vertically centred.
-- `dispose_progress(dialog)` — Put a progress dialog away for good, now (run_busy's busy dialog, the background genome search).
+- `dispose_progress(dialog)` — Put a progress dialog away for good, now (run_busy's busy dialog, a progress_window's).
+- `bring_to_front(window)` — Show a window, above the others and active (what a status bar pill's Show does).
+- `hide_button(slot, goes_on='the work goes on', **props)` — The Hide button of a window that runs a process (see HideWhileWorking); `goes_on` says in its tooltip what goes on meanwhile.
+- `progress_window(parent, title, text, modality, name=None, owner=None, key=None)` — A progress window with Hide and Cancel for a lookup in a worker thread: a label that wraps (so the window stays as wide as a sentence), at least 480 px wide, busy bar when its maximum is 0. Not shown, not closed by itself: `show()` it, put it away with close_progress. It is a Process (`.process`, named `name` or the title, tied to `owner`) the status bar shows: Hide puts the window away and makes it non-modal, the work goes on, and the lookup's end goes through `process.finish` so that a result waits for a click (`Process.finish`).
+- `close_progress(bar)` — dispose_progress, also when the window of the progress window is gone already.
+- `finish_progress(bar, kind, outcome)` — The end of a lookup: its progress window is put away, then `outcome()` shows the result now, or, when the window was hidden, when its pill is clicked (`Process.finish`; `kind`: "done", "failed" or "choose").
 - `show_after(dialog, ms)` — A progress dialog with no steps (a busy bar) shows itself after `ms`. setMinimumDuration alone does not do it: Qt starts a 4 s show timer when the dialog is made and restarts it only once the value is the minimum, which a busy bar's (-1) is not; setValue(0) restarts it with `ms`.
 - `run_cancellable(parent, title, work, steps=0)` — Run `work(state)` in a thread with a progress dialog that has a Cancel button (shown after 400 ms), keeping the window responsive. `work` reads `state["cancel"]` to stop early and may set `state["text"]` and `state["done"]` (out of `steps`; 0 steps: a busy bar). Returns what `work` returned, or re-raises its error.
 - `clock(seconds)` — 3:07 for 187 seconds.
 - `activity_text(line, quiet, total)` — What the line under a running command says: how long it has run, its latest output and how long ago that came.
 - `run_busy(parent, text, work)` — Run `work()` in a thread with a "busy" dialog (shown only if it takes more than BUSY_DELAY_MS), keeping the window responsive. Returns its result or re-raises its error. The Rust calls used here release Python's lock, so the GUI really keeps running.
-- `in_background(label, work, done)` — Run `work()` in a worker thread without blocking anything; then `done(value)` on the GUI thread (an exception `work` raised is raised there instead). `label` is what the status bar says while it runs (`background_jobs`). Returns the thread (`.join()` waits).
-- `background_jobs(after=1.0)` — The labels of the `in_background` jobs running for more than `after` seconds, oldest first, each once.
+- `processes(after=SHOW_AFTER)` — The processes the status bar shows, oldest first: all but the plain jobs younger than `after` seconds.
+- `show_running(key)` — Show the window of the process registered with `key` (a single-instance tool that runs, or waits behind its pill): False if none.
+- `find_process(key)` — The running or waiting process registered with `key`, or None (a tool opened again shows its window instead of starting a second).
+- `in_background(label, work, done, pill=True)` — Run `work()` in a worker thread without blocking anything; then `done(value)` on the GUI thread (an exception `work` raised is raised there instead). `label` is what the status bar says while it runs: a grey pill with no buttons after a second (`pill=False` when the work has a Process of its own, a progress window's). Returns the thread (`.join()` waits).
 - `ask(parent, title, text, choices, default=None, detail='')` — A question whose buttons say what they do ("Delete Gene and Parts", "Delete Gene Only", Cancel) instead of Yes / No / Cancel with their meaning spelled out in the text. `choices`: [(key, button text)]; returns the key clicked, None for Cancel (and Escape). `default`: the key of the button Enter presses (None: Cancel).
+
+## app/uniprot_match.py
+
+- `checksum(protein)` — The MD5 UniParc searches by: of the upper-case amino acids, in capitals.
+- `protein_problem(protein)` — Why `protein` (a translation, its final stop already removed) is not searched, or ''.
+- `query(doc, f)` — (the protein of CDS `f`, its final stop removed; the reason it is not searched, or '').
+- `targets(doc, features)` — A `Target` for each CDS of `features`, in order.
+- `source_organism(doc)` — The organism the file's source feature names, or ''.
+- `readable(name)` — A protein name in readable words: underscores and doubled spaces gone, no trailing punctuation, a capital first letter ("beta-lactamase" -> "Beta-lactamase"); '' stays ''.
+- `species(name)` — The first two words of an organism's name without the parenthesised part, in lower case ("Escherichia coli (strain K12)" and "Escherichia coli str. K-12 substr. MG1655" are both "escherichia coli").
+- `same_organism(entry, organism)` — The entry's organism is the file's (same genus and species).
+- `ordered(entries, organism='')` — `entries` for a list the user reads: reviewed first, then those of the file's organism, then by accession.
+- `choose(entries, organism='')` — Apply the selection rule to the active `entries` of a UniParc record: a `Match`.
+- `lookup(protein, organism='', wait=0)` — The `Match` of `protein` (clean, see protein_problem); `organism` is the file's. `wait`: seconds before each request after the first. StructureError when UniProt cannot be reached or answers badly.
+- `run(items, organism='', progress=None, cancelled=None, wait=PAUSE)` — The `Match` of each `Target` of `items`, in order (a protein met twice is asked once); the skipped and the linked ones are not sent. `progress(done, total)` is called before each request; `cancelled()` true stops it: None is returned. StructureError as lookup.
+- `summary(matches)` — "12 matched, 3 to choose, 5 with no exact match, 2 skipped" for the `Match`es of a batch (a part with none is left out).
+- `sentences(matches)` — What a batch did, in plain sentences (one per kind of outcome that occurred), for the `Match`es of its CDS.
+- `with_xref(qualifiers, entry)` — `qualifiers` of a CDS with the db_xref of `entry` added.
+- `changes(rows)` — The edit (`Document.edit_features`: [(feature index, (kind, location, qualifiers))]) that stores the entry of each matched (Target, Match) of `rows`: what the window makes one undo step and the command writes to a new file.
+
+## app/uniprot_ui.py
+
+- `answer(call)` — (what `call()` returned, None) or (None, the text of the error that stopped it): what a worker thread hands to its window (a service that cannot be reached, or a bug: it must not leave the window locked).
 
 ## app/units.py
 
@@ -1416,6 +1504,8 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `site_boundary(f, n, circular)` — The boundary k (0..n) of a site: the gap after base k (1-based), the number GFF3 gives as start = end. The origin of a circle is n.
 - `site_cell(k, n)` — The base a site at boundary k (the gap before base k) is drawn and found with: the base after the gap, the last base for the gap after the end. The core's window query (`Document.features_in`) follows the same rule.
 - `pieces(f, n, circular)` — `spans` cut at the origin so every piece lies inside the sequence: join(4800..4862,1..20) is [(4799, 4862), (0, 20)]. For what slices the sequence or draws one line from 0 to n.
+- `runs(cells)` — [(start, end)] of the consecutive stretches of a sorted list of positions.
+- `location_text(spans, strand, length)` — GenBank location text of the base ranges `spans` [(start, end)] (0-based, end excluded) on `strand`, when the part of a range past base `length` carries on at the start of a circle that long (a range may go on past it, or start past it). Written from the ranges: a fuzzy `<` or `>` mark is lost, which only matters for a feature that wraps.
 - `extent(f, n, circular)` — (start, end) of a feature on the sequence, end past the origin when it wraps (join(x..n,1..y)). A feature with no part on this record (a remote location like J00194.1:100..202) has the empty extent (0, 0): safe to read, nothing to draw or select.
 - `contains(f, pos, n, circular)` — Base `pos` (read modulo `n` on a circle) is in one of the parts of `f`.
 - `overlaps(a, b, start, end, n, circular)` — [a, b) and [start, end) share a base; on a circle either may pass `n` (positions read modulo n).

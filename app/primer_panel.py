@@ -13,7 +13,7 @@ import threading
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QPointF, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPalette, QPolygonF
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPalette
 from PySide6.QtWidgets import (
     QAbstractItemView, QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFrame,
     QApplication, QFormLayout, QHBoxLayout, QLabel, QLineEdit, QMenu, QMessageBox, QPushButton,
@@ -32,7 +32,7 @@ from value_filter import SortItem
 from tool_settings import Param, SettingsDialog
 from reference import Reference, as_reference
 from sequence_view import TEMP_COLOR
-from uikit import fit_columns, plural, run_cancellable
+from uikit import SmallArrows, fit_columns, plural, run_cancellable
 from primer_db import (ORDER_FORMATS, PLATE_SIZE, PURIFICATIONS, SCALES, export_order, order_paths, conditions, tm_rule, MAX_NAME, MAX_NOTE, MAX_PRIMER, add_primers, name_taken, BINDING, binding, db,  # noqa: F401 (re-exported)
                        primer_problem, update_primer)
 
@@ -858,53 +858,14 @@ class _PanelSignals(QObject):
     done = Signal(str, str)   # a genome search finished: the primer's sequence (upper case), and what went wrong or ""
 
 
-class PrimerTree(QTreeWidget):
-    """The primers' tree. Its indent is small (a site sits just under its primer), so its ▸ / ▾ are drawn here at a size of their
-    own, and a click on one, or just beside it, opens or closes the primer instead of starting a selection. Each column is as wide as the primers and their sites on this file, opened or not, so opening or
+class PrimerTree(SmallArrows, QTreeWidget):
+    """The primers' tree. Its indent is small (a site sits just under its primer): see SmallArrows. Each column is as wide as the primers and their sites on this file, opened or not, so opening or
     closing a primer never changes a width; the background genome's rows (added when a primer is opened) do not count: a long
     one is cut, its tooltip says it whole."""
 
-    INDENT = 10     # px per level (Qt's 20 pushed the sites far right)
-    ARROW = 8       # the ▸ / ▾, px
-    SLACK = 6       # a click this far right of the arrow still opens or closes the primer
-
-    def _opens(self, item):
-        return item is not None and (item.childCount() > 0 or item.childIndicatorPolicy() == QTreeWidgetItem.ShowIndicator)
-
-    def drawBranches(self, painter, rect, index):
+    def _opens(self, index):
         item = self.itemFromIndex(index)
-        if not self._opens(item):
-            return
-        c = QPointF(rect.right() - self.indentation() / 2 + 1, rect.center().y())
-        h = self.ARROW / 2
-        points = ([QPointF(c.x() - h, c.y() - h / 2), QPointF(c.x() + h, c.y() - h / 2), QPointF(c.x(), c.y() + h / 2 + 1)]
-                  if item.isExpanded() else
-                  [QPointF(c.x() - h / 2, c.y() - h), QPointF(c.x() + h / 2 + 1, c.y()), QPointF(c.x() - h / 2, c.y() + h)])
-        painter.save()
-        painter.setRenderHint(QPainter.Antialiasing)
-        painter.setPen(Qt.NoPen)
-        painter.setBrush(self.palette().color(QPalette.Text))
-        painter.drawPolygon(QPolygonF(points))
-        painter.restore()
-
-    def mousePressEvent(self, event):
-        pos = event.position().toPoint()
-        index = self.indexAt(pos)
-        item = self.itemFromIndex(index) if index.isValid() and index.column() == 0 else None
-        if event.button() == Qt.LeftButton and self._opens(item):
-            left = self.visualRect(index).left()
-            if left - self.indentation() <= pos.x() <= left + self.SLACK:
-                item.setExpanded(not item.isExpanded())
-                event.accept()
-                return
-        super().mousePressEvent(event)
-
-    def mouseDoubleClickEvent(self, event):   # (a quick second click on the arrow: opened and closed again, not an edit)
-        index = self.indexAt(event.position().toPoint())
-        item = self.itemFromIndex(index) if index.isValid() and index.column() == 0 else None
-        if self._opens(item) and event.position().x() <= self.visualRect(index).left() + self.SLACK:
-            return self.mousePressEvent(event)
-        super().mouseDoubleClickEvent(event)
+        return item is not None and (item.childCount() > 0 or item.childIndicatorPolicy() == QTreeWidgetItem.ShowIndicator)
 
     def sizeHintForColumn(self, column):
         option = QStyleOptionViewItem()

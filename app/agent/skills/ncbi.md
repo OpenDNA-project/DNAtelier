@@ -1,6 +1,6 @@
 # ncbi: search NCBI and fetch a record
 
-**Use when:** the user names a sequence they do not have as a file (a plasmid, a gene, a genome by accession such as `L09137` or `NC_000913.3`) and wants it from NCBI, or asks which records match some words. Same as Import from NCBI. This is the only command that uses the network.
+**Use when:** the user names a sequence they do not have as a file (a plasmid, a gene, a genome by accession such as `L09137` or `NC_000913.3`) and wants it from NCBI, or asks which records match some words. Same as Import from NCBI. `hub`, `structure`, `match` and `domains` also use the network, each for its own purpose.
 
 ## Privacy: tell the user what is sent
 

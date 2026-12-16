@@ -28,6 +28,7 @@ from feature_dialog import edit_feature
 from feature_table import FeatureTable, reverse_primer_dialog
 from map_view import MapView
 from primer_db import add_primers, db
+from process_bar import ProcessBar
 from perf import PerfWindow
 from primer_panel import PrimerDialog, PrimerPanel, export_file, export_for_ordering, import_file, melting_temp
 from assembly_panel import AssemblyPanel, RecombineeringPanel
@@ -48,7 +49,7 @@ from range_boxes import RangeBoxes
 import single_instance
 import storage
 from file_tabs import (UNSAVED, FileHost, FilesPanel, FileStrip, all_pages, files_mode, find_open, last_host, mode, open_in_tabs, set_files_mode,
-                       show_page, window_settings)
+                       show_page, usable_page, window_settings)
 from genome_view import GenomeView
 from uikit import InfoLabel
 import feedback
@@ -91,7 +92,7 @@ from autosave import autosave_path
 from add_record import AddRecordsDialog
 import msa
 import multigb
-from uikit import ask, background_jobs, in_background, limit_tall_boxes, plural, run_busy
+from uikit import ask, in_background, limit_tall_boxes, plural, run_busy, show_running
 
 tool_settings.register_page(genetic_code.TOOL, codon_dialog.UsageBox)   # the codon usage line of the Genetic code page
 tool_settings.register_page(colors.TOOL, color_dialog.KindList)   # the standard colour of each annotation type
@@ -221,6 +222,10 @@ class MainWindow(QMainWindow):
         self.assembly, self.recombineering, self.tool_host = None, None, None
         self.tool_tabs = {}   # title -> widget of the tabs that are tools (Assembly, the databases): kept when their tab closes
         self.status = QLabel()
+        # The background processes (uikit.Process: lookups, downloads, the analyses running for over a second) as pills at the right end,
+        # before the selection readout; the grey tip at the left gives way while any shows.
+        self.process_bar = ProcessBar()
+        self.statusBar().addPermanentWidget(self.process_bar)
         # permanent: the selection readout stays while a message (saved, searched...) is shown, instead of being hidden by it
         self.statusBar().addPermanentWidget(self.status)
         # A tip in grey at the left of the status bar (hidden while a message is shown), a new one every TIP_MS. It takes the room
@@ -230,17 +235,13 @@ class MainWindow(QMainWindow):
         self.tip_label.setStyleSheet("color: gray")
         self.statusBar().addWidget(self.tip_label, 1)
         # Qt hides the tip under a message only when the tip is visible: a message that reached a file tab in the background left
-        # both drawn on top of each other once that tab was shown. Follow the message itself instead.
-        self.statusBar().messageChanged.connect(lambda message: self.tip_label.setVisible(not message))
+        # both drawn on top of each other once that tab was shown. Follow the message itself (and the pills) instead.
+        self.statusBar().messageChanged.connect(self._place_tip)
+        self.process_bar.shown.connect(self._place_tip)
+        self._place_tip()
         self.next_tip()
         self.tip_timer = QTimer(self, interval=TIP_MS, timeout=self.next_tip)
         self.tip_timer.start()
-        # Analyses still running in the background for over a second (uikit.in_background), so the user knows a result is coming.
-        self.jobs_label = QLabel(styleSheet="color: gray")
-        self.jobs_label.hide()
-        self.statusBar().addPermanentWidget(self.jobs_label)   # (the first permanent widget: insert at 0 only warned)
-        self.jobs_timer = QTimer(self, interval=500, timeout=self._show_jobs)
-        self.jobs_timer.start()
         # Display filter in a side panel (its content is made per document, in show_document).
         self.display_dock = QDockWidget("Display", self, objectName="display")
         self.display_dock.setWidget(QLabel())
@@ -730,7 +731,8 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def import_genome(self):
-        GenomeDialog(self).exec()
+        if not show_running(GenomeDialog.KEY):   # a download under way (or waiting behind its pill): its window, not a second one
+            GenomeDialog(self).show()
 
     def import_as_chromosome(self, path=None):
         """Import > DNA > Sequence File as New Chromosome: the sequences of another file become new records of the open file. A
@@ -1888,14 +1890,25 @@ class MainWindow(QMainWindow):
         into the folder chosen, several at once; one on this computer: read where they are); then load them in the hub's groups,
         with its short labels and colours, those it hides at first hidden."""
         from hub_dialog import HubDialog
-        dialog = HubDialog(self, self.editor)
-        if dialog.exec() != QDialog.Accepted:
+        if show_running(HubDialog.KEY):   # copies under way (or waiting behind their pill): their window, not a second one
             return
+        dialog = HubDialog(self.window(), self.editor)
+        dialog.accepted.connect(lambda: self._hub_copied(dialog))
+        dialog.show()
+
+    def _hub_copied(self, dialog):
+        """The hub dialog is accepted (its copies are over, or none were needed): load the tracks. The file it was for may be closed by
+        now: the genome goes to a new tab of the window in front, the tracks only on their file."""
         said = track_hub.unread(dialog.tracks)   # (listed in the dialog, not loaded: said again here)
+        page = usable_page(self)
+        if page is None:   # (no window is left)
+            return
         if dialog.with_genome.isChecked():
-            self._import_hub_genome(dialog.hub, dialog.genome.currentText(), dialog.genome_got, dialog.copied, said)
-        else:
+            page._import_hub_genome(dialog.hub, dialog.genome.currentText(), dialog.genome_got, dialog.copied, said)
+        elif page is self:
             self._load_hub_tracks(dialog.hub, dialog.copied, said)
+        else:
+            page.statusBar().showMessage(f"{dialog.hub.label}: the tracks were copied but not loaded, the file they were for is closed.", 10000)
 
     def _import_hub_genome(self, hub, genome, got, copied, said):
         """The hub's genome (`got`: the FASTA file the dialog wrote and its sequences) opened in a new tab, the tracks loaded on it,
@@ -1989,10 +2002,9 @@ class MainWindow(QMainWindow):
         self.editor.select(start, end)
         self.editor.reveal.emit(start)
 
-    def _show_jobs(self):
-        jobs = background_jobs()
-        self.jobs_label.setText(f"Running in the background: {', '.join(jobs)}…" if jobs else "")
-        self.jobs_label.setVisible(bool(jobs))
+    def _place_tip(self):
+        """The grey tip shows when no message and no process pill takes the status bar."""
+        self.tip_label.setVisible(not self.statusBar().currentMessage() and not self.process_bar.has_pills)
 
     def autosave(self):
         """Write a recovery copy if there are changes since the last one. Never touches

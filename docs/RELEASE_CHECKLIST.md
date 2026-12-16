@@ -13,7 +13,7 @@ feature across base 1 (`demo/pFG051_Chlor.gb`, then Edit > Set Origin to Selecti
 
 ### The window never freezes (genome open)
 1. Type a few bases in the genome. The window stays responsive; enzyme and primer sites disappear for a moment, then come back. The status bar shows
-   "Running in the background: ..." if it takes over a second.
+   a grey pill with the name of the analysis if it takes over a second.
 2. Show enzyme sites (Display) on the genome: sites appear on the whole 4.6 Mb (before: none above 250 kb). Open the Enzymes/Digest table: greyed while it computes, then filled.
 3. Open the Plasmid Checkup on the genome, then edit: it greys and refreshes without freezing.
 4. Search bar: search a 10-base motif in the genome; the window stays usable while it searches. Edit during a search: the old answer is dropped.
