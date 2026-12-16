@@ -317,7 +317,7 @@ class InstallDialog(HideWhileWorking, QDialog):
         self.proc.readyRead.connect(self._read)
         self.proc.finished.connect(self._finished)
         self.proc.errorOccurred.connect(lambda _: self._finished(-1) if self.proc.state() == QProcess.NotRunning else None)
-        self.process = Process(self.windowTitle(), self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._stop))
+        self.process = Process(self.windowTitle(), self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._stop), self.deleteLater)
         self.clock = QTimer(self, interval=1000, timeout=self._tick)   # (the pill says how long it has run)
         self.clock.start()
         argv = runner.command_line(["-lc", plannotate_tool.install_script(plannotate, terminal)])

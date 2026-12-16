@@ -67,13 +67,14 @@ def test_15_48_an_outcome_while_the_window_is_shown_runs_at_once_while_hidden_it
 
 def test_15_49_dismissing_a_finished_process_drops_its_outcome_and_a_cancelled_hidden_one_leaves_none():
     ran = []
-    p = Process("Domains", hide=lambda: None)
+    p = Process("Domains", hide=lambda: None, close=lambda: ran.append("window closed"))
     p.hide()
     p.finish("failed", lambda: ran.append("error text"))
     assert p.state == "failed" and Process.WAITING["failed"] == "Failed, click to see"
     p.dismiss()
     p.open()
-    assert ran == [] and uikit.processes() == []
+    assert ran == ["window closed"] and uikit.processes() == []   # (the hidden window goes with it)
+    ran.clear()
     q = Process("Domains", hide=lambda: None, cancel=lambda: None)
     q.hide()
     q.cancel()

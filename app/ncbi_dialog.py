@@ -291,7 +291,7 @@ class GenomeDialog(HideWhileWorking, QDialog):
     def _run(self, work, what, cancellable=False):
         if cancellable:   # a download (a search is short and stays in the window)
             self.process_name = what.rstrip("…")
-            self.process = Process(self.process_name, self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self.cancel))
+            self.process = Process(self.process_name, self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self.cancel), self.deleteLater)
         self.token = token = object()
         self.stop.set()   # a download still running for an older request stops
         stop = self.stop = threading.Event()

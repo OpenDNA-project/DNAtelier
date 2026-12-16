@@ -1906,11 +1906,13 @@ class MainWindow(QMainWindow):
         now: the genome goes to a new tab of the window in front, the tracks only on their file."""
         said = track_hub.unread(dialog.tracks)   # (listed in the dialog, not loaded: said again here)
         page = usable_page(self)
+        if page is None:   # (no window is left)
+            return
         if dialog.with_genome.isChecked():
             page._import_hub_genome(dialog.hub, dialog.genome.currentText(), dialog.genome_got, dialog.copied, said)
         elif page is self:
             self._load_hub_tracks(dialog.hub, dialog.copied, said)
-        elif page is not None:
+        else:
             page.statusBar().showMessage(f"{dialog.hub.label}: the tracks were copied but not loaded, the file they were for is closed.", 10000)
 
     def _import_hub_genome(self, hub, genome, got, copied, said):

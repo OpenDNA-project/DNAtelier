@@ -758,9 +758,13 @@ class Process:
             outcome()
 
     def dismiss(self):
-        """Drop a finished process and its outcome (a dismissed pick list stores nothing)."""
+        """Drop a finished process and its outcome (a dismissed pick list stores nothing), and its window with it (`close`)."""
         self.outcome = None
         self._remove()
+        try:
+            self._close and self._close()
+        except RuntimeError:   # its window is deleted already
+            pass
 
     def drop(self):
         """The process is over and there is nothing to show (a plain job, a tab's run)."""

@@ -125,7 +125,7 @@ class HubDialog(HideWhileWorking, QDialog):
         self.buttons.button(QDialogButtonBox.Cancel).setText("Cancel All")
         self.retry.hide()
         self.hide_button.show()
-        self.process = Process(f"Track hub: {self.hub.label}", self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._cancel_all))
+        self.process = Process(f"Track hub: {self.hub.label}", self, self.KEY, self.bring, self.hide, self.cancel_then_bring(self._cancel_all), self.deleteLater)
         self.timer.start()
 
     def _cancel(self):
