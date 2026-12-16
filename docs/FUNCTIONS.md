@@ -1243,6 +1243,9 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `from_pdb(sequence)` — (no description)
 - `from_esmfold(sequence)` — (no description)
 - `from_local(sequence, command, job=None)` — Run the user's `command` (words with {fasta} and {pdb}) and read the PDB file it writes. `job` (optional): a namespace whose `proc` is set to the running process, so another thread can stop it (a prediction can run for an hour); it sets `cancelled` first, and then this raises StructureError("Cancelled.").
+- `cif_tables(text, wanted)` — {category: [{field: value}]} of the categories `wanted` (such as "_atom_site") of the first data block of mmCIF text; a category written as a loop or as single items gives its rows alike.
+- `pdb_from_cif(text)` — PDB text (what read_model reads) for the first model of the atoms of mmCIF `text`, with its chain names (author's), the names of its molecules and ligands and its modified residues. PDB has one character for a chain: a longer name gets a free one (up to 62 chains). StructureError when the file has no atoms, or more chains than that.
+- `from_file(path)` — The Structure of a PDB or mmCIF file of the user's, to look at: told by what it holds, not by its name; nothing is asked online and nothing is matched to a protein (a B-factor is not taken for a confidence: `plddt` is False). StructureError says why not.
 - `cache_dir()` — (no description)
 - `cache_key(sequence, accession, source)` — (no description)
 - `cached(sequence, accession, source)` — (no description)
@@ -1257,7 +1260,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `binding_site(model, key, radius)` — (indices in model.residues, keys of other ligands) of what has an atom within `radius` Å of an atom of the ligand `key`.
 - `segments(residues)` — [[indices]] of the runs of residues bonded one to the next (same chain, alpha carbons close enough).
 - `secondary(residues)` — Set the `ss` of each residue from the alpha carbons alone (the distances from i to i+2, i+3, i+4 of P-SEA, Labesse et al. 1997): a prediction has no HELIX/SHEET records, and one rule for every source keeps the pictures alike. A strand also needs a neighbouring strand (an extended loop alone is not a sheet); helices of fewer than 4 and strands of fewer than 3 are dropped.
-- `residue_map(protein, residues)` — {index in `protein`: [indices in `residues`]}: each amino acid of the protein -> the residues of the model that stand for it. The chains are aligned to the protein, so a PDB entry with its own numbering, missing residues or a few substitutions still lines up; every chain that matches about as well as the best one counts (each copy of a homodimer).
+- `residue_map(protein, residues)` — {index in `protein`: [indices in `residues`]}: each amino acid of the protein -> the residues of the model that stand for it. The chains are aligned to the protein, so a PDB entry with its own numbering, missing residues or a few substitutions still lines up; every chain that matches about as well as the best one counts (each copy of a homodimer). No protein (a file opened to look at): nothing maps, every chain is a partner.
 
 ## app/structure_scene.py
 

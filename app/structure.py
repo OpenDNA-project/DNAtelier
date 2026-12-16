@@ -17,6 +17,7 @@ import json
 import math
 import re
 import shlex
+import string
 import subprocess
 import tempfile
 import urllib.error
@@ -416,6 +417,128 @@ def from_local(sequence, command, job=None):
         return found
 
 
+# ---- a file of the user's -------------------------------------------------------------------------------------------------------------
+
+CIF_TOKEN = re.compile(r"""'.*?'(?=\s|$)|".*?"(?=\s|$)|\S+""")
+CHAIN_NAMES = string.ascii_uppercase + string.ascii_lowercase + string.digits   # the one-character chain names of a PDB file
+
+
+def _cif_tokens(text):
+    """(value, quoted) of each word of mmCIF text: a ';' text block is one quoted value, a comment is left out."""
+    lines = iter(text.splitlines())
+    for line in lines:
+        if line.startswith(";"):
+            block = [line[1:]]
+            for line in lines:
+                if line.startswith(";"):
+                    break
+                block.append(line)
+            yield "\n".join(block).strip(), True
+            continue
+        for m in CIF_TOKEN.finditer(line):
+            word = m.group()
+            if word.startswith("#"):
+                break
+            quoted = len(word) > 1 and word[0] in "'\"" and word[-1] == word[0]
+            yield (word[1:-1] if quoted else word), quoted
+
+
+def cif_tables(text, wanted):
+    """{category: [{field: value}]} of the categories `wanted` (such as "_atom_site") of the first data block of mmCIF text; a category
+    written as a loop or as single items gives its rows alike."""
+    tables, tokens, blocks = {}, _cif_tokens(text), 0
+    token = next(tokens, None)
+    while token is not None:
+        value, quoted = token
+        if not quoted and value.startswith("data_"):
+            blocks += 1
+            if blocks > 1:
+                break
+        if quoted or not value.startswith(("_", "loop_")):
+            token = next(tokens, None)
+        elif value == "loop_":
+            names, token = [], next(tokens, None)
+            while token and not token[1] and token[0].startswith("_"):
+                names.append(token[0])
+                token = next(tokens, None)
+            keep, values = bool(names) and names[0].partition(".")[0] in wanted, []
+            while token and (token[1] or not token[0].startswith(("_", "loop_", "data_"))):
+                if keep:
+                    values.append(token[0])
+                token = next(tokens, None)
+            if keep:
+                fields = [n.partition(".")[2] for n in names]
+                tables[names[0].partition(".")[0]] = [dict(zip(fields, values[k:k + len(fields)])) for k in range(0, len(values), len(fields))]
+        else:   # _category.field value
+            category, _, field_ = value.partition(".")
+            token = next(tokens, None)
+            if token and category in wanted:
+                tables.setdefault(category, [{}])[0][field_] = token[0]
+            token = next(tokens, None)
+    return tables
+
+
+def pdb_from_cif(text):
+    """PDB text (what read_model reads) for the first model of the atoms of mmCIF `text`, with its chain names (author's), the names of its
+    molecules and ligands and its modified residues. PDB has one character for a chain: a longer name gets a free one (up to 62 chains).
+    StructureError when the file has no atoms, or more chains than that."""
+    tables = cif_tables(text, {"_atom_site", "_entity", "_chem_comp", "_pdbx_struct_mod_residue"})
+    atoms = tables.get("_atom_site")
+    if not atoms:
+        raise StructureError("This mmCIF file has no atoms (no _atom_site table).")
+
+    def got(row, *names):
+        return next((v for n in names if (v := row.get(n, ".")) not in (".", "?")), "")
+    names = list(dict.fromkeys(got(a, "auth_asym_id", "label_asym_id") or "A" for a in atoms))
+    free = iter(c for c in CHAIN_NAMES if c not in names)
+    short = {n: n if len(n) == 1 else next(free, None) for n in names}
+    if None in short.values():
+        raise StructureError(f"This mmCIF file has {len(names)} chains: a PDB file names at most {len(CHAIN_NAMES)}.")
+    model, entity_of, lines = got(atoms[0], "pdbx_PDB_model_num"), {}, []
+    body = []
+    try:
+        for n, a in enumerate(atoms):
+            alt = got(a, "label_alt_id")
+            if got(a, "pdbx_PDB_model_num") != model or alt not in ("", "A"):   # the first model, the first alternate location
+                continue
+            chain = got(a, "auth_asym_id", "label_asym_id") or "A"
+            entity_of.setdefault(short[chain], got(a, "label_entity_id"))
+            x, y, z = (float(a[k]) for k in ("Cartn_x", "Cartn_y", "Cartn_z"))
+            body.append(f"{got(a, 'group_PDB') or 'ATOM':<6}{n % 100000:>5} {got(a, 'auth_atom_id', 'label_atom_id')[:4]:<4}{alt or ' '}"
+                        f"{got(a, 'auth_comp_id', 'label_comp_id')[:3]:>3} {short[chain]}{got(a, 'auth_seq_id', 'label_seq_id') or '0':>4}"
+                        f"{got(a, 'pdbx_PDB_ins_code')[:1] or ' '}   {x:8.3f}{y:8.3f}{z:8.3f}  1.00{float(got(a, 'B_iso_or_equiv') or 0):6.2f}"
+                        f"          {got(a, 'type_symbol')[:2]:>2}")
+    except (KeyError, ValueError):
+        raise StructureError("The atoms of this mmCIF file are not readable (a coordinate is missing or is not a number).") from None
+    for e in tables.get("_entity", []):
+        chains = [c for c, entity in entity_of.items() if entity == e.get("id")]
+        if chains and got(e, "pdbx_description"):
+            lines += [f"COMPND    MOLECULE: {got(e, 'pdbx_description')};", f"COMPND    CHAIN: {', '.join(chains)};"]
+    lines += [f"HETNAM     {c['id'][:3]:<3} {c['name']}" for c in tables.get("_chem_comp", []) if c.get("id") and got(c, "name")]
+    lines += [("MODRES" + " " * 6).ljust(12) + f"{m.get('label_comp_id', '')[:3]:<3}".ljust(12) + f"{m.get('parent_comp_id', '')[:3]:<3}"
+              for m in tables.get("_pdbx_struct_mod_residue", [])]
+    return "\n".join(lines + body) + "\n"
+
+
+def from_file(path):
+    """The Structure of a PDB or mmCIF file of the user's, to look at: told by what it holds, not by its name; nothing is asked online
+    and nothing is matched to a protein (a B-factor is not taken for a confidence: `plddt` is False). StructureError says why not."""
+    path = Path(path)
+    try:
+        text = path.read_text(errors="replace")
+    except OSError as e:
+        raise StructureError(f"{path.name} could not be read: {e}") from None
+    if "_atom_site." in text:
+        pdb, kind = pdb_from_cif(text), "mmCIF"
+    elif looks_like_pdb(text):
+        pdb, kind = text, "PDB"
+    else:
+        raise StructureError(f"{path.name} is neither a PDB file (no ATOM records) nor an mmCIF file (no _atom_site table).")
+    found = Structure(pdb, "File", f"File {path.name}", False)
+    found.info = _fields(Protein=path.name, Source="A file on this computer", Format=kind)
+    return found
+
+
 # ---- the cache ------------------------------------------------------------------------------------------------------------------------
 
 
@@ -738,7 +861,10 @@ def secondary(residues):
 def residue_map(protein, residues):
     """{index in `protein`: [indices in `residues`]}: each amino acid of the protein -> the residues of the model that stand for it.
     The chains are aligned to the protein, so a PDB entry with its own numbering, missing residues or a few substitutions still
-    lines up; every chain that matches about as well as the best one counts (each copy of a homodimer)."""
+    lines up; every chain that matches about as well as the best one counts (each copy of a homodimer). No protein (a file opened to
+    look at): nothing maps, every chain is a partner."""
+    if not protein:
+        return {}
     chains = {}
     for k, r in enumerate(residues):
         chains.setdefault(r.chain, []).append(k)

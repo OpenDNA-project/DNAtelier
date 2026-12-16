@@ -15,6 +15,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Right-click a ligand > Select the Residues Around It selects its binding site (in the sequence, from its first residue to its last); Centre on It turns the view around it.
 - Added: DNA and RNA chains of a structure are drawn, modified amino acids stay in their chain, and water can be shown.
 - Added: A structure got before opens in the Protein view by itself, from the cache: nothing is asked online.
+- Added: Import > Proteins > Structure File opens a PDB or mmCIF file of yours (a designed binder, a prediction made elsewhere) in a 3D window of its own, to look at; it is matched to no protein and nothing is sent online.
 - Added: Settings > Protein holds the 3D view's default style and colouring, atoms by element, the binding-site radius and the atom count past which turning is said to be slow.
 
 **Bugfixes**

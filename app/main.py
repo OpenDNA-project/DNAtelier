@@ -43,7 +43,9 @@ import icons
 import image_export
 import ncbi
 from ncbi_dialog import GenomeDialog, NcbiDialog
+import structure
 from structure_dialog import StructureDialog
+from structure_window import StructureWindow
 from search_bar import SearchBar
 from range_boxes import RangeBoxes
 import single_instance
@@ -388,6 +390,7 @@ class MainWindow(QMainWindow):
         proteins.addAction(wip.mark_action(QAction("Protein &FASTA (3D Structure)…", self, triggered=self.import_protein), "protein"))
         proteins.addAction(wip.mark_action(QAction("From &NCBI (Protein)…", self, triggered=lambda: self.import_ncbi("Protein")),
                                            "protein"))
+        proteins.addAction(QAction("&Structure File (PDB, mmCIF)…", self, triggered=self.import_structure))
         primer_import = imp.addMenu("P&rimers")
         primer_import.addAction(QAction("Primer &List (TSV, CSV, FASTA)…", self, triggered=lambda: import_file(self, self.editor)))
 
@@ -846,6 +849,20 @@ class MainWindow(QMainWindow):
         self.structure_window = StructureDialog(self, name, protein, "")
         self.structure_window.show()
         return self.structure_window
+
+    def import_structure(self):
+        """Import > Proteins > Structure File: a PDB or mmCIF file, in a 3D window of its own (to look at: it is matched to no protein)."""
+        path, _ = QFileDialog.getOpenFileName(self, "Import Structure File", "", "Structure files (*.pdb *.ent *.cif *.mmcif);;All files (*)")
+        if not path:
+            return None
+        try:
+            found = structure.from_file(path)
+        except structure.StructureError as e:
+            QMessageBox.warning(self, "Structure File", f"{path}\n\n{e}")
+            return None
+        window = StructureWindow(self, found, Path(path).name)
+        window.show()
+        return window
 
     def _fill_recent_menu(self):
         """File > Open Recent: the files of the start page's list (pinned ones first), each opened here or in a new window."""

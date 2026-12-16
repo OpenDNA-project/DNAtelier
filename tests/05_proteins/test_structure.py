@@ -326,3 +326,74 @@ def test_05_10_a_complex_is_read_whole_chains_modified_residues_ligands_water_an
     to_model = structure.residue_map("MYK", model.residues)
     assert to_model == {0: [0, 3], 1: [1, 4], 2: [2, 5]}, "both copies follow the protein; the bases are not amino acids"
     assert structure.partner_chains(model, to_model) == ["B", "C", "E"]
+
+
+CIF = """data_binder
+loop_
+_entity.id
+_entity.pdbx_description
+1 'Target kinase'
+2
+;Designed binder
+;
+loop_
+_chem_comp.id
+_chem_comp.name
+ATP "ADENOSINE-5'-TRIPHOSPHATE"
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.B_iso_or_equiv
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM   1 C CA . MET A 1 1 0.0 0.0 0.0 90.0 1 A 1
+ATOM   2 C CA . LYS A 1 2 3.8 0.0 0.0 80.0 2 A 1
+ATOM   3 C CA A GLY B 2 1 0.0 10.0 0.0 70.0 1 BB 1
+ATOM   4 C CA B GLY B 2 1 5.0 10.0 0.0 70.0 1 BB 1
+HETATM 5 P PG . ATP C . . 5.0 0.0 3.0 40.0 301 C 1
+HETATM 6 O "O5'" . ATP C . . 6.5 0.0 3.0 40.0 301 C 1
+ATOM   7 C CA . MET A 1 1 99.0 99.0 99.0 10.0 1 A 2
+"""
+
+
+def test_05_19_a_pdb_or_mmcif_file_is_read_to_look_at_with_no_protein_to_match(tmp_path):
+    """A PDB file is kept as it is. An mmCIF file (what AlphaFold 3, Boltz and Chai write) becomes the same model: the author's chain names, a
+    two-letter chain given a free letter, the names of its molecules (one in a ';' text block) and its ligand (the name quoted, its atom
+    name quoted too), the first alternate location and the first model only. With no protein, no chain maps and every chain is a partner."""
+    pdb = tmp_path / "one.pdb"
+    pdb.write_text(pdb_text := line(1, "MET", "A", 1, (0, 0, 0)) + "\n")
+    found = structure.from_file(pdb)
+    assert (found.pdb, found.info["Format"], found.plddt, found.info["Protein"]) == (pdb_text, "PDB", False, "one.pdb")
+    cif = tmp_path / "binder.cif"
+    cif.write_text(CIF)
+    found = structure.from_file(cif)
+    assert found.info["Format"] == "mmCIF" and found.source == "File"
+    model = structure.read_model(found.pdb)
+    assert [(r.chain, r.number, r.aa, r.ca, r.b) for r in model.residues] == [
+        ("A", "1", "M", (0.0, 0.0, 0.0), 90.0), ("A", "2", "K", (3.8, 0.0, 0.0), 80.0), ("B", "1", "G", (0.0, 10.0, 0.0), 70.0)], \
+        "BB is B; alternate B and model 2 are left out"
+    assert model.names == {"A": "Target kinase", "B": "Designed binder"}
+    atp, = model.ligands
+    assert (atp.key, atp.full, [a[:2] for a in atp.atoms]) == ("ATP C301", "ADENOSINE-5'-TRIPHOSPHATE", [("PG", "P"), ("O5'", "O")])
+    assert structure.residue_map("", model.residues) == {} and structure.partner_chains(model, {}) == ["A", "B"]
+    with pytest.raises(StructureError, match="neither a PDB file"):
+        (tmp_path / "notes.txt").write_text("hello\n")
+        structure.from_file(tmp_path / "notes.txt")
+    with pytest.raises(StructureError, match="no atoms"):
+        structure.pdb_from_cif("data_x\n_entity.id 1\n")
+    with pytest.raises(StructureError, match="not readable"):
+        structure.pdb_from_cif("data_x\n_atom_site.id 1\n")
+    many = CIF.split("ATOM   1")[0] + "".join(f"ATOM {n} C CA . GLY X{n} 1 1 0 0 0 5 1 X{n} 1\n" for n in range(63))
+    with pytest.raises(StructureError, match="63 chains"):
+        structure.pdb_from_cif(many)

@@ -132,3 +132,28 @@ def test_16_42_the_fields_under_the_buttons_say_what_the_cds_has_and_a_cached_st
     pick("bare")
     assert (plain(view.uniprot_field), plain(view.structure_field)) == ("not matched", "none yet")
     assert not view.view3d.isVisibleTo(view), "no structure for this protein"
+
+
+def test_16_43_a_structure_file_opens_in_a_window_of_its_own_with_every_chain_a_partner(app, tmp_path):
+    """Import > Proteins > Structure File: the 3D view and the Complex section of a file with a target, a binder and an ATP, with no protein: nothing
+    is "in the model", both chains are listed, a chip or a click makes the selection, a ligand's site selects the chains' residues around it
+    (the radius of the Settings), and the view's ✕ closes the window."""
+    from structure_window import StructureWindow
+    path = tmp_path / "design.pdb"
+    path.write_text(complex_pdb())
+    found = structure.from_file(path)
+    window = StructureWindow(None, found, path.name)
+    window.show()
+    QApplication.processEvents()
+    canvas = window.view.canvas
+    assert window.windowTitle() == "design.pdb" and "In the model" not in window.view.shown_fields
+    assert canvas.partners == ["A", "B", "D"] and [b[0].toPlainText() for b in window.complex.blocks] == ["MKFGEDLW", "AAA", "MKFGEDLW"]
+    window._picked("ATP A900", False)
+    assert window.extra == {"ATP A900"}
+    window.complex.ligand_picked.emit("ATP A900", False)
+    window._site("ATP A900")
+    assert window.extra == {2, 3, 8, "ATP A900"}, "residues 3 and 4 of chain A and the first base of the DNA, within the radius"
+    window.complex.cleared.emit()
+    assert window.extra == set()
+    window.view._close()
+    assert not window.isVisible()

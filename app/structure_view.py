@@ -665,7 +665,8 @@ class StructureView(QWidget):
         if not info:   # a structure cached before the fields existed: its one line says it all
             info = {"Source": found.source}
         mapped = len(self.canvas.to_model)
-        info["In the model"] = f"{mapped:,} of {len(protein):,} aa" + (f" ({mapped / len(protein):.0%})" if mapped < len(protein) else "")
+        if protein:   # (a file opened to look at has no protein to cover)
+            info["In the model"] = f"{mapped:,} of {len(protein):,} aa" + (f" ({mapped / len(protein):.0%})" if mapped < len(protein) else "")
         self.shown_fields = info
         while self.fields.count():
             self.fields.takeAt(0).widget().deleteLater()

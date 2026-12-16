@@ -203,8 +203,7 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
   </section>
 </div>
 
-<script type="application/json" id="data">
-{
+<script type="application/json" id="data">{
  "generated": "2026-12-16",
  "repo": "",
  "ref": "main",
@@ -11220,6 +11219,70 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
    ],
    "verdict": "sound",
    "evidence": "Read only."
+  },
+  {
+   "id": "tests/05_proteins/test_structure.py::test_05_19_a_pdb_or_mmcif_file_is_read_to_look_at_with_no_protein_to_match",
+   "file": "tests/05_proteins/test_structure.py",
+   "name": "test_05_19_a_pdb_or_mmcif_file_is_read_to_look_at_with_no_protein_to_match",
+   "line": 370,
+   "suite": "py",
+   "category": 5,
+   "number": 19,
+   "result": "passed",
+   "seconds": 0.005,
+   "message": "",
+   "described": true,
+   "doc": "A PDB file is kept as it is. An mmCIF file (what AlphaFold 3, Boltz and Chai write) becomes the same model: the author's chain names, a\ntwo-letter chain given a free letter, the names of its molecules (one in a ';' text block) and its ligand (the name quoted, its atom\nname quoted too), the first alternate location and the first model only. With no protein, no chain maps and every chain is a partner.",
+   "checks": [
+    "assert (found.pdb, found.info['Format'], found.plddt, found.info['Protein']) == (pdb_text, 'PDB', False, 'one.pdb')",
+    "assert found.info['Format'] == 'mmCIF' and found.source == 'File'",
+    "assert [(r.chain, r.number, r.aa, r.ca, r.b) for r in model.residues] == [('A', '1', 'M', (0.0, 0.0, 0.0), 90.0), ('A', '2', 'K', (3.8, 0.0, 0.0), 80.0), ('B', '1', 'G', (0.0, 10.0, 0.0), 70.0)], 'BB is B; alternate B and model 2 are left out'",
+    "assert model.names == {'A': 'Target kinase', 'B': 'Designed binder'}",
+    "assert (atp.key, atp.full, [a[:2] for a in atp.atoms]) == ('ATP C301', \"ADENOSINE-5'-TRIPHOSPHATE\", [('PG', 'P'), (\"O5'\", 'O')])",
+    "assert structure.residue_map('', model.residues) == {} and structure.partner_chains(model, {}) == ['A', 'B']",
+    "pytest.raises(StructureError, match='neither a PDB file')",
+    "pytest.raises(StructureError, match='no atoms')",
+    "pytest.raises(StructureError, match='not readable')",
+    "pytest.raises(StructureError, match='63 chains')"
+   ],
+   "area": "3D structure: opening a file of the user's",
+   "role": "Without it a designed binder or a prediction made elsewhere could open with its chains mixed up (a two-letter chain merged into another), the second model or an alternate location drawn on top of the first, its ligand or molecule names lost, or a file that is no structure opening as an empty view.",
+   "summary": "A PDB file is kept as it is; an mmCIF file becomes the same model read_model reads, and with no protein to match every chain is a partner. A file that is neither, or an mmCIF with no atoms, unreadable atoms or more than 62 chains, says why.",
+   "setup": "A one-atom PDB file; a hand-written mmCIF with two entities (one named in a ';' text block), an ATP named with a quoted name and a quoted atom name O5', chains A and BB, an alternate location B and a second model; a text file; two broken mmCIF texts; 63 chains.",
+   "cases": [
+    {
+     "step": "A. A PDB file",
+     "input": "one.pdb",
+     "expected": "The text unchanged, Format PDB, no confidence flag, the file name as its title."
+    },
+    {
+     "step": "B. An mmCIF file",
+     "input": "binder.cif",
+     "expected": "Residues A1 M (B 90), A2 K, B1 G at (0, 10, 0): BB takes the free letter B, the alternate B and model 2 are left out."
+    },
+    {
+     "step": "B. An mmCIF file",
+     "input": "Its molecules and ligand",
+     "expected": "Chain names {A: Target kinase, B: Designed binder}; ligand ATP C301 named ADENOSINE-5'-TRIPHOSPHATE with atoms PG and O5'."
+    },
+    {
+     "step": "C. No protein",
+     "input": "residue_map('') and partner_chains",
+     "expected": "Nothing maps; chains A and B are both partners."
+    },
+    {
+     "step": "D. Not a structure",
+     "input": "A text file, a table-less mmCIF, an atom with no coordinates, 63 chains",
+     "expected": "A StructureError each: neither a PDB file, no atoms, not readable, 63 chains."
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "Cross-checked once by hand against Biopython's mmCIF writer (same model as the PDB), but that check is not in the suite.",
+    "Only a hand-written mmCIF is tested: a real AlphaFold 3 or Boltz file is not."
+   ],
+   "verdict": "sound"
   },
   {
    "id": "tests/06_primers/test_melting_hairpins.py::test_06_01_melting_temperature_matches_santalucia_and_biopython",
@@ -29648,10 +29711,58 @@ dl.guide dt { font-weight: 500; } dl.guide dd { margin: 0; color: var(--muted); 
     "assert (plain(view.uniprot_field), plain(view.structure_field)) == ('not matched', 'none yet')",
     "assert not view.view3d.isVisibleTo(view), 'no structure for this protein'"
    ]
+  },
+  {
+   "id": "tests/16_windows_widgets/test_structure_view.py::test_16_43_a_structure_file_opens_in_a_window_of_its_own_with_every_chain_a_partner",
+   "file": "tests/16_windows_widgets/test_structure_view.py",
+   "name": "test_16_43_a_structure_file_opens_in_a_window_of_its_own_with_every_chain_a_partner",
+   "line": 137,
+   "suite": "py",
+   "category": 16,
+   "number": 43,
+   "result": "passed",
+   "seconds": 0.917,
+   "message": "",
+   "described": true,
+   "doc": "Import > Proteins > Structure File: the 3D view and the Complex section of a file with a target, a binder and an ATP, with no protein: nothing\nis \"in the model\", both chains are listed, a chip or a click makes the selection, a ligand's site selects the chains' residues around it\n(the radius of the Settings), and the view's ✕ closes the window.",
+   "checks": [
+    "assert window.windowTitle() == 'design.pdb' and 'In the model' not in window.view.shown_fields",
+    "assert canvas.partners == ['A', 'B', 'D'] and [b[0].toPlainText() for b in window.complex.blocks] == ['MKFGEDLW', 'AAA', 'MKFGEDLW']",
+    "assert window.extra == {'ATP A900'}",
+    "assert window.extra == {2, 3, 8, 'ATP A900'}, 'residues 3 and 4 of chain A and the first base of the DNA, within the radius'",
+    "assert window.extra == set()",
+    "assert not window.isVisible()"
+   ],
+   "area": "3D structure: the window of a file",
+   "role": "Without it Import > Proteins > Structure File could open a window with no chains listed, still claim a share of a protein that is not there, or leave a selection or the window stuck.",
+   "summary": "A structure file opens in its own window: the title is the file name, no 'In the model' line, every chain is a partner with its letters, the ligand chip and its site make the selection, Esc clears it and the view's ✕ closes the window.",
+   "setup": "The complex of the Protein panel's tests (protein on A, DNA on B, a copy on D, ATP on A, a water) saved as a PDB file, read by structure.from_file and shown in a StructureWindow offscreen.",
+   "cases": [
+    {
+     "step": "A. Opening",
+     "input": "design.pdb",
+     "expected": "Window titled design.pdb; no 'In the model' field; partners A, B, D with the letters MKFGEDLW, AAA, MKFGEDLW."
+    },
+    {
+     "step": "B. Selecting",
+     "input": "The ATP chip, then Select the Residues Around It",
+     "expected": "The selection is the ATP, then residues 3 and 4 of chain A and the first DNA base with the ATP."
+    },
+    {
+     "step": "C. Clearing and closing",
+     "input": "Esc, then the view's ✕",
+     "expected": "The selection is empty; the window is no longer visible."
+    }
+   ],
+   "oracle": "hand-computed",
+   "strength": "adequate",
+   "issues": [
+    "The menu entry and the file dialog are not exercised (the test builds the window from a file directly)."
+   ],
+   "verdict": "sound"
   }
  ]
-}
-</script>
+}</script>
 <script>
 (function () {
   const D = JSON.parse(document.getElementById("data").textContent);
