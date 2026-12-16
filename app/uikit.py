@@ -394,6 +394,28 @@ def close_progress(bar):
         pass
 
 
+class HideWhileWorking:
+    """Mixin for a non-modal QDialog that runs a long process (`self.process`, a Process, set while it runs; first in the bases:
+    `class D(HideWhileWorking, QDialog)`). Escape, the window's ✕ and a Hide button (`hide_work`) put the window away while the process
+    runs, the work goes on; only the dialog's own Cancel / Stop ends it. `bring` is the Show of its pill (and what a finished pill opens)."""
+    process = None
+
+    def bring(self):
+        self.show()
+        self.raise_()
+        self.activateWindow()
+
+    def hide_work(self):
+        if self.process is not None:
+            self.process.hide()   # (the Process calls the owner's hide: `self.hide`)
+
+    def done(self, result):   # every way to close (Esc, the window's ✕, accept, reject) ends here
+        if self.process is not None and self.process.state == "running":
+            self.hide_work()
+            return
+        super().done(result)
+
+
 class SmallArrows:
     """Mixin for a QTreeView with a small indent (a row sits just under its parent): the ▸ / ▾ are drawn at a size of their own, and a
     click on one, or just beside it, opens or closes the row instead of starting a selection (a quick second click is not an edit).

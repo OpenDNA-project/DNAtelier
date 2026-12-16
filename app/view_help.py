@@ -137,7 +137,8 @@ ENTRIES = {
          "the file, and they are recognised again when it is reopened.",
          "<b>3D Structure…</b> finds a model (AlphaFold, PDB, ESMFold or your own command).",
          "A lookup's window has <b>Hide</b> (Esc too): it goes away, the work goes on, and its pill at the right of the status bar "
-         "has <b>Show</b> and a cancelling ✕. A result that arrives meanwhile waits on the pill (“Done, click to see”, “Choose a match”)."],
+         "has <b>Show</b> and a cancelling ✕. A result that arrives meanwhile waits on the pill (“Done, click to see”, “Choose a match”). "
+         "The Background Genome download, the Track Hub copy and the install of the Optional tools hide the same way."],
         ["Nothing is sent until you press a button, and no question comes first: the button's tooltip says what it sends. "
          "Match to UniProt sends only a checksum of the protein; Domains… only a UniProt accession (a checksum first, when "
          "the CDS has none); 3D Structure… says which service gets the sequence before you press Get Structure; "

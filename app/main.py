@@ -49,7 +49,7 @@ from range_boxes import RangeBoxes
 import single_instance
 import storage
 from file_tabs import (UNSAVED, FileHost, FilesPanel, FileStrip, all_pages, files_mode, find_open, last_host, mode, open_in_tabs, set_files_mode,
-                       show_page, window_settings)
+                       show_page, usable_page, window_settings)
 from genome_view import GenomeView
 from uikit import InfoLabel
 import feedback
@@ -91,7 +91,7 @@ from autosave import autosave_path
 from add_record import AddRecordsDialog
 import msa
 import multigb
-from uikit import ask, in_background, limit_tall_boxes, plural, run_busy
+from uikit import ask, find_process, in_background, limit_tall_boxes, plural, run_busy
 
 tool_settings.register_page(genetic_code.TOOL, codon_dialog.UsageBox)   # the codon usage line of the Genetic code page
 tool_settings.register_page(colors.TOOL, color_dialog.KindList)   # the standard colour of each annotation type
@@ -733,7 +733,10 @@ class MainWindow(QMainWindow):
         dialog.exec()
 
     def import_genome(self):
-        GenomeDialog(self).exec()
+        running = find_process(GenomeDialog.KEY)   # a download under way (or waiting behind its pill): its window, not a second one
+        if running is not None:
+            return running.show()
+        GenomeDialog(self).show()
 
     def import_as_chromosome(self, path=None):
         """Import > DNA > Sequence File as New Chromosome: the sequences of another file become new records of the open file. A
@@ -1897,14 +1900,24 @@ class MainWindow(QMainWindow):
         into the folder chosen, several at once; one on this computer: read where they are); then load them in the hub's groups,
         with its short labels and colours, those it hides at first hidden."""
         from hub_dialog import HubDialog
-        dialog = HubDialog(self, self.editor)
-        if dialog.exec() != QDialog.Accepted:
-            return
+        running = find_process(HubDialog.KEY)   # copies under way (or waiting behind their pill): their window, not a second one
+        if running is not None:
+            return running.show()
+        dialog = HubDialog(self.window(), self.editor)
+        dialog.accepted.connect(lambda: self._hub_copied(dialog))
+        dialog.show()
+
+    def _hub_copied(self, dialog):
+        """The hub dialog is accepted (its copies are over, or none were needed): load the tracks. The file it was for may be closed by
+        now: the genome goes to a new tab of the window in front, the tracks only on their file."""
         said = track_hub.unread(dialog.tracks)   # (listed in the dialog, not loaded: said again here)
+        page = usable_page(self)
         if dialog.with_genome.isChecked():
-            self._import_hub_genome(dialog.hub, dialog.genome.currentText(), dialog.genome_got, dialog.copied, said)
-        else:
+            page._import_hub_genome(dialog.hub, dialog.genome.currentText(), dialog.genome_got, dialog.copied, said)
+        elif page is self:
             self._load_hub_tracks(dialog.hub, dialog.copied, said)
+        elif page is not None:
+            page.statusBar().showMessage(f"{dialog.hub.label}: the tracks were copied but not loaded, the file they were for is closed.", 10000)
 
     def _import_hub_genome(self, hub, genome, got, copied, said):
         """The hub's genome (`got`: the FASTA file the dialog wrote and its sequences) opened in a new tab, the tracks loaded on it,

@@ -20,7 +20,8 @@ import validate
 from storage import local_dir
 from structure_dialog import StructureDialog
 from data_table import DataTable
-from uikit import fit_columns, no_auto_default, plural
+from file_tabs import usable_page
+from uikit import HideWhileWorking, Process, fit_columns, no_auto_default, plural
 
 COLUMNS = ["Accession", "Title", "Length", "Organism", "Updated"]
 
@@ -228,12 +229,17 @@ class NcbiDialog(QDialog):
 GENOME_COLUMNS = ["Accession", "Organism", "Assembly", "Level", "Size", "Sequences", "Released"]
 
 
-class GenomeDialog(QDialog):
-    """Background genomes from NCBI Datasets: search, download (kept in the data folder), open or use for off-target checks."""
+class GenomeDialog(HideWhileWorking, QDialog):
+    """Background genomes from NCBI Datasets: search, download (kept in the data folder), open or use for off-target checks.
+    Not modal: a download is a Process of the status bar (Hide, Show, Cancel), and what follows it (opening the genome, making it the
+    reference) is done when it ends, or, hidden, when its pill is clicked. A child of the window, not of the file page: closing the file
+    leaves the download alone."""
+    KEY = "genome"   # what File > Import > Background Genome asks `uikit.find_process` for before it opens another window
 
     def __init__(self, window):
-        super().__init__(window)
-        self.window, self.assemblies, self.token, self.opened = window, [], None, None
+        super().__init__(window.window())
+        self.window, self.assemblies, self.token, self.opened, self.process_name = window, [], None, None, ""
+        self.finished.connect(self.deleteLater)
         self.setWindowTitle("Background Genome from NCBI")
         self.resize(980, 520)
         self.query = QLineEdit(placeholderText="An organism (Escherichia coli, Saccharomyces cerevisiae, 562) or an assembly accession "
@@ -258,7 +264,8 @@ class GenomeDialog(QDialog):
         # While NCBI answers: a moving bar (a download's size is not known beforehand), and for a download a Cancel.
         self.progress = QProgressBar(minimum=0, maximum=0, textVisible=False, maximumWidth=160)
         self.cancel_button = QPushButton("Cancel", clicked=self.cancel, toolTip="Stop the download (nothing half-written is kept)")
-        for w in (self.progress, self.cancel_button):
+        self.hide_button = QPushButton("Hide", clicked=self.hide_work, toolTip="Put this window away: the download goes on, and the status bar has its button")
+        for w in (self.progress, self.hide_button, self.cancel_button):
             keep = w.sizePolicy()
             keep.setRetainSizeWhenHidden(True)   # the buttons beside them do not move when they show
             w.setSizePolicy(keep)
@@ -268,7 +275,7 @@ class GenomeDialog(QDialog):
         top.addWidget(self.query, 1)
         top.addWidget(self.reference_only)
         top.addWidget(button_style.primary(self.find))
-        row = button_style.action_bar(self.status, self.progress, self.cancel_button, self.reference_button, final=self.open_button)
+        row = button_style.action_bar(self.status, self.progress, self.hide_button, self.cancel_button, self.reference_button, final=self.open_button)
         layout = QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.table, 1)
@@ -282,6 +289,9 @@ class GenomeDialog(QDialog):
         return ncbi.usable_key()[0]   # set in Import from NCBI (the command line reads it the same way)
 
     def _run(self, work, what, cancellable=False):
+        if cancellable:   # a download (a search is short and stays in the window)
+            self.process_name = what.rstrip("…")
+            self.process = Process(self.process_name, self, self.KEY, self.bring, self.hide, self._cancel_shown)
         self.token = token = object()
         self.stop.set()   # a download still running for an older request stops
         stop = self.stop = threading.Event()
@@ -290,6 +300,7 @@ class GenomeDialog(QDialog):
         self.status.setText(what)
         self.progress.show()
         self.cancel_button.setVisible(cancellable)
+        self.hide_button.setVisible(cancellable)
 
         def target():
             try:
@@ -313,38 +324,56 @@ class GenomeDialog(QDialog):
         self.stop.set()
         self.cancel_button.setEnabled(False)
         self.status.setText("Cancelling the download…")
+        if self.process is not None:
+            self.process.mark_cancelled()
 
-    def done(self, result):   # closed (Close, Escape, the window's ✕): a download still running stops too
-        self.stop.set()
+    def _cancel_shown(self):
+        """Cancel of the pill: the window comes back to say how it ended (a cancelled download leaves nothing waiting behind its pill)."""
+        self.cancel()
+        self.bring()
+
+    def done(self, result):   # closed (Close, Escape, the window's ✕): a download running is only put away (Cancel stops it), a search stops
+        if self.process is None:
+            self.stop.set()
         super().done(result)
 
     def search(self):
+        if self.process is not None:   # (Enter in the search box while a download runs)
+            return
         term, only, key = self.query.text(), self.reference_only.isChecked(), self._key()
         self._run(lambda _token, _stop: ("search", ncbi.search_genomes(term, only, key)), "Searching NCBI…")
 
     def _progress(self, token, got):
         if token is self.token:
             self.status.setText(f"Downloading… {got / 1e6:,.1f} MB")
+            if self.process is not None:   # (the pill's name carries the size: the download's total is not known)
+                self.process.name = f"{self.process_name}: {got / 1e6:,.1f} MB"
+                self.process.progress(got, 0)
 
     def _done(self, token, result, error):
         if token is not self.token:
             return
+        process, self.process = self.process, None
         self.find.setEnabled(True)
         self.progress.hide()
+        self.hide_button.hide()
         self.cancel_button.hide()
         self.cancel_button.setEnabled(True)
         if error:
-            button_style.set_status(self.status, error, "bad")
-            self._selected()
-            return
-        kind, value = result
-        if kind == "search":
-            self._show(value)
-        elif kind == "cancelled":
-            self.status.setText("Download cancelled.")
-            self._selected()
+            outcome = lambda: (self.bring(), button_style.set_status(self.status, error, "bad"), self._selected())
         else:
-            value[0](*value[1:])   # then(assembly, fasta, gff, cached)
+            kind, value = result
+            if kind == "search":
+                return self._show(value)
+            if kind == "cancelled":   # (nothing waits behind a cancelled pill: the window already says so)
+                self.status.setText("Download cancelled.")
+                self._selected()
+                return process and process.drop()
+            outcome = lambda: value[0](*value[1:])   # then(assembly, fasta, gff, cached)
+        if process is None:
+            outcome()
+        else:
+            process.finish("failed" if error else "done", outcome)   # (hidden: it waits for a click on the pill)
 
     def _show(self, assemblies):
         self.assemblies = assemblies
@@ -401,12 +430,14 @@ class GenomeDialog(QDialog):
     def _open_genome(self, assembly, fasta, gff, cached):
         self.status.setText(f"{assembly.accession}: {'already downloaded' if cached else 'downloaded'} ({fasta.parent}).")
         self._selected()
-        win = self.window.open_path(fasta)
+        win = usable_page(self.window).open_path(fasta)
         if win is not None and gff is not None:
             win.load_track(str(gff))
         self.opened = win
         if win is not None:
             self.accept()
+        else:
+            self.bring()   # (it could not be read: the window, maybe hidden, shows why)
 
     def use_as_reference(self):
         self._download(self._set_reference, index=True)
@@ -415,14 +446,16 @@ class GenomeDialog(QDialog):
         """The off-target checks read the downloaded FASTA itself: every sequence of it (all chromosomes) is searched."""
         import reference_picker
         from reference import Reference
+        self.bring()   # (hidden: the message below is for the window)
         try:
             ref = Reference(str(fasta))   # the .fai index was built by the download step
         except (OSError, ValueError) as e:
             QMessageBox.warning(self, "Background Genome", f"{assembly.accession}: {e}")
             return
         reference_picker.use(fasta)   # every window: the toolbar's reference box, and the primers re-checked
-        if getattr(self.window, "editor", None) is not None:
-            self.window.primer_options_changed()
+        page = usable_page(self.window)
+        if getattr(page, "editor", None) is not None:
+            page.primer_options_changed()
         self._selected()
         self.status.setText(f"{assembly.organism} ({assembly.accession}) is now the background genome of the off-target checks: "
                             f"{ref.label()}.")

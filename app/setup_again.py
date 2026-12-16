@@ -15,7 +15,7 @@ import runner
 import online
 import tool_settings
 import wsl
-from annotation import InstallDialog, install_wsl
+from annotation import install_wsl, start_install
 from uikit import in_background, run_busy
 from user_error import UserError
 
@@ -93,8 +93,7 @@ def run(parent):
             QMessageBox.information(parent, "ViennaRNA", f"ViennaRNA {version} is installed: the Synthesis tab's calculator can run.")
         except UserError as e:
             QMessageBox.warning(parent, "ViennaRNA", str(e))
-    if setup:   # before the "Open with" notice, which does not block: the two would be on screen together
-        InstallDialog(parent, **missing).exec()
-        plannotate_tool.forget()
-    if register:
+    if register:   # before the install window, which does not block now: the "Open with" notice would come over it
         (file_assoc.unregister_now if offered else file_assoc.register_now)(parent)
+    if setup:
+        start_install(parent, **missing)

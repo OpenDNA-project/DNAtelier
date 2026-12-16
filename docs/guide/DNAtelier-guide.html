@@ -1054,6 +1054,7 @@ you hid, the display switches and the pane layout.</p>
 <li><strong>Show the tracks on the open file</strong>, or <strong>Import the hub's genome with the tracks</strong> (a new tab, saved as a new <code>.dnatelier</code>; the download size is shown first).</li>
 <li><strong>Copy the files to:</strong> a folder (required for a remote hub).</li>
 <li>Tracks the hub hides load hidden: tick them in the Tracks panel.</li>
+<li>While the files copy, <strong>Hide</strong> (or Esc) puts the window away: the copy goes on, its pill in the status bar counts the files, and the tracks load when it ends (hidden: when you click the pill, "Done, click to see"). <strong>Cancel All</strong> (or the pill's ✕) stops every file.</li>
 </ul>
 </li>
 </ul>
@@ -1392,7 +1393,7 @@ you hid, the display switches and the pane layout.</p>
 <li>? only its 3′ end (last 12 bases, exact) does</li>
 <li>✓ neither</li>
 </ul>
-<p>A progress window (<strong>Background Genome</strong>, with Cancel) shows while it runs. A genome can also be fetched from NCBI: Import &gt; DNA &gt; Background Genome from NCBI….</p>
+<p>A progress window (<strong>Background Genome</strong>, with Cancel) shows while it runs. A genome can also be fetched from NCBI: Import &gt; DNA &gt; Background Genome from NCBI…. Its window is not modal: while a genome downloads, <strong>Hide</strong> puts it away and its pill shows the megabytes so far; the genome opens (or becomes the background genome) when the download ends, or, hidden, when you click the pill.</p>
 <aside class="side cli"><p><a id="c10-s7"></a></p>
 <h2>From the command line</h2>
 <ul>
@@ -1488,12 +1489,12 @@ you hid, the display switches and the pane layout.</p>
 </ul>
 <p><a id="c11-bg"></a></p>
 <h3>Background processes</h3>
-<p>A lookup or a download that takes a while does not have to hold the window. At the right end of the status bar, <strong>each running process has a pill</strong>: its name, its progress (<em>3 of 12</em>, a percentage, or a moving bar when the end is unknown), <strong>Show</strong> and a <strong>✕</strong> that cancels it. It covers Match to UniProt, Domains…, Find Similar Proteins, the 3D structure window (its fetch and its PDB search), the update download, <strong>Align Folder</strong> and <strong>Synthesis</strong> runs. Three processes or more fold into one <strong>N running ▾</strong> button whose menu lists them with the same <strong>Show</strong> and <strong>Cancel</strong>.</p>
+<p>A lookup or a download that takes a while does not have to hold the window. At the right end of the status bar, <strong>each running process has a pill</strong>: its name, its progress (<em>3 of 12</em>, a percentage, or a moving bar when the end is unknown), <strong>Show</strong> and a <strong>✕</strong> that cancels it. It covers Match to UniProt, Domains…, Find Similar Proteins, the 3D structure window (its fetch and its PDB search), the update download, the <strong>Background Genome</strong> download, the <strong>Track Hub</strong> copy, the install of <strong>pLannotate / the Optional tools</strong>, <strong>Align Folder</strong> and <strong>Synthesis</strong> runs. Three processes or more fold into one <strong>N running ▾</strong> button whose menu lists them with the same <strong>Show</strong> and <strong>Cancel</strong>.</p>
 <ul>
-<li><strong>Hide.</strong> The progress window of a lookup has <strong>Hide</strong>; <strong>Esc</strong> and the window's ✕ do the same. The window goes away, <strong>the work goes on</strong>, and a window that blocked the main window (Match to UniProt, Domains…) stops blocking it: edit, open files and switch tabs meanwhile. <strong>Show</strong> on the pill brings the window back. Only <strong>Cancel</strong> (in the window, or the pill's ✕) cancels. The 3D structure window hides the same way; the update download has no <strong>Hide</strong> (closing its window cancels the download), and Align Folder and Synthesis live in their tab (<strong>Show</strong> switches to it).</li>
+<li><strong>Hide.</strong> The progress window of a lookup has <strong>Hide</strong>; <strong>Esc</strong> and the window's ✕ do the same. The window goes away, <strong>the work goes on</strong>, and a window that blocked the main window (Match to UniProt, Domains…) stops blocking it: edit, open files and switch tabs meanwhile. <strong>Show</strong> on the pill brings the window back. Only <strong>Cancel</strong> (in the window, or the pill's ✕) cancels. The 3D structure window hides the same way, and so do the three windows that are not modal any more: the <strong>Background Genome</strong> download (File &gt; Import &gt; DNA &gt; Background Genome from NCBI…; its pill shows the megabytes so far), the <strong>Track Hub</strong> copy (its pill counts the files) and the install of pLannotate or the Optional tools (its pill shows how long it has run). Their <strong>Hide</strong>, Esc and ✕ only put the window away; the window's own <strong>Cancel</strong> (<strong>Stop</strong> for the install, which Esc no longer kills) is what ends the work, and a pill's ✕ does the same and brings the window back to say how it ended. The update download has no <strong>Hide</strong> (closing its window cancels the download), and Align Folder and Synthesis live in their tab (<strong>Show</strong> switches to it).</li>
 <li><strong>A result waits for you.</strong> When a process whose window you hid ends, <strong>nothing pops up</strong>: its pill says <em>Done, click to see</em>, <em>Failed, click to see</em> (in red) or, when you must choose, <em>Choose a match</em> (the UniProt pick list, the similar proteins). Click it to open the result; the small ✕ dismisses it (a dismissed pick list stores nothing). A window you never hid behaves as it always did: its result appears at once. A result is stored on the CDS as it is <em>when you click</em>: a CDS that changed meanwhile is skipped.</li>
 <li><strong>Closing the file or the Protein tab</strong> cancels, without a word, the lookups that belong to it. Downloads and the update go on.</li>
-<li><strong>One at a time.</strong> Find Similar Proteins still runs one search at a time; the other lookups can run side by side, each with its pill. A tool opened again while its process runs hidden (the 3D structure of the same protein) shows the window it already has.</li>
+<li><strong>One at a time.</strong> Find Similar Proteins still runs one search at a time; the other lookups can run side by side, each with its pill. A tool opened again while its process runs hidden (the 3D structure of the same protein, the Background Genome download, the Track Hub copy, the install) shows the window it already has. Those three go on when you close the file they were started from (the genome opens, the tracks load, in the window in front; tracks meant for a file that is closed are copied but not loaded).</li>
 <li><strong>Grey pills.</strong> A job with no window (the recovery copy being written, the check of the Optional tools, an analysis of a sequence over 50 kbp) is a grey pill with no button, shown after a second.</li>
 </ul>
 <h3>Match to UniProt</h3>
@@ -2124,6 +2125,7 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 </tbody>
 </table>
 <p>An install that stopped half way is safe to run again: it picks up what is there.</p>
+<p>The install window (from <strong>Help &gt; Run Setup Again…</strong> or the <strong>Install pLannotate…</strong> button of Detect Features) is not modal: <strong>Hide</strong> (or Esc, or the ✕) puts it away and the install goes on, with a pill in the status bar that says how long it has run. <strong>Stop</strong> is what ends it. When it ends, the state of the tools is read again, and a hidden window comes back when you click the pill ("Done, click to see", in red when it failed).</p>
 <aside class="side cli"><p><a id="c20-s3"></a></p>
 <h2>From the command line</h2>
 <ul>

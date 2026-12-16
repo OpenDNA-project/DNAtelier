@@ -64,6 +64,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones, and those found the other way of a type whose direction is its function (TURN_KINDS). The window ticks these; the command line's --add writes them.
 - `add_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document): turn round the file's feature of each hit found the other way, add the others. Returns (added, turned).
 - `install_wsl(parent)` — The Install WSL… button (the Terminal's banner, Run Setup Again): starts the install as administrator, then says what comes next.
+- `start_install(parent, **what)` — Install window: a new one for `what` (InstallDialog's options), shown; or, when an install runs (or waits behind its pill), that one's window, and None. `parent` is any widget: the dialog is a child of its window, so closing a pane or a file leaves it running.
 
 ## app/assembly.py
 
@@ -605,6 +606,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `all_pages()` — Every file page of every window.
 - `last_host()` — The window in use last (the newest one if none was ever in front), None with no window.
+- `usable_page(page)` — `page` if its file is still open, else the page in front (a process that began on a file goes on after that file is closed), None with no window.
 - `find_open(path)` — The page of any window that shows the file at `path`, or None.
 - `show_page(page)` — Bring an open file's page to the front: its tab, then its window.
 - `page_of(widget)` — The file page (the main.MainWindow) a widget is inside: its window() is the host, which has none of a page's attributes.

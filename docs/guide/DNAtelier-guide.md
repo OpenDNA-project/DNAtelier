@@ -984,6 +984,7 @@ From any view, `Alt+Down` / `Alt+Up` open the next / previous record, and `Ctrl+
     - **Show the tracks on the open file**, or **Import the hub's genome with the tracks** (a new tab, saved as a new `.dnatelier`; the download size is shown first).
     - **Copy the files to:** a folder (required for a remote hub).
     - Tracks the hub hides load hidden: tick them in the Tracks panel.
+    - While the files copy, **Hide** (or Esc) puts the window away: the copy goes on, its pill in the status bar counts the files, and the tracks load when it ends (hidden: when you click the pill, "Done, click to see"). **Cancel All** (or the pill's ✕) stops every file.
 
 <a id="c8-s7"></a>
 
@@ -1298,7 +1299,7 @@ A primer that works on a plasmid may bind a genome elsewhere. Choose a genome in
 - ? only its 3′ end (last 12 bases, exact) does
 - ✓ neither
 
-A progress window (**Background Genome**, with Cancel) shows while it runs. A genome can also be fetched from NCBI: Import > DNA > Background Genome from NCBI….
+A progress window (**Background Genome**, with Cancel) shows while it runs. A genome can also be fetched from NCBI: Import > DNA > Background Genome from NCBI…. Its window is not modal: while a genome downloads, **Hide** puts it away and its pill shows the megabytes so far; the genome opens (or becomes the background genome) when the download ends, or, hidden, when you click the pill.
 
 <a id="c10-s7"></a>
 
@@ -1378,12 +1379,12 @@ Four things of the Protein view ask an online service about the protein. **Press
 
 ### Background processes
 
-A lookup or a download that takes a while does not have to hold the window. At the right end of the status bar, **each running process has a pill**: its name, its progress (*3 of 12*, a percentage, or a moving bar when the end is unknown), **Show** and a **✕** that cancels it. It covers Match to UniProt, Domains…, Find Similar Proteins, the 3D structure window (its fetch and its PDB search), the update download, **Align Folder** and **Synthesis** runs. Three processes or more fold into one **N running ▾** button whose menu lists them with the same **Show** and **Cancel**.
+A lookup or a download that takes a while does not have to hold the window. At the right end of the status bar, **each running process has a pill**: its name, its progress (*3 of 12*, a percentage, or a moving bar when the end is unknown), **Show** and a **✕** that cancels it. It covers Match to UniProt, Domains…, Find Similar Proteins, the 3D structure window (its fetch and its PDB search), the update download, the **Background Genome** download, the **Track Hub** copy, the install of **pLannotate / the Optional tools**, **Align Folder** and **Synthesis** runs. Three processes or more fold into one **N running ▾** button whose menu lists them with the same **Show** and **Cancel**.
 
-- **Hide.** The progress window of a lookup has **Hide**; **Esc** and the window's ✕ do the same. The window goes away, **the work goes on**, and a window that blocked the main window (Match to UniProt, Domains…) stops blocking it: edit, open files and switch tabs meanwhile. **Show** on the pill brings the window back. Only **Cancel** (in the window, or the pill's ✕) cancels. The 3D structure window hides the same way; the update download has no **Hide** (closing its window cancels the download), and Align Folder and Synthesis live in their tab (**Show** switches to it).
+- **Hide.** The progress window of a lookup has **Hide**; **Esc** and the window's ✕ do the same. The window goes away, **the work goes on**, and a window that blocked the main window (Match to UniProt, Domains…) stops blocking it: edit, open files and switch tabs meanwhile. **Show** on the pill brings the window back. Only **Cancel** (in the window, or the pill's ✕) cancels. The 3D structure window hides the same way, and so do the three windows that are not modal any more: the **Background Genome** download (File > Import > DNA > Background Genome from NCBI…; its pill shows the megabytes so far), the **Track Hub** copy (its pill counts the files) and the install of pLannotate or the Optional tools (its pill shows how long it has run). Their **Hide**, Esc and ✕ only put the window away; the window's own **Cancel** (**Stop** for the install, which Esc no longer kills) is what ends the work, and a pill's ✕ does the same and brings the window back to say how it ended. The update download has no **Hide** (closing its window cancels the download), and Align Folder and Synthesis live in their tab (**Show** switches to it).
 - **A result waits for you.** When a process whose window you hid ends, **nothing pops up**: its pill says *Done, click to see*, *Failed, click to see* (in red) or, when you must choose, *Choose a match* (the UniProt pick list, the similar proteins). Click it to open the result; the small ✕ dismisses it (a dismissed pick list stores nothing). A window you never hid behaves as it always did: its result appears at once. A result is stored on the CDS as it is *when you click*: a CDS that changed meanwhile is skipped.
 - **Closing the file or the Protein tab** cancels, without a word, the lookups that belong to it. Downloads and the update go on.
-- **One at a time.** Find Similar Proteins still runs one search at a time; the other lookups can run side by side, each with its pill. A tool opened again while its process runs hidden (the 3D structure of the same protein) shows the window it already has.
+- **One at a time.** Find Similar Proteins still runs one search at a time; the other lookups can run side by side, each with its pill. A tool opened again while its process runs hidden (the 3D structure of the same protein, the Background Genome download, the Track Hub copy, the install) shows the window it already has. Those three go on when you close the file they were started from (the genome opens, the tracks load, in the window in front; tracks meant for a file that is closed are copied but not loaded).
 - **Grey pills.** A job with no window (the recovery copy being written, the check of the Optional tools, an analysis of a sequence over 50 kbp) is a grey pill with no button, shown after a second.
 
 ### Match to UniProt
@@ -2022,6 +2023,8 @@ When the banner names another problem, its text says what to do:
 | cannot reach conda.anaconda.org | The Linux side has no internet (a VPN or a proxy often blocks it). Check the connection, then press Install again. |
 
 An install that stopped half way is safe to run again: it picks up what is there.
+
+The install window (from **Help > Run Setup Again…** or the **Install pLannotate…** button of Detect Features) is not modal: **Hide** (or Esc, or the ✕) puts it away and the install goes on, with a pill in the status bar that says how long it has run. **Stop** is what ends it. When it ends, the state of the tools is read again, and a hidden window comes back when you click the pill ("Done, click to see", in red when it failed).
 
 <a id="c20-s3"></a>
 

@@ -76,6 +76,15 @@ def last_host():
     return _last if _last in HOSTS else HOSTS[-1] if HOSTS else None
 
 
+def usable_page(page):
+    """`page` if its file is still open, else the page in front (a process that began on a file goes on after that file is closed), None
+    with no window."""
+    if page in all_pages():
+        return page
+    host = last_host()
+    return host.files.current if host is not None else None
+
+
 def find_open(path):
     """The page of any window that shows the file at `path`, or None."""
     return next((p for p in (h.files.find(path) for h in HOSTS) if p is not None), None)
