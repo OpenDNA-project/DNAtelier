@@ -23,7 +23,7 @@ SHOW_TAGS = True
 FEATURES = {
     "golden_gate": ("Golden Gate assembly", True),
     "recombineering": ("Recombineering (λ Red, dsDNA cassette)", True),
-    "protein": ("The protein interface (the Protein view and 3D structures)", True),
+    "protein": ("The protein interface (the Protein view and 3D structures)", False),
     "mapping": ("The Terminal and its pipelines (mapping, assembly, multiple alignment; through WSL on Windows, bash on Linux and macOS)", True),
     "checkup": ("Plasmid Checkup (the expression check of each CDS)", True),
 }

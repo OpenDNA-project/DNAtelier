@@ -1334,7 +1334,7 @@ A progress window (**Background Genome**, with Cancel) shows while it runs. A ge
 
 ## 2. The Protein view
 
-Open it with the pane view picker (**Protein**, Views column). **Click a CDS** in any view (or right-click it > **Show in Protein View**, which switches to the file's Protein tab and opens one if there is none), or **select a stretch of DNA** (1 to 300,000 bases), and its protein appears. The picker shows a **WIP** badge on this view.
+Open it with the pane view picker (**Protein**, Views column). **Click a CDS** in any view (or right-click it > **Show in Protein View**, which switches to the file's Protein tab and opens one if there is none), or **select a stretch of DNA** (1 to 300,000 bases), and its protein appears.
 
 ![The Protein view of the Ampicilin CDS, with 5 numbered areas](images/protein_view_annotated.png)
 

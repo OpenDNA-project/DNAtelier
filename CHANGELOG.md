@@ -7,33 +7,32 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## 0.10.0 (2026-12-16)
 
+Two large reworks lead this version:
+
+- **The protein interface, finished.** The Protein view is no longer a preview: match a CDS to its UniProt entry by checksum, fetch its UniProt and Pfam domains and draw them under the letters (and write them to the file), find similar Swiss-Prot proteins with BLAST, write amino acids with three letters, and right-click any CDS > Show in Protein View. Every lookup runs in the background with a pill in the status bar.
+- **Plasmid Checkup, rebuilt.** The checkup now runs in phases on a temporary copy of your file (annotate, find elements, transcription units, plasmid checks), so you decide what is kept and nothing reaches the file until Add to Document, in one undo step. It judges each gene in its own cell type (bacteria, animal, yeast, plant), uses pLannotate when installed, and adds plasmid-wide checks: selection genes, origins, read-through.
+
 **Features**
-- Added: Show in Protein View, first in a CDS's right-click menu (Features table, Sequence, Map and Alignment views): selects the CDS and switches to the file's Protein tab, or opens one.
-- Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
-- Added: Protein view: Match to UniProt finds the UniProt entry with exactly the protein's sequence (only its checksum is sent) and stores it on the CDS as a db_xref, for one CDS or for every CDS of the file, in one undo step.
-- Added: Protein view: Find Similar Proteins… lists the 10 Swiss-Prot proteins closest to a protein with no exact match (BLAST at EMBL-EBI) and stores your pick on the CDS as a "similar to" note, not as a UniProt cross-reference. It sends the protein sequence and a contact email address (asked once, kept in Settings > Protein).
-- Added: Command line: `DNAtelier-cli match --similar` lists the most similar Swiss-Prot proteins of one CDS (BLAST at EMBL-EBI; `--email` gives the contact address); `--pick` with `--write` saves a new file with the similarity note.
-- Added: Command line: `DNAtelier-cli structure` gets a protein's 3D structure for a CDS as the 3D structure window does (same sources, same cache), writes the PDB file and prints what the database says about it.
-- Added: Command line: `DNAtelier-cli match` finds the UniProt entry of one CDS or of every CDS by exact sequence, as Match to UniProt does; `--write` saves a new file with the accessions added as cross-references.
-- Added: Help > Troubleshooting > Self-Test… has a Check Online Certificates button: it tries the secure connection to each online service (PDB, AlphaFold DB, UniProt, InterPro, NCBI) and says which fail and why.
-- Added: Protein view: Domains… fetches the UniProt and Pfam domains of the protein (domain, repeat, zinc finger, signal peptide, transmembrane...) and draws them; Add Domains as Features writes them to the file, recognised again when it is reopened. Only a UniProt accession is sent; Settings > Protein chooses the sources.
-- Added: Command line: `DNAtelier-cli domains` gives the domains of a CDS's protein as the Domains… button does; `--write` saves a new file with them as features.
-- Added: Hide a running lookup (Match to UniProt, Domains…, Find Similar Proteins, 3D Structure) and keep working: the work goes on, the window comes back from its pill in the status bar, and a result that arrives meanwhile waits there ("Done, click to see", "Choose a match") instead of popping up.
-- Changed: Plasmid Checkup judges each gene in the cell its promoter belongs to: animal, yeast / fungi or plant cells (by the promoter's name, from pLannotate's names), each with its own terminators and start-codon context; "Eukaryotic cells" is now "Animal cells".
-- Added: Plasmid Checkup: a second CDS on a eukaryotic mRNA with no IRES or 2A is Unlikely; an ATG with a good Kozak context before the first CDS is noted; IRES elements are recognised.
-- Added: Plasmid Checkup also uses pLannotate's promoters, terminators, RBS, polyA signals and origins when it is installed (Settings > Plasmid Checkup, `--no-plannotate` on the command line); its fragments are listed as partial: they start, end and count as nothing.
-- Added: Plasmid Checkup: plasmid checks, warnings first: no selection gene recognised (from a curated list of gene and product names, never from a note or a drug's name) in a plasmid with a bacterial origin, several selection genes in one cell, and notes on a transcript running through an origin, over genes of the other strand, or out of a terminator that may not stop it.
-- Added: Plasmid Checkup (command line): the answer lists the transcription units and how each one ends (intrinsic, rho-dependent?, polyA, runs on), as the window shows them.
-- Changed: Plasmid Checkup (command line): every host entry of a CDS has the same keys, with the number of its unit; what a promoter needs (inducer, T7 polymerase) is in the unit's notes only.
-- Added: Detect Features lists a hit on bases the file already annotates under another name or type as an update, which replaces the feature with the part (your old label and notes kept in a note); it is ticked only for an exact match. One Add Ticked Features is one undo step.
-- Added: Protein view: amino acids can be written with three letters (Ala, Arg, ...; Ter for a stop, Xaa for an unknown one) instead of one; Settings > Protein, remembered.
-- Changed: Plasmid Checkup runs in phases on a temporary copy of your file (1 Annotate: what Detect Features and pLannotate find; 2 Find Elements: promoters, terminators and RBS from their motifs; then the verdicts and the plasmid checks), reading only what each phase accepted. Command line: `phases` replaces `annotation_review`; the defaults are accepted and nothing is written.
-- Removed: Plasmid Checkup no longer reads another name silently for a feature of your file (and "the RBS is predicted, not annotated" doubts): a predicted RBS is a feature like another.
-- Changed: Detect Features and Plasmid Checkup: a new pLannotate fragment is listed but not ticked; of several hits over one feature of your file only the best is ticked (and applied, if you tick several).
-- Changed: Detect Features and Plasmid Checkup: an update keeps the file feature's genetic code and colours, and its reading frame when the part starts on the same base.
-- Changed: Detect Features counts in its status line only the new features it ticks, and says how many fragments it leaves unticked.
-- Changed: the command line `annotate --add` no longer writes new pLannotate fragments: they are listed but not ticked, as in the window.
-- Added: Plasmid Checkup: unticking a predicted promoter in phase 2 unticks the RBS predicted for it.
+- Changed: The Protein view and 3D structures are finished and no longer marked WIP.
+- Added: Right-click any CDS > Show in Protein View to jump straight to its protein.
+- Added: Match to UniProt finds the exact UniProt entry of a protein (one CDS or the whole file) and saves the link on the CDS. Only a checksum is sent, never the sequence.
+- Added: Domains… shows a protein's domains (from UniProt and Pfam) under its letters; Add Domains as Features saves them in the file.
+- Added: Find Similar Proteins… lists the 10 closest known proteins (BLAST at EMBL-EBI) when there is no exact match. It sends the protein sequence and your email.
+- Added: Amino acids can be shown with three letters (Ala, Arg…) instead of one.
+- Added: Lookups run in the background: hide their window and keep working, and the result waits in the status bar until you click it.
+- Added: Command line: new `match`, `domains` and `structure` commands do the same lookups without the window.
+- Changed: Plasmid Checkup now runs step by step on a copy of your file (annotate, find elements, transcription units, plasmid checks). You choose what to keep at each step, and nothing changes your file until Add to Document, which is one undo step.
+- Changed: Plasmid Checkup judges each gene for the right kind of cell (bacteria, animal, yeast or plant), based on its promoter.
+- Added: Plasmid Checkup: new whole-plasmid checks: a missing or doubled selection gene, and transcription running into an origin, through other genes or past a weak terminator.
+- Added: Plasmid Checkup: better checks for animal cells: a second gene with no IRES or 2A is flagged, and Kozak sequences and IRES elements are recognised.
+- Added: Plasmid Checkup uses pLannotate's results too when it is installed.
+- Added: Plasmid Checkup: unticking a predicted promoter also unticks the RBS that goes with it.
+- Removed: Plasmid Checkup no longer silently swaps in another name for one of your features.
+- Changed: Plasmid Checkup stays marked WIP: its verdicts may still change.
+- Added: Detect Features: a known part found on top of an existing feature with a different name is offered as an update that replaces the feature (your old name and notes are kept in a note).
+- Changed: Detect Features: partial pLannotate hits are listed but not ticked, and only the best of several hits on one feature is ticked.
+- Changed: Detect Features: an update keeps your feature's colours, genetic code and reading frame.
+- Added: Help > Troubleshooting > Self-Test can check the connection to every online service and say which ones fail.
 
 **Bugfixes**
 - Protein view: the domains fetched for a CDS stay on it when a feature before it is deleted or an edit is undone (they vanished, or the note "out of date" appeared on the next CDS).
