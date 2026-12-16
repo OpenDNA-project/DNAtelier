@@ -439,6 +439,17 @@ def cached(sequence, accession, source):
         return None
 
 
+def in_cache(sequence, accession):
+    """The Structure the cache holds for the amino acids `sequence`, in Auto's order (AlphaFold DB for `accession`, PDB, ESMFold), or
+    None. Asks no service."""
+    try:
+        seq = clean(sequence)
+    except StructureError:
+        return None
+    return next((hit for name in ("AlphaFold DB", "PDB", "ESMFold") if (name != "AlphaFold DB" or accession.strip())
+                 and (hit := cached(seq, accession, name))), None)
+
+
 def store(sequence, accession, structure):
     base = cache_key(sequence, accession, structure.source)
     base.with_suffix(".pdb").write_text(structure.pdb)

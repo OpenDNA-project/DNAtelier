@@ -102,3 +102,32 @@ def test_16_41_partner_chains_and_ligands_make_a_3d_only_selection_and_the_bindi
     assert view.extra == set() and (editor.start, editor.end) == (6, 12), "Esc clears the 3D-only selection only"
     view.view3d._close()
     assert not section.isVisible() and view.extra == set(), "the Complex section goes with the 3D view"
+
+
+def test_16_42_the_identity_bar_says_what_the_cds_has_and_a_cached_structure_shows_at_once(app, tmp_path, monkeypatch):
+    """A CDS with a UniProt db_xref and two PDB links: the bar reads "UniProt P12345 ✓" with a chip per entry, and the structure the cache
+    holds for its protein is shown in 3D as soon as the CDS is, with nothing asked online; its PDB chip shows it again, with no window.
+    A CDS with neither: Match to UniProt, no chip, no 3D view."""
+    monkeypatch.setattr(structure, "fetch", lambda *a, **k: pytest.fail("nothing may be asked online"))
+    bare = "ATGGCTGAAAAATTTGGTTAA"   # M A E K F G *
+    doc = Document.new_sequence("s", DNA + "TAA" + "GGGGG" + bare, False)
+    doc.add_features([("CDS", f"1..{len(DNA) + 3}", [("label", "kin"), ("db_xref", "UniProtKB/Swiss-Prot:P12345"),
+                                                     ("db_xref", "PDB:9XYZ"), ("db_xref", "PDB:1ABC")]),
+                      ("CDS", f"{len(DNA) + 9}..{len(DNA) + 8 + len(bare)}", [("label", "bare")])])
+    structure.store("MKFGEDLW", "", structure.Structure(complex_pdb(), "PDB", "PDB 9XYZ", False, info={"Entry": "9XYZ"}))
+    editor = Editor(doc, tmp_path / "s.gb")
+    view = ProteinView(editor)
+    view.resize(900, 700)
+    view.show()
+    pick = lambda label: (editor.select_feature(next(f.index for f in editor.features if f.label == label)), view.refresh(True))
+    chips = lambda: [view.links.layout().itemAt(n).widget() for n in range(view.links.layout().count())]
+    pick("kin")
+    assert view.match.text() == "UniProt P12345 ✓" and [c.text() for c in chips()] == ["PDB 9XYZ", "PDB 1ABC"]
+    assert view.view3d.isVisibleTo(view) and view.view3d.protein == "MKFGEDLW", "the cached structure, shown at once"
+    assert view.model_chip.isVisibleTo(view) and view.model_chip.text() == "3D: 9XYZ"
+    view.view3d._close()
+    chips()[0].click()
+    assert view.view3d.isVisibleTo(view) and not view.dialogs, "the chip of the cached entry shows it again, with no window"
+    pick("bare")
+    assert view.match.text() == "Match to UniProt" and chips() == [] and not view.model_chip.isVisibleTo(view)
+    assert not view.view3d.isVisibleTo(view), "no structure for this protein"

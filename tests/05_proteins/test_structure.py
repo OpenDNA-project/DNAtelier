@@ -101,7 +101,7 @@ def net(monkeypatch):
 
 def test_05_02_structure_sources_cache_and_auto_order(net, monkeypatch, tmp_path):
     """Each structure source and its input checks, the cache, Auto's order (AlphaFold DB first; PDB then ESMFold without an
-    accession), Auto reporting every failure, and the local command."""
+    accession), what the cache holds asked without the network, Auto reporting every failure, and the local command."""
     # --- each source ---
     af = structure.get(PROTEIN, "AlphaFold DB", "p12345")
     assert af.plddt and af.source == "AlphaFold DB" and "AF-P1-F1" in af.detail and not af.cached
@@ -153,6 +153,14 @@ def test_05_02_structure_sources_cache_and_auto_order(net, monkeypatch, tmp_path
     net.pdb_hits = False
     result = structure.get(PROTEIN, "Auto")
     assert result.source == "ESMFold" and any("search.rcsb.org" in u for u in net.calls) and not any("alphafold" in u for u in net.calls)
+    # --- what the cache already holds, asked without the network (the Protein panel shows it at once) ---
+    net.calls.clear()
+    assert structure.in_cache(PROTEIN, "").source == "ESMFold" and not net.calls
+    structure.get(PROTEIN, "AlphaFold DB", "P12345")
+    assert structure.in_cache(PROTEIN, "P12345").source == "AlphaFold DB", "in Auto's order"
+    assert structure.in_cache(PROTEIN, "").source == "ESMFold", "an AlphaFold DB model needs its accession"
+    assert structure.in_cache(PROTEIN[:-1] + "G", "P12345") is None and structure.in_cache("MKW1", "") is None, \
+        "another protein, or letters that are not amino acids: nothing"
     # --- Auto reports every failure ---
     def down(url, data=None, headers=None, timeout=30):
         raise StructureError("no network")

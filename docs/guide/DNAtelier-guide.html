@@ -1424,18 +1424,24 @@ you hid, the display switches and the pane layout.</p>
 <li><strong>2 · The boxes and buttons</strong>, from left to right:<ul>
 <li><strong>Letters</strong>: one letter (<code>A</code>) or three (<code>Ala</code>; <code>Ter</code> for a stop, <code>Xaa</code> for an unknown residue, <code>Sec</code> and <code>Pyl</code> when the protein has them). One letter is the default. The same choice is on <strong>Tools &gt; Settings &gt; Protein</strong>, and the two follow each other; it is remembered.</li>
 <li><strong>Frame</strong>: <code>+1 +2 +3 −1 −2 −3</code>, only for a DNA selection (a CDS has its own frame).</li>
-<li><strong>Match to UniProt ▾</strong> finds the UniProt entry of the protein and stores it on the CDS. Its menu: <strong>This Protein</strong>, <strong>Every CDS of the File</strong>, and <strong>Find Similar Proteins…</strong> for a protein with no exact match (<a href="#c11-s3">section 3</a>).</li>
-<li><strong>Domains…</strong> fetches the domains of the protein from UniProt and Pfam and draws them; <strong>Add Domains as Features</strong> writes them to the file (<a href="#c11-s3">section 3</a>). <strong>Domains…</strong>, <strong>Add Domains as Features</strong>, <strong>This Protein</strong> and <strong>Find Similar Proteins…</strong> need a CDS, not a stretch of DNA.</li>
+<li><strong>Domains…</strong> fetches the domains of the protein from UniProt and Pfam and draws them; once fetched it reads <strong>Domains (4)</strong>. <strong>Add Domains as Features</strong> shows when fetched domains are not in the file yet, and writes them there (<a href="#c11-s3">section 3</a>). <strong>Domains…</strong>, <strong>Add Domains as Features</strong>, <strong>This Protein</strong> and <strong>Find Similar Proteins…</strong> need a CDS, not a stretch of DNA.</li>
 <li><strong>3D Structure…</strong> looks up or predicts a structure (<a href="#c11-s3">section 3</a>). It is greyed with no amino acid before the first stop.</li>
 </ul>
 </li>
+<li><strong>The identity bar</strong>, under the title: what the protein already has, so you go online only for what it lacks.<ul>
+<li>Its <strong>properties</strong>: <code>286 aa · 31.52 kDa · pI 5.92 · charge −4.4 at pH 7</code>.</li>
+<li><strong>UniProt P62593 ✓</strong> when the CDS has a UniProt <code>db_xref</code>: click it to open the entry on uniprot.org. Without one it reads <strong>Match to UniProt</strong>: click it to match this protein. Its menu (▾): <strong>Open in UniProt</strong>, <strong>This Protein</strong>, <strong>Every CDS of the File</strong>, and <strong>Find Similar Proteins…</strong> for a protein with no exact match (<a href="#c11-s3">section 3</a>).</li>
+<li><strong>PDB 1BTL</strong>, one chip per PDB entry the CDS links in its <code>db_xref</code> (six at most, then <strong>+N</strong>). A click shows that entry in 3D: at once when it was got before, otherwise through the 3D Structure window, which sends only the code.</li>
+<li><strong>3D: AF-P62593-F1</strong>, the structure shown: hover for where it comes from, click to bring back a 3D view you closed.</li>
+</ul>
+</li>
+<li><strong>A structure got before opens by itself.</strong> When the cache holds a structure for the protein (from AlphaFold DB with its accession, the PDB or ESMFold), the 3D view shows it as soon as the protein is shown: nothing is asked online. Press <strong>3D Structure…</strong> for another one.</li>
 <li><strong>3 · The letters.</strong> Blocks of 10, rows as wide as the pane; the number of each row's first residue at the left, the end of each block numbered above. <code>*</code> is a stop (<code>Ter</code> with three letters). Fewer residues fit on a row with three letters; the tracks stay under each residue.<ul>
 <li><strong>Select letters</strong> with the mouse: their codons are selected in the sequence, and every view scrolls there. What you select in the sequence is marked here (a blue bar and <code>[ ]</code>).</li>
 <li>A selection inside the shown CDS keeps it shown; selecting another CDS switches to it.</li>
 </ul>
 </li>
 <li><strong>4 · The track legend.</strong> One check box per track: <strong>Selection</strong>, <strong>Domains</strong> (greyed while the protein has none: press <strong>Domains…</strong>), <strong>Structure</strong> and <strong>Confidence</strong> (these two need a 3D model), <strong>Hydrophobicity</strong>, <strong>Size</strong>, <strong>Charge</strong> and <strong>Property</strong>. Each ticked track is drawn under every line of letters; your choice is remembered. The <strong>Domains</strong> track draws one labelled bar per domain under the residues it covers, as a dashed outline with no fill in the colour of its source (UniProt teal, Pfam purple), in extra lines where domains overlap; hover a bar for its name, accession, source, type and range, click it to select its codons in the sequence.</li>
-<li><strong>5 · The properties line</strong>, <strong>below</strong> the letters: <code>286 aa · 31.52 kDa · pI 5.92 · charge −4.4 at pH 7</code>.</li>
 <li>When the CDS contains features, a small list of them sits under the letters: click one to select it.</li>
 <li>A wide pane puts the 3D view beside the letters; a tall one puts it below.</li>
 </ul>

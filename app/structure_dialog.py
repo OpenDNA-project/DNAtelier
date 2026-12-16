@@ -138,6 +138,15 @@ class StructureDialog(HideWhileWorking, QDialog):
         else:
             self._run(lambda job: structure.get(protein, source, accession, command, job=job), "Working… (a prediction can take a minute)")
 
+    def get_entry(self, code):
+        """Get the PDB entry `code` at once (a PDB chip of the Protein panel), and keep it in the cache: only the code goes to RCSB."""
+        try:
+            protein = self.clean_protein()
+        except structure.StructureError as e:
+            self.status.setText(button_style.status_html(str(e), "bad"))
+            return
+        self._run(lambda job: structure.for_code(protein, code), f"Getting PDB {code}…")
+
     def show_hit(self):
         """Get the PDB entry picked in the list (and keep it in the cache: Auto then finds this one for this protein)."""
         rows = self.table.selected_data_rows()

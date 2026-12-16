@@ -7,7 +7,9 @@ their codons in the sequence. Under each line of letters, tracks (protein_tracks
 the domains (fetched with "Domains…" from UniProt and Pfam, or read from the file's features: domains.py), the secondary structure and
 confidence of the 3D model, hydrophobicity, size, charge and property; the legend beside the letters
 says what each colour and symbol means and switches the tracks on and off. A selection is bracketed as in the DNA view, its first and
-last positions at the brackets. A structure got with "3D Structure…" shows beside the letters (structure_view.py) for as long as that protein
+last positions at the brackets. The identity bar under the title says what the protein already has: its mass and charge, its UniProt
+entry (or Match to UniProt), the PDB entries the CDS links (a click shows one) and the structure shown. A structure got with "3D Structure…",
+or found in the cache of structures got before (shown at once, nothing asked online), shows beside the letters (structure_view.py) for as long as that protein
 is shown: the selection is highlighted on it too, and clicking a residue on it selects its codons. Under the letters, the Complex section
 (complex_view.py) lists the structure's partner chains and ligands; selecting them there or in 3D makes a second, 3D-only selection that
 this panel holds and never sends to the file (`extra`). While a CDS is shown, a selection inside it (a feature, a stretch) keeps it shown.
@@ -18,10 +20,11 @@ free chain (no signal peptide cut, no modification).
 """
 from html import escape
 
-from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QPainter, QPalette, QTextCursor, QTextDocument
+from PySide6.QtCore import QTimer, QUrl, Qt
+from PySide6.QtGui import QDesktopServices, QPainter, QPalette, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
+    QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSizePolicy, QSplitter, QToolButton,
+    QVBoxLayout, QWidget,
 )
 
 import blast
@@ -33,6 +36,7 @@ from file_tabs import page_of
 import genetic_code
 from mutation import LETTER3
 import structure
+import theme
 import tool_settings
 import units
 import uniprot_match
@@ -49,6 +53,10 @@ MAX_BASES = 300_000                          # a longer selection is not transla
 FRAMES = ["+1", "+2", "+3", "−1", "−2", "−3"]
 TOOL = "Protein"
 LETTERS = {"1": "One letter (Ala = A)", "3": "Three letters (Ala)"}   # saved value (the characters a residue takes) -> label
+MOST_LINKS = 6                               # PDB chips in the identity bar (the rest: one "+N" chip that opens the 3D Structure window)
+MATCH_TIP = ("Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref). " + uniprot_match.NOTICE
+             + " Find Similar Proteins… (in the menu) is another search: it sends the protein sequence itself (and a contact email address) "
+               "to the BLAST service of EMBL-EBI.")
 tool_settings.register(TOOL, [
     tool_settings.Param("letters", "Letters", "1", choices=LETTERS,
                         tip="How the Protein view writes each amino acid: one letter (A), or its three-letter name (Ala; Ter for a stop, Xaa for an unknown one). "
@@ -198,18 +206,30 @@ class ProteinView(QWidget):
                                         "nothing is sent until you press its button.")
         self.get_domains_button = QPushButton("Domains…", clicked=self.get_domains, enabled=False,
                                               toolTip=domains.TIP)
-        self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, enabled=False,
+        self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, visible=False,
                                        toolTip="Write the fetched domains to the file as features (one undo step): they are drawn as domains again when the file is opened")
-        self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref). "
-                                 + uniprot_match.NOTICE + " Find Similar Proteins… (in the menu) is another search: it sends the protein sequence itself (and a contact email address) to the BLAST service of EMBL-EBI.")
+        # The identity bar: what the protein already has (its properties, its UniProt entry, the PDB entries it links, the structure shown)
+        self.match = self._chip("Match to UniProt", MATCH_TIP, self._uniprot_clicked)   # (becomes the UniProt entry once matched)
         menu = QMenu(self.match)
         menu.setToolTipsVisible(True)
+        self.open_uniprot = menu.addAction("Open in UniProt", self._open_uniprot)
         self.match_this = menu.addAction("This Protein", self.match_protein)
         menu.addAction("Every CDS of the File", self.match_file)
         self.match_similar = menu.addAction("Find Similar Proteins…", self.find_similar)
         self.match_similar.setToolTip("Search Swiss-Prot for proteins that resemble this one (BLAST at EMBL-EBI), for when there is no exact match, and store the one you pick "
                                       "on the CDS as an inference note. " + blast.NOTICE)
         self.match.setMenu(menu)
+        self.links = QWidget()   # the PDB chips
+        QHBoxLayout(self.links).setContentsMargins(0, 0, 0, 0)
+        self.model_chip = self._chip("", "", self._model_clicked)
+        self.identity = QWidget()
+        row_ = QHBoxLayout(self.identity)
+        row_.setContentsMargins(0, 0, 0, 0)
+        row_.addWidget(self.props, 1)
+        for w in (self.match, self.links, self.model_chip):
+            row_.addWidget(w, 0, Qt.AlignTop)
+        self.theme_changed()
+        self.looked = set()   # (protein, accession) found in no cache: not read from the disk again at each refresh
         self.tracks = TrackLegend(self._update_tracks)
         letters = QWidget()   # the letters and, on their right, the buttons of the tracks
         row = QHBoxLayout(letters)
@@ -222,7 +242,6 @@ class ProteinView(QWidget):
         top.addWidget(self.letters)
         top.addWidget(QLabel("Frame"))
         top.addWidget(self.frame)
-        top.addWidget(self.match)
         top.addWidget(self.get_domains_button)
         top.addWidget(self.add_domains)
         top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
@@ -255,8 +274,8 @@ class ProteinView(QWidget):
         self.split.setStretchFactor(1, 1)
         layout_ = QVBoxLayout(self)
         layout_.addLayout(top)
+        layout_.addWidget(self.identity)
         layout_.addWidget(self.split, 1)
-        layout_.addWidget(self.props)
         layout_.addWidget(self.domain_note)
         layout_.addWidget(self.features)
         # Dragging a selection fires often: look again once it pauses.
@@ -266,6 +285,17 @@ class ProteinView(QWidget):
         tool_settings.notifier.changed.connect(self._setting_changed)   # a bound method, like _edited
         editor.changed.connect(self._edited)   # a bound method, not a lambda: Qt drops it when this pane is closed
         self.refresh(True)
+
+    def _chip(self, text, tip, clicked):
+        b = QToolButton(text=text, toolTip=tip, objectName="chip")
+        b.clicked.connect(clicked)
+        return b
+
+    def theme_changed(self):
+        """The chips' outline in the theme's colour (a style sheet does not follow a theme switch by itself: theme.refresh_views)."""
+        self.identity.setStyleSheet(f"QToolButton#chip {{ border: 1px solid {theme.hex('pill_edge')}; border-radius: 9px; padding: 1px 8px; }}"
+                                    "QToolButton#chip[popupMode=\"1\"] { padding-right: 18px; }"   # (the arrow inside the outline)
+                                    "QToolButton#chip::menu-button { border: none; width: 16px; }")
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -361,6 +391,7 @@ class ProteinView(QWidget):
         self.match_this.setEnabled(False)
         self.match_similar.setEnabled(False)
         self.get_domains_button.setEnabled(False)
+        self._identity()
         self.view3d.hide()
         self.complex.hide()
         self.text.protein = ""
@@ -377,13 +408,14 @@ class ProteinView(QWidget):
         self.protein = self.text.protein = protein   # (before the text: its tracks are read from it)
         self._set_text(key, layout(protein, self.text.per_line, self.text.cell))
         chain = until_stop(protein)
-        # A stop codon is not an amino acid: count the residues before it, like the properties line below.
+        # A stop codon is not an amino acid: count the residues before it, like the properties in the identity bar.
         self.title.setText(f"{src['title']} · {len(chain):,} aa" + (" + stop" if len(chain) < len(protein) else ""))
         button_style.set_ready(self.fold, chain, "No amino acids before the first stop codon")
         self.match_this.setEnabled(src["kind"] == "CDS")
         self.match_similar.setEnabled(src["kind"] == "CDS")
         self.get_domains_button.setEnabled(src["kind"] == "CDS" and bool(chain))
         self._show_3d(chain)
+        self._identity()
         if not chain:
             self.props.setText("No amino acids before the first stop codon.")
         else:
@@ -461,14 +493,16 @@ class ProteinView(QWidget):
         text.verticalScrollBar().setValue(int(text.document().documentLayout().blockBoundingRect(row).top()))
 
     def show_structure(self):
-        """The 3D structure window for the protein shown (it stays open while you go on selecting)."""
+        """The 3D structure window for the protein shown (it stays open while you go on selecting); None when the one already running
+        came back instead."""
         chain = self._chain()
         if show_running(("structure", self.src["name"], chain)):   # (its request runs, the window hidden: that window comes back)
-            return
+            return None
         dialog = StructureDialog(page_of(self) or self.window(), self.src["name"], chain, self.src["accession"], self.src["links"])
         dialog.found.connect(self._got_structure)
         self.dialogs = [d for d in self.dialogs if d.isVisible()] + [dialog]
         dialog.show()
+        return dialog
 
     def _cds(self):
         """The CDS feature shown, or None (a stretch of DNA is shown, or nothing)."""
@@ -494,24 +528,88 @@ class ProteinView(QWidget):
         else:
             QMessageBox.information(self.window(), uniprot_ui.TITLE, "This file has no CDS.")
 
-    def _got_structure(self, chain, found):
+    def _keep(self, chain, found):
         self.structures.pop(chain, None)
         self.structures[chain] = found
-        self.hidden_3d.discard(chain)   # (asked for again: shown)
         while len(self.structures) > 5:   # a model is a few hundred kB of text
             self.structures.pop(next(iter(self.structures)))
+
+    def _got_structure(self, chain, found):
+        self._keep(chain, found)
+        self.hidden_3d.discard(chain)   # (asked for again: shown)
         self.view3d.protein = None        # (a new structure of the same protein replaces the one shown)
         if self.src is not None:
             self._show_3d(self._chain())
+            self._identity()
             self._highlight()
+
+    # ---- the identity bar ---------------------------------------------------------------------------------------------------------
+    def _identity(self):
+        """The chips as the protein shown has them: its UniProt entry or Match to UniProt, its PDB links, the structure shown."""
+        src = self.src
+        cds, accession = bool(src and src["kind"] == "CDS"), (src or {}).get("accession", "")
+        self.match.setText(f"UniProt {accession} ✓" if accession else "Match to UniProt")
+        self.match.setToolTip(f"Open {accession} on uniprot.org (the CDS's db_xref). The menu matches again, matches every CDS, or finds "
+                              "similar proteins." if accession else MATCH_TIP)
+        self.match.setPopupMode(QToolButton.MenuButtonPopup if cds else QToolButton.InstantPopup)   # (not a CDS: the menu only)
+        self.open_uniprot.setVisible(bool(accession))
+        row = self.links.layout()
+        while row.count():
+            row.takeAt(0).widget().deleteLater()
+        codes = (src or {}).get("links", [])
+        for code in codes[:MOST_LINKS]:
+            row.addWidget(self._chip(f"PDB {code}", f"Show PDB {code} in 3D (the CDS links it). From the cache when it was got before; "
+                                     "otherwise only the code is sent to RCSB PDB.", lambda _=False, c=code: self.show_entry(c)))
+        if len(codes) > MOST_LINKS:
+            row.addWidget(self._chip(f"+{len(codes) - MOST_LINKS}", "The other linked entries: in the 3D Structure window", self.show_structure))
+        found = self.structures.get(self._chain()) if src else None
+        self.model_chip.setVisible(found is not None)
+        if found is not None:
+            self.model_chip.setText(f"3D: {found.info.get('Entry') or found.source}")
+            self.model_chip.setToolTip(f"{found.detail}{' (from the cache)' if found.cached else ''}: click to show the 3D view")
+
+    def _uniprot_clicked(self):
+        (self._open_uniprot if self.src and self.src["accession"] else self.match_protein)()
+
+    def _open_uniprot(self):
+        if self.src and self.src["accession"]:
+            QDesktopServices.openUrl(QUrl(f"https://www.uniprot.org/uniprotkb/{self.src['accession']}"))
+
+    def _model_clicked(self):
+        chain = self._chain()
+        if chain in self.structures:
+            self._got_structure(chain, self.structures[chain])
+
+    def show_entry(self, code):
+        """Show the PDB entry `code` in 3D: from the cache when it holds that entry for this protein, else through the 3D Structure
+        window (its progress and its pill), which sends only the code."""
+        chain = self._chain()
+        try:
+            hit = structure.cached(structure.clean(chain), "", "PDB")
+        except structure.StructureError:
+            hit = None
+        if hit is not None and hit.info.get("Entry") == code:
+            self._got_structure(chain, hit)
+            return
+        dialog = self.show_structure()
+        if dialog is not None:
+            dialog.get_entry(code)
 
     def _chain(self):
         """The amino acids of the protein shown, up to its first stop codon."""
         return until_stop("".join(aa for _, aa, _, _ in self.src["cods"]))
 
     def _show_3d(self, chain):
-        """The 3D view of the protein shown, when a structure was got for it; hidden otherwise."""
+        """The 3D view of the protein shown, when a structure was got for it or the cache has one (shown at once: nothing is asked
+        online); hidden otherwise."""
         found = self.structures.get(chain)
+        looked = (chain, self.src["accession"] if self.src else "")
+        if found is None and chain and looked not in self.looked:
+            found = structure.in_cache(chain, looked[1])
+            if found is None:
+                self.looked.add(looked)
+            else:
+                self._keep(chain, found)
         if found is None:
             self.view3d.hide()
         else:
@@ -565,7 +663,8 @@ class ProteinView(QWidget):
         bars, stale = self._domain_bars()
         text.domains = bars
         self.tracks.set_domains(bool(bars), "The domains fetched for this protein are out of date: press Domains… again." if stale else "")
-        self.add_domains.setEnabled(any(not b.domain.written for b in bars))
+        self.add_domains.setVisible(any(not b.domain.written for b in bars))   # (only when there is something new to write)
+        self.get_domains_button.setText(f"Domains ({len(bars)})" if bars and not stale else "Domains…")
         self.domain_note.setVisible(stale)
         on = [n for n in self.tracks.on() if (has_model or n not in ("Structure", "Confidence")) and (bars or n != "Domains")]
         if not text.plddt and "Confidence" in on:   # an experimental structure has no pLDDT

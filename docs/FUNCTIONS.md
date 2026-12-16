@@ -1246,6 +1246,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `cache_dir()` — (no description)
 - `cache_key(sequence, accession, source)` — (no description)
 - `cached(sequence, accession, source)` — (no description)
+- `in_cache(sequence, accession)` — The Structure the cache holds for the amino acids `sequence`, in Auto's order (AlphaFold DB for `accession`, PDB, ESMFold), or None. Asks no service.
 - `store(sequence, accession, structure)` — (no description)
 - `for_code(sequence, code)` — The Structure of the PDB entry `code` for the amino acids `sequence`, described as the window's Linked entries list describes it (identity, coverage, chains), and kept in the cache as the window keeps an entry picked from a list. An entry already in the cache is not fetched again.
 - `get(sequence, source='Auto', accession='', command='', use_cache=True, job=None)` — A Structure for the amino acids `sequence` from `source` (see SOURCES); StructureError says why not. A local command's results are not cached (the command may change); `accession` is a UniProt accession for AlphaFold DB; `job`: see from_local (a local command can be stopped through it).

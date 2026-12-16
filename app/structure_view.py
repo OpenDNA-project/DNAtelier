@@ -50,6 +50,7 @@ tool_settings.register(TOOL, [
 ])
 tool_settings.PAGE_OF[TOOL] = "Protein"
 PICK_RADIUS = 10                            # px
+FOG_STEPS = 48                              # shades of the fog from back to front
 BACKGROUNDS = {"theme": "Follow the theme", "white": "White", "black": "Black"}
 
 
@@ -249,13 +250,14 @@ class StructureCanvas(QWidget):
         (_, _, _), (_, _, _), (g, h, i) = self.rotation
 
         def fog(hex_colour, depth, light=1.0):
-            """The colour mixed with the background as it gets further (8 steps, cached), times `light` (a ribbon seen edge-on is darker)."""
-            step = max(0, min(7, int((depth + far) / (2 * far) * 8)))
-            key = (hex_colour, step, round(light, 1))
+            """The colour mixed with the background as it gets further, times `light` (a ribbon seen edge-on is darker). Cached in
+            steps fine enough not to be seen: coarse steps made a ribbon jump from one shade to the next while the view turned."""
+            step = max(0, min(FOG_STEPS, int((depth + far) / (2 * far) * FOG_STEPS)))
+            key = (hex_colour, step, round(light * 50))
             if key not in fogged:
                 c = QColor(hex_colour)
-                f = 0.35 + 0.65 * step / 7   # the farthest parts are 65 % background
-                rgb = [min(1.0, a * key[2]) for a in (c.redF(), c.greenF(), c.blueF())]
+                f = 0.35 + 0.65 * step / FOG_STEPS   # the farthest parts are 65 % background
+                rgb = [min(1.0, a * key[2] / 50) for a in (c.redF(), c.greenF(), c.blueF())]
                 c.setRgbF(*(f * a + (1 - f) * b for a, b in zip(rgb, bg)))
                 fogged[key] = (c, c.lighter(150), c.darker(160))
             return fogged[key]
@@ -292,7 +294,7 @@ class StructureCanvas(QWidget):
             elif kind == "ribbon":
                 nz = abs(g * piece[2][0] + h * piece[2][1] + i * piece[2][2])   # facing the viewer: bright; edge-on: dark
                 c = fog(colour, depth, 0.55 + 0.5 * nz)[0]
-                p.setPen(QPen(c, 0.8))
+                p.setPen(QPen(c, 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))   # (overlaps the next piece: no seam shows between them)
                 p.setBrush(c)
                 p.drawPolygon(QPolygonF([QPointF(q[0], q[1]) for q in seen]))
             elif kind == "line":
