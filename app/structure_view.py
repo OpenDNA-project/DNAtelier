@@ -1,67 +1,57 @@
-"""The 3D view of the Protein panel: the structure of the protein shown, drawn here (no browser), with the residues of the selection
-highlighted and a click on a residue selecting its codons.
+"""The 3D view of the Protein panel: the structure of the protein shown, drawn here (no browser), with the selection highlighted and a
+click on a residue of the protein selecting its codons.
 
-The backbone is a smooth tube through the alpha carbons (thick in helices, medium in strands: see structure.secondary), shaded
-across so it looks round; the highlighted residues are thicker and show their atoms while the rest fades, ligands are small balls. QPainter draws it, far parts first and fogged, so it needs no
-OpenGL (it runs in the offscreen tests and on any graphics driver).
-shortcut: QPainter redraws everything on each frame; past ~10 000 residues turning gets slow, move to QOpenGLWidget if that matters.
+What is drawn, and in which colour, is decided by structure_scene.scene (a pure function of the model and the view's state); this
+canvas only turns, projects and paints it, far parts first and fogged, with QPainter, so it needs no OpenGL (it runs in the offscreen
+tests and on any graphics driver).
+shortcut: QPainter redraws everything on each frame; past ~10 000 residues (sooner with every atom) turning gets slow, move to
+QOpenGLWidget if that matters.
+
+The toolbar along the bottom edge: Style ▾, Colouring ▾ | Side chains, Labels, By element | Measure ▾ | Fit, Background ▾ | Save image ▾.
+Two selections are highlighted together: the protein's (the file's selection, its codons) and the 3D-only one of the Protein panel
+(residues of partner chains, ligands), which never leaves the panel.
 
 Mouse: drag to turn, right or middle drag to move, wheel to zoom, double-click to fit, click a residue to select it (Shift: up to
-it), hover for its name. Keys: arrows turn, + and - zoom, Home fits.
+it; a partner chain's residue or a ligand: the 3D-only selection, Shift adds), click empty space to clear the 3D-only selection, hover
+for a name. Keys: arrows turn, + and - zoom, Home or F fits, Esc clears the 3D-only selection, S side chains, L labels, E by element,
+M measure.
 """
 import math
 from html import escape
 
-from PySide6.QtCore import QPointF, Qt, Signal
-from PySide6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPalette, QPen, QPixmap
+from PySide6.QtCore import QEvent, QPointF, QSize, Qt, Signal
+from PySide6.QtGui import QActionGroup, QColor, QIcon, QLinearGradient, QPainter, QPainterPath, QPalette, QPen, QPixmap, QPolygonF, QRadialGradient
 from PySide6.QtWidgets import (
-    QComboBox, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QSizePolicy, QToolButton, QToolTip, QVBoxLayout,
-    QWidget,
+    QApplication, QColorDialog, QFileDialog, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QSizePolicy, QToolButton,
+    QToolTip, QVBoxLayout, QWidget,
 )
 
+import icons
+import storage
 import structure
+import tool_settings
+from structure_scene import CHAIN_COLOURS, COLOURINGS, STYLES, TIPS, State, scene
 
-STEPS = 4                                   # spline points per residue
-WIDTH = {"H": 1.7, "E": 1.3, "-": 0.55}     # tube width (Å) in helices, strands and the rest
-SS_COLOURS = {"H": "#D6457A", "E": "#E8B62C", "-": "#9AA0A6"}
-CHAIN_COLOURS = ["#4E79A7", "#F28E2B", "#59A14F", "#B07AA1", "#76B7B2", "#EDC948", "#FF9DA7", "#9C755F"]
-ELEMENT_COLOURS = {"N": "#3050F8", "O": "#E03030", "S": "#D8B020", "P": "#FF8000", "FE": "#C06030"}
-# Colours by the kind of amino acid: the tracks under the letters of the Protein panel use them too (protein_tracks.py).
-KYTE_DOOLITTLE = {"I": 4.5, "V": 4.2, "L": 3.8, "F": 2.8, "C": 2.5, "M": 1.9, "A": 1.8, "G": -0.4, "T": -0.7, "S": -0.8, "W": -0.9,
-                  "Y": -1.3, "P": -1.6, "H": -3.2, "E": -3.5, "Q": -3.5, "D": -3.5, "N": -3.5, "K": -3.9, "R": -4.5}
-VOLUME = {"G": 60.1, "A": 88.6, "S": 89.0, "C": 108.5, "D": 111.1, "P": 112.7, "N": 114.1, "T": 116.1, "E": 138.4, "V": 140.0,
-          "Q": 143.8, "H": 153.2, "M": 162.9, "I": 166.7, "L": 166.7, "K": 168.6, "R": 173.4, "F": 189.9, "Y": 193.6, "W": 227.8}   # Å³, Zamyatnin 1972
-PROPERTY = {**dict.fromkeys("ILVAM", "#FFAFAF"), **dict.fromkeys("FWY", "#FFC800"), **dict.fromkeys("KRH", "#7B7BFF"),
-            **dict.fromkeys("DE", "#FF5050"), **dict.fromkeys("STNQ", "#50E050"), **dict.fromkeys("PG", "#FF70FF"), "C": "#FFFF00"}   # Zappo
-CHARGE = {"K": "#6C8EF5", "R": "#6C8EF5", "H": "#B4C7F9", "D": "#F07070", "E": "#F07070"}
-AA_SCHEMES = {   # name -> what the colours mean (the tooltips)
-    "Property": "Zappo colours: aliphatic (ILVAM) salmon, aromatic (FWY) orange, positive (KRH) blue, negative (DE) red, "
-                "polar (STNQ) green, P and G pink, C yellow.",
-    "Hydrophobicity": "Kyte-Doolittle scale: hydrophobic red (I, V, L), hydrophilic blue (R, K, D, E), in between white.",
-    "Size": "Volume of the side chain (Zamyatnin): small pale (G, A, S), large brown (W, Y, F).",
-    "Charge": "At pH 7: positive blue (K, R; H pale), negative red (D, E), the others uncoloured.",
-}
-MODES = ["Confidence", "Rainbow", "Chain", "Secondary structure", *AA_SCHEMES]
-
-
-def _mix(a, b, t):
-    a, b = QColor(a), QColor(b)
-    return QColor.fromRgbF(*(x + (y - x) * t for x, y in zip(a.getRgbF()[:3], b.getRgbF()[:3]))).name()
-
-
-def aa_colour(scheme, aa):
-    """The colour (#rrggbb) of the amino acid `aa` in `scheme` (a key of AA_SCHEMES), or None (no colour: X, a stop, an uncharged one)."""
-    if scheme == "Property":
-        return PROPERTY.get(aa)
-    if scheme == "Charge":
-        return CHARGE.get(aa)
-    if scheme == "Hydrophobicity" and aa in KYTE_DOOLITTLE:
-        t = (KYTE_DOOLITTLE[aa] + 4.5) / 9
-        return _mix("#5B9BE0", "#FFFFFF", t * 2) if t < 0.5 else _mix("#FFFFFF", "#E8544E", t * 2 - 1)
-    if scheme == "Size" and aa in VOLUME:
-        return _mix("#FFF6D5", "#A0581C", (VOLUME[aa] - 60.1) / (227.8 - 60.1))
-    return None
+TOOL = "3D view"
+tool_settings.register(TOOL, [
+    tool_settings.Param("style", "3D view: style", "Cartoon", choices=STYLES,
+                        tip="How a structure opens in the 3D view of the Protein panel. Also the view's Style button: each follows the other."),
+    tool_settings.Param("colouring", "3D view: colouring", "Confidence", choices=COLOURINGS,
+                        tip="What the colours of the 3D view mean when a structure opens (Confidence is Rainbow for an experimental "
+                            "structure). Also the view's Colouring button."),
+    tool_settings.Param("single", "3D view: single colour", "#7EA6E0", tip="The colour of the Single colour colouring (#rrggbb)."),
+    tool_settings.Param("by_element", "3D view: atoms by element", True,
+                        tip="Nitrogen, oxygen and sulphur atoms in their element's colour; carbons keep the colouring."),
+    tool_settings.Param("radius", "Binding site radius", 5.0, 1.0, 15.0, 0.5, " Å",
+                        tip="Select the residues around a ligand takes those with an atom this close to one of its atoms."),
+    tool_settings.Param("atom_limit", "3D view: atoms before a warning", 30000, 1000, 2000000, 1000,
+                        tip="Sticks, Ball-and-stick and Spacefill still draw past this many atoms, with a line in the status bar "
+                            "saying turning will be slow."),
+])
+tool_settings.PAGE_OF[TOOL] = "Protein"
 PICK_RADIUS = 10                            # px
+FOG_STEPS = 48                              # shades of the fog from back to front
+BACKGROUNDS = {"theme": "Follow the theme", "white": "White", "black": "Black"}
 
 
 def _matmul(a, b):
@@ -81,27 +71,18 @@ def _orthonormal(m):
     return [x, y, [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]]]
 
 
-def _spline(points):
-    """Catmull-Rom points through `points` (STEPS per gap) and, for each, the index in `points` of the nearest one."""
-    if len(points) == 1:
-        return list(points), [0]
-    out, owner = [], []
-    for i in range(len(points) - 1):
-        p0, p1, p2 = points[max(i - 1, 0)], points[i], points[i + 1]
-        p3 = points[min(i + 2, len(points) - 1)]
-        for s in range(STEPS):
-            t = s / STEPS
-            t2, t3 = t * t, t * t * t
-            out.append(tuple(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t2 + (3 * b - a - 3 * c + d) * t3)
-                             for a, b, c, d in zip(p0, p1, p2, p3)))
-            owner.append(i if t < 0.5 else i + 1)
-    out.append(points[-1])
-    owner.append(len(points) - 1)
-    return out, owner
+def remembered(key, default):
+    """A switch of the 3D view as the interface last left it (window.ini)."""
+    value = storage.window_state(TOOL).value(key, default)
+    return value if isinstance(default, str) else str(value).lower() in ("true", "1")
 
 
 class StructureCanvas(QWidget):
     picked = Signal(int, bool)        # index in the protein, Shift held
+    extra_picked = Signal(object, bool)   # a residue (index in residues) of a partner chain, or a ligand's key; Shift held
+    cleared = Signal()                # Esc or a click on empty space: the 3D-only selection is cleared
+    warned = Signal(str)              # the scene's warning ("" when none)
+    measured = Signal()
 
     def __init__(self):
         super().__init__()
@@ -109,75 +90,103 @@ class StructureCanvas(QWidget):
         self.setMouseTracking(True)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
-        self.residues, self.ligands, self.to_model, self.to_protein, self.chains = [], [], {}, {}, []
-        self.highlight, self.mode, self.plddt = set(), "Rainbow", False
-        self.hidden = set()   # chains ("A") and ligand groups ("HEM A900") not drawn
-        self.points, self.owner, self.links, self.cas, self.atoms = [], [], [], [], {}
+        self.model, self.residues, self.to_model, self.to_protein, self.chains = None, [], {}, {}, []
+        self.plddt, self.partners = False, []
+        self.lit, self.extra, self.hidden = set(), set(), set()   # the protein's highlight (indices in residues), the 3D-only selection, chains and ligands hidden
+        self.style, self.colouring = tool_settings.value(TOOL, "style"), tool_settings.value(TOOL, "colouring")
+        self.side_chains, self.labels, self.water = remembered("side_chains", False), remembered("labels", False), remembered("water", False)
+        self.background = remembered("background", "theme")
+        self.measuring, self.measures, self.pending = False, [], None   # Measure: its pairs [(a, b)] and the first atom of the next one
+        self.shortcuts = {}               # Qt key -> what it does (the toolbar's switches: see StructureView)
+        self._scene, self._warning = None, ""
+        self.centre, self.radius = (0.0, 0.0, 0.0), 1.0
         self.reset_view()
 
     # ---- the model ----------------------------------------------------------------------------------------------------------------
     def set_structure(self, found, protein):
         """Show `found` (a structure.Structure) for the amino acids `protein`."""
-        self.residues, self.ligands = structure.model_of(found.pdb)
+        self.model = structure.read_model(found.pdb)
+        self.residues = self.model.residues
         self.plddt = found.plddt
-        self.chains = sorted({r.chain for r in self.residues})
+        self.chains = list(dict.fromkeys(r.chain for r in self.residues))
         self.to_model = structure.residue_map(protein, self.residues)
         self.to_protein = {k: i for i, ks in self.to_model.items() for k in ks}
-        centre = [sum(r.ca[n] for r in self.residues) / max(len(self.residues), 1) for n in range(3)]
-        self.points, self.owner, self.links = [], [], []
-        for run in structure.segments(self.residues):
-            pts, owner = _spline([self.residues[k].ca for k in run])
-            first = len(self.points)
-            self.points += [tuple(c - m for c, m in zip(p, centre)) for p in pts]
-            self.owner += [run[o] for o in owner]
-            self.links += [(j, j + 1) for j in range(first, len(self.points) - 1)]
-        self.cas = [tuple(c - m for c, m in zip(r.ca, centre)) for r in self.residues]
-        self.atoms = {k: [(name, el, tuple(c - m for c, m in zip(xyz, centre))) for name, el, xyz in r.atoms]
-                      for k, r in enumerate(self.residues)}
-        self.ligands = [(el, tuple(c - m for c, m in zip(xyz, centre)), group) for el, xyz, group in self.ligands]
-        self.hidden = set()
+        self.partners = structure.partner_chains(self.model, self.to_model)
+        self.hidden, self.lit, self.extra, self.measures, self.pending = set(), set(), set(), [], None
+        cas = [r.ca for r in self.residues] or [a[2] for m in self.model.ligands for a in m.atoms] or [(0.0, 0.0, 0.0)]
+        self.middle = tuple(sum(p[n] for p in cas) / len(cas) for n in range(3))
         # fit the folded part: a floppy tail (a signal peptide in a prediction, a tenth of the chain) would leave it tiny, so the
         # radius is that of 85 % of the backbone, plus a little
-        far = sorted(math.sqrt(sum(c * c for c in p)) for p in self.points)
+        far = sorted(math.dist(p, self.middle) for p in cas)
         self.radius = (1.15 * far[int(0.85 * (len(far) - 1))] if far else 1.0) or 1.0
-        self.mode = "Confidence" if found.plddt else "Rainbow"
-        self.highlight = set()
         self.reset_view()
+        self.changed()
 
-    def set_highlight(self, indices):
-        """Highlight the residues of the protein at `indices` (and show their atoms)."""
-        wanted = {k for i in indices for k in self.to_model.get(i, ())}
+    def state(self):
+        return State(style=self.style, colouring=self.colouring, plddt=self.plddt, single=tool_settings.value(TOOL, "single"),
+                     highlight=frozenset(self.lit | {k for k in self.extra if isinstance(k, int)}),
+                     ligands_lit=frozenset(k for k in self.extra if isinstance(k, str)), side_chains=self.side_chains,
+                     by_element=tool_settings.value(TOOL, "by_element"), labels=self.labels, water=self.water,
+                     hidden=frozenset(self.hidden), partners=frozenset(self.partners), atom_limit=tool_settings.value(TOOL, "atom_limit"))
+
+    def scene(self):
+        """The scene drawn (worked out again after a change: see changed)."""
+        if self._scene is None and self.model is not None:
+            self._scene = scene(self.model, self.state())
+            if self._scene.warning != self._warning:
+                self._warning = self._scene.warning
+                self.warned.emit(self._warning)
+        return self._scene
+
+    def changed(self):
+        """The state changed: work the scene out again and draw it."""
+        self._scene = None
+        self.update()
+
+    def set_highlight(self, indices, exact=None):
+        """Highlight the residues of the protein at `indices` (on every copy of it), or the residues of the model `exact` (indices in
+        `residues`: a binding site, on the one copy the ligand touches)."""
+        wanted = set(exact) if exact is not None else {k for i in indices for k in self.to_model.get(i, ())}
         if len(wanted) == len(self.to_protein):   # the whole protein (its CDS is selected): nothing to point out
             wanted = set()
-        if wanted != self.highlight:
-            self.highlight = wanted
-            self.update()
+        if wanted != self.lit:
+            self.lit = wanted
+            self.changed()
+
+    def set_extra(self, extra):
+        """The 3D-only selection: indices in `residues` (partner chains) and ligand keys."""
+        if set(extra) != self.extra:
+            self.extra = set(extra)
+            self.changed()
 
     def set_shown(self, key, shown):
-        """Show or hide the chain or ligand group `key`."""
+        """Show or hide the chain or ligand `key`."""
         (self.hidden.discard if shown else self.hidden.add)(key)
-        self.update()
+        self.changed()
 
-    def set_mode(self, mode):
-        self.mode = mode
-        self.update()
+    def set_option(self, name, value):
+        """Set `name` (style, colouring, side_chains, labels, water, background) and draw again; the switches are remembered."""
+        setattr(self, name, value)
+        if name in ("side_chains", "labels", "water", "background"):
+            storage.window_state(TOOL).setValue(name, value)
+        self.changed()
 
-    def colour(self, k):
-        r = self.residues[k]
-        if self.mode == "Confidence" and self.plddt:
-            return next((c for lo, c, _ in structure.PLDDT_BANDS if r.b >= lo), structure.PLDDT_BANDS[-1][1])
-        if self.mode == "Chain":
-            return CHAIN_COLOURS[self.chains.index(r.chain) % len(CHAIN_COLOURS)]
-        if self.mode == "Secondary structure":
-            return SS_COLOURS[r.ss]
-        if self.mode in AA_SCHEMES:
-            return aa_colour(self.mode, r.aa) or "#C8C8C8"
-        return QColor.fromHsvF(0.7 * (1 - k / max(len(self.residues) - 1, 1)), 0.7, 0.92).name()   # blue (N) to red (C)
+    def effective_colouring(self):
+        return "Rainbow" if self.colouring == "Confidence" and not self.plddt else self.colouring
 
     # ---- the view -----------------------------------------------------------------------------------------------------------------
     def reset_view(self):
         self.rotation, self.zoom, self.pan = [[1, 0, 0], [0, 1, 0], [0, 0, 1]], 1.0, QPointF(0, 0)
+        self.centre = getattr(self, "middle", (0.0, 0.0, 0.0))
         self.update()
+
+    def centre_on(self, key):
+        """Turn about the ligand `key` from now on, with it in the middle of the view."""
+        m = next((m for m in self.model.ligands if m.key == key), None) if self.model else None
+        if m:
+            self.centre = m.centre
+            self.pan = QPointF(0, 0)
+            self.update()
 
     def turn(self, ax, ay):
         """Turn about the screen's horizontal axis by `ax` and its vertical axis by `ay` (radians)."""
@@ -188,32 +197,49 @@ class StructureCanvas(QWidget):
         self.update()
 
     def scale(self):
-        return 0.45 * min(self.width(), self.height()) / self.radius * self.zoom if self.points else 1.0
+        return 0.45 * min(self.width(), self.height()) / self.radius * self.zoom if self.model else 1.0
 
-    def project(self, p):
+    def project(self, p, s=None):
         """Screen x, y and depth (larger is nearer) of the model point `p`."""
         (a, b, c), (d, e, f), (g, h, i) = self.rotation
-        s = self.scale()
-        x, y, z = p
+        s = self.scale() if s is None else s
+        x, y, z = (p[0] - self.centre[0], p[1] - self.centre[1], p[2] - self.centre[2])
         return (self.width() / 2 + self.pan.x() + s * (a * x + b * y + c * z),
                 self.height() / 2 + self.pan.y() - s * (d * x + e * y + f * z), g * x + h * y + i * z)
 
-    def residue_at(self, pos):
-        """Index in `residues` of the alpha carbon under `pos` (the nearest to the viewer), or None."""
+    def _targets(self):
+        """[(xyz, what)] of what a click can hit: the residues (their alpha carbon, and their atoms when drawn: what = index) and
+        the ligands' atoms (what = key)."""
+        sc, out = self.scene(), []
+        out += [(r.ca, k) for k, r in enumerate(self.residues) if r.chain not in self.hidden]
+        out += [(xyz, k) for k, _, _, xyz, _ in sc.atoms]
+        out += [(a[2], m.key) for m in self.model.ligands if m.key not in self.hidden for a in m.atoms]
+        if self.water:
+            out += [(m.atoms[0][2], m.key) for m in self.model.water if m.key not in self.hidden]
+        return out
+
+    def target_at(self, pos):
+        """(xyz, what) under `pos`, the nearest to the viewer, or None."""
         best = None
-        for k, ca in enumerate(self.cas):
-            if self.residues[k].chain in self.hidden:
-                continue
-            x, y, z = self.project(ca)
+        for xyz, what in self._targets() if self.model else ():
+            x, y, z = self.project(xyz)
             if (x - pos.x()) ** 2 + (y - pos.y()) ** 2 <= PICK_RADIUS ** 2 and (best is None or z > best[0]):
-                best = (z, k)
-        return best and best[1]
+                best = (z, xyz, what)
+        return best and best[1:]
+
+    def background_colour(self):
+        return {"white": QColor("white"), "black": QColor("black")}.get(self.background) or self.palette().color(QPalette.Base)
 
     def paintEvent(self, event):
         p = QPainter(self)
-        background = self.palette().color(QPalette.Base)
+        self.paint(p)
+        p.end()
+
+    def paint(self, p):
+        background = self.background_colour()
         p.fillRect(self.rect(), background)
-        if not self.points:
+        sc = self.scene()
+        if sc is None:
             p.setPen(self.palette().color(QPalette.PlaceholderText))
             p.drawText(self.rect(), Qt.AlignCenter, "No structure")
             return
@@ -221,51 +247,38 @@ class StructureCanvas(QWidget):
         s, far = self.scale(), self.radius
         bg = (background.redF(), background.greenF(), background.blueF())
         fogged = {}
+        (_, _, _), (_, _, _), (g, h, i) = self.rotation
 
-        def fog(hex_colour, depth, faded=False):
-            """The colour mixed with the background as it gets further (8 steps, cached); `faded`: much more (not highlighted)."""
-            step = max(0, min(7, int((depth + far) / (2 * far) * 8)))
-            key = (hex_colour, step, faded)
+        def fog(hex_colour, depth, light=1.0):
+            """The colour mixed with the background as it gets further, times `light` (a ribbon seen edge-on is darker). Cached in
+            steps fine enough not to be seen: coarse steps made a ribbon jump from one shade to the next while the view turned."""
+            step = max(0, min(FOG_STEPS, int((depth + far) / (2 * far) * FOG_STEPS)))
+            key = (hex_colour, step, round(light * 50))
             if key not in fogged:
                 c = QColor(hex_colour)
-                f = (0.35 + 0.65 * step / 7) * (0.45 if faded else 1)   # the farthest parts are 65 % background
-                c.setRgbF(*(f * a + (1 - f) * b for a, b in zip((c.redF(), c.greenF(), c.blueF()), bg)))
+                f = 0.35 + 0.65 * step / FOG_STEPS   # the farthest parts are 65 % background
+                rgb = [min(1.0, a * key[2] / 50) for a in (c.redF(), c.greenF(), c.blueF())]
+                c.setRgbF(*(f * a + (1 - f) * b for a, b in zip(rgb, bg)))
                 fogged[key] = (c, c.lighter(150), c.darker(160))
             return fogged[key]
 
-        screen = [self.project(q) for q in self.points]
-        colours = {k: self.colour(k) for k in set(self.owner)}
-        dim = bool(self.highlight)
-        items = []   # (depth, kind, ...): drawn far to near
-        for a, b in self.links:
-            k = self.owner[a]
-            if self.residues[k].chain in self.hidden:
-                continue
-            w = WIDTH[self.residues[k].ss] * (1.4 if k in self.highlight else 1.0)
-            items.append(((screen[a][2] + screen[b][2]) / 2, 0, a, b, colours[k], w * s, dim and k not in self.highlight))
-        for k in self.highlight:
-            if self.residues[k].chain in self.hidden:
-                continue
-            atoms = self.atoms[k]
-            seen = [self.project(xyz) for _, _, xyz in atoms]
-            for i in range(len(atoms)):
-                for j in range(i + 1, len(atoms)):
-                    if math.dist(atoms[i][2], atoms[j][2]) <= 1.9:   # bonded
-                        items.append(((seen[i][2] + seen[j][2]) / 2, 1, seen[i], seen[j], "#808080", 0.3 * s))
-            for (_, el, _), pa in zip(atoms, seen):
-                items.append((pa[2] + 0.01, 2, pa, ELEMENT_COLOURS.get(el, colours.get(k, "#909090")), 0.35 * s))
-        for el, xyz, group in self.ligands:
-            if group in self.hidden:
-                continue
-            pa = self.project(xyz)
-            items.append((pa[2], 2, pa, ELEMENT_COLOURS.get(el, "#5FAE57"), 0.45 * s, dim))
-        items.sort(key=lambda item: item[0])
-        for item in items:
-            depth, kind = item[0], item[1]
-            if kind == 0:
-                _, _, a, b, colour, w, faded = item
-                (x1, y1, _), (x2, y2, _) = screen[a], screen[b]
-                mid, light, dark = fog(colour, depth, faded)
+        items = []   # (depth, n, piece, projected points): drawn far to near
+        for n, piece in enumerate(sc.pieces):
+            kind = piece[0]
+            if kind == "ribbon":
+                seen = [self.project(q, s) for q in piece[1]]
+            elif kind == "ball":
+                seen = [self.project(piece[1], s)]
+            else:
+                seen = [self.project(piece[1], s), self.project(piece[2], s)]
+            items.append((sum(q[2] for q in seen) / len(seen) + (0.01 if kind == "ball" else 0), n, piece, seen))
+        items.sort(key=lambda item: (item[0], item[1]))
+        for depth, _, piece, seen in items:
+            kind, colour = piece[0], piece[-2]
+            if kind == "tube":
+                w = piece[3] * s
+                (x1, y1, _), (x2, y2, _) = seen
+                mid, light, dark = fog(colour, depth)
                 # shaded across the tube, lit from the top left: dark edge, light band, colour, dark edge
                 length = math.hypot(x2 - x1, y2 - y1) or 1.0
                 nx, ny = (y1 - y2) / length * w / 2, (x2 - x1) / length * w / 2
@@ -278,16 +291,67 @@ class StructureCanvas(QWidget):
                 shade.setColorAt(1, dark)
                 p.setPen(QPen(shade, max(w, 1.0), Qt.SolidLine, Qt.RoundCap))
                 p.drawLine(QPointF(x1, y1), QPointF(x2, y2))
-            elif kind == 1:
-                _, _, pa, pb, colour, w = item
-                p.setPen(QPen(fog(colour, depth)[0], max(w, 1.0), Qt.SolidLine, Qt.RoundCap))
-                p.drawLine(QPointF(pa[0], pa[1]), QPointF(pb[0], pb[1]))
+            elif kind == "ribbon":
+                nz = abs(g * piece[2][0] + h * piece[2][1] + i * piece[2][2])   # facing the viewer: bright; edge-on: dark
+                c = fog(colour, depth, 0.55 + 0.5 * nz)[0]
+                p.setPen(QPen(c, 1.5, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))   # (overlaps the next piece: no seam shows between them)
+                p.setBrush(c)
+                p.drawPolygon(QPolygonF([QPointF(q[0], q[1]) for q in seen]))
+            elif kind == "line":
+                p.setPen(QPen(fog(colour, depth)[0], 1.5, Qt.SolidLine, Qt.RoundCap))
+                p.drawLine(QPointF(*seen[0][:2]), QPointF(*seen[1][:2]))
+            elif kind == "stick":
+                p.setPen(QPen(fog(colour, depth)[0], max(piece[3] * s, 1.0), Qt.SolidLine, Qt.RoundCap))
+                p.drawLine(QPointF(*seen[0][:2]), QPointF(*seen[1][:2]))
             else:
-                _, _, pa, colour, r, *faded = item
+                r = max(piece[2] * s, 1.0)
+                mid, light, dark = fog(colour, depth)
+                x, y = seen[0][:2]
+                shade = QRadialGradient(x - r / 3, y - r / 3, r * 1.3)
+                shade.setColorAt(0, light)
+                shade.setColorAt(0.45, mid)
+                shade.setColorAt(1, dark)
                 p.setPen(Qt.NoPen)
-                p.setBrush(fog(colour, depth, bool(faded and faded[0]))[0])
-                p.drawEllipse(QPointF(pa[0], pa[1]), r, r)
+                p.setBrush(shade)
+                p.drawEllipse(QPointF(x, y), r, r)
+        ink = QColor("white") if background.lightness() < 128 else QColor("black")
+        for xyz, text in sc.labels:
+            self._text(p, self.project(xyz, s), text, ink, background)
+        dash = QPen(QColor("#E8B000"), 1.5, Qt.DashLine)
+        for a, b in self.measures:
+            pa, pb = self.project(a, s), self.project(b, s)
+            p.setPen(dash)
+            p.drawLine(QPointF(*pa[:2]), QPointF(*pb[:2]))
+            self._text(p, ((pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2), f"{math.dist(a, b):.2f} Å", ink, background)
+        if self.pending:
+            x, y, _ = self.project(self.pending, s)
+            p.setPen(QPen(QColor("#E8B000"), 2))
+            p.setBrush(Qt.NoBrush)
+            p.drawEllipse(QPointF(x, y), 6, 6)
+
+    def _text(self, p, at, text, ink, halo):
+        """`text` beside the point `at`, with a halo of the background round its letters so it reads over anything."""
+        path = QPainterPath()
+        path.addText(at[0] + 5, at[1] - 5, self.font(), text)
+        p.setPen(QPen(halo, 3))
+        p.setBrush(Qt.NoBrush)
+        p.drawPath(path)
+        p.setPen(Qt.NoPen)
+        p.setBrush(ink)
+        p.drawPath(path)
+
+    def image(self):
+        """The view as a picture twice its size on screen (sharp when printed)."""
+        pix = QPixmap(self.size() * 2)
+        pix.setDevicePixelRatio(2)
+        p = QPainter(pix)
+        self.paint(p)
         p.end()
+        return pix
+
+    def clear_measures(self):
+        self.measures, self.pending = [], None
+        self.update()
 
     # ---- mouse and keys -----------------------------------------------------------------------------------------------------------
     def mousePressEvent(self, event):
@@ -297,14 +361,11 @@ class StructureCanvas(QWidget):
     def mouseMoveEvent(self, event):
         pos = event.position()
         if event.buttons() == Qt.NoButton:
-            k = self.residue_at(pos) if self.residues else None
-            if k is None:
+            hit = self.target_at(pos)
+            if hit is None:
                 QToolTip.hideText()
             else:
-                r, i = self.residues[k], self.to_protein.get(k)
-                text = (f"{r.aa}{r.number} · chain {r.chain}" + (f" · pLDDT {r.b:.0f}" if self.plddt else "")
-                        + (f" · aa {i + 1} of the protein" if i is not None else " · not part of this protein"))
-                QToolTip.showText(event.globalPosition().toPoint(), text, self)
+                QToolTip.showText(event.globalPosition().toPoint(), self.describe(hit[1]), self)
             return
         d = pos - self.last
         self.last = pos
@@ -316,11 +377,37 @@ class StructureCanvas(QWidget):
             self.pan += d
             self.update()
 
+    def describe(self, what):
+        """What the tooltip says about a residue (an index) or a molecule (a key)."""
+        if isinstance(what, str):
+            m = next((m for m in self.model.ligands + self.model.water if m.key == what), None)
+            return what + (f" · {m.full.capitalize()}" if m and m.full else "")
+        r, i = self.residues[what], self.to_protein.get(what)
+        name = self.model.names.get(r.chain)
+        return (f"{r.aa}{r.number} · chain {r.chain}" + (f" ({name.capitalize()})" if name and r.chain in self.partners else "")
+                + (f" · pLDDT {r.b:.0f}" if self.plddt else "")
+                + (f" · aa {i + 1} of the protein" if i is not None else " · partner chain" if r.chain in self.partners else " · not part of this protein"))
+
     def mouseReleaseEvent(self, event):
-        if event.button() == Qt.LeftButton and not self.moved and self.residues:
-            k = self.residue_at(event.position())
-            if k is not None and k in self.to_protein:
-                self.picked.emit(self.to_protein[k], bool(event.modifiers() & Qt.ShiftModifier))
+        if event.button() != Qt.LeftButton or self.moved or self.model is None:
+            return
+        hit = self.target_at(event.position())
+        shift = bool(event.modifiers() & Qt.ShiftModifier)
+        if self.measuring:
+            if hit is not None:
+                if self.pending is None:
+                    self.pending = hit[0]
+                else:
+                    self.measures.append((self.pending, hit[0]))
+                    self.pending = None
+                    self.measured.emit()
+                self.update()
+        elif hit is None:
+            self.cleared.emit()
+        elif hit[1] in self.to_protein:
+            self.picked.emit(self.to_protein[hit[1]], shift)
+        elif not (isinstance(hit[1], str) and hit[1].split()[0] in structure.WATER):
+            self.extra_picked.emit(hit[1], shift)
 
     def mouseDoubleClickEvent(self, event):
         self.reset_view()
@@ -337,35 +424,42 @@ class StructureCanvas(QWidget):
         elif key in (Qt.Key_Plus, Qt.Key_Equal, Qt.Key_Minus):
             self.zoom = max(0.2, min(20.0, self.zoom * (1.2 if key != Qt.Key_Minus else 1 / 1.2)))
             self.update()
-        elif key == Qt.Key_Home:
+        elif key in (Qt.Key_Home, Qt.Key_F):
             self.reset_view()
+        elif key == Qt.Key_Escape:
+            self.pending = None
+            self.cleared.emit()
+        elif key in self.shortcuts and not event.modifiers() & (Qt.ControlModifier | Qt.AltModifier):
+            self.shortcuts[key]()
         else:
             super().keyPressEvent(event)
 
 
 class StructureView(QWidget):
     """The canvas under what the database says about the structure (its name, then its fields two by two: source, entry with a link to
-    its page, method, resolution, organism...), with the colouring and a button that hides it."""
+    its page, method, resolution, organism...), its chains to show or hide beside it, and the toolbar under it."""
     picked = Signal(int, bool)
+    extra_picked = Signal(object, bool)
+    cleared = Signal()
     closed = Signal()
 
-    def __init__(self):
+    def __init__(self, closable=True):
         super().__init__()
         self.canvas = StructureCanvas()
         self.canvas.picked.connect(self.picked)
+        self.canvas.extra_picked.connect(self.extra_picked)
+        self.canvas.cleared.connect(self.cleared)
+        self.canvas.warned.connect(self._warn)
         self.title = QLabel(wordWrap=True, textInteractionFlags=Qt.TextSelectableByMouse)
         self.title.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
         font = self.title.font()
         font.setBold(True)
         self.title.setFont(font)
-        self.mode = QComboBox(toolTip="Colour the structure by", sizeAdjustPolicy=QComboBox.AdjustToContents)
-        self.mode.currentTextChanged.connect(lambda m: self.mode.setToolTip(AA_SCHEMES.get(m, "Colour the structure by")))
-        self.mode.currentTextChanged.connect(self.canvas.set_mode)
         close = QToolButton(text="✕", toolTip="Hide the 3D view", autoRaise=True, clicked=self._close)
+        close.setVisible(closable)
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.addWidget(self.title, 1)
-        top.addWidget(self.mode, 0, Qt.AlignTop)
         top.addWidget(close, 0, Qt.AlignTop)
         self.fields = QGridLayout()
         self.fields.setContentsMargins(0, 0, 0, 4)
@@ -375,7 +469,7 @@ class StructureView(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(top)
         layout.addLayout(self.fields)
-        # what the model holds, a click on a row shows or hides it: the chains, then the other molecules (cofactors, ions...)
+        # the chains of the model, a click on a row shows or hides one (the ligands are in the Complex section of the Protein panel)
         self.parts = QListWidget(toolTip="Click to show or hide", selectionMode=QListWidget.NoSelection)
         self.parts.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
         self.parts.setMaximumWidth(150)
@@ -386,24 +480,194 @@ class StructureView(QWidget):
         middle.addWidget(self.canvas, 1)
         middle.addWidget(self.parts)
         layout.addLayout(middle, 1)
+        layout.addLayout(self._toolbar())
         self.protein = None   # the amino acids shown
         self.shown_fields = {}   # field -> text, as shown
+        tool_settings.notifier.changed.connect(self._setting_changed)
 
+    # ---- the toolbar ----------------------------------------------------------------------------------------------------------------
+    def _button(self, icon="", tip="", checkable=False, menu=None, text=""):
+        b = QToolButton(toolTip=tip, checkable=checkable, autoRaise=True, text=text)
+        b.setProperty("icon_name", icon)
+        if menu is not None:
+            b.setMenu(menu)
+            b.setPopupMode(QToolButton.InstantPopup if text else QToolButton.MenuButtonPopup)
+        if text:
+            b.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        self.bar_buttons.append(b)
+        return b
+
+    def _choices(self, names, chosen, tip):
+        """A menu of `names` (one checked) and its group."""
+        menu, group = QMenu(self), QActionGroup(self)
+        menu.setToolTipsVisible(True)
+        for name in names:
+            a = menu.addAction(name, lambda n=name: chosen(n))
+            a.setData(name)
+            a.setCheckable(True)
+            a.setToolTip(tip.get(name, ""))
+            group.addAction(a)
+        return menu
+
+    def _toolbar(self):
+        self.bar_buttons = []
+        c = self.canvas
+        self.style_button = self._button(tip="How the chains are drawn (Settings > Protein: the style a structure opens with)",
+                                         menu=self._choices(STYLES, self._style_chosen, {}), text=c.style)
+        self.colour_menu = self._choices(COLOURINGS[:-1], self._colouring_chosen, TIPS)
+        self.colour_menu.addSeparator()
+        single = self.colour_menu.addAction("Single Colour…", self._pick_single)
+        single.setToolTip(TIPS["Single colour"])
+        single.setData("Single colour")
+        single.setCheckable(True)
+        self.colour_button = self._button(tip="What the colours mean", menu=self.colour_menu, text=c.colouring)
+        self.side_button = self._button("side-chains", "Side chains: the atoms of the highlighted residues (S)", True)
+        self.labels_button = self._button("labels", "Labels: name the highlighted residues and ligands (L)", True)
+        self.element_button = self._button("element", "Atoms by element: N, O and S in their element's colour, carbons in the colouring (E)", True)
+        self.side_button.toggled.connect(lambda on: self.canvas.set_option("side_chains", on))
+        self.labels_button.toggled.connect(lambda on: self.canvas.set_option("labels", on))
+        self.element_button.toggled.connect(self._element_chosen)
+        measure_menu = QMenu(self)
+        measure_menu.addAction("Clear Measurements", self.canvas.clear_measures)
+        self.measure_button = self._button("measure", "Measure: click two atoms for the distance between them; a third click starts "
+                                           "another pair (M)", True, measure_menu)
+        self.measure_button.toggled.connect(self._measure)
+        fit = self._button("fit", "Fit the whole structure in the view (F, Home, or a double-click)")
+        fit.clicked.connect(self.canvas.reset_view)
+        self.background_menu = QMenu(self)
+        group = QActionGroup(self)
+        for key, label in BACKGROUNDS.items():
+            a = self.background_menu.addAction(label, lambda k=key: self._background(k))
+            a.setCheckable(True)
+            a.setChecked(key == c.background)
+            a.setData(key)
+            group.addAction(a)
+        background = self._button("background", "Background: the theme's, white or black", menu=self.background_menu)
+        background.setPopupMode(QToolButton.InstantPopup)
+        image_menu = QMenu(self)
+        image_menu.addAction("Save as PNG…", self.save_image_as)
+        image_menu.addAction("Copy", self.copy_image)
+        image = self._button("image", "Save the view as a PNG image twice its size, or copy it", menu=image_menu)
+        image.setPopupMode(QToolButton.InstantPopup)
+        c.shortcuts = {Qt.Key_S: self.side_button.toggle, Qt.Key_L: self.labels_button.toggle, Qt.Key_E: self.element_button.toggle,
+                       Qt.Key_M: self.measure_button.toggle}
+        row = QHBoxLayout()
+        row.setContentsMargins(0, 2, 0, 0)
+        row.setSpacing(2)
+        groups = [[self.style_button, self.colour_button], [self.side_button, self.labels_button, self.element_button],
+                  [self.measure_button], [fit, background], [image]]
+        for n, group_ in enumerate(groups):
+            if n:
+                row.addSpacing(10)
+            for b in group_:
+                row.addWidget(b)
+        row.addStretch(1)
+        self._sync_bar()
+        self._icons()
+        return row
+
+    def _icons(self):
+        for b in self.bar_buttons:
+            if b.property("icon_name"):
+                b.setIcon(icons.toolbar_icon(b.property("icon_name"), self.palette()))
+                b.setIconSize(QSize(18, 18))
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.PaletteChange and getattr(self, "bar_buttons", None):   # a theme switch: the icons follow
+            self._icons()
+
+    def _sync_bar(self):
+        """The buttons as the canvas and the settings are."""
+        c = self.canvas
+        self.style_button.setText(c.style)
+        self.colour_button.setText(c.effective_colouring())
+        for a in self.style_button.menu().actions():
+            a.setChecked(a.text() == c.style)
+        for a in self.colour_menu.actions():
+            a.setChecked(a.data() == c.effective_colouring())
+            if a.data() == "Confidence":
+                a.setEnabled(c.plddt)
+        self.colour_button.setToolTip("What the colours mean: " + TIPS.get(c.effective_colouring(), ""))
+        for button, on in ((self.side_button, c.side_chains), (self.labels_button, c.labels),
+                           (self.element_button, tool_settings.value(TOOL, "by_element"))):
+            button.blockSignals(True)
+            button.setChecked(on)
+            button.blockSignals(False)
+
+    def _remember(self, key, value):
+        """A choice of the toolbar is the default from now on (Settings > Protein follows)."""
+        if tool_settings.value(TOOL, key) != value:
+            tool_settings.set_value(TOOL, key, value)
+            tool_settings.notifier.changed.emit(TOOL)
+
+    def _style_chosen(self, name):
+        self.canvas.set_option("style", name)
+        self._remember("style", name)
+        self._sync_bar()
+
+    def _colouring_chosen(self, name):
+        self.canvas.set_option("colouring", name)
+        self._remember("colouring", name)
+        self._sync_bar()
+
+    def _pick_single(self):
+        colour = QColorDialog.getColor(QColor(tool_settings.value(TOOL, "single")), self, "Single colour")
+        if colour.isValid():
+            tool_settings.set_value(TOOL, "single", colour.name())
+            tool_settings.notifier.changed.emit(TOOL)
+            self._colouring_chosen("Single colour")
+
+    def _element_chosen(self, on):
+        self._remember("by_element", on)
+        self.canvas.changed()
+
+    def _measure(self, on):
+        self.canvas.measuring = on
+        self.canvas.pending = None
+        self.canvas.setCursor(Qt.CrossCursor if on else Qt.ArrowCursor)
+        self.canvas.update()
+
+    def _background(self, key):
+        self.canvas.set_option("background", key)
+
+    def _setting_changed(self, tool):
+        if tool == TOOL:   # the Settings page (or another 3D view) changed a default: this view follows
+            self.canvas.style, self.canvas.colouring = tool_settings.value(TOOL, "style"), tool_settings.value(TOOL, "colouring")
+            self.canvas.changed()
+            self._sync_bar()
+
+    def _warn(self, text):
+        bar = getattr(self.window(), "statusBar", None)
+        if text and callable(bar):
+            bar().showMessage(text, 10000)
+
+    def save_image(self, path):
+        """Write the view as a PNG twice its size; True when written."""
+        return self.canvas.image().save(path, "PNG")
+
+    def save_image_as(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Save the 3D View as an Image", f"{self.title.text() or 'structure'}.png", "PNG image (*.png)")
+        if path:
+            self.save_image(path if path.lower().endswith(".png") else path + ".png")
+
+    def copy_image(self):
+        QApplication.clipboard().setPixmap(self.canvas.image())
+
+    # ---- the structure ------------------------------------------------------------------------------------------------------------
     def set_structure(self, found, protein):
         self.protein = protein
         self.canvas.set_structure(found, protein)
-        self.mode.blockSignals(True)
-        self.mode.clear()
-        self.mode.addItems(MODES if found.plddt else MODES[1:])
-        self.mode.setCurrentText(self.canvas.mode)
-        self.mode.blockSignals(False)
+        self.canvas.style, self.canvas.colouring = tool_settings.value(TOOL, "style"), tool_settings.value(TOOL, "colouring")
+        self._sync_bar()
         info = dict(found.info)
         link = info.pop("Link", "")
         self.title.setText(info.pop("Protein", "") or (found.detail if not info else found.source))
         if not info:   # a structure cached before the fields existed: its one line says it all
             info = {"Source": found.source}
         mapped = len(self.canvas.to_model)
-        info["In the model"] = f"{mapped:,} of {len(protein):,} aa" + (f" ({mapped / len(protein):.0%})" if mapped < len(protein) else "")
+        if protein:   # (a file opened to look at has no protein to cover)
+            info["In the model"] = f"{mapped:,} of {len(protein):,} aa" + (f" ({mapped / len(protein):.0%})" if mapped < len(protein) else "")
         self.shown_fields = info
         while self.fields.count():
             self.fields.takeAt(0).widget().deleteLater()
@@ -426,27 +690,25 @@ class StructureView(QWidget):
         for n, c in enumerate(self.canvas.chains):
             swatch = QPixmap(10, 10)
             swatch.fill(QColor(CHAIN_COLOURS[n % len(CHAIN_COLOURS)]))   # the colours of the "Chain" colouring
-            self._add_part(f"Chain {c} · {sum(r.chain == c for r in residues):,} aa", c, QIcon(swatch))
-        for group in dict.fromkeys(g for _, _, g in self.canvas.ligands):
-            self._add_part(group, group)
+            count = sum(r.chain == c for r in residues)
+            unit = "aa" if next(r for r in residues if r.chain == c).kind == "protein" else "nt"
+            item = QListWidgetItem(QIcon(swatch), f"Chain {c} · {count:,} {unit}", self.parts)
+            item.setToolTip(f"Chain {c}: click to show or hide")
+            item.setData(Qt.UserRole, c)
+            item.setFlags(Qt.ItemIsEnabled)   # not user-checkable: the click anywhere on the row toggles it (_toggle), once
+            item.setCheckState(Qt.Checked)
         self.parts.setVisible(self.parts.count() > 1)   # one chain alone: nothing to choose
-
-    def _add_part(self, text, key, icon=None):
-        item = QListWidgetItem(text, self.parts)
-        item.setToolTip(f"{text}: click to show or hide")
-        if icon:
-            item.setIcon(icon)
-        item.setData(Qt.UserRole, key)
-        item.setFlags(Qt.ItemIsEnabled)   # not user-checkable: the click anywhere on the row toggles it (_toggle), once
-        item.setCheckState(Qt.Checked)
 
     def _toggle(self, item):
         shown = item.checkState() != Qt.Checked
         item.setCheckState(Qt.Checked if shown else Qt.Unchecked)
         self.canvas.set_shown(item.data(Qt.UserRole), shown)
 
-    def set_highlight(self, indices):
-        self.canvas.set_highlight(indices)
+    def set_highlight(self, indices, exact=None):
+        self.canvas.set_highlight(indices, exact)
+
+    def set_extra(self, extra):
+        self.canvas.set_extra(extra)
 
     def _close(self):
         self.hide()

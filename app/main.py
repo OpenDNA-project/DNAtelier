@@ -43,7 +43,9 @@ import icons
 import image_export
 import ncbi
 from ncbi_dialog import GenomeDialog, NcbiDialog
+import structure
 from structure_dialog import StructureDialog
+from structure_window import StructureTab
 from search_bar import SearchBar
 from range_boxes import RangeBoxes
 import single_instance
@@ -388,6 +390,7 @@ class MainWindow(QMainWindow):
         proteins.addAction(wip.mark_action(QAction("Protein &FASTA (3D Structure)…", self, triggered=self.import_protein), "protein"))
         proteins.addAction(wip.mark_action(QAction("From &NCBI (Protein)…", self, triggered=lambda: self.import_ncbi("Protein")),
                                            "protein"))
+        proteins.addAction(QAction("&Structure File (PDB, mmCIF)…", self, triggered=self.import_structure))
         primer_import = imp.addMenu("P&rimers")
         primer_import.addAction(QAction("Primer &List (TSV, CSV, FASTA)…", self, triggered=lambda: import_file(self, self.editor)))
 
@@ -846,6 +849,30 @@ class MainWindow(QMainWindow):
         self.structure_window = StructureDialog(self, name, protein, "")
         self.structure_window.show()
         return self.structure_window
+
+    def import_structure(self):
+        """Import > Proteins > Structure File: a PDB or mmCIF file, as a tab of this window (to look at: it is matched to no protein)."""
+        path, _ = QFileDialog.getOpenFileName(self, "Import Structure File", "", "Structure files (*.pdb *.ent *.cif *.mmcif);;All files (*)")
+        if not path:
+            return None
+        error = None
+        QApplication.setOverrideCursor(Qt.WaitCursor)   # (a big file is read and drawn here: seconds)
+        try:
+            return self.show_structure_tab(structure.from_file(path), Path(path).name)
+        except structure.StructureError as e:
+            error = e
+        finally:
+            QApplication.restoreOverrideCursor()
+        QMessageBox.warning(self, "Structure File", f"{path}\n\n{error}")
+        return None
+
+    def show_structure_tab(self, found, name):
+        """The structure `found` (a structure.Structure) as a tab called `name`, a new one for each file."""
+        title, n = name, 1
+        while title in self.tool_tabs:
+            n += 1
+            title = f"{name} ({n})"
+        return self.show_tool_tab(title, lambda: StructureTab(found, name))
 
     def _fill_recent_menu(self):
         """File > Open Recent: the files of the start page's list (pinned ones first), each opened here or in a new window."""
@@ -1355,13 +1382,22 @@ class MainWindow(QMainWindow):
         if host is None:
             if self.tool_host is None:
                 self.tool_host = Workspace(self, tool_only=True)
+                self.tool_host.tool_closed.connect(self._tool_closed)
                 self.tool_host.tool_closed.connect(self._tool_host_emptied)
                 self.setCentralWidget(self.tool_host)
             host = self.tool_host
         host.show_tool(widget, title)
         return widget
 
-    def _tool_host_emptied(self):
+    def _tool_closed(self, widget):
+        """A tool tab was closed: the tools (Assembly, the databases) are kept as they were for the next time; a structure file's tab is deleted
+        and forgotten."""
+        title = next((t for t, w in self.tool_tabs.items() if w is widget), None)
+        if isinstance(widget, StructureTab) and title is not None:
+            del self.tool_tabs[title]
+            widget.deleteLater()
+
+    def _tool_host_emptied(self, _widget=None):
         if self.tool_host is not None and self.tool_host.count() == 0:
             self.tool_host = None
             self.setCentralWidget(QLabel("Open a GenBank or .dna file (Ctrl+O)", alignment=Qt.AlignCenter))
@@ -1404,6 +1440,7 @@ class MainWindow(QMainWindow):
                         shown = widget
                     host.take_tool(widget)
         self.workspace = Workspace(self, layout)
+        self.workspace.tool_closed.connect(self._tool_closed)
         self.workspace.setCurrentIndex(min(current, self.workspace.count() - 1))
         self.setCentralWidget(self.workspace)  # the old one (if any) is deleted by Qt
         self.tool_host = None

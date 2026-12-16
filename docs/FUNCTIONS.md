@@ -756,7 +756,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `eye_icon(palette=None)` — Visible (the Primers view's column of what is drawn).
 - `pane_icon(name, palette=None)` — 'options' (a cog), 'right' / 'below' (split), 'close' (a cross).
 - `lock_icon(palette=None)` — Off: an open padlock; On (pressed, white on the blue): shut.
-- `toolbar_icon(name, palette=None)` — 'sidebar', 'grid' or 'search': the Alignment view's toolbar.
+- `toolbar_icon(name, palette=None)` — A name of _SHAPES: 'sidebar', 'grid' or 'search' (the Alignment view's toolbar), or the 3D view's ('fit', 'measure'...).
 - `eye_pixmap(shown, color)` — An open or a struck-through eye in `color` (QColor): a track shown or hidden in the Tracks panel.
 - `own_tab_pixmap(color)` — A square with an arrow out of its corner, in `color` (QColor): beside a picker entry that opens in a tab of its own.
 - `pin_pixmap(color)` — The pin of a pinned track, in `color` (QColor); drawn once per colour.
@@ -1243,21 +1243,39 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `from_pdb(sequence)` — (no description)
 - `from_esmfold(sequence)` — (no description)
 - `from_local(sequence, command, job=None)` — Run the user's `command` (words with {fasta} and {pdb}) and read the PDB file it writes. `job` (optional): a namespace whose `proc` is set to the running process, so another thread can stop it (a prediction can run for an hour); it sets `cancelled` first, and then this raises StructureError("Cancelled.").
+- `cif_tables(text, wanted)` — {category: [{field: value}]} of the categories `wanted` (such as "_atom_site") of the first data block of mmCIF text; a category written as a loop or as single items gives its rows alike.
+- `pdb_from_cif(text)` — PDB text (what read_model reads) for the first model of the atoms of mmCIF `text`, with its chain names (author's), the names of its molecules and ligands and its modified residues. PDB has one character for a chain: a longer name gets a free one (up to 62 chains). StructureError when the file has no atoms, or more chains than that.
+- `from_file(path)` — The Structure of a PDB or mmCIF file of the user's, to look at: told by what it holds, not by its name; nothing is asked online and nothing is matched to a protein (a B-factor is not taken for a confidence: `plddt` is False). StructureError says why not.
 - `cache_dir()` — (no description)
 - `cache_key(sequence, accession, source)` — (no description)
 - `cached(sequence, accession, source)` — (no description)
+- `in_cache(sequence, accession)` — The Structure the cache holds for the amino acids `sequence`, in Auto's order (AlphaFold DB for `accession`, PDB, ESMFold), or None. Asks no service.
 - `store(sequence, accession, structure)` — (no description)
 - `for_code(sequence, code)` — The Structure of the PDB entry `code` for the amino acids `sequence`, described as the window's Linked entries list describes it (identity, coverage, chains), and kept in the cache as the window keeps an entry picked from a list. An entry already in the cache is not fetched again.
 - `get(sequence, source='Auto', accession='', command='', use_cache=True, job=None)` — A Structure for the amino acids `sequence` from `source` (see SOURCES); StructureError says why not. A local command's results are not cached (the command may change); `accession` is a UniProt accession for AlphaFold DB; `job`: see from_local (a local command can be stopped through it).
 - `viewer_html(structure, title)` — A self-contained page (3Dmol.js inlined) that shows the structure: cartoon coloured by pLDDT / chain / rainbow, with buttons.
-- `model_of(pdb)` — (residues, ligand atoms) of the first model of the PDB text: the amino acids that have an alpha carbon, in file order (first alternate location only), and [(element, (x, y, z), group)] of the other HETATM records, water left out; `group` names the molecule the atom is part of ("HEM A900": its name, chain and number).
+- `bonds_of(atoms)` — [(i, j)] of the atoms `atoms` ([(name, element, xyz)]) close enough to be bonded.
+- `read_model(pdb)` — The Model of the first model of the PDB text: the residues of the protein, DNA and RNA chains that have an alpha carbon (a phosphorus) in file order, modified amino acids kept in their chain (first alternate location only); the other HETATM records as ligands, one Molecule per name, chain and number; the water apart; and the names of the chains from the header.
+- `partner_chains(model, to_model)` — The chains of `model` that are not copies of the protein (`to_model`: see residue_map): its partners, in order.
+- `binding_site(model, key, radius)` — (indices in model.residues, keys of other ligands) of what has an atom within `radius` Å of an atom of the ligand `key`.
 - `segments(residues)` — [[indices]] of the runs of residues bonded one to the next (same chain, alpha carbons close enough).
 - `secondary(residues)` — Set the `ss` of each residue from the alpha carbons alone (the distances from i to i+2, i+3, i+4 of P-SEA, Labesse et al. 1997): a prediction has no HELIX/SHEET records, and one rule for every source keeps the pictures alike. A strand also needs a neighbouring strand (an extended loop alone is not a sheet); helices of fewer than 4 and strands of fewer than 3 are dropped.
-- `residue_map(protein, residues)` — {index in `protein`: [indices in `residues`]}: each amino acid of the protein -> the residues of the model that stand for it. The chains are aligned to the protein, so a PDB entry with its own numbering, missing residues or a few substitutions still lines up; every chain that matches about as well as the best one counts (each copy of a homodimer).
+- `residue_map(protein, residues)` — {index in `protein`: [indices in `residues`]}: each amino acid of the protein -> the residues of the model that stand for it. The chains are aligned to the protein, so a PDB entry with its own numbering, missing residues or a few substitutions still lines up; every chain that matches about as well as the best one counts (each copy of a homodimer). No protein (a file opened to look at): nothing maps, every chain is a partner.
+
+## app/structure_dialog.py
+
+- `open_page(parent, found, title, key)` — Write the 3D page of the structure `found` (next to the cache, under the name `key` gives) and open it in the browser.
+- `save_pdb_as(parent, found, name)` — Ask where, and write the PDB text of the structure `found` there (`name`: the file name it is offered under). The path written, or None when cancelled or when it could not be written (said).
+
+## app/structure_scene.py
+
+- `aa_colour(scheme, aa)` — The colour (#rrggbb) of the amino acid `aa` in `scheme` (a key of AA_SCHEMES), or None (no colour: X, a stop, an uncharged one).
+- `paths(model)` — [(points, u, run, sides)] of each run of bonded residues (structure.segments): the spline through their alpha carbons (phosphorus), each point's place u along the run, the residue indices, and at each point the unit vector across a ribbon (from the C=O of the residues, which a ribbon lies along). Computed once per model.
+- `scene(model, state)` — The Scene of `model` (a structure.Model) as `state` (a State) asks.
 
 ## app/structure_view.py
 
-- `aa_colour(scheme, aa)` — The colour (#rrggbb) of the amino acid `aa` in `scheme` (a key of AA_SCHEMES), or None (no colour: X, a stop, an uncharged one).
+- `remembered(key, default)` — A switch of the 3D view as the interface last left it (window.ini).
 
 ## app/synthesis_panel.py
 

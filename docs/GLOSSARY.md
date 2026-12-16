@@ -213,3 +213,29 @@ _Avoid_: junction (alone), clip variant
 The window opened by the **?** at the right end of the Alignment view's locus row: a drawing and a
 line for each colour and mark the view draws. Not the pane's **?**, which opens the quick guide.
 _Avoid_: help, key
+
+### 3D structure
+
+**Ligand**:
+A molecule of a structure that is neither a polymer chain (protein, DNA, RNA) nor water: a cofactor, an ion, a drug.
+_Avoid_: cofactor (as a kind), other molecule, heteroatom
+
+**Style**:
+How the 3D view draws the chains: cartoon, tube, lines, sticks, ball-and-stick, spacefill. Ligands keep their own style.
+_Avoid_: representation, display mode
+
+**Colouring**:
+What the colours of the 3D view mean (confidence, chain, element...), chosen apart from the style.
+_Avoid_: colour mode, scheme
+
+**Highlight**:
+The residues of the selection shown in the 3D view: they keep the colouring and the rest turns pale grey.
+_Avoid_: 3D selection
+
+**Partner chain**:
+A chain of a structure that is not a copy of the open protein: another protein, DNA or RNA of the complex. Shown and selected in the Protein panel only; it has no codons.
+_Avoid_: other chain, subunit
+
+**3D-only selection**:
+The partner-chain residues and ligands selected in the Protein panel or its 3D view. It is highlighted with the protein's selection but never reaches the file's selection or any other view.
+_Avoid_: 3D selection, second selection

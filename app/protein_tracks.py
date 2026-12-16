@@ -33,7 +33,7 @@ import structure
 import theme
 import domain_style
 from storage import window_state
-from structure_view import KYTE_DOOLITTLE, PROPERTY, SS_COLOURS, VOLUME
+from structure_scene import KYTE_DOOLITTLE, PROPERTY, SS_COLOURS, VOLUME
 
 TRACKS = {   # name -> (label at the start of its row, what it shows, needs a 3D model); in the order they are drawn
     "Selection": ("select", "The residues of the selection in the sequence", False),

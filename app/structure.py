@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import fileio
 from storage import local_dir
 import project
 
@@ -416,6 +417,138 @@ def from_local(sequence, command, job=None):
         return found
 
 
+# ---- a file of the user's -------------------------------------------------------------------------------------------------------------
+
+CIF_TOKEN = re.compile(r"""'.*?'(?=\s|$)|".*?"(?=\s|$)|\S+""")
+CHAIN_NAMES = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"   # the one-character chain names of a PDB file
+
+
+def _cif_tokens(text):
+    """(value, quoted) of each word of mmCIF text: a ';' text block is one quoted value, a comment is left out."""
+    lines = iter(text.splitlines())
+    for line in lines:
+        if line.startswith(";"):
+            block = [line[1:]]
+            for line in lines:
+                if line.startswith(";"):
+                    break
+                block.append(line)
+            yield "\n".join(block).strip(), True
+            continue
+        if "'" not in line and '"' not in line and "#" not in line:   # (the common line: no regex)
+            yield from ((word, False) for word in line.split())
+            continue
+        for m in CIF_TOKEN.finditer(line):
+            word = m.group()
+            if word.startswith("#"):
+                break
+            quoted = len(word) > 1 and word[0] in "'\"" and word[-1] == word[0]
+            yield (word[1:-1] if quoted else word), quoted
+
+
+def cif_tables(text, wanted):
+    """{category: [{field: value}]} of the categories `wanted` (such as "_atom_site") of the first data block of mmCIF text; a category
+    written as a loop or as single items gives its rows alike."""
+    tables, tokens, blocks = {}, _cif_tokens(text), 0
+    token = next(tokens, None)
+    while token is not None:
+        value, quoted = token
+        if not quoted and value.startswith("data_"):
+            blocks += 1
+            if blocks > 1:
+                break
+        if quoted or not value.startswith(("_", "loop_")):
+            token = next(tokens, None)
+        elif value == "loop_":
+            names, token = [], next(tokens, None)
+            while token and not token[1] and token[0].startswith("_"):
+                names.append(token[0])
+                token = next(tokens, None)
+            keep, values = bool(names) and names[0].partition(".")[0] in wanted, []
+            while token and (token[1] or not token[0].startswith(("_", "loop_", "data_"))):
+                if keep:
+                    values.append(token[0])
+                token = next(tokens, None)
+            if keep:
+                fields = [n.partition(".")[2] for n in names]
+                tables[names[0].partition(".")[0]] = [dict(zip(fields, values[k:k + len(fields)])) for k in range(0, len(values), len(fields))]
+        else:   # _category.field value
+            category, _, field_ = value.partition(".")
+            token = next(tokens, None)
+            if token and category in wanted:
+                tables.setdefault(category, [{}])[0][field_] = token[0]
+            token = next(tokens, None)
+    return tables
+
+
+def pdb_from_cif(text):
+    """PDB text (what read_model reads) for the first model of the atoms of mmCIF `text`, with its chain names (author's), the names of its
+    molecules and ligands and its modified residues. PDB has one character for a chain: a longer name gets a free one (up to 62 chains).
+    StructureError when the file has no atoms, or more chains than that."""
+    tables = cif_tables(text, {"_atom_site", "_entity", "_chem_comp", "_pdbx_struct_mod_residue"})
+    atoms = tables.get("_atom_site")
+    if not atoms:
+        raise StructureError("This mmCIF file has no atoms (no _atom_site table).")
+
+    def got(row, *names):
+        return next((v for n in names if (v := row.get(n, ".")) not in (".", "?")), "")
+
+    def fitted(value):   # (a coordinate in the 8 characters of its column: fewer decimals past +-999 Å)
+        return next(s for d in (3, 2, 1, 0) if len(s := f"{value:8.{d}f}") <= 8)
+
+    def chain_of(row):
+        return got(row, "auth_asym_id", "label_asym_id") or "A"
+    names = list(dict.fromkeys(map(chain_of, atoms)))
+    free = iter(c for c in CHAIN_NAMES if c not in names)
+    short = {n: n if len(n) == 1 else next(free, None) for n in names}
+    if None in short.values():
+        raise StructureError(f"This mmCIF file has {len(names)} chains: a PDB file names at most {len(CHAIN_NAMES)}.")
+    model, entity_of, header, body = got(atoms[0], "pdbx_PDB_model_num"), {}, [], []
+    try:
+        for n, a in enumerate(atoms):
+            alt = got(a, "label_alt_id")
+            if got(a, "pdbx_PDB_model_num") != model or alt not in ("", "A"):   # the first model, the first alternate location
+                continue
+            chain = short[chain_of(a)]
+            entity_of.setdefault(chain, got(a, "label_entity_id"))
+            x, y, z = (fitted(float(a[k])) for k in ("Cartn_x", "Cartn_y", "Cartn_z"))
+            number = (got(a, 'auth_seq_id', 'label_seq_id') or '0') + got(a, 'pdbx_PDB_ins_code')[:1]
+            if len(number) > 5:   # (columns 23-27: the number and its insertion code, as read_model reads them)
+                raise StructureError(f"A residue number of this mmCIF file ({number}) is too long for a PDB file (5 characters at most).")
+            body.append(f"{got(a, 'group_PDB') or 'ATOM':<6}{n % 100000:>5} {got(a, 'auth_atom_id', 'label_atom_id')[:4]:<4}{alt or ' '}"
+                        f"{got(a, 'auth_comp_id', 'label_comp_id')[:3]:>3} {chain}{number:>5}"
+                        f"   {x}{y}{z}  1.00{float(got(a, 'B_iso_or_equiv') or 0):6.2f}"
+                        f"          {got(a, 'type_symbol')[:2]:>2}")
+    except (KeyError, ValueError):
+        raise StructureError("The atoms of this mmCIF file are not readable (a coordinate is missing or is not a number).") from None
+    for e in tables.get("_entity", []):
+        chains = [c for c, entity in entity_of.items() if entity == e.get("id")]
+        if chains and got(e, "pdbx_description"):
+            header += [f"COMPND    MOLECULE: {got(e, 'pdbx_description')};", f"COMPND    CHAIN: {', '.join(chains)};"]
+    header += [f"HETNAM     {c['id'][:3]:<3} {c['name']}" for c in tables.get("_chem_comp", []) if c.get("id") and got(c, "name")]
+    header += [f"{'MODRES':<12}{m.get('label_comp_id', '')[:3]:<12}{m.get('parent_comp_id', '')[:3]}" for m in tables.get("_pdbx_struct_mod_residue", [])]
+    return "\n".join(header + body) + "\n"
+
+
+def from_file(path):
+    """The Structure of a PDB or mmCIF file of the user's, to look at: told by what it holds, not by its name; nothing is asked online
+    and nothing is matched to a protein (a B-factor is not taken for a confidence: `plddt` is False). StructureError says why not."""
+    path = Path(path)
+    try:
+        text = fileio.read_text(path).replace("\r\n", "\n")   # (a file saved on Windows: its PDB text is written back as it is)
+    except OSError as e:
+        raise StructureError(f"{path.name} could not be read: {e}") from None
+    if "_atom_site." in text:
+        pdb, kind = pdb_from_cif(text), "mmCIF"
+    elif looks_like_pdb(text) or re.search(r"^HETATM", text, re.M):   # (a file of ligands alone, or of residues the PDB lists as HETATM)
+        pdb, kind = text, "PDB"
+    else:
+        raise StructureError(f"{path.name} is neither a PDB file (no ATOM records) nor an mmCIF file (no _atom_site table).")
+    found = Structure(pdb, "File", f"File {path.name}", False)
+    found.info = _fields(Protein=path.name, Source="A file on this computer", Format=kind)
+    return found
+
+
 # ---- the cache ------------------------------------------------------------------------------------------------------------------------
 
 
@@ -437,6 +570,17 @@ def cached(sequence, accession, source):
         return Structure(base.with_suffix(".pdb").read_text(), meta["source"], meta["detail"], meta["plddt"], True, meta.get("info", {}))
     except (OSError, ValueError, KeyError):
         return None
+
+
+def in_cache(sequence, accession):
+    """The Structure the cache holds for the amino acids `sequence`, in Auto's order (AlphaFold DB for `accession`, PDB, ESMFold), or
+    None. Asks no service."""
+    try:
+        seq = clean(sequence)
+    except StructureError:
+        return None
+    return next((hit for name in ("AlphaFold DB", "PDB", "ESMFold") if (name != "AlphaFold DB" or accession.strip())
+                 and (hit := cached(seq, accession, name))), None)
 
 
 def store(sequence, accession, structure):
@@ -541,29 +685,84 @@ draw(); viewer.zoomTo(); viewer.render();
 THREE = {"ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
          "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P", "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
          "MSE": "M"}   # selenomethionine: a methionine in many crystal structures
+# Modified amino acids common in the PDB, by the one they come from: they stay in their chain (a file's MODRES records add others)
+MODIFIED = {"SEP": "S", "TPO": "T", "PTR": "Y", "CSO": "C", "CSD": "C", "CME": "C", "OCS": "C", "CAS": "C", "SEC": "C", "MLY": "K",
+            "M3L": "K", "MLZ": "K", "ALY": "K", "KCX": "K", "LLP": "K", "HYP": "P", "PCA": "E", "NLE": "L", "FME": "M", "CGU": "E",
+            "HIC": "H", "NEP": "H", "TYS": "Y", "SAC": "S", "DAL": "A"}
+NUCLEOTIDES = {"DA": "dna", "DC": "dna", "DG": "dna", "DT": "dna", "DU": "dna", "DI": "dna",
+               "A": "rna", "C": "rna", "G": "rna", "U": "rna", "I": "rna"}
 WATER = {"HOH", "WAT", "DOD"}
-CHAIN_BREAK = 4.2      # Å: two alpha carbons further apart than this are not bonded (missing residues between them)
+CHAIN_BREAK = {"protein": 4.2, "dna": 8.0, "rna": 8.0}   # Å between two alpha carbons (phosphorus) beyond which they are not bonded
+BOND = 1.9             # Å: two atoms of a molecule closer than this are bonded (2.2 when one is sulphur or phosphorus)
 
 
 @dataclass
 class Residue:
     chain: str
     number: str          # residue number and insertion code, as in the file ("42", "42A")
-    aa: str              # one letter
+    aa: str              # one letter (a base: A, C, G, T, U)
     b: float = 0.0       # B-factor of the alpha carbon: pLDDT in a prediction
-    ca: tuple = None     # (x, y, z) of the alpha carbon
+    ca: tuple = None     # (x, y, z) of the alpha carbon, or of the phosphorus of a nucleotide: where the backbone passes
     atoms: list = field(default_factory=list)   # [(name, element, (x, y, z))]
     ss: str = "-"        # H helix, E strand, - neither (see secondary)
+    kind: str = "protein"   # protein, dna or rna
 
 
-def model_of(pdb):
-    """(residues, ligand atoms) of the first model of the PDB text: the amino acids that have an alpha carbon, in file order (first
-    alternate location only), and [(element, (x, y, z), group)] of the other HETATM records, water left out; `group` names the molecule
-    the atom is part of ("HEM A900": its name, chain and number)."""
-    residues, ligands, by_key = [], [], {}
+@dataclass
+class Molecule:
+    """A ligand (a cofactor, an ion, a drug) or a water: neither part of a chain."""
+    name: str            # "HEM"
+    chain: str
+    number: str
+    atoms: list = field(default_factory=list)   # [(name, element, (x, y, z))]
+    bonds: list = field(default_factory=list)   # [(i, j)] of atoms bonded (by distance)
+    full: str = ""       # its name in the file's header (HETNAM): "PROTOPORPHYRIN IX CONTAINING FE"
+
+    @property
+    def key(self):
+        return f"{self.name} {self.chain}{self.number}"   # "HEM A900"
+
+    @property
+    def centre(self):
+        """The mean (x, y, z) of its atoms."""
+        return tuple(sum(a[2][n] for a in self.atoms) / len(self.atoms) for n in range(3))
+
+
+@dataclass
+class Model:
+    residues: list       # [Residue] of the polymer chains, in file order
+    ligands: list        # [Molecule]
+    water: list          # [Molecule]
+    names: dict          # chain -> the name of its molecule in the file's header (COMPND)
+    _paths: list = field(default=None, repr=False, compare=False)   # the drawing's caches (structure_scene.paths and _bonds)
+    _bonds: dict = field(default_factory=dict, repr=False, compare=False)
+
+
+def bonds_of(atoms):
+    """[(i, j)] of the atoms `atoms` ([(name, element, xyz)]) close enough to be bonded."""
+    return [(i, j) for i in range(len(atoms)) for j in range(i + 1, len(atoms))
+            if math.dist(atoms[i][2], atoms[j][2]) <= (2.2 if {"S", "P"} & {atoms[i][1], atoms[j][1]} else BOND)]
+
+
+def read_model(pdb):
+    """The Model of the first model of the PDB text: the residues of the protein, DNA and RNA chains that have an alpha carbon (a
+    phosphorus) in file order, modified amino acids kept in their chain (first alternate location only); the other HETATM records
+    as ligands, one Molecule per name, chain and number; the water apart; and the names of the chains from the header."""
+    residues, by_key, molecules, modres, names, full, ids = [], {}, {}, {}, {}, {}, []
     for line in pdb.splitlines():
         if line.startswith("ENDMDL"):
             break
+        if line.startswith("MODRES") and len(line) >= 27:
+            modres[line[12:15].strip()] = line[24:27].strip()   # the residue it was made from: SEP -> SER, PSU -> U
+        elif line.startswith("HETNAM"):
+            before, text = full.get(line[11:14].strip(), ""), line[15:].strip()   # (a long name goes on over continuation lines)
+            full[line[11:14].strip()] = (before + ("" if before.endswith("-") else " ") + text) if line[8:10].strip() else text
+        elif line.startswith("COMPND"):
+            text = line[10:].strip().rstrip(";")
+            if text.startswith("MOLECULE:"):
+                ids.append(text[9:].strip())
+            elif text.startswith("CHAIN:") and ids:
+                names.update(dict.fromkeys((c.strip() for c in text[6:].split(",")), ids[-1]))
         if not line.startswith(("ATOM  ", "HETATM")) or len(line) < 54 or line[16] not in " A":
             continue
         try:
@@ -571,32 +770,57 @@ def model_of(pdb):
         except ValueError:
             continue
         name, kind = line[12:16].strip(), line[17:20].strip()
-        element = (line[76:78].strip() if len(line) >= 78 else "") or name.lstrip("0123456789")[:1]
-        if kind in THREE:
-            key = (line[21], line[22:27].strip())
+        element = ((line[76:78].strip() if len(line) >= 78 else "") or name.lstrip("0123456789")[:1]).upper()
+        parent = modres.get(kind, "")
+        letter = THREE.get(kind) or MODIFIED.get(kind) or THREE.get(parent)
+        polymer = "protein" if letter else NUCLEOTIDES.get(kind) or NUCLEOTIDES.get(parent)
+        key = (line[21], line[22:27].strip())
+        if polymer:
             r = by_key.get(key)
             if r is None:
-                r = by_key[key] = Residue(line[21], key[1], THREE[kind])
+                r = by_key[key] = Residue(line[21], key[1], letter or (parent if parent in NUCLEOTIDES else kind)[-1], kind=polymer)
                 residues.append(r)
-            r.atoms.append((name, element.upper(), xyz))
-            if name == "CA":
+            r.atoms.append((name, element, xyz))
+            if name == ("CA" if polymer == "protein" else "P") or (name == "C4'" and r.ca is None):   # (the first base of a strand has no P)
                 r.ca = xyz
                 try:
                     r.b = float(line[60:66])
                 except ValueError:
                     pass
-        elif line.startswith("HETATM") and kind not in WATER:
-            ligands.append((element.upper(), xyz, f"{kind} {line[21]}{line[22:27].strip()}"))
+        elif line.startswith("HETATM"):
+            m = molecules.get((kind, *key))
+            if m is None:
+                m = molecules[(kind, *key)] = Molecule(kind, *key, full=full.get(kind, ""))
+            m.atoms.append((name, element, xyz))
     residues = [r for r in residues if r.ca]
-    secondary(residues)
-    return residues, ligands
+    secondary([r for r in residues if r.kind == "protein"])
+    for m in molecules.values():
+        m.bonds = bonds_of(m.atoms)
+    return Model(residues, [m for m in molecules.values() if m.name not in WATER], [m for m in molecules.values() if m.name in WATER], names)
+
+
+def partner_chains(model, to_model):
+    """The chains of `model` that are not copies of the protein (`to_model`: see residue_map): its partners, in order."""
+    mine = {model.residues[k].chain for ks in to_model.values() for k in ks}
+    return list(dict.fromkeys(r.chain for r in model.residues if r.chain not in mine))
+
+
+def binding_site(model, key, radius):
+    """(indices in model.residues, keys of other ligands) of what has an atom within `radius` Å of an atom of the ligand `key`."""
+    ligand = next(m for m in model.ligands if m.key == key)
+    near = lambda atoms: any(math.dist(a[2], b[2]) <= radius for a in atoms for b in ligand.atoms)
+    reach = radius + 12   # Å: no atom of a residue is further than this from its alpha carbon (phosphorus): skip the rest at once
+    centre = ligand.centre
+    span = max(math.dist(a[2], centre) for a in ligand.atoms)
+    residues = {k for k, r in enumerate(model.residues) if math.dist(r.ca, centre) <= reach + span and near(r.atoms)}
+    return residues, {m.key for m in model.ligands if m.key != key and near(m.atoms)}
 
 
 def segments(residues):
     """[[indices]] of the runs of residues bonded one to the next (same chain, alpha carbons close enough)."""
     runs = []
     for k, r in enumerate(residues):
-        if runs and residues[k - 1].chain == r.chain and math.dist(residues[k - 1].ca, r.ca) <= CHAIN_BREAK:
+        if runs and residues[k - 1].chain == r.chain and math.dist(residues[k - 1].ca, r.ca) <= CHAIN_BREAK[r.kind]:
             runs[-1].append(k)
         else:
             runs.append([k])
@@ -647,12 +871,17 @@ def secondary(residues):
 def residue_map(protein, residues):
     """{index in `protein`: [indices in `residues`]}: each amino acid of the protein -> the residues of the model that stand for it.
     The chains are aligned to the protein, so a PDB entry with its own numbering, missing residues or a few substitutions still
-    lines up; every chain that matches about as well as the best one counts (each copy of a homodimer)."""
+    lines up; every chain that matches about as well as the best one counts (each copy of a homodimer). No protein (a file opened to
+    look at): nothing maps, every chain is a partner."""
+    if not protein:
+        return {}
     chains = {}
     for k, r in enumerate(residues):
         chains.setdefault(r.chain, []).append(k)
     found = []
     for ks in chains.values():
+        if residues[ks[0]].kind != "protein":   # a strand of DNA spells letters an alignment would take for amino acids
+            continue
         pairs = []
         for _, a1, a2, b1, _ in aligned_blocks(protein, "".join(residues[k].aa for k in ks)):   # (a substitution keeps its place)
             pairs += [(a1 + d, ks[b1 + d]) for d in range(a2 - a1)]

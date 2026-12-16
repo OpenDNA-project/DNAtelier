@@ -308,7 +308,7 @@ class Workspace(QTabWidget):
     that is not a layout: it is not saved with the layouts, not duplicated, and closing it only takes it out
     (its owner keeps it, so reopening it finds it as it was). `tool_only`: a workspace with no panes at all, for a
     window with no file open yet."""
-    tool_closed = Signal()
+    tool_closed = Signal(object)   # the widget of the tool tab that was closed
 
     def __init__(self, window, tabs=None, tool_only=False):
         super().__init__()
@@ -489,9 +489,10 @@ class Workspace(QTabWidget):
         self.setCurrentIndex(i + 1)
 
     def close_tab(self, i):
-        if not self.is_layout(i):   # a tool: take it out, its owner keeps it
-            self.take_tool(self.widget(i))
-            self.tool_closed.emit()
+        if not self.is_layout(i):   # a tool: take it out, its owner decides what becomes of it
+            tool = self.widget(i)
+            self.take_tool(tool)
+            self.tool_closed.emit(tool)
         elif self.can_close(i):
             w = self.widget(i)
             if i == self.currentIndex():

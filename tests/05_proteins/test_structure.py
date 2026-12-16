@@ -101,7 +101,7 @@ def net(monkeypatch):
 
 def test_05_02_structure_sources_cache_and_auto_order(net, monkeypatch, tmp_path):
     """Each structure source and its input checks, the cache, Auto's order (AlphaFold DB first; PDB then ESMFold without an
-    accession), Auto reporting every failure, and the local command."""
+    accession), what the cache holds asked without the network, Auto reporting every failure, and the local command."""
     # --- each source ---
     af = structure.get(PROTEIN, "AlphaFold DB", "p12345")
     assert af.plddt and af.source == "AlphaFold DB" and "AF-P1-F1" in af.detail and not af.cached
@@ -153,6 +153,14 @@ def test_05_02_structure_sources_cache_and_auto_order(net, monkeypatch, tmp_path
     net.pdb_hits = False
     result = structure.get(PROTEIN, "Auto")
     assert result.source == "ESMFold" and any("search.rcsb.org" in u for u in net.calls) and not any("alphafold" in u for u in net.calls)
+    # --- what the cache already holds, asked without the network (the Protein panel shows it at once) ---
+    net.calls.clear()
+    assert structure.in_cache(PROTEIN, "").source == "ESMFold" and not net.calls
+    structure.get(PROTEIN, "AlphaFold DB", "P12345")
+    assert structure.in_cache(PROTEIN, "P12345").source == "AlphaFold DB", "in Auto's order"
+    assert structure.in_cache(PROTEIN, "").source == "ESMFold", "an AlphaFold DB model needs its accession"
+    assert structure.in_cache(PROTEIN[:-1] + "G", "P12345") is None and structure.in_cache("MKW1", "") is None, \
+        "another protein, or letters that are not amino acids: nothing"
     # --- Auto reports every failure ---
     def down(url, data=None, headers=None, timeout=30):
         raise StructureError("no network")
@@ -206,7 +214,7 @@ def test_05_03_structure_page_script_safety_and_alphafold_reply_not_followed(mon
 def test_05_04_pdb_entries_and_the_model_read_from_a_pdb_text(net):
     """PDB search lists each entry once with its identity, coverage and details and gets the one picked (requests say program and
     version); linked entries (feature links and UniProt mapping) compared on their best chain, closest first; the model of a PDB
-    text (first model, ligands without water, helices and sheets from alpha carbons) and the protein's residues found on chains
+    text (first model, ligands and water apart, helices and sheets from alpha carbons) and the protein's residues found on chains
     with their own numbering, a missing residue and a substitution."""
     # --- PDB search
     assert structure.USER_AGENT.startswith("DNAtelier/") and structure.USER_AGENT != "DNAtelier"
@@ -254,8 +262,10 @@ def test_05_04_pdb_entries_and_the_model_read_from_a_pdb_text(net):
     lines += [line(400, "HEM", "A", 900, (0, 0, 0), name="FE", record="HETATM", element="FE"),
               line(401, "HOH", "A", 901, (1, 1, 1), name="O", record="HETATM", element="O"),
               "ENDMDL", line(500, "ALA", "E", 1, (9, 9, 9))]
-    residues, ligands = structure.model_of("\n".join(lines))
-    assert ligands == [("FE", (0.0, 0.0, 0.0), "HEM A900")],"water and the second model are left out"
+    model = structure.read_model("\n".join(lines))
+    residues = model.residues
+    assert [(m.key, m.atoms) for m in model.ligands] == [("HEM A900", [("FE", "FE", (0.0, 0.0, 0.0))])], "the second model is left out"
+    assert [m.key for m in model.water] == ["HOH A901"], "water is kept apart from the ligands"
     ss = {c: "".join(r.ss for r in residues if r.chain == c) for c in "ABCDE"}
     assert ss == {"A": "H" * 12, "B": "EEEEEE", "C": "EEEEEE", "D": "------", "E": ""}
     # --- the protein on three chains: A numbered from 10 without its W and with an A for an L, B whole, C unrelated
@@ -264,10 +274,135 @@ def test_05_04_pdb_entries_and_the_model_read_from_a_pdb_text(net):
 
     def chain(c, seq, start):
         return [line(i + 1, three[a], c, start + i, (3.8 * i, 0, 0)) for i, a in enumerate(seq)]
-    model, _ = structure.model_of("\n".join(chain("A", "MKHLAEGRS", 10) + chain("B", protein, 1) + chain("C", "GGGG", 1)))
+    model = structure.read_model("\n".join(chain("A", "MKHLAEGRS", 10) + chain("B", protein, 1) + chain("C", "GGGG", 1))).residues
     found = structure.residue_map(protein, model)
     names = {i: [model[k].chain + model[k].number for k in ks] for i, ks in found.items()}
     assert len(names) == 10 and names[0] == ["A10", "B1"]
     assert names[2] == ["B3"], "W is missing from chain A"
     assert names[5] == ["A14", "B6"], "a substitution keeps its place"
     assert not any(n.startswith("C") for ns in names.values() for n in ns), "a chain that does not match is left out"
+
+
+def test_05_10_a_complex_is_read_whole_chains_modified_residues_ligands_water_and_partners():
+    """A PDB entry of a complex: the protein with a modified residue kept in its chain, a copy of it, a DNA strand and an RNA
+    base traced through their phosphorus (the first base of a strand, which has none, through its C4'), a pseudouridine the file's
+    MODRES names kept in its RNA chain, a ligand as one molecule with its bonds, an ion, a water, and the names of the
+    chains and the ligand from the header; the copy follows the protein, the DNA and RNA chains are its partners."""
+    het = "HETATM"
+    lines = ["COMPND    MOL_ID: 1;", "COMPND   2 MOLECULE: KINASE A;", "COMPND   3 CHAIN: A, D;", "COMPND   4 MOL_ID: 2;",
+             "COMPND   5 MOLECULE: DNA (5'-D(*AP*C)-3');", "COMPND   6 CHAIN: B;",
+             "HETNAM     ATP ADENOSINE-5'-TRIPHOSPHATE", "HETNAM     PTR O-PHOSPHOTYROSINE",
+             "MODRES 1ABC PSU C " + "   2" + "  " + "  U" + "  PSEUDOURIDINE"]
+    for c in "AD":   # M, a phosphotyrosine (a HETATM in the chain), K
+        z = 0 if c == "A" else 40
+        lines += [line(1, "MET", c, 1, (0, 0, z)), line(2, "MET", c, 1, (0.5, 1.4, z), name="O", element="O"),
+                  line(3, "PTR", c, 2, (3.8, 0, z), record=het), line(4, "PTR", c, 2, (4.2, 1.4, z), name="P", record=het, element="P"),
+                  line(5, "LYS", c, 3, (7.6, 0, z))]
+    lines += [line(10, " DA", "B", 1, (0, 20, 0), name="P", element="P"), line(11, " DA", "B", 1, (1, 21, 0), name="O3'", element="O"),
+              line(12, " DC", "B", 2, (6.5, 20, 0), name="P", element="P"),
+              line(13, "  U", "C", 1, (0, 30, 0), name="P", element="P"),
+              line(14, "PSU", "C", 2, (6, 30, 0), name="P", record=het, element="P"),
+              line(15, " DG", "E", 1, (0, 50, 0), name="C4'"),
+              line(20, "ATP", "A", 900, (0, 0, 10), name="PG", record=het, element="P"),
+              line(21, "ATP", "A", 900, (1.5, 0, 10), name="O1G", record=het, element="O"),
+              line(22, "ATP", "A", 900, (5, 0, 10), name="O2G", record=het, element="O"),
+              line(23, " MG", "A", 901, (0, 3, 10), name="MG", record=het, element="MG"),
+              line(24, "HOH", "A", 902, (0, 6, 10), name="O", record=het, element="O")]
+    model = structure.read_model("\n".join(lines))
+    rows = [(r.chain, r.number, r.aa, r.kind) for r in model.residues]
+    assert rows == [("A", "1", "M", "protein"), ("A", "2", "Y", "protein"), ("A", "3", "K", "protein"),
+                    ("D", "1", "M", "protein"), ("D", "2", "Y", "protein"), ("D", "3", "K", "protein"),
+                    ("B", "1", "A", "dna"), ("B", "2", "C", "dna"), ("C", "1", "U", "rna"), ("C", "2", "U", "rna"), ("E", "1", "G", "dna")]
+    assert model.residues[1].atoms[1] == ("P", "P", (4.2, 1.4, 0.0)), "the phosphotyrosine keeps its atoms"
+    assert model.residues[6].ca == (0.0, 20.0, 0.0), "a nucleotide is placed at its phosphorus"
+    assert model.residues[10].ca == (0.0, 50.0, 0.0), "a first base without its phosphorus is placed at its C4'"
+    assert [len(run) for run in structure.segments(model.residues)] == [3, 3, 2, 2, 1], "6.5 Å from P to P is still one strand"
+    atp, mg = model.ligands
+    assert (atp.key, atp.full, [a[0] for a in atp.atoms], atp.bonds) == \
+        ("ATP A900", "ADENOSINE-5'-TRIPHOSPHATE", ["PG", "O1G", "O2G"], [(0, 1)]), "bonded at 1.5 Å, not at 3.5 Å"
+    assert (mg.key, mg.bonds, len(mg.atoms)) == ("MG A901", [], 1)
+    assert [w.key for w in model.water] == ["HOH A902"]
+    assert model.names == {"A": "KINASE A", "D": "KINASE A", "B": "DNA (5'-D(*AP*C)-3')"}
+    to_model = structure.residue_map("MYK", model.residues)
+    assert to_model == {0: [0, 3], 1: [1, 4], 2: [2, 5]}, "both copies follow the protein; the bases are not amino acids"
+    assert structure.partner_chains(model, to_model) == ["B", "C", "E"]
+
+
+CIF = """data_binder
+loop_
+_entity.id
+_entity.pdbx_description
+1 'Target kinase'
+2
+;Designed binder
+;
+loop_
+_chem_comp.id
+_chem_comp.name
+ATP "ADENOSINE-5'-TRIPHOSPHATE"
+loop_
+_atom_site.group_PDB
+_atom_site.id
+_atom_site.type_symbol
+_atom_site.label_atom_id
+_atom_site.label_alt_id
+_atom_site.label_comp_id
+_atom_site.label_asym_id
+_atom_site.label_entity_id
+_atom_site.label_seq_id
+_atom_site.Cartn_x
+_atom_site.Cartn_y
+_atom_site.Cartn_z
+_atom_site.B_iso_or_equiv
+_atom_site.auth_seq_id
+_atom_site.auth_asym_id
+_atom_site.pdbx_PDB_model_num
+ATOM   1 C CA . MET A 1 1 0.0 0.0 0.0 90.0 1 A 1
+ATOM   2 C CA . LYS A 1 2 3.8 0.0 0.0 80.0 2 A 1
+ATOM   3 C CA A GLY B 2 1 0.0 10.0 0.0 70.0 1 BB 1
+ATOM   4 C CA B GLY B 2 1 5.0 10.0 0.0 70.0 1 BB 1
+HETATM 5 P PG . ATP C . . 5.0 0.0 3.0 40.0 301 C 1
+HETATM 6 O "O5'" . ATP C . . 6.5 0.0 3.0 40.0 301 C 1
+ATOM   7 C CA . MET A 1 1 99.0 99.0 99.0 10.0 1 A 2
+"""
+
+
+def test_05_19_a_pdb_or_mmcif_file_is_read_to_look_at_with_no_protein_to_match(tmp_path):
+    """A PDB file is kept as it is. An mmCIF file (what AlphaFold 3, Boltz and Chai write) becomes the same model: the author's chain names, a
+    two-letter chain given a free letter, the names of its molecules (one in a ';' text block) and its ligand (the name quoted, its atom
+    name quoted too), the first alternate location and the first model only. With no protein, no chain maps and every chain is a partner."""
+    pdb = tmp_path / "one.pdb"
+    pdb.write_text(pdb_text := line(1, "MET", "A", 1, (0, 0, 0)) + "\n")
+    found = structure.from_file(pdb)
+    assert (found.pdb, found.info["Format"], found.plddt, found.info["Protein"]) == (pdb_text, "PDB", False, "one.pdb")
+    cif = tmp_path / "binder.cif"
+    cif.write_text(CIF)
+    found = structure.from_file(cif)
+    assert found.info["Format"] == "mmCIF" and found.source == "File"
+    model = structure.read_model(found.pdb)
+    assert [(r.chain, r.number, r.aa, r.ca, r.b) for r in model.residues] == [
+        ("A", "1", "M", (0.0, 0.0, 0.0), 90.0), ("A", "2", "K", (3.8, 0.0, 0.0), 80.0), ("B", "1", "G", (0.0, 10.0, 0.0), 70.0)], \
+        "BB is B; alternate B and model 2 are left out"
+    assert model.names == {"A": "Target kinase", "B": "Designed binder"}
+    atp, = model.ligands
+    assert (atp.key, atp.full, [a[:2] for a in atp.atoms]) == ("ATP C301", "ADENOSINE-5'-TRIPHOSPHATE", [("PG", "P"), ("O5'", "O")])
+    assert structure.residue_map("", model.residues) == {} and structure.partner_chains(model, {}) == ["A", "B"]
+    (tmp_path / "notes.txt").write_text("hello\n")
+    with pytest.raises(StructureError, match="neither a PDB file"):
+        structure.from_file(tmp_path / "notes.txt")
+    wide = CIF.replace("ATOM   7 C CA . MET A 1 1 99.0 99.0 99.0 10.0 1 A 2\n", "") + \
+        "HETATM 8 O O . HOH D . . -1234.5 5.0 6.0 30.0 10001 D 1\nHETATM 9 O O . HOH D . . 1.0 2.0 3.0 30.0 -1001 D 1\n"
+    water = {w.key: w.atoms[0][2] for w in structure.read_model(structure.pdb_from_cif(wide)).water}
+    assert water == {"HOH D10001": (-1234.5, 5.0, 6.0), "HOH D-1001": (1.0, 2.0, 3.0)}, "a number of 5 characters and a coordinate past -999 still fit"
+    with pytest.raises(StructureError, match="too long"):
+        structure.pdb_from_cif(wide.replace("10001", "100001"))
+    (tmp_path / "ligand.pdb").write_text(line(1, "ATP", "A", 1, (0, 0, 0), record="HETATM"))
+    assert structure.read_model(structure.from_file(tmp_path / "ligand.pdb").pdb).ligands[0].key == "ATP A1", "HETATM records alone are a structure"
+    with pytest.raises(StructureError, match="no atoms"):
+        structure.pdb_from_cif("data_x\n_entity.id 1\n")
+    with pytest.raises(StructureError, match="not readable"):
+        structure.pdb_from_cif("data_x\n_atom_site.id 1\n")
+    many = "data_x\nloop_\n_atom_site.label_comp_id\n_atom_site.auth_asym_id\n_atom_site.Cartn_x\n_atom_site.Cartn_y\n_atom_site.Cartn_z\n" + \
+        "".join(f"GLY X{n} 0 0 0\n" for n in range(63))
+    with pytest.raises(StructureError, match="63 chains"):
+        structure.pdb_from_cif(many)

@@ -7,9 +7,13 @@ their codons in the sequence. Under each line of letters, tracks (protein_tracks
 the domains (fetched with "Domains…" from UniProt and Pfam, or read from the file's features: domains.py), the secondary structure and
 confidence of the 3D model, hydrophobicity, size, charge and property; the legend beside the letters
 says what each colour and symbol means and switches the tracks on and off. A selection is bracketed as in the DNA view, its first and
-last positions at the brackets. A structure got with "3D Structure…" shows beside the letters (structure_view.py) for as long as that protein
-is shown: the selection is highlighted on it too, and clicking a residue on it selects its codons. While a CDS is shown, a selection
-inside it (a feature, a stretch) keeps it shown.
+last positions at the brackets. Under the buttons that ask online services, a line says what the protein already has: its UniProt entry
+under Match to UniProt, its domains under Domains…, the PDB entries the CDS links (a click shows one) and the structure shown under 3D
+Structure…; its mass and charge under the title. A structure got with "3D Structure…",
+or found in the cache of structures got before (shown at once, nothing asked online), shows beside the letters (structure_view.py) for as long as that protein
+is shown: the selection is highlighted on it too, and clicking a residue on it selects its codons. Under the letters, the Complex section
+(complex_view.py) lists the structure's partner chains and ligands; selecting them there or in 3D makes a second, 3D-only selection that
+this panel holds and never sends to the file (`extra`). While a CDS is shown, a selection inside it (a feature, a stretch) keeps it shown.
 
 Mass: sum of the average residue masses + water. Isoelectric point and charge: Henderson-Hasselbalch with the pKa values of EMBOSS's
 iep (Rice et al. 2000, see Help > Citations). Everything is computed up to the first stop codon; the numbers are estimates of the
@@ -17,10 +21,11 @@ free chain (no signal peptide cut, no modification).
 """
 from html import escape
 
-from PySide6.QtCore import QTimer, Qt
-from PySide6.QtGui import QPainter, QPalette, QTextCursor, QTextDocument
+from PySide6.QtCore import QTimer, QUrl, Qt
+from PySide6.QtGui import QDesktopServices, QPainter, QPalette, QTextCursor, QTextDocument
 from PySide6.QtWidgets import (
-    QComboBox, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSizePolicy, QSplitter, QVBoxLayout, QWidget,
+    QComboBox, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QSizePolicy, QSplitter,
+    QVBoxLayout, QWidget,
 )
 
 import blast
@@ -40,6 +45,7 @@ from sequence_view import cds_codons, codons
 from structure_dialog import StructureDialog
 from protein_tracks import TrackLegend, TrackText
 from structure_view import StructureView
+from complex_view import ComplexSection, ExtraSelection
 from uikit import show_running
 
 PER_LINE, BLOCK, MARGIN = 50, 10, 8          # amino acids per line (to begin with: then as the width allows), per block, and the width of the number column
@@ -47,6 +53,7 @@ MAX_BASES = 300_000                          # a longer selection is not transla
 FRAMES = ["+1", "+2", "+3", "−1", "−2", "−3"]
 TOOL = "Protein"
 LETTERS = {"1": "One letter (Ala = A)", "3": "Three letters (Ala)"}   # saved value (the characters a residue takes) -> label
+MOST_LINKS = 6                               # PDB entries named under 3D Structure… (the rest: "+N", which opens the 3D Structure window)
 tool_settings.register(TOOL, [
     tool_settings.Param("letters", "Letters", "1", choices=LETTERS,
                         tip="How the Protein view writes each amino acid: one letter (A), or its three-letter name (Ala; Ter for a stop, Xaa for an unknown one). "
@@ -159,7 +166,7 @@ class TitleLabel(QLabel):
         p.end()
 
 
-class ProteinView(QWidget):
+class ProteinView(ExtraSelection, QWidget):
     def __init__(self, editor):
         super().__init__()
         self.editor, self.src, self.own, self.dialogs = editor, None, False, []
@@ -196,7 +203,7 @@ class ProteinView(QWidget):
                                         "nothing is sent until you press its button.")
         self.get_domains_button = QPushButton("Domains…", clicked=self.get_domains, enabled=False,
                                               toolTip=domains.TIP)
-        self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, enabled=False,
+        self.add_domains = QPushButton("Add Domains as Features", clicked=self.write_domains, visible=False,
                                        toolTip="Write the fetched domains to the file as features (one undo step): they are drawn as domains again when the file is opened")
         self.match = QPushButton("Match to UniProt", toolTip="Find the UniProt entry with exactly this sequence and store it on the CDS (db_xref). "
                                  + uniprot_match.NOTICE + " Find Similar Proteins… (in the menu) is another search: it sends the protein sequence itself (and a contact email address) to the BLAST service of EMBL-EBI.")
@@ -208,35 +215,52 @@ class ProteinView(QWidget):
         self.match_similar.setToolTip("Search Swiss-Prot for proteins that resemble this one (BLAST at EMBL-EBI), for when there is no exact match, and store the one you pick "
                                       "on the CDS as an inference note. " + blast.NOTICE)
         self.match.setMenu(menu)
+        # Under each of those buttons, what the protein already has (read only; its entries are links)
+        self.uniprot_field, self.domains_field, self.structure_field = (QLabel(textFormat=Qt.RichText) for _ in range(3))
+        for field in (self.uniprot_field, self.domains_field, self.structure_field):
+            field.linkActivated.connect(self._field_link)
+            field.setWordWrap(True)
+            field.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)   # (a long line wraps under its button, never widens it)
+        self.looked = set()   # (protein, accession) found in no cache: not read from the disk again at each refresh
         self.tracks = TrackLegend(self._update_tracks)
         letters = QWidget()   # the letters and, on their right, the buttons of the tracks
         row = QHBoxLayout(letters)
         row.setContentsMargins(0, 0, 0, 0)
         row.addWidget(self.text, 1)
         row.addWidget(self.tracks)
-        top = QHBoxLayout()
-        top.addWidget(self.title, 1)
-        top.addWidget(QLabel("Letters"))
-        top.addWidget(self.letters)
-        top.addWidget(QLabel("Frame"))
-        top.addWidget(self.frame)
-        top.addWidget(self.match)
-        top.addWidget(self.get_domains_button)
-        top.addWidget(self.add_domains)
-        top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
+        top = QGridLayout()   # the title, its boxes and the buttons; under them the properties, and under each button what it gave
+        top.setVerticalSpacing(1)
+        for column, w in enumerate((self.title, QLabel("Letters"), self.letters, QLabel("Frame"), self.frame, self.match,
+                                    self.get_domains_button, self.add_domains, button_style.primary(self.fold))):   # (Run at the right end)
+            top.addWidget(w, 0, column)
+        top.addWidget(self.props, 1, 0, 1, 5)
+        top.addWidget(self.uniprot_field, 1, 5, Qt.AlignTop)
+        top.addWidget(self.domains_field, 1, 6, Qt.AlignTop)
+        top.addWidget(self.structure_field, 1, 7, 1, 2, Qt.AlignTop)   # (under Add Domains as Features too: it is often hidden)
+        self.structure_field.setAlignment(Qt.AlignRight | Qt.AlignTop)
+        top.setColumnStretch(0, 1)
         self.view3d = StructureView()
         self.view3d.picked.connect(self._picked)
-        self.view3d.closed.connect(lambda: self.hidden_3d.add(self._chain()))   # (a relayout shows the view again: see _show_3d)
+        self.view3d.closed.connect(self._closed_3d)
         self.hidden_3d = set()   # the proteins whose 3D view the user hid with its ✕
         self.view3d.hide()
+        self.extra = set()       # the 3D-only selection: indices in the model's residues (partner chains) and ligand keys
+        self.site = None         # (first, last, {indices in the model}) of the binding site last selected (see select_site)
+        self.complex = ComplexSection()
+        self.complex.hide()
+        self.wire_extra()
+        column = QWidget()   # the letters, and the Complex section under them
+        under = QVBoxLayout(column)
+        under.setContentsMargins(0, 0, 0, 0)
+        under.addWidget(letters, 1)
+        under.addWidget(self.complex)
         self.split = QSplitter(Qt.Vertical, childrenCollapsible=False)   # side by side in a wide pane: see resizeEvent
-        self.split.addWidget(letters)
+        self.split.addWidget(column)
         self.split.addWidget(self.view3d)
         self.split.setStretchFactor(1, 1)
         layout_ = QVBoxLayout(self)
         layout_.addLayout(top)
         layout_.addWidget(self.split, 1)
-        layout_.addWidget(self.props)
         layout_.addWidget(self.domain_note)
         layout_.addWidget(self.features)
         # Dragging a selection fires often: look again once it pauses.
@@ -246,6 +270,11 @@ class ProteinView(QWidget):
         tool_settings.notifier.changed.connect(self._setting_changed)   # a bound method, like _edited
         editor.changed.connect(self._edited)   # a bound method, not a lambda: Qt drops it when this pane is closed
         self.refresh(True)
+
+    def theme_changed(self):
+        """The fields' muted words in the new theme's colour (theme.refresh_views)."""
+        self._identity()
+        self._update_tracks()
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -341,7 +370,9 @@ class ProteinView(QWidget):
         self.match_this.setEnabled(False)
         self.match_similar.setEnabled(False)
         self.get_domains_button.setEnabled(False)
+        self._identity()
         self.view3d.hide()
+        self.complex.hide()
         self.text.protein = ""
         self.text.setPlainText("")
         self._update_tracks()
@@ -356,13 +387,14 @@ class ProteinView(QWidget):
         self.protein = self.text.protein = protein   # (before the text: its tracks are read from it)
         self._set_text(key, layout(protein, self.text.per_line, self.text.cell))
         chain = until_stop(protein)
-        # A stop codon is not an amino acid: count the residues before it, like the properties line below.
+        # A stop codon is not an amino acid: count the residues before it, like the properties in the identity bar.
         self.title.setText(f"{src['title']} · {len(chain):,} aa" + (" + stop" if len(chain) < len(protein) else ""))
         button_style.set_ready(self.fold, chain, "No amino acids before the first stop codon")
         self.match_this.setEnabled(src["kind"] == "CDS")
         self.match_similar.setEnabled(src["kind"] == "CDS")
         self.get_domains_button.setEnabled(src["kind"] == "CDS" and bool(chain))
         self._show_3d(chain)
+        self._identity()
         if not chain:
             self.props.setText("No amino acids before the first stop codon.")
         else:
@@ -440,14 +472,16 @@ class ProteinView(QWidget):
         text.verticalScrollBar().setValue(int(text.document().documentLayout().blockBoundingRect(row).top()))
 
     def show_structure(self):
-        """The 3D structure window for the protein shown (it stays open while you go on selecting)."""
+        """The 3D structure window for the protein shown (it stays open while you go on selecting); None when the one already running
+        came back instead."""
         chain = self._chain()
         if show_running(("structure", self.src["name"], chain)):   # (its request runs, the window hidden: that window comes back)
-            return
+            return None
         dialog = StructureDialog(page_of(self) or self.window(), self.src["name"], chain, self.src["accession"], self.src["links"])
         dialog.found.connect(self._got_structure)
         self.dialogs = [d for d in self.dialogs if d.isVisible()] + [dialog]
         dialog.show()
+        return dialog
 
     def _cds(self):
         """The CDS feature shown, or None (a stretch of DNA is shown, or nothing)."""
@@ -473,32 +507,116 @@ class ProteinView(QWidget):
         else:
             QMessageBox.information(self.window(), uniprot_ui.TITLE, "This file has no CDS.")
 
-    def _got_structure(self, chain, found):
+    def _keep(self, chain, found):
         self.structures.pop(chain, None)
         self.structures[chain] = found
-        self.hidden_3d.discard(chain)   # (asked for again: shown)
         while len(self.structures) > 5:   # a model is a few hundred kB of text
             self.structures.pop(next(iter(self.structures)))
+
+    def _got_structure(self, chain, found):
+        self._keep(chain, found)
+        self.hidden_3d.discard(chain)   # (asked for again: shown)
         self.view3d.protein = None        # (a new structure of the same protein replaces the one shown)
         if self.src is not None:
             self._show_3d(self._chain())
+            self._identity()
             self._highlight()
+
+    # ---- what the protein already has: the fields under the buttons ---------------------------------------------------------------
+    def _muted(self, text):
+        return f"<span style='color:{self.palette().color(QPalette.PlaceholderText).name()}'>{escape(text)}</span>"
+
+    def _identity(self):
+        """The fields under Match to UniProt (its UniProt entry, a link to uniprot.org) and 3D Structure… (the PDB entries the CDS links,
+        each a link that shows it, and the structure shown); a stretch of DNA has neither."""
+        src = self.src
+        cds, accession = bool(src and src["kind"] == "CDS"), (src or {}).get("accession", "")
+        self.uniprot_field.setText(f"<a href='https://www.uniprot.org/uniprotkb/{escape(accession)}'>{escape(accession)}</a>" if accession
+                                   else self._muted("not matched") if cds else "")
+        self.uniprot_field.setToolTip("The UniProt entry of the CDS (its db_xref): click to open it on uniprot.org" if accession else "")
+        codes = (src or {}).get("links", [])
+        found = self.structures.get(self._chain()) if src else None
+        parts = []
+        if found is not None:
+            parts.append(f"shown: <a href='show'>{escape(found.info.get('Entry') or found.source)}</a>")
+        if codes:
+            parts.append("PDB " + ", ".join(f"<a href='pdb:{escape(c)}'>{escape(c)}</a>" for c in codes[:MOST_LINKS])
+                         + (f", <a href='more'>+{len(codes) - MOST_LINKS}</a>" if len(codes) > MOST_LINKS else ""))
+        self.structure_field.setText(" · ".join(parts) or (self._muted("none yet") if src else ""))
+        self.structure_field.setToolTip(
+            ((f"Shown: {found.detail}{' (from the cache)' if found.cached else ''}; click it to bring back a closed 3D view. ") if found else "")
+            + ("The PDB entries the CDS links: click one to show it in 3D (from the cache when it was got before; otherwise only its code "
+               "is sent to RCSB PDB)." if codes else ""))
+
+    def _field_link(self, href):
+        if href.startswith("https://"):
+            QDesktopServices.openUrl(QUrl(href))
+        elif href.startswith("pdb:"):
+            self.show_entry(href[4:])
+        elif href == "more":
+            self.show_structure()
+        elif href == "show" and self._chain() in self.structures:
+            self._got_structure(self._chain(), self.structures[self._chain()])
+
+    def show_entry(self, code):
+        """Show the PDB entry `code` in 3D: from the cache when it holds that entry for this protein, else through the 3D Structure
+        window (its progress and its pill), which sends only the code."""
+        chain = self._chain()
+        try:
+            hit = structure.cached(structure.clean(chain), "", "PDB")
+        except structure.StructureError:
+            hit = None
+        if hit is not None and hit.info.get("Entry") == code:
+            self._got_structure(chain, hit)
+            return
+        dialog = self.show_structure()
+        if dialog is not None:
+            dialog.get_entry(code)
 
     def _chain(self):
         """The amino acids of the protein shown, up to its first stop codon."""
         return until_stop("".join(aa for _, aa, _, _ in self.src["cods"]))
 
     def _show_3d(self, chain):
-        """The 3D view of the protein shown, when a structure was got for it; hidden otherwise."""
+        """The 3D view of the protein shown, when a structure was got for it or the cache has one (shown at once: nothing is asked
+        online); hidden otherwise."""
         found = self.structures.get(chain)
+        looked = (chain, self.src["accession"] if self.src else "")
+        if found is None and chain and looked not in self.looked:
+            found = structure.in_cache(chain, looked[1])
+            if found is None:
+                self.looked.add(looked)
+            else:
+                self._keep(chain, found)
         if found is None:
             self.view3d.hide()
         else:
             if self.view3d.protein != chain:
                 self.view3d.set_structure(found, chain)
-                self.anchor = None
+                self.anchor, self.site = None, None
+                self._set_extra(set())
+                canvas = self.view3d.canvas
+                self.complex.set_model(canvas.model, canvas.partners, canvas.water)
             self.view3d.setVisible(chain not in self.hidden_3d)   # (every relayout and refresh comes here: a hidden view stays hidden)
+        self.complex.setVisible(self.view3d.isVisibleTo(self))
         self._update_tracks()
+
+    def _closed_3d(self):
+        self.hidden_3d.add(self._chain())   # (a relayout shows the view again: see _show_3d)
+        self._set_extra(set())
+        self.complex.hide()
+
+    # ---- the 3D-only selection --------------------------------------------------------------------------------------------------
+    def select_site(self, key):
+        """Select the residues around the ligand `key`: the protein's go to the file's selection (one stretch of codons, from the first
+        to the last, which is all the file's selection can be; the 3D view highlights only the residues of the site themselves),
+        the partner chains' join the 3D-only selection with the ligand and its neighbours."""
+        mine = super().select_site(key)
+        if mine:
+            to_protein = self.view3d.canvas.to_protein
+            first_last = sorted({to_protein[k] for k in mine})
+            self.site = (first_last[0], first_last[-1], mine)
+            self._select_residues(first_last[0], first_last[-1])
 
     def _update_tracks(self):
         """The tracks under the letters: the model's (structure, confidence) when this protein has one, and those switched on."""
@@ -512,7 +630,10 @@ class ProteinView(QWidget):
         bars, stale = self._domain_bars()
         text.domains = bars
         self.tracks.set_domains(bool(bars), "The domains fetched for this protein are out of date: press Domains… again." if stale else "")
-        self.add_domains.setEnabled(any(not b.domain.written for b in bars))
+        self.add_domains.setVisible(any(not b.domain.written for b in bars))   # (only when there is something new to write)
+        named = len({(b.domain.source, b.domain.accession, b.domain.start) for b in bars})
+        self.domains_field.setText("" if self._cds() is None else self._muted("out of date") if stale
+                                   else f"{named} domain{'s' if named != 1 else ''}" if bars else self._muted("none fetched"))
         self.domain_note.setVisible(stale)
         on = [n for n in self.tracks.on() if (has_model or n not in ("Structure", "Confidence")) and (bars or n != "Domains")]
         if not text.plddt and "Confidence" in on:   # an experimental structure has no pLDDT
@@ -576,7 +697,8 @@ class ProteinView(QWidget):
         if set(hit) != self.text.marked:
             self.text.marked = set(hit)
             self.text.viewport().update()
-        self.view3d.set_highlight(hit)
+        site = self.site
+        self.view3d.set_highlight(hit, site[2] if site and hit == list(range(site[0], site[1] + 1)) else None)
 
     # ---- selecting residues selects their codons ------------------------------------------------------------------------------
     def _cursor_residues(self):

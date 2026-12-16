@@ -25,6 +25,31 @@ from uikit import HideWhileWorking, Process, hide_button
 HIT_COLUMNS = ["Entry", "Identity", "Covers", "Title", "Organism", "Method", "Resolution", "Chains"]
 
 
+def open_page(parent, found, title, key):
+    """Write the 3D page of the structure `found` (next to the cache, under the name `key` gives) and open it in the browser."""
+    try:
+        page = structure.cache_key(key, "", "view").with_suffix(".html")
+        page.write_text(structure.viewer_html(found, title), encoding="utf-8")
+    except OSError as e:   # a full disk, a cache folder that cannot be written: said, not a traceback
+        QMessageBox.warning(parent, "3D Structure", f"The 3D page could not be written:\n{e}")
+        return
+    QDesktopServices.openUrl(QUrl.fromLocalFile(str(page)))
+
+
+def save_pdb_as(parent, found, name):
+    """Ask where, and write the PDB text of the structure `found` there (`name`: the file name it is offered under). The path written, or
+    None when cancelled or when it could not be written (said)."""
+    path, _ = QFileDialog.getSaveFileName(parent, "Save Structure", f"{name}.pdb", "PDB files (*.pdb)")
+    if not path:
+        return None
+    try:
+        Path(path).write_text(found.pdb)
+    except OSError as e:
+        QMessageBox.warning(parent, "Save Structure", f"{path}\n\n{e}")
+        return None
+    return path
+
+
 class _Relay(QObject):
     """Brings the answer from the worker thread to the GUI thread (lives forever: an answer arriving after the window closed is harmless)."""
     done = Signal(object, object, object)   # token, Structure / [PdbHit] / None, error text
@@ -138,6 +163,15 @@ class StructureDialog(HideWhileWorking, QDialog):
         else:
             self._run(lambda job: structure.get(protein, source, accession, command, job=job), "Working… (a prediction can take a minute)")
 
+    def get_entry(self, code):
+        """Get the PDB entry `code` at once (a PDB chip of the Protein panel), and keep it in the cache: only the code goes to RCSB."""
+        try:
+            protein = self.clean_protein()
+        except structure.StructureError as e:
+            self.status.setText(button_style.status_html(str(e), "bad"))
+            return
+        self._run(lambda job: structure.for_code(protein, code), f"Getting PDB {code}…")
+
     def show_hit(self):
         """Get the PDB entry picked in the list (and keep it in the cache: Auto then finds this one for this protein)."""
         rows = self.table.selected_data_rows()
@@ -244,29 +278,10 @@ class StructureDialog(HideWhileWorking, QDialog):
                             "the protein the chain spans: pick the entry to show (double-click, or <i>Show This Entry</i>).")
 
     # ---- using it ---------------------------------------------------------------------------------------------------------------
-    def view_file(self):
-        """Write the 3D page of the structure in hand (next to the cache) and return its path."""
-        path = structure.cache_key(self.protein, "", "view").with_suffix(".html")
-        path.write_text(structure.viewer_html(self.result, f"{self.name} · {len(self.protein):,} aa"), encoding="utf-8")
-        return path
-
     def open_view(self):
         if self.result is not None:
-            try:
-                page = self.view_file()
-            except OSError as e:   # a full disk, a cache folder that cannot be written: said, not a traceback
-                QMessageBox.warning(self, "3D Structure", f"The 3D page could not be written:\n{e}")
-                return
-            QDesktopServices.openUrl(QUrl.fromLocalFile(str(page)))
+            open_page(self, self.result, f"{self.name} · {len(self.protein):,} aa", self.protein)
 
     def save_pdb(self):
-        if self.result is None:
-            return
-        path, _ = QFileDialog.getSaveFileName(self, "Save Structure", f"{self.name}.pdb", "PDB files (*.pdb)")
-        if path:
-            try:
-                Path(path).write_text(self.result.pdb)
-            except OSError as e:
-                QMessageBox.warning(self, "Save Structure", f"{path}\n\n{e}")
-                return
+        if self.result is not None and (path := save_pdb_as(self, self.result, self.name)):
             button_style.set_status(self.status, f"Saved {path}")
