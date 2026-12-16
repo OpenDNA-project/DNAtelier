@@ -16,7 +16,7 @@ def app():
     return QApplication.instance() or QApplication([])
 
 
-def test_16_27_a_second_row_of_domains_gives_the_lines_room_for_it_with_the_same_tracks(app):
+def test_16_39_a_second_row_of_domains_gives_the_lines_room_for_it_with_the_same_tracks(app):
     text = TrackText(offset_of, index_at, lambda: None, PER_LINE, BLOCK, MARGIN)
     text.protein = "A" * 60
     text.setPlainText(layout(text.protein))

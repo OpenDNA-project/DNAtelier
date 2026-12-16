@@ -757,17 +757,55 @@ def test_14_20_checkup_command_gives_the_verdicts_of_the_checkup_window(tmp_path
     gx = full["cds"][0]
     assert gx["verdict"] == "Expressed" and gx["hosts"]["Bacteria"]["promoter"] == "Pgx" and gx["hosts"]["Bacteria"]["terminator"] == "Tgx" and full["cds"][1]["verdict"] == "Not expressed"
     assert {(e["kind"], e["origin"]) for e in full["elements"]} == {("promoter", "annotated"), ("RBS", "annotated"), ("terminator", "annotated")}
+    # the units the window draws are in the answer, with how each ends, and each CDS says how its unit ends
+    (unit,) = full["units"]
+    assert (unit["promoter"], unit["terminator"], unit["strand"], unit["cds"], unit["host"]) == ("Pgx", "Tgx", 1, ["gx"], "Bacteria") and unit["ending"] in ("intrinsic", "rho-dependent?") and unit["ending_detail"]
+    assert unit["start"] <= 40 and unit["end"] >= 160 and gx["hosts"]["Bacteria"]["ending"] == unit["ending"]
+    # one shape per host entry, with or without a unit (null where there is none); `unit` points into `units`, where the inducer notes are said once
+    shape = ["verdict", "unit", "promoter", "terminator", "ending", "ending_detail", "rbs", "reasons"]
+    assert all(list(h) == shape for a in (bare, full) for c in a["cds"] for h in c["hosts"].values())
+    assert gx["hosts"]["Bacteria"]["unit"] == 0 and bare["cds"][0]["hosts"]["Bacteria"]["unit"] is None and "notes" in unit
     # the window's own function gives the same verdicts
     import checkup
     import tool_settings
     with tool_settings.override({(checkup.TOOL, "predict"): False, (checkup.TOOL, "library"): False}):
         direct = checkup.run(cli_tools.doc_editor(Document(str(tmp_path / "full.gb"))))
     assert [c.verdict for c in direct.cds] == [c["verdict"] for c in full["cds"]]
+    assert full["checks"] == [{"severity": c.severity, "text": c.text} for c in direct.checks] and [c["severity"] for c in full["checks"]] == ["warning"]   # (no origin; the plasmid checks are the module's)
+    assert answer(capsys, "checkup", tmp_path / "full.gb", "--no-predict", "--no-library", "--no-plannotate")["settings"]["checkup"]["use_plannotate"]["value"] is False
+    assert [(u.promoter.label, u.ending, u.cds) for u in direct.units] == [(u["promoter"], u["ending"], u["cds"]) for u in full["units"]]
     assert "responsibility" in answer(capsys, "checkup", gb, "--min-promoter", "99")["warnings"][0]
     doc.add_features([("rep_origin", "200..400", [("label", "p15A")])])   # an origin comes out as fields, not as a Python object's text
     doc.write_genbank(str(tmp_path / "ori.gb"), None)
     origin = answer(capsys, "checkup", tmp_path / "ori.gb", "--no-predict", "--no-library")["origins"][0]
     assert (origin["label"], origin["start"], origin["end"], origin["name"], origin["incompatibility_group"]) == ("p15A", 200, 400, "p15A", "p15A")
+    # a check that points at a place says where (1-based): Pgx's transcript runs through an origin at 150..180, a selection gene is missing
+    doc = Document(str(tmp_path / "full.gb"))
+    doc.add_features([("rep_origin", "150..180", [("label", "p15A")])])
+    doc.write_genbank(str(tmp_path / "thru.gb"), None)
+    checks = answer(capsys, "checkup", tmp_path / "thru.gb", "--no-predict", "--no-library")["checks"]
+    assert [(c["severity"], c["text"]) for c in checks][0] == ("warning", "no selection gene recognised for bacteria")
+    (through,) = [c for c in checks if "transcribes through" in c["text"]]
+    assert (through["severity"], through["start"], through["end"]) == ("info", 150, 180) and "start" not in checks[0]
+    with tool_settings.override({(checkup.TOOL, "predict"): False, (checkup.TOOL, "library"): False}):
+        direct = checkup.run(cli_tools.doc_editor(Document(str(tmp_path / "thru.gb"))))
+    assert [c["text"] for c in checks] == [c.text for c in direct.checks]
+    # a file name the rules do not know over a library part they know: phase 1's `phases` lists the update (fixed keys, 1-based) and says the defaults applied it;
+    # the file is untouched and the verdicts read the new name
+    import annotation
+    ara = next(p.sequence.upper() for p in annotation.load_parts() if p.name == "araBAD promoter")
+    doc = Document.new_sequence("a", ara + "ACG" * 20, True)
+    doc.add_features([("promoter", f"1..{len(ara)}", [("label", "my_prom")])])
+    doc.write_genbank(str(tmp_path / "auto.gb"), None)
+    auto = answer(capsys, "checkup", tmp_path / "auto.gb", "--no-predict", "--no-plannotate")
+    one, two = auto["phases"]
+    assert (one["phase"], one["name"], one["plannotate"], two["phase"], two["name"], two["proposals"]) == (1, "Annotate", "off", 2, "Find Elements", [])
+    (row,) = one["proposals"]
+    assert (row["name"], row["kind"], row["start"], row["end"], row["replaces"], row["applied"]) == ("araBAD promoter", "promoter", 1, len(ara), "my_prom", True)
+    assert auto["units"][0]["promoter"] == "araBAD promoter" and "annotation_review" not in auto
+    assert Document(str(tmp_path / "auto.gb")).features()[0].label == "my_prom", "nothing is written"
+    off = answer(capsys, "checkup", tmp_path / "auto.gb", "--no-predict", "--no-library")
+    assert off["phases"][0]["proposals"] == [] and off["units"][0]["promoter"] == "my_prom"
 
 
 def test_14_21_annotate_command_finds_library_parts_and_adds_only_new_ones(tmp_path, capsys):
@@ -823,9 +861,9 @@ def test_14_22_annotate_command_lists_plannotate_hits_beside_the_library_and_say
     off = answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--no-plannotate")
     assert off["plannotate"] == "off" and {h["found_by"] for h in off["hits"]} == {"DNAtelier"} and off["settings"]["detect_features"]["use_plannotate"]["value"] is False
     out = tmp_path / "annotated.gb"
-    answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--add", out)
+    added = answer(capsys, "annotate", gb, "--kinds", "terminator,CDS", "--add", out)["added"]
     notes = {f.label: dict(f.qualifiers)["note"] for f in Document(str(out)).features() if f.label}
-    assert notes["AmpR (fragment)"].startswith("detected by pLannotate (database swissprot): 90 % identity") and "beta-lactamase" in notes["AmpR (fragment)"]
+    assert added["features"] == 1 and "AmpR (fragment)" not in notes, "a new pLannotate fragment is listed, not written (the window does not tick it either)"
     assert "also found by pLannotate as rrnB T1 (database snapgene, 99 % identity)" in notes[part.name]
     monkeypatch.setattr(plannotate_tool, "_search", lambda sequence, circular: (_ for _ in ()).throw(plannotate_tool.NotInstalled("pLannotate is not installed.")))
     plannotate_tool.forget()

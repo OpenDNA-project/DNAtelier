@@ -11,6 +11,7 @@ A pane builds its view the first time it is shown, and drops it when it shows so
 or its tab closes: tabs never visited, and panes hidden behind another tab, cost nothing.
 """
 import re
+from collections import namedtuple
 
 import icons
 import validate
@@ -24,7 +25,7 @@ from PySide6.QtWidgets import (
 from annotation import DetectDialog
 from assembly_panel import AssemblyPanel
 from cas9 import Cas9Dialog
-from checkup import CheckupDialog
+from checkup_panel import CheckupPanel
 from display_panel import QuickFilters
 from feature_table import FeatureTable
 from genome_view import GenomeView
@@ -55,7 +56,7 @@ VIEWS = {
     "Detect ORFs": lambda w: OrfDialog(w, w.editor).embed(),
     "Digest": lambda w: DigestDialog(w, w.editor).embed(),
     "Detect Features": lambda w: DetectDialog(w, w.editor).embed(),
-    "Plasmid Checkup": lambda w: CheckupDialog(w, w.editor).embed(),
+    "Plasmid Checkup": lambda w: CheckupPanel(w, w.editor).embed(),
 }
 
 
@@ -64,10 +65,12 @@ VIEWS = {
 SEPARATOR = None
 GROUPS = [("Views", ["Alignment", "Map", "Protein", "Sequence"]),
           ("Annotations", ["Features", "Primers", SEPARATOR, "Detect Features", "Detect ORFs"])]
-# Tools that are tabs, not panes: choosing one in a picker opens (or shows) its tab and leaves the pane as it was.
+# The tools that live in a tab of their own (the picker marks them): choosing one in any picker, a menu or a key opens its tab, or shows the one
+# that holds it, and leaves the picking pane as it was. A tool that is a pane of that tab (the checkup, with its companions) is opened by Workspace.show_view.
 TAB_TOOLS = {"Assembly": lambda window, sub=None: window.show_assembly(sub),
              "Recombineering": lambda window, sub=None: window.show_recombineering(),
-             "Synthesis": lambda window, sub=None: window.show_synthesis()}
+             "Synthesis": lambda window, sub=None: window.show_synthesis(),
+             "Plasmid Checkup": lambda window, sub=None: window.open_pane("Plasmid Checkup")}
 # Views whose picker entry opens a side column on hover; a choice there arrives as "view: label" (see open_tool).
 SUBMENUS = {"Assembly": AssemblyPanel.METHODS}
 
@@ -78,19 +81,33 @@ def open_tool(window, choice):
     if name in TAB_TOOLS:
         TAB_TOOLS[name](window, sub or None)
     return name in TAB_TOOLS
-# Picked in a pane, these tools bring the views they are read beside (added to the tab when it lacks them).
-COMPANIONS = {"Plasmid Checkup": ("Map", "Sequence")}
+class Companions(namedtuple("Companions", "views across down")):
+    """The views a tool is read beside, and how the tab is laid out with them: the tool and its companions share the width as `across` says (weights,
+    not pixels: Qt shares the window out in this ratio, even before it is shown), the companions are one under the other in the room of the second
+    weight, sharing its height as `down` says."""
+
+
+# A tool of TAB_TOOLS that is a pane of its tab opens with the views it is read beside, laid out as here (see companions_layout).
+COMPANIONS = {"Plasmid Checkup": Companions(("Map", "Sequence"), across=(6000, 4000), down=(5000, 5000))}
 TOOLS = "Tools"
 
 
 def grouped_views():
     """[(group, [view names, or SEPARATOR])]: Views, Annotations as written in GROUPS, then every other view as a Tool."""
     named = {n for _, names in GROUPS for n in names}
-    return [(g, list(names)) for g, names in GROUPS] + [(TOOLS, sorted([n for n in VIEWS if n not in named] + list(TAB_TOOLS)))]
+    return [(g, list(names)) for g, names in GROUPS] + [(TOOLS, sorted({n for n in VIEWS if n not in named} | set(TAB_TOOLS)))]
 
 
 def split(direction, sizes, *children):
     return {"split": direction, "sizes": list(sizes), "children": list(children)}
+
+
+def companions_layout(view):
+    """A new tab for a tool: the tool and, when COMPANIONS has some for it, its companions as that entry lays them out (else just the tool)."""
+    plan = COMPANIONS.get(view)
+    if plan is None:
+        return pane(view)
+    return split("h", plan.across, pane(view), split("v", plan.down, *[pane(v) for v in plan.views]))
 
 
 def pane(view, state=None):
@@ -124,7 +141,7 @@ class Pane(QWidget):
         view = OLD_NAMES.get(view, view)
         self.state = state   # the view's own state from a project, given to it when it is built (and kept while it is not)
         self.workspace, self.view_name, self.view = workspace, view if view in VIEWS else "Sequence", None
-        self.picker = ViewPicker(grouped_views, SUBMENUS)
+        self.picker = ViewPicker(grouped_views, SUBMENUS, TAB_TOOLS)
         self.picker.set_current(self.view_name)
         self.picker.chosen.connect(self.set_view)
         header = QHBoxLayout()
@@ -190,7 +207,7 @@ class Pane(QWidget):
         return self.view
 
     def set_view(self, name):
-        if open_tool(self.workspace.window, name):   # a tab of its own: opened, this pane keeps what it shows
+        if open_tool(self.workspace.window, name):   # a tab of its own: opened or shown, this pane keeps what it shows
             self.picker.set_current(self.view_name)
             return
         if name == self.view_name and self.view is not None:
@@ -206,21 +223,6 @@ class Pane(QWidget):
         self.workspace.refresh_names()
         if self.isVisible():
             self.build()
-        self._add_companions(name)
-
-    def _add_companions(self, name):
-        """The views a tool is read beside (COMPANIONS) that its tab does not show yet: the first in a new pane on the
-        right, the next ones below it. Closed later, they stay closed (nothing adds them back until the tool is picked)."""
-        root = self
-        while root is not None and self.workspace.indexOf(root) < 0:
-            root = root.parentWidget()
-        shown = {p.view_name for p in self.workspace.panes(root)} if root is not None else set()
-        beside, orientation = self, Qt.Horizontal
-        for view in COMPANIONS.get(name, ()):
-            if view not in shown:
-                beside = self.workspace.split(beside, orientation)
-                beside.set_view(view)
-                orientation = Qt.Vertical
 
 
 class TabBar(QTabBar):
@@ -236,7 +238,7 @@ class TabBar(QTabBar):
         self.add.setFont(font)
         # "+" asks what the new tab should hold: this picker is never shown, only its popup (under the "+"). Nothing is
         # opened until a view is chosen, and closing the popup opens nothing.
-        self.picker = ViewPicker(grouped_views, SUBMENUS)
+        self.picker = ViewPicker(grouped_views, SUBMENUS, TAB_TOOLS)
         self.picker.chosen.connect(workspace.new_tab)
         self.add.clicked.connect(lambda: self.picker.open_popup(self.add))
 
@@ -461,18 +463,21 @@ class Workspace(QTabWidget):
                 self.setTabText(i, getattr(root, "custom_name", None) or auto)
                 self.setTabToolTip(i, " · ".join(dict.fromkeys(p.view_name for p in self.named_panes(root))))
 
-    def new_tab(self, view):
-        """A new tab with just `view` in it (an Assembly choice shows its own tab instead, as in a pane's picker)."""
-        if not open_tool(self.window, view):
-            self.add_tab(None, pane(view), select=True)
+    def show_view(self, name):
+        """The view `name` in a tab: the tab that already holds it is shown, else a new tab of it (with its companions, see companions_layout) is
+        added and shown. Returns the built view. The one way a tool of its own tab is opened (picker, menus, keys)."""
+        for i in range(self.count()):
+            found = [p for p in self.panes(self.widget(i)) if p.view_name == name] if self.is_layout(i) else []
+            if found:
+                self.setCurrentIndex(i)
+                return found[0].build()
+        root = self.add_tab(None, companions_layout(name), select=True)
+        return next(p for p in self.panes(root) if p.view_name == name).build()
 
-    def show_view(self, view):
-        """Switch to the first tab that has a `view` pane, else open one (so asking five times leaves one tab, not five)."""
-        tab = next((i for i in range(self.count()) if self.is_layout(i) and any(p.view_name == view for p in self.panes(self.widget(i)))), None)
-        if tab is None:
-            self.new_tab(view)
-        else:
-            self.setCurrentIndex(tab)
+    def new_tab(self, view):
+        """A new tab with just `view` in it (a tool of its own tab shows that tab instead, as in a pane's picker)."""
+        if not open_tool(self.window, view):
+            self.add_tab(None, companions_layout(view), select=True)
 
     def duplicate_tab(self, i):
         """Same layout (views and sizes) in a new tab right after it."""
@@ -519,7 +524,7 @@ class Workspace(QTabWidget):
     def split(self, p, orientation):
         """Add a pane next to `p` (same view as `p`, change it with the picker)."""
         parent = p.parentWidget()
-        new = Pane(self, p.view_name)
+        new = Pane(self, "Sequence" if p.view_name in TAB_TOOLS else p.view_name)   # (a tool of its own tab is not copied into this one)
         i = parent.indexOf(p)
         if parent.orientation() == orientation or parent.count() == 1:
             parent.setOrientation(orientation)

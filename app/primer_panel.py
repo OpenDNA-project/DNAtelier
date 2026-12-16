@@ -27,6 +27,7 @@ import fileio
 import tool_settings
 from editor import MAX_SITES, dna_field, reverse_complement
 from file_tabs import page_of
+from hit_table import location_text
 from value_filter import SortItem
 from tool_settings import Param, SettingsDialog
 from reference import Reference, as_reference
@@ -161,11 +162,6 @@ def genome():
 def genome_label_text(g):
     """'<b>BW25113</b> (4.6 Mb)' or '<b>24 sequences, 3.1 Gb</b>': what the Primers and Spacer Finder tools show."""
     return f"<b>{escape(g.label())}</b>"
-
-
-def location_text(start, end, strand, length):
-    """'2,001–2,022 →' (1-based; end may pass the origin of a circular sequence)."""
-    return f"{start + 1:,}–{(end - 1) % length + 1:,} {'→' if strand > 0 else '←'}"
 
 
 def site_text(start, end, strand, mismatches, length):

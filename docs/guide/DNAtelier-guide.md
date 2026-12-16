@@ -246,6 +246,14 @@ From the command line (this lists the hits; the window adds them):
 DNAtelier-cli annotate demo/tutorial_plasmid.gb --no-plannotate
 ```
 
+**Optional: ask the Plasmid Checkup.** In a pane's view picker choose **Plasmid Checkup**: it opens in a tab of its own, taking 60 % of the width beside the map and the sequence, and nothing runs yet. Press **Run Checkup**. Phase 1 (*Annotate*) lists the same parts as Detect Features, with the araBAD and Pc promoters ticked. **Untick `araBAD promoter`** and press **Apply Ticked and Continue**, then again under phase 2 (*Find Elements*): the verdicts say `eilR` is *Not expressed* (no promoter reaches it), the same fact as the missing piece, while `araC` is *Expressed*. Press **Run Checkup** again and leave every row ticked: `eilR` is *Expressed*. Your file was never changed (the map and the sequence only drew the temporary copy); **Add to Document** would write what you accepted in one step of Undo ([chapter 18](#c18-s2)).
+
+From the command line (the defaults of every phase are accepted, nothing is written; `phases` lists what each phase proposed):
+
+```console
+DNAtelier-cli checkup demo/tutorial_plasmid.gb --no-plannotate
+```
+
 <a id="c0-s4"></a>
 
 ## 4. Edit a copy to match the clone
@@ -376,7 +384,7 @@ one of them; the chapter that owns a function explains it. `F1` lists all the ke
 
 Two things the menus do *not* hold. The tools that open as a pane — Spacer Finder, Local Align, Digest, Detect
 Features, Detect ORFs, Plasmid Checkup, Terminal — are picked in a pane's view picker (area 10), not from
-**Tools**. And a few actions have a key but no menu entry at all; they are in [Annex A](#annex-a).
+**Tools**; the Plasmid Checkup opens in a tab of its own, with the Map and the Sequence beside it (60 | 40), when picked there (the picker marks such entries with the new-tab icon). And a few actions have a key but no menu entry at all; they are in [Annex A](#annex-a).
 
 
 ### 2 · 🔓 DNA lock and Circular
@@ -440,12 +448,12 @@ Each pane has one.
 - **Name ▾** picks what the pane shows:
     - a *view*: Sequence, Map, Alignment, Protein
     - an *annotation list*: Features, Primers, Detect Features, Detect ORFs
-    - a *tool*: PCR, Spacer Finder, Local Align, Digest, Plasmid Checkup, Terminal
-    - Assembly, Recombineering and Synthesis open as tabs instead
+    - a *tool*: PCR, Spacer Finder, Local Align, Digest, Terminal
+    - Assembly, Recombineering, Synthesis and Plasmid Checkup open in a tab of their own instead: their entry in the picker carries a small arrow-out-of-a-square mark (tooltip *Opens in its own tab*). Choosing one shows the tab that already holds it, or opens a new one, and the pane you chose it in keeps what it shows (the same from the menus and keys).
 - **⚙** opens the options of this view (the same as Tools > Settings > the view's page).
 - **?** shows a quick guide to this view, with a button that opens this guide at its chapter.
 - **◫** splits the pane to the right, **⬓** splits it below, **✕** closes it.
-- Any tool can go in any pane, even twice.
+- Any other tool can go in any pane, even twice.
 
 ### 11 · Sequence view
 
@@ -1896,12 +1904,12 @@ on the map or on the sequence — offers the same **Recode CDS…**.
     - **Strength** (where the source gives one)
     - **Source** (which database the part came from)
     - **Found by**: `DNAtelier`, `pLannotate` or both
-    - **In the file**: `new`, `annotated`, or `annotated the other way` (the file has it on the opposite strand)
+    - **In the file**: `new`, `annotated`, `annotated the other way` (the file has it on the opposite strand), or `annotated differently (name)` (the file has a feature on the same bases, under another name or type: an *update*)
     - Click a title to filter or sort.
-- **3 · Add ticked features.** Adds the ticked rows to your sequence, as one undo step. Each gets a `/note` saying where it came from (`detected: 100 % identity to …`).
+- **3 · Add ticked features.** Adds the ticked rows to your sequence, as one undo step (the additions, the updates and the features turned round together). Each gets a `/note` saying where it came from (`detected: 100 % identity to …`). An *update* row replaces the file's feature with the part: its type, place, name and notes; your colours and genetic code (`/transl_table`, for a CDS) stay, and so does your reading frame (`/codon_start`) when the part starts on the same base on the same strand. Your old label and notes are kept in one more `/note`, `Replaced <old label>: <notes>`.
 - **Settings…**, in the pane's cog, opens the page of this tool: the minimum DNA and protein identity, the shortest part, and pLannotate on or off.
 
-What is ticked at the start: every **new** hit, and a hit found **the other way round** for a CDS, promoter, RBS or primer binding site (adding it turns your feature around). Terminators, origins and `misc` types are listed but left unticked, as they are often a judgement.
+What is ticked at the start: every **new** hit (except a pLannotate *fragment*, a part of a feature, which is listed and left for you to tick), a hit found **the other way round** for a CDS, promoter, RBS or primer binding site (adding it turns your feature around), and an **update** that is sure: the part lies on exactly your feature's bases and matches its sequence exactly (100 % DNA identity, not a protein match, not a pLannotate fragment), and your name is not one the Plasmid Checkup already reads (your `AmpR` is not turned into `bla`). An update on bases that only mostly coincide is listed and left unticked. When several hits lie on the same feature of your file (the library's and pLannotate's, or an exact and a looser one), only the best is ticked: the one on exactly its bases, then the one sharing most of them, then the Features Database's; if you tick several, the best is applied and the others skipped. Terminators, origins and `misc` types are listed but left unticked, as they are often a judgement.
 
 Two engines work together:
 
@@ -1919,18 +1927,35 @@ Detecting needs no network.
 
 ## 2. Plasmid Checkup
 
-**Plasmid Checkup**, in the *Tools* group of a pane's view picker (marked **WIP**: its verdicts may change), traces the transcription units of a construct and says, for each CDS, whether it should be expressed. When the tab has no map or sequence pane, picking it adds one of each beside the checkup. It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
+**Plasmid Checkup**, in the *Tools* group of a pane's view picker (marked **WIP**: its verdicts may change), traces the transcription units of a construct and says, for each CDS, whether it should be expressed. It opens in a tab of its own, never in a pane of another view's tab (its picker entry is marked *Opens in its own tab*; choosing it again, or from a key, shows that tab): the checkup takes 60 % of the width, with the map above the sequence in the other 40 %. A project saved with a checkup pane inside another tab opens as it was saved. It runs nothing when it opens: press **Run Checkup**. It is a check of the *design*, not of expression levels: terminators leak, and predicted elements are only motifs.
 
 - **The verdict of a CDS**, one per host:
     - *Expressed*: a promoter upstream on its strand, no terminator in between, and the signals its host needs.
-    - *Likely*: it relies on a *predicted* promoter or RBS, or on a weak RBS / Kozak.
+    - *Likely*: it relies on a doubt, such as a weak Kozak context or an upstream ATG.
     - *Unlikely*: no RBS, the transcription start after the RBS, no polyA signal, no start or stop codon, or a stop codon inside.
     - *Not expressed*: no promoter upstream on its strand, a terminator before it or inside it, or a Pol III promoter.
-- **The hosts.** *Bacteria* is always judged; *Eukaryotic cells* too when the plasmid has a eukaryotic promoter (CMV, EF-1α, CAG, SV40…). A eukaryotic CDS needs a Kozak context instead of an RBS.
-- **Transcription units.** A unit runs from a promoter to the first terminator downstream on the same strand. One tree lists the units, each with the CDSs it carries and their verdict per host, then the CDSs no unit reaches (*Not transcribed*). Select a row to select it in the file's views.
-- **How a unit is drawn.** While the checkup is shown, the units are drawn in the file's views as *temporary* features (not saved, not in the table or the History): a thin line over the promoter and a **T bar** where a terminator stops it.
-- **Replication origins.** A table names each origin, its usual copy number and what it needs, and warns when there is no bacterial origin or two of the same incompatibility group.
-- **Add to the file.** *Add units to the document* adds the units as `mRNA` features, and the ticked library or predicted elements can be added too. Nothing changes in the file until you add.
+- **The reasons of a CDS** are listed most important first: what decided the verdict, then the doubts (a weak Kozak context, an upstream ATG), then the notes (codon adaptation, distance from the promoter). What is true of a whole unit, what its promoter needs (an inducer, T7 RNA polymerase) and how it ends, is said once, on the unit's row, not repeated on each CDS.
+- **The hosts.** *Bacteria* is always judged; *Animal cells* (mammals, insects, worms), *Yeast / fungi* and *Plant cells* too, each when the plasmid has a promoter of that cell. The promoter's **name** says which (a table built from the names of pLannotate's database: CMV, EF-1α, hPGK, polyhedrin, ADH1, GAL1, CaMV 35S, NOS, U6…; a promoter nobody knows is taken as bacterial). Each cell has its own rules: bacteria need an RBS and end at an intrinsic terminator; animal and plant cells a Kozak context and a polyA signal (plant: a terminator such as NOS too); yeast an A-rich context (approximate) and a terminator such as CYC1 or ADH1. A terminator ends only the units of its own cell; a polyA signal ends any eukaryotic one.
+- **Second CDS and upstream ATG.** In a eukaryotic mRNA the ribosome mostly translates the first CDS: a second one with no IRES between (or a 2A peptide) is *Unlikely*. An ATG before the first CDS, in its 5' UTR, whose Kozak context is adequate or strong makes it *Likely* with a note (in or out of frame); a weak one is skipped over. This is an approximation, not a model of initiation. Introns and the WPRE are not checked.
+- **pLannotate.** When [pLannotate](#c18-s1) is installed (the same one as Detect Features), phase 1 lists its features with the Features Database's (setting *Also search with pLannotate*, on by default; needs *Use library parts*). A pLannotate *fragment* applied to the copy starts and ends nothing, is no origin for the checks on origins, is no gene, and is reported as a *partial* part. Without pLannotate the checkup says so and goes on.
+- **2A peptides.** A CDS followed by a 2A peptide (T2A, P2A, E2A, F2A) needs no stop, one that follows it needs no start: the two are one protein with one verdict, and the 2A is not judged as a gene.
+- **The summary line** of phase 3 counts the CDSs by their verdict in the cell where each fares best, and the transcription units.
+- **Transcription units.** A unit runs from a promoter to the first terminator downstream on the same strand. One tree lists the units (in bold: *promoter → what ends it*), each with the CDSs it carries and one verdict column per host, then the CDSs no unit reaches (*Not transcribed*). The verdict is always written out; its colour only repeats it. Hover a verdict, or a CDS's name or notes, for the reasons in every host; hover a column header for what it holds. Select a row (or move with the arrow keys) to select it in the file's views; **Ctrl+C** copies the row.
+- **How the copy is drawn.** While a checkup runs, the map and the sequence beside it draw the working copy as *temporary* features (not saved, not in the table or the History): the rows you have ticked in the open phase, what the phases applied, and, once the verdicts are in, the units (a thin line over the promoter and a **T bar** where a terminator stops it). They disappear when the pane is hidden, closed or cancelled.
+- **Replication origins.** A table names each origin, its usual copy number and what it needs; its remarks (no bacterial origin, two of the same incompatibility group) are among the plasmid checks.
+- **Empty tables** say why they are empty (no origin, no selection gene recognised, nothing found to add); pLannotate can take a moment in phase 1, behind a busy dialog.
+- **Plasmid checks** (phase 4). A short list under the title *Plasmid checks* with the number of warnings and notes: warnings first, in bold, then notes (infos); each can only point out something, none changes a verdict. Hidden when there is none:
+    - *Selection genes* (a gene that lets you keep the plasmid in a cell: an antibiotic resistance, or an auxotrophy gene in yeast) are recognised only from a curated list of gene names and aliases in the label or gene (AmpR, bla, KanR, KmR, NeoR, CmR, tetA / tet(A), HygR, PuroR, URA3, LEU2…, also a misspelled label like "Ampicilin") and of product names in the product ("beta-lactamase", "aminoglycoside phosphotransferase", "chloramphenicol acetyl transferase"…, with or without a space or hyphen inside a word like "acetyl transferase"). A note, a drug's name ("kanamycin resistance", "Ampicillin") or the word "resistance" never makes one, and repressors such as TetR and look-alikes are not: an unusual resistance gene needs its label or product to name it, or the plasmid gets the "no selection gene recognised" warning. A gene counts in a cell only where it is *Expressed* or *Likely* there; an auxotrophy gene only in a yeast the plasmid has a promoter for. A plasmid with a bacterial origin and no selection gene *recognised* for bacteria gets a warning (the checkup can miss a gene it does not know); no selection gene for an animal, yeast or plant cell is only an info (fine for transient expression); several genes selecting in one cell are named in an info.
+    - *Interference notes*: a transcript running through a replication origin of its strand, over genes of the other strand (antisense; one note per unit, listing them), or out of a terminator not shown to be intrinsic into a promoter or gene within 3,000 bp with no other terminator in between (read-through is possible).
+    - The remarks on the origins (no bacterial origin, two of one group, different groups) are listed here too.
+    - **Annotations are trusted:** a part the file annotates is taken as the file says, and a mutation inside an annotated part (a dead promoter, a catalytic residue changed) is not checked.
+- **Origins and selection genes.** Phase 4 also holds a table of the replication origins and a table of the selection genes with their verdict in each cell.
+- **Run Checkup and the phases.** **Run Checkup** starts a *temporary copy* of the file (bases and features, in memory); the file itself is not changed until **Add to Document**. The phases appear one at a time, each a box in a scrolling column, and each reads only what the one before accepted:
+    - **1 Annotate**: what Detect Features' parts and pLannotate find, on every type of feature, as a table of rows to tick (the same table as Detect Features: *New*, *annotated the other way*, and *annotated differently* rows, which replace the file's feature on the same bases by the part's type, place and name and keep your old name and notes in a note, with your genetic code and colours, and your reading frame when the part starts on the same base; ticked at the start only on an exact match, one hit at most per feature; a pLannotate fragment is never ticked at the start). A hit lying inside a feature you already have, or on the same bases as one of its promoters, terminators, RBS or origins, is listed but not ticked. **Apply Ticked and Continue** writes the ticked rows into the copy.
+    - **2 Find Elements**: the promoters, terminators and RBS the motifs find in the copy as phase 1 left it (an RBS only where a bacterial unit reaches a CDS that has none), all ticked; untick what you do not believe (an RBS is predicted for a promoter: unticking the promoter unticks its RBS too). They become ordinary features of the copy, noted as predicted. **Apply Ticked and Continue** goes on.
+    - **3 Verdicts** and **4 Plasmid checks, origins and selection genes** appear by themselves after phase 2: they read the copy only, so a part you did not accept does not exist for them.
+    A confirmed phase folds to one line saying what it applied (**▸** shows its table again, read-only). **Run Checkup** pressed again starts over. The pane does not refresh by itself when you edit the file. If you change file, record or file tab, or use **View > Reset View Tabs**, while a checkup runs, it asks *Cancel the Plasmid Checkup?* (Yes throws the copy away; the file was never changed). If a phase fails, the pane goes back to its start, the error is shown, and **Run Checkup** starts again.
+- **Add to Document** (phase 4) writes everything accepted in phases 1 and 2 (and, if you tick *Also add each transcription unit as an mRNA feature*, the units) to the file as **one step of Undo**. Nothing changes in the file before. The button is grey when nothing was accepted (unless the units box is ticked and there are units). If you then Undo the step, the note says so: press **Run Checkup** to run again.
 - **Settings…** opens the page of this tool. From the command line: `checkup` ([chapter 21](#chapter-21)).
 
 <a id="c18-s3"></a>
@@ -1938,7 +1963,7 @@ Detecting needs no network.
 ## 3. From the command line
 
 - `DNAtelier-cli annotate FILE.gb [--no-plannotate] [--add NEW.gb]`: the hits as JSON. `--add` writes a copy with the new features (the reversed ones turned round), never over an existing file.
-- `DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library]`: `hosts`, `cds[]` (`verdict`, `best_host`, `reasons`), `elements[]` and `origins[]`, the same verdicts the panel shows. `--no-predict` leaves out the motif predictions and `--no-library` the parts library.
+- `DNAtelier-cli checkup FILE.gb [--no-predict] [--no-library] [--no-plannotate]`: `hosts`, `cds[]` (`verdict`, `best_host`, `reasons` most important first, and per host the same keys whether or not a unit reaches the CDS: `verdict`, `unit` (its place in `units[]`), `promoter`, `terminator`, `ending`, `ending_detail`, `rbs`, `reasons`), `units[]` (promoter, terminator, `ending`, `ending_detail`, `notes`: what the promoter needs, said once here, the CDSs it carries), `elements[]` and `origins[]` and `checks[]` (the plasmid checks, warnings first: `severity`, `text` and, for one that points at a place, 1-based `start` and `end`) and `phases[]` (the proposals of phase 1, Annotate, and phase 2, Find Elements, each with `applied`: whether the defaults wrote it to the copy the verdicts read), the same verdicts the panel shows. `--no-predict` leaves out the motif predictions and `--no-library` the parts library.
 
 Values given here are for that run only.
 
@@ -2401,7 +2426,7 @@ Two points that apply to all: a mutation always carries what it expects to find 
 ## 2. The read-only analyses
 
 - Documented with their chapters: `sites` ([chapter 13, section 5](#c13-s5)), `guides` ([chapter 15](#chapter-15)), `search` ([chapter 4](#chapter-4)), `align`, `msa`, `repeats`, `variants` ([chapter 8, section 10](#c8-s10)), `annotate` ([chapter 9, section 8](#c9-s8)), `synthesis` ([chapter 13, section 5](#c13-s5)).
-- **`checkup PLASMID.gb [--min-promoter N] [--min-stem N] [--rbs-reach N] [--no-predict] [--no-library]`**: the Plasmid Checkup of [chapter 9](#chapter-9); each flag is the setting of Tools > Settings > Plasmid Checkup, for that run.
+- **`checkup PLASMID.gb [--min-promoter N] [--min-stem N] [--rbs-reach N] [--no-predict] [--no-library] [--no-plannotate]`**: the Plasmid Checkup of [chapter 9](#chapter-9); each flag is the setting of Tools > Settings > Plasmid Checkup, for that run.
 
 <a id="ac-s3"></a>
 
@@ -2776,8 +2801,8 @@ Every function of the program is in one of ten menus. `F1` lists all the keys.
     - Settings…
 
     The other tools — Spacer Finder, Local Align, Restriction Digest, Detect ORFs,
-    Plasmid Checkup, Terminal — are not in this menu: they open as a **pane**, from a pane's view picker
-    (area 10). Local Align keeps a key of its own, `Ctrl+Shift+B`. Detect Common Features is in the **Feature** menu
+    Plasmid Checkup, Terminal — are not in this menu: they open from a pane's view picker (area 10), as a **pane**
+    (the Plasmid Checkup in a tab of its own, with the Map and the Sequence beside it (60 | 40), the entries marked with the new-tab icon). Local Align keeps a key of its own, `Ctrl+Shift+B`. Detect Common Features is in the **Feature** menu
     (`Ctrl+Shift+A`) as well.
 - **Help**:
     - Keyboard Shortcuts

@@ -51,18 +51,25 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `plannotate_hits(editor, rows)` — pLannotate's rows (plannotate_tool.annotate) as hits shaped like detect()'s, `origin` THEIRS, `source` "pLannotate: <its database>" (snapgene, fpbase, swissprot, Rfam). A fragment keeps pLannotate's own mark, "(fragment)", after the name.
 - `same_thing(own, theirs)` — The two tools found the same feature: mostly the same bases, the same type (or one of them only says misc_feature), and the same strand for a coding sequence (other parts are annotated on either strand).
 - `merge(own, theirs)` — One list, by position, of what DNAtelier's Features Database found (`own`) and what pLannotate found (`theirs`). A feature both found in the same place is one entry, `origin` BOTH, with the Features Database's name and the other tool's hit in `also`; the rest keep their own `origin`. Nothing is dropped: two features of one tool that overlap stay two.
-- `detect_all(editor, kinds=None, run=None)` — (hits, state): detect()'s hits merged with pLannotate's (merge) when the setting is on and pLannotate is installed. `state.text` says what happened to pLannotate: not asked for (`state.name` "off"), not installed ("missing"), failed ("error", with the reason), or ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect().
+- `detect_all(editor, kinds=None, run=None, plannotate=None, own_run=None)` — (hits, state): detect()'s hits merged with pLannotate's (merge) when the setting is on and pLannotate is installed. `state.text` says what happened to pLannotate: not asked for (`state.name` "off"), not installed ("missing"), failed ("error", with the reason), or ran ("ran"). `kinds` restricts only the Features Database's search (pLannotate has no such option). `run`: as for detect(). `plannotate`: whether to ask pLannotate, True or False (the Plasmid Checkup has a setting of its own); None: Detect Features' setting. `own_run`: how the Features Database search is run, when that is not `run` (the checkup hands only pLannotate to its busy dialog).
 - `note_for(h)` — The /note of a feature added from a hit: who found it, in which database, with what identity.
 - `overlap(a, b)` — (no description)
 - `same_place(a, b, share=0.9)` — Mostly the same bases: the overlap covers `share` of each of them.
-- `already_there(editor, kind, s, e, strand, exact=True)` — An existing feature covers exactly the bases of this hit (a part that only overlaps one is not annotated: it may be another part); with `exact` False, it covers most of them or lies mostly inside them (a shorter annotation of the same thing). Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand.
+- `covering(editor, kind, s, e, strand, exact=True, of=min)` — The file's features that cover exactly the bases of this hit (a part that only overlaps one is not annotated: it may be another part); with `exact` False, that cover most of them or lie mostly inside them (a shorter annotation of the same thing), of any type (`of`: min lets a short hit inside a long feature pass; max asks that they cover most of each other). Strand only matters for coding sequences: origins, terminators and the like are often annotated on either strand.
+- `already_there(editor, kind, s, e, strand, exact=True)` — An existing feature covers this hit (see covering).
 - `reversed_twin(editor, kind, s, e, strand)` — The existing feature of the same type on exactly these bases but in the other direction (both have one), or None.
 - `status(h)` — What the "In the file" column says of a hit.
 - `turned(location)` — A GenBank location in the other direction: complement(X) <-> X, and join(complement(a),complement(b)) -> join(b,a).
-- `turn_features(target, hits)` — Turn round the file's feature of each hit that found it the other way (`target`: an Editor, one undo step per feature, or a Document). Its name, notes and colour stay.
-- `features_for(editor, chosen)` — Feature tuples for the ticked hits.
-- `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones, and those found the other way of a type whose direction is its function (TURN_KINDS). The window ticks these; the command line's --add writes them.
-- `add_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document): turn round the file's feature of each hit found the other way, add the others. Returns (added, turned).
+- `place(editor, h)` — Where a hit stands against the file's own features, written on the hit: `reversed` (the file's feature of the same type on exactly these bases the other way round, or None), `known` (a feature covers exactly the same bases), `update` (the file's feature the hit would replace, see update_target), `exact_bases` (that feature lies on exactly the hit's bases), `shared` (how many bases of the hit it covers) and `same_start` (an update starts where that feature does, see _same_start).
+- `update_target(editor, h)` — (the file's feature `h` would replace, whether it lies on exactly the hit's bases): of the features that cover most of the same bases as the hit, each most of the other (whatever its type; the same strand for a CDS), the one of the hit's type first, then the one sharing most bases. (None, False) when there is none, or when it already is this part: same type, same bases, same name.
+- `recognised(kind, label)` — Whether the Plasmid Checkup's rules read this name for a part of this type: a promoter or terminator of a known cell, a known replication origin, a selection gene.
+- `is_fragment(h)` — pLannotate found only a part of the feature it names (its name ends "(fragment)").
+- `update_default(h)` — Whether an update row is ticked at the start: the hit lies on exactly the file feature's bases and matches the part's own sequence (not as a protein, not a fragment), and the file's name for it is not one the rules read that merely differs (an AmpR is not made a bla).
+- `feature_of(h, n)` — The feature tuple a hit adds: its type and place, its name, and a /note saying who found it.
+- `update_feature(h, n)` — The feature tuple that replaces the file's feature of an update row: the hit's (feature_of), the file feature's colours and, for a CDS, its genetic code (/transl_table) and, when the hit starts on the same base on the same strand, its reading frame (/codon_start), and the old label and notes in one more /note, "Replaced <old label>: <its notes>".
+- `one_per_feature(chosen)` — ([hits to apply], [hits skipped]): of the hits that would change the same file feature (replace it, or turn it round) only the best stays: on exactly its bases first, then sharing most bases with it, then found by the Features Database rather than by pLannotate alone (the first listed when still equal). The other hits, and the hits that add, are as given.
+- `default_choice(hits)` — The hits Add writes unless the user ticks otherwise: the new ones (not the fragments pLannotate finds of a part), those found the other way of a type whose direction is its function (TURN_KINDS), and the updates that are sure (update_default), one hit at most for a file feature (one_per_feature). The window ticks these; the command line's --add writes them.
+- `apply_hits(target, chosen)` — Write the chosen hits into `target` (an Editor, undoable, or a Document) as ONE batched feature edit, one undo step: the file's feature of a hit found the other way is turned round (its name and notes stay), the file's feature of an update row is replaced by the hit's, the others are added. Where several hits would change one feature, the best is applied (one_per_feature). Returns (added, turned, updated).
 - `install_wsl(parent)` — The Install WSL… button (the Terminal's banner, Run Setup Again): starts the install as administrator, then says what comes next.
 - `start_install(parent, **what)` — Install window: a new one for `what` (InstallDialog's options), shown; or, when an install runs (or waits behind its pill), that one's window, and None. `parent` is any widget: the dialog is a child of its window, so closing a pane or a file leaves it running.
 
@@ -175,10 +182,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 
 - `to_oriented(start, end, strand, n)` — [start, end) on the sequence (end may pass the origin) -> [a, b) along `strand` read 5'->3'.
 - `to_genomic(a, b, strand, n)` — (no description)
-- `element(kind, start, end, strand, label, origin, detail='', feature=None, score=None)` — (no description)
+- `element(kind, start, end, strand, label, origin, detail='', feature=None, partial=False)` — `origin`: where the element came from: "annotated" (the file's own), "library", "pLannotate" or "predicted" (see origin_of). `partial`: a fragment of a part (pLannotate's "(fragment)"): listed, but it starts and ends nothing.
 - `feature_kind(f)` — PROMOTER / TERMINATOR / RBS / POLYA for a feature that is one, else None.
-- `annotated_elements(editor)` — (no description)
-- `library_elements(editor)` — (no description)
+- `origin_of(f)` — Where a feature came from, as the phases write it in its /note: "pLannotate" (detected by pLannotate), "library" (detected: ... to a library part), "predicted" (predicted: the motifs), else "annotated".
+- `annotated_elements(editor)` — The elements of the document's (or the working copy's) features: promoters, terminators, RBS, polyA signals, IRES, transcription starts and origins.
+- `check(severity, text, where=None)` — A plasmid check: severity "warning" or "info", its text, and `where` (0-based start, end on the sequence) when it points at a place.
 - `matches(a, b)` — (no description)
 - `predict_promoters(st, min_score)` — Sigma-70 promoters on one strand: SimpleNamespace(a, b, score, detail) in oriented coordinates, the best one kept where several overlap.
 - `stem_at(seq, e, k, loop)` — Score, G-C pairs and G-T pairs of a stem of `k` pairs whose right arm ends at `e` (exclusive) after a loop of `loop` bases; None if a base does not pair.
@@ -186,33 +194,68 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `best_of(found)` — The best-scoring of overlapping predictions.
 - `sd_match(st, cds_start, reach)` — Best Shine-Dalgarno match in the `reach` bases before the start codon (ending >= 4 bases before it): (matching bases of AGGAGG, oriented start, end) or None.
 - `overlaps_any(el, others, n)` — `el` covers mostly the same bases as one of `others` (same kind and strand).
-- `gather_elements(editor, strands)` — Annotated + library + predicted promoters, terminators and RBS (predicted ones only where nothing known is).
-- `is_eukaryotic(label)` — (no description)
 - `regulation_notes(label, cds_labels)` — Notes on what a promoter needs, naming the repressor / activator when the plasmid carries it.
-- `ends_unit(t, eukaryotic)` — Whether `t` ends a unit of a eukaryotic / bacterial promoter. Bacterial RNA polymerase reads through polyA signals and eukaryotic terminators (yeast CYC1, ADH1...); the eukaryotic polymerases ignore bacterial terminators.
+- `ends_unit(t, host)` — Whether `t` ends a unit of a promoter of `host`. Bacterial RNA polymerase reads through polyA signals and eukaryotic terminators (yeast CYC1, plant NOS...); a polyA signal ends the unit of any eukaryotic promoter (approximately: it works across kingdoms), a terminator only the units of the cell it belongs to, and bacterial terminators none of them.
 - `oriented_of(el, n)` — (no description)
-- `transcription_units(elements, strands, cds_labels)` — One unit per promoter: SimpleNamespace(promoter, strand, a, b (oriented: promoter start to terminator end), terminator or None, end_note, eukaryotic, pol3, notes). The first terminator downstream of the transcription start (the promoter's 3' end) ends it.
+- `transcription_units(elements, strands, cds_labels)` — One unit per promoter: SimpleNamespace(promoter, strand, a, b (oriented: promoter start to terminator end), terminator or None, eukaryotic, pol3, notes (what the promoter needs: stated once, here, not on each CDS), ending, ending_detail). The first terminator downstream of the transcription start (the promoter's 3' end) ends it.
 - `exact_tss(promoter, st, elements)` — The oriented position of +1 when it is known to the base, else None: an annotated TSS on the promoter's strand, inside it or up to TSS_REACH bp after it; or the fixed +1 of a T7 / T3 / SP6 promoter found in its sequence. Where +1 is only estimated (a promoter's 3' end, ~7 bp after a predicted -10 box) there is none.
-- `termination(term, eukaryotic, st)` — (short word, detail) on how a unit ends. For bacteria, an annotated or library terminator is searched for the hairpin + T tract of an intrinsic terminator (with the predicted terminators' settings): found, it is "intrinsic"; not found, it may be rho-dependent (or not a terminator at all), which this check cannot tell.
+- `termination(term, eukaryotic, st)` — (short word, detail) on how a unit ends. For bacteria, the terminator is searched for the hairpin + T tract of an intrinsic terminator (with phase 2's settings): found, it is "intrinsic"; not found, it may be rho-dependent (or not a terminator at all), which this check cannot tell.
 - `cds_oriented(f, n, circular)` — (no description)
 - `cds_bases(f, st)` — The coding bases of a CDS read 5'->3' on its strand `st`: its parts one after the other (what lies between two parts of a join, an intron, is not read).
-- `protein_problems(dna)` — Problems of a coding sequence read from its first base: no start / no stop / a stop before the end. The stop codons are those of the genetic code chosen in Tools > Settings (the start codons stay the bacterial ATG / GTG / TTG).
+- `protein_problems(dna, start_ok=False, stop_ok=False)` — Problems of a coding sequence read from its first base: no start / no stop / a stop before the end. The stop codons are those of the genetic code chosen in Tools > Settings (the start codons stay the bacterial ATG / GTG / TTG). A part of a 2A polyprotein has no start (`start_ok`, it follows a 2A peptide) or no stop (`stop_ok`, a 2A peptide follows).
 - `codon_notes(dna)` — Notes on how well the codons of a coding sequence suit the codon usage table chosen in Tools > Settings (empty when it suits it, or when no table is available): the adaptation index, and the rare codons.
-- `kozak(st, a)` — Kozak context of a start codon at oriented `a`: (score 0-2, text). The purine at -3 and the G at +4 matter most (gccRccATGG).
-- `check_host(f, host, units, elements, strands, reach)` — SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters.
-- `check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,))` — SimpleNamespace(feature, hosts {host: check_host result}, host (the best one), verdict, unit, rbs, reasons) for one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie).
-- `find_rbs(cds_a, strand, elements, st, reach)` — The RBS of a CDS starting at oriented `cds_a`: an annotated / library one ending within `reach` bases before it, else a Shine-Dalgarno match (>= 4 of 6 bases; 4 is weak). SimpleNamespace(label, origin, detail, weak, oriented, element).
-- `blocked_by(cds_a, strand, elements, strands, eukaryotic=False)` — A promoter upstream whose transcript a terminator stops before the CDS: "P blocked by T", else "".
-- `run(editor)` — SimpleNamespace(elements, units, cds, strands, note) for the open document.
+- `kozak(st, a, host=ANIMAL)` — Context of a start codon at oriented `a`: (score 0-2, text). Animal and plant cells (Kozak): the purine at -3 and the G at +4 matter most (gccRccATGG). Yeast, approximately: an A at -3 and at -1.
+- `ordered(reasons)` — The texts of [(tier, text)]: the DECIDED ones, then the DOUBT ones, then the NOTE ones.
+- `reaching(units, host, st, a, length)` — (covering, partial), each (distance, unit) or None: of the units of `host` on `st`, the closest one that reaches the start of a CDS at oriented `a` and covers all of its `length`, and the closest one that stops inside it.
+- `check_host(f, host, units, elements, strands, reach, followed=False, others=())` — SimpleNamespace(verdict, unit, rbs, reasons) of one CDS in one host: only the units of that host's promoters. `followed`: a 2A peptide follows the CDS, so it needs no stop. `others`: [(label, oriented start, oriented end)] of the other CDSs on its strand (a eukaryotic mRNA is read from its first CDS: a second one needs an IRES).
+- `previous_cds(a, unit, others, st)` — (label, start, end) of the CDS just before the CDS starting at oriented `a` on the same mRNA (it starts in `unit` and ends before `a`), or None when this one is the first.
+- `ires_between(pb, a, strand, elements, st)` — An IRES on `strand` between oriented `pb` (the end of the CDS before) and `a`.
+- `upstream_atg(st, a, unit, host)` — A note on the first ATG in the 5' UTR (from +1, at most UTR_MAX bases) of the CDS at oriented `a` whose context is adequate or strong: it may take ribosomes before the real start (a weak one is skipped over). "" when there is none.
+- `check_cds(f, units, elements, strands, reach, hosts=(BACTERIA,), followed=False, by_host=None, others=())` — SimpleNamespace(feature, hosts {host: check_host result}, host (the best one), verdict, unit, rbs, reasons) for one CDS; verdict / unit / rbs / reasons are those of the host where it does best (bacteria on a tie). `by_host` gives the per-host results ready made (a CDS read through a 2A peptide).
+- `find_rbs(cds_a, strand, elements, st, reach)` — The RBS of a CDS starting at oriented `cds_a`: an RBS element ending within `reach` bases before it, or None. SimpleNamespace(label, origin, detail, oriented, element). (The Shine-Dalgarno motif is searched in phase 2, predicted_rbs.)
+- `predicted_rbs(cds_features, two_a, units, elements, strands, circ)` — The Shine-Dalgarno sites (>= 4 of 6 bases of AGGAGG within the RBS reach before the start; 4 is weak) of the CDSs that a bacterial unit reaches whole and that have no RBS element: [element] (origin "predicted"). A CDS read through a 2A peptide has none to find.
+- `blocked_by(cds_a, strand, elements, strands, host=BACTERIA)` — A promoter upstream whose transcript a terminator stops before the CDS: "P blocked by T", else "".
+- `two_a_links(cds_features, two_a, strands, circ)` — ({id(CDS after a 2A): (the CDS before it, the 2A)}, {id(CDS followed by a 2A)}): a 2A joins the CDS ending just before it and the one starting just after it (at most TWO_A_GAP bp away, a whole number of codons), on the same strand.
+- `check_all_cds(cds_features, two_a, units, elements, strands, reach, hosts, circ)` — check_cds for every CDS in order; one that follows a 2A peptide is not judged alone: it is the same protein as the CDS before it, so it takes that one's verdict (and only has its own coding problems).
+- `judge(editor)` — Phase 3, the units and the verdicts, from the features of `editor` (the working copy of the phases, or any document): SimpleNamespace(elements, units, cds, strands, hosts). Only what the features say is read: an element is there or it is not.
+- `split_cds(editor)` — ([the CDS features], [the 2A peptides]) of the features of `editor`: a 2A peptide is not a gene, so it is not in the first list, and neither is a fragment of a gene (pLannotate's "(fragment)": not a protein the plasmid makes).
+- `plasmid_checks(editor, r, said=())` — Phase 4, the replication origins and the plasmid checks (see check), warnings first, from the verdicts `r` (judge) of `editor`: (origins, origin_notes, checks). `said`: checks already made (what happened to pLannotate in phase 1).
+- `run(editor, busy=None)` — The checkup as its defaults run it: the four phases (checkup_phases.run_chain) on a copy of the document, every proposal of phases 1 and 2 that is ticked at the start accepted. SimpleNamespace(elements, units, cds, strands, note, hosts, origins, origin_notes, checks, phases): the document is not changed; `phases`: what phases 1 and 2 proposed. `busy(work)`: how the pLannotate search is run (a thread behind a busy dialog); by default, here.
 - `origin_kind(label)` — The ORIGINS row whose pattern matches the label first (pUC before pMB1), or None.
-- `check_origins(elements, cds_labels, circular)` — ([SimpleNamespace(element, name, host, copies, group, note)], [notes on the plasmid as a whole]).
+- `check_origins(elements, cds_labels, circular)` — ([SimpleNamespace(element, name, host, copies, group, note)], [notes on the plasmid as a whole]). A fragment (`partial`) is listed but is no origin: the notes do not count it.
+- `selection_genes(cds, hosts)` — [SimpleNamespace(name, drug, cells, verdicts)] the selection genes: the CDS recognised by their text (checkup_names.selection); `verdicts`: {cell: the verdict of the CDS there} for the cells of `hosts` the gene selects in.
+- `selection_checks(cds, origins, hosts)` — Checks on how the plasmid is kept in each cell: the selection genes (selection_genes). A gene selects in a cell only where it is Expressed or Likely there; an auxotrophy gene only in a yeast the plasmid has a promoter for (`hosts`).
+- `crosses(st, a, b, c, d)` — Whether the oriented ranges [a, b) and [c, d) of strand `st` share a base (across the origin on a circle).
+- `interference_checks(unit_list, elements, cds, strands, circular)` — Notes (info; no verdict changes) on what a unit's transcript, from +1 to the end of its terminator, runs into: a replication origin on its strand, CDS of the other strand (one note per unit), and, for a bacterial unit ended by a terminator not shown to be intrinsic, a promoter or CDS within FAR bases after it with no other terminator before.
 - `unit_extent(u, n)` — (start, end) of a unit on the sequence (end past the origin when it wraps), capped at one turn.
 - `unit_label(u)` — "Ptac → rrnB T1 (intrinsic)": the promoter, the terminator and, for bacteria, how it terminates.
 - `unit_feature(u, n)` — The unit as an mRNA feature the views draw as a unit (units.py): thin over the promoter, thick from +1, a T at its terminator.
 - `element_feature(el, n)` — (no description)
+
+## app/checkup_names.py
+
+- `selection(qualifiers)` — SimpleNamespace(drug, cells) when the CDS with these (key, value) qualifiers is a selection gene: a curated name or alias in its label or gene, or a curated product name at the start of its product (see SELECTION: a "metallo-beta-lactamase", or an enzyme with several activities, is not one); never from a note, a drug's name or the word "resistance"; else None.
+- `key(label)` — A label as the tables spell it: lower case, "promoter" / "terminator" left out.
+- `knows_promoter(label)` — Whether a promoter's name is one promoter_host knows (a table name or a family), not its default of a bacterial promoter.
+- `knows_terminator(label)` — Whether a terminator's name is one terminator_host knows.
+- `promoter_host(label)` — (host, polymerase) of a promoter by its name: the cell it works in (BACTERIA when it is not known) and its polymerase.
+- `terminator_host(label)` — The cell a terminator works in by its name (BACTERIA when it is not known).
+
+## app/checkup_panel.py
+
 - `small_font(widget, scale=SMALL)` — (no description)
-- `overlay_of(result, n, added=())` — The checkup's results as temporary features of the document (Editor.set_overlay): the units (but those already added to the document: `added`, their locations), and the library / predicted elements. [(kind, spans, strand, qualifiers)].
+- `spans(s, e, n)` — [(start, end)] of the bases s..e of a sequence of n (two pieces across the origin), as Editor.set_overlay takes them.
 - `clear_overlay(editor)` — (no description)
+
+## app/checkup_phases.py
+
+- `annotate(copy, busy=None)` — Phase 1, Annotate: SimpleNamespace(number, name, rows, ticked, plannotate) where `rows` are the hits of the auto-annotation on every kind of feature (annotation.detect_all) and `ticked` those ticked at the start (annotation.default_choice: the new ones, the turns, the sure updates), except a new hit that lies mostly inside a feature of the file or on the same bases as one of its promoters, terminators, RBS or origins: another name or view of what is already annotated, which the user may tick; `plannotate`: what happened to pLannotate (annotation.detect_all's state). Nothing at all when the setting "Use library parts" is off. `busy(work)`: how the search is run (a thread behind a busy dialog); by default, here.
+- `apply_annotation(copy, chosen)` — Write the chosen hits of phase 1 into the copy (annotation.apply_hits): (added, turned, updated).
+- `supported(copy, chosen)` — `chosen` phase-2 rows without the predicted RBS that no longer have what they were predicted for: an RBS is predicted for a CDS that a unit reaches, assuming the proposed promoters and terminators are applied, so one whose CDS the ticked rows and the annotated elements do not reach is not applied (nor shown ticked). The promoters and terminators depend on no other row.
+- `find_elements(copy)` — Phase 2, Find Elements: SimpleNamespace(number, name, rows, ticked, note) where `rows` are the promoters, terminators and RBS the motifs find in the copy as phase 1 left it (checkup.element, origin "predicted"), none where a promoter, terminator or RBS is already, and `ticked` all of them. The RBS are those of the CDSs a bacterial unit reaches without one. Nothing when "Predict ..." is off; `note` says when the sequence is too long for it.
+- `apply_elements(copy, chosen)` — Write the chosen elements of phase 2 into the copy as features (checkup.element_feature): how many (not the RBS that `supported` drops).
+- `conclude(copy, annotate_phase)` — Phases 3 and 4 on the copy: judge's verdicts (elements, units, cds, strands, hosts) with the origins, their notes and the plasmid checks (checkup.plasmid_checks) added; what happened to pLannotate in phase 1 is a check too.
+- `run_chain(editor, busy=None, choose=lambda proposal: proposal.ticked)` — The four phases on a working copy of `editor`'s document: SimpleNamespace(copy, phases, note, elements, units, cds, strands, hosts, origins, origin_notes, checks) where `phases` are the proposals of phases 1 and 2, each with `applied` (what was written into the copy: (added, turned, updated) for phase 1, a count for phase 2). `choose(proposal)`: the rows a phase applies, by default the ticked ones. Nothing is written to the document. `busy(work)`: how the pLannotate search is run; by default, here.
 
 ## app/citations.py
 
@@ -286,6 +329,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `tool_settings_block(tool, flags, args)` — {key: {value, source, min, max}} for the settings of `tool` that have a command-line flag (`flags`: key -> flag; the value is `args.<key>`). A value given on the command line is used for the length of the block only (tool_settings.override: it is never saved); otherwise the user's saved value.
 - `hit_fields(h, n)` — One hit of the Detect Features list as the command line prints it. `found_by`: DNAtelier, pLannotate or both (then `plannotate` is its own hit).
 - `cmd_annotate(args)` — (no description)
+- `phases_json(res, n)` — What phases 1 and 2 of the checkup proposed and which of the proposals the defaults kept (`applied`): phase 1's rows are those of `annotate`.
 - `cmd_checkup(args)` — (no description)
 - `cmd_gibson(args)` — (no description)
 - `cmd_ncbi(args)` — (no description)
@@ -687,6 +731,13 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `group(steps)` — Steps -> rows [(first step, last step, text)]: bases typed one after the other, or deleted one after the other (Backspace or Delete), become one row.
 - `file_group(steps)` — Like `group`, for the steps of a file of several records, [(record, step)]: rows [(first, last, text)] over the whole list, each text starting with its record's name; only steps of the same record, one after the other, are put in one row.
 
+## app/hit_table.py
+
+- `location_text(start, end, strand, length)` — "101–160 →": 1-based, `end` (and `start`) through the origin wrapped, the arrow of the strand.
+- `hit_cells(h, length)` — ([the cells of a hit under HIT_COLUMNS], {column: sort key}): Location and Identity sort by number, the others by their text.
+- `hit_tip(h)` — What the tooltip of a hit's name says of its row, or "".
+- `freeze(table)` — The ticks of a table of rows to tick are shown but cannot be changed (a confirmed phase).
+
 ## app/hover.py
 
 - `describe_primer(editor, key)` — Tooltip text (rich) for the primer site `key`: its bases (the tail in lowercase orange), where it binds, Tm and the checks.
@@ -707,6 +758,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `lock_icon(palette=None)` — Off: an open padlock; On (pressed, white on the blue): shut.
 - `toolbar_icon(name, palette=None)` — 'sidebar', 'grid' or 'search': the Alignment view's toolbar.
 - `eye_pixmap(shown, color)` — An open or a struck-through eye in `color` (QColor): a track shown or hidden in the Tracks panel.
+- `own_tab_pixmap(color)` — A square with an arrow out of its corner, in `color` (QColor): beside a picker entry that opens in a tab of its own.
 - `pin_pixmap(color)` — The pin of a pinned track, in `color` (QColor); drawn once per colour.
 
 ## app/idt.py
@@ -954,7 +1006,6 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `genome_path()` — Off-target genome file, or "" when the check is off / none is set (the default: no background genome).
 - `genome()` — The background genome (a `reference.Reference`: one or many sequences), or None when off / unreadable.
 - `genome_label_text(g)` — '<b>BW25113</b> (4.6 Mb)' or '<b>24 sequences, 3.1 Gb</b>': what the Primers and Spacer Finder tools show.
-- `location_text(start, end, strand, length)` — '2,001–2,022 →' (1-based; end may pass the origin of a circular sequence).
 - `site_text(start, end, strand, mismatches, length)` — '2,001–2,022 → exact'
 - `three_prime_end(site)` — Position of the primer's 3' end at a site (same for a short or a full match).
 - `score(checks)` — One number for a primer's checks, lower is better: each check's distance outside its ✓ band, plus BAD per ✗. The units: 1 per °C of Tm, per 5 % of GC, per G/C of 3′ clamp, per kcal/mol of hairpin or dimer, per °C an off-target site melts above the minimum Tm of a site; 2 per base of a run.
@@ -1557,6 +1608,7 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `open_tool(window, choice)` — Open the tab tool named by a picker choice ("Assembly", or "Assembly: Golden Gate"); False when it is not a tab tool.
 - `grouped_views()` — [(group, [view names, or SEPARATOR])]: Views, Annotations as written in GROUPS, then every other view as a Tool.
 - `split(direction, sizes, *children)` — (no description)
+- `companions_layout(view)` — A new tab for a tool: the tool and, when COMPANIONS has some for it, its companions as that entry lays them out (else just the tool).
 - `pane(view, state=None)` — A pane's layout entry. `state`: what its view says about itself (get_state / set_state of the view: the Digest's ticked enzymes, the Sequence's letter size...), kept in a DNAtelier Project.
 
 ## app/wsl.py

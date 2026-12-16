@@ -1,0 +1,122 @@
+{
+ "pTEST1_bacterial": [
+  {
+   "where": "EGFP",
+   "error": "one base deleted at codon 101 (frameshift, annotated over the whole gene)",
+   "expect": "Not expressed / truncated protein",
+   "tool_should_catch": true
+  },
+  {
+   "where": "mCherry",
+   "error": "rrnB T1 terminator sits between trc promoter and the CDS",
+   "expect": "Not expressed (stopped by the terminator)",
+   "tool_should_catch": true
+  },
+  {
+   "where": "TetR",
+   "error": "start codon ATG changed to ATA",
+   "expect": "Unlikely / not translated (no start codon)",
+   "tool_should_catch": true
+  },
+  {
+   "where": "CmR",
+   "error": "gene inserted backwards: the cat promoter points the other way",
+   "expect": "Not expressed (no promoter on its strand)",
+   "tool_should_catch": true
+  },
+  {
+   "where": "KanR",
+   "error": "RBS 45 bp before the start codon instead of 5-10",
+   "expect": "Unlikely (RBS too far)",
+   "tool_should_catch": true
+  },
+  {
+   "where": "trc promoter (dead)",
+   "error": "-35 TTGACA and -10 TATAAT replaced; the feature is still called promoter",
+   "expect": "Not expressed (no working promoter)",
+   "tool_should_catch": false
+  },
+  {
+   "where": "AmpR",
+   "error": "Ser70 -> Ala in the active site (the protein is made but does nothing)",
+   "expect": "Expressed (a protein-level error nobody can see from DNA design)",
+   "tool_should_catch": false
+  },
+  {
+   "where": "AmpR + KanR + CmR",
+   "error": "three antibiotic resistance genes on one plasmid",
+   "expect": "a warning: several selection markers",
+   "tool_should_catch": false
+  }
+ ],
+ "pTEST2_mammalian": [
+  {
+   "where": "NeoR/KanR",
+   "error": "T at -3 and C at +4: a weak Kozak context",
+   "expect": "Likely (weak Kozak)",
+   "tool_should_catch": true
+  },
+  {
+   "where": "NeoR/KanR (after mCherry)",
+   "error": "second gene on a eukaryotic mRNA with no IRES / 2A: not translated",
+   "expect": "Not expressed in mammalian cells",
+   "tool_should_catch": false
+  },
+  {
+   "where": "EGFP (uATG)",
+   "error": "an ATG in the 5' UTR (ATGCCTAAGCTTGCC) opens an upstream ORF in another frame, overlapping EGFP",
+   "expect": "Likely/Unlikely (uORF)",
+   "tool_should_catch": false
+  },
+  {
+   "where": "mCherry (no polyA)",
+   "error": "CMV cassette on the minus strand with no polyA signal after it",
+   "expect": "Unlikely (no polyA: the mRNA is not polyadenylated)",
+   "tool_should_catch": true
+  }
+ ],
+ "pTEST3_origins": [
+  {
+   "where": "EGFP",
+   "error": "araBAD promoter without araC on the plasmid",
+   "expect": "Expressed, with a note that the host must provide araC",
+   "tool_should_catch": true
+  },
+  {
+   "where": "terminator (AT-rich)",
+   "error": "annotated terminator without a hairpin: rho-dependent at best",
+   "expect": "warning: not an intrinsic terminator",
+   "tool_should_catch": true
+  },
+  {
+   "where": "mCherry",
+   "error": "1-base deletion at 61 compensated by an insertion at 75: a few wrong amino acids, no stop",
+   "expect": "Expressed, but with a wrong stretch of protein",
+   "tool_should_catch": false
+  },
+  {
+   "where": "CmR",
+   "error": "RBS annotated on the opposite strand (the sequence is also the wrong way round)",
+   "expect": "Unlikely (no RBS)",
+   "tool_should_catch": true
+  },
+  {
+   "where": "ori + pMB1 ori + p15A ori",
+   "error": "two ColE1-type origins (and a p15A one)",
+   "expect": "warning: incompatible origins",
+   "tool_should_catch": true
+  },
+  {
+   "where": "whole plasmid",
+   "error": "no antibiotic resistance gene at all",
+   "expect": "warning: no selection marker",
+   "tool_should_catch": false
+  },
+  {
+   "where": "CmR (across the origin)",
+   "error": "control: a correct gene across position 1",
+   "expect": "Expressed",
+   "tool_should_catch": true
+  }
+ ]
+}
