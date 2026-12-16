@@ -5,6 +5,8 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 
 ## Unreleased
 
+## 0.10.0 (2026-12-16)
+
 **Features**
 - Added: Show in Protein View, first in a CDS's right-click menu (Features table, Sequence, Map and Alignment views): selects the CDS and switches to the file's Protein tab, or opens one.
 - Changed: Plasmid Checkup is marked WIP (its verdicts may still change).
