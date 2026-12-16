@@ -541,29 +541,77 @@ draw(); viewer.zoomTo(); viewer.render();
 THREE = {"ALA": "A", "ARG": "R", "ASN": "N", "ASP": "D", "CYS": "C", "GLN": "Q", "GLU": "E", "GLY": "G", "HIS": "H", "ILE": "I",
          "LEU": "L", "LYS": "K", "MET": "M", "PHE": "F", "PRO": "P", "SER": "S", "THR": "T", "TRP": "W", "TYR": "Y", "VAL": "V",
          "MSE": "M"}   # selenomethionine: a methionine in many crystal structures
+# Modified amino acids common in the PDB, by the one they come from: they stay in their chain (a file's MODRES records add others)
+MODIFIED = {"SEP": "S", "TPO": "T", "PTR": "Y", "CSO": "C", "CSD": "C", "CME": "C", "OCS": "C", "CAS": "C", "SEC": "C", "MLY": "K",
+            "M3L": "K", "MLZ": "K", "ALY": "K", "KCX": "K", "LLP": "K", "HYP": "P", "PCA": "E", "NLE": "L", "FME": "M", "CGU": "E",
+            "HIC": "H", "NEP": "H", "TYS": "Y", "SAC": "S", "DAL": "A"}
+NUCLEOTIDES = {"DA": "dna", "DC": "dna", "DG": "dna", "DT": "dna", "DU": "dna", "DI": "dna",
+               "A": "rna", "C": "rna", "G": "rna", "U": "rna", "I": "rna"}
 WATER = {"HOH", "WAT", "DOD"}
-CHAIN_BREAK = 4.2      # Å: two alpha carbons further apart than this are not bonded (missing residues between them)
+CHAIN_BREAK = {"protein": 4.2, "dna": 8.0, "rna": 8.0}   # Å between two alpha carbons (phosphorus) beyond which they are not bonded
+BOND = 1.9             # Å: two atoms of a molecule closer than this are bonded (2.2 when one is sulphur or phosphorus)
 
 
 @dataclass
 class Residue:
     chain: str
     number: str          # residue number and insertion code, as in the file ("42", "42A")
-    aa: str              # one letter
+    aa: str              # one letter (a base: A, C, G, T, U)
     b: float = 0.0       # B-factor of the alpha carbon: pLDDT in a prediction
-    ca: tuple = None     # (x, y, z) of the alpha carbon
+    ca: tuple = None     # (x, y, z) of the alpha carbon, or of the phosphorus of a nucleotide: where the backbone passes
     atoms: list = field(default_factory=list)   # [(name, element, (x, y, z))]
     ss: str = "-"        # H helix, E strand, - neither (see secondary)
+    kind: str = "protein"   # protein, dna or rna
 
 
-def model_of(pdb):
-    """(residues, ligand atoms) of the first model of the PDB text: the amino acids that have an alpha carbon, in file order (first
-    alternate location only), and [(element, (x, y, z), group)] of the other HETATM records, water left out; `group` names the molecule
-    the atom is part of ("HEM A900": its name, chain and number)."""
-    residues, ligands, by_key = [], [], {}
+@dataclass
+class Molecule:
+    """A ligand (a cofactor, an ion, a drug) or a water: neither part of a chain."""
+    name: str            # "HEM"
+    chain: str
+    number: str
+    atoms: list = field(default_factory=list)   # [(name, element, (x, y, z))]
+    bonds: list = field(default_factory=list)   # [(i, j)] of atoms bonded (by distance)
+    full: str = ""       # its name in the file's header (HETNAM): "PROTOPORPHYRIN IX CONTAINING FE"
+
+    @property
+    def key(self):
+        return f"{self.name} {self.chain}{self.number}"   # "HEM A900"
+
+
+@dataclass
+class Model:
+    residues: list       # [Residue] of the polymer chains, in file order
+    ligands: list        # [Molecule]
+    water: list          # [Molecule]
+    names: dict          # chain -> the name of its molecule in the file's header (COMPND)
+
+
+def bonds_of(atoms):
+    """[(i, j)] of the atoms `atoms` ([(name, element, xyz)]) close enough to be bonded."""
+    return [(i, j) for i in range(len(atoms)) for j in range(i + 1, len(atoms))
+            if math.dist(atoms[i][2], atoms[j][2]) <= (2.2 if {"S", "P"} & {atoms[i][1], atoms[j][1]} else BOND)]
+
+
+def read_model(pdb):
+    """The Model of the first model of the PDB text: the residues of the protein, DNA and RNA chains that have an alpha carbon (a
+    phosphorus) in file order, modified amino acids kept in their chain (first alternate location only); the other HETATM records
+    as ligands, one Molecule per name, chain and number; the water apart; and the names of the chains from the header."""
+    residues, by_key, molecules, modres, names, full, ids = [], {}, {}, {}, {}, {}, []
     for line in pdb.splitlines():
         if line.startswith("ENDMDL"):
             break
+        if line.startswith("MODRES") and len(line) >= 27:
+            modres[line[12:15].strip()] = THREE.get(line[24:27].strip(), "X")
+        elif line.startswith("HETNAM"):
+            before, text = full.get(line[11:14].strip(), ""), line[15:].strip()   # (a long name goes on over continuation lines)
+            full[line[11:14].strip()] = (before + ("" if before.endswith("-") else " ") + text) if line[8:10].strip() else text
+        elif line.startswith("COMPND"):
+            text = line[10:].strip().rstrip(";")
+            if text.startswith("MOLECULE:"):
+                ids.append(text[9:].strip())
+            elif text.startswith("CHAIN:") and ids:
+                names.update(dict.fromkeys((c.strip() for c in text[6:].split(",")), ids[-1]))
         if not line.startswith(("ATOM  ", "HETATM")) or len(line) < 54 or line[16] not in " A":
             continue
         try:
@@ -571,32 +619,56 @@ def model_of(pdb):
         except ValueError:
             continue
         name, kind = line[12:16].strip(), line[17:20].strip()
-        element = (line[76:78].strip() if len(line) >= 78 else "") or name.lstrip("0123456789")[:1]
-        if kind in THREE:
-            key = (line[21], line[22:27].strip())
+        element = ((line[76:78].strip() if len(line) >= 78 else "") or name.lstrip("0123456789")[:1]).upper()
+        letter = THREE.get(kind) or MODIFIED.get(kind) or modres.get(kind)
+        polymer = "protein" if letter else NUCLEOTIDES.get(kind)
+        key = (line[21], line[22:27].strip())
+        if polymer:
             r = by_key.get(key)
             if r is None:
-                r = by_key[key] = Residue(line[21], key[1], THREE[kind])
+                r = by_key[key] = Residue(line[21], key[1], letter or kind[-1], kind=polymer)
                 residues.append(r)
-            r.atoms.append((name, element.upper(), xyz))
-            if name == "CA":
+            r.atoms.append((name, element, xyz))
+            if name == ("CA" if polymer == "protein" else "P"):
                 r.ca = xyz
                 try:
                     r.b = float(line[60:66])
                 except ValueError:
                     pass
-        elif line.startswith("HETATM") and kind not in WATER:
-            ligands.append((element.upper(), xyz, f"{kind} {line[21]}{line[22:27].strip()}"))
+        elif line.startswith("HETATM"):
+            m = molecules.get((kind, *key))
+            if m is None:
+                m = molecules[(kind, *key)] = Molecule(kind, *key, full=full.get(kind, ""))
+            m.atoms.append((name, element, xyz))
     residues = [r for r in residues if r.ca]
-    secondary(residues)
-    return residues, ligands
+    secondary([r for r in residues if r.kind == "protein"])
+    for m in molecules.values():
+        m.bonds = bonds_of(m.atoms)
+    return Model(residues, [m for m in molecules.values() if m.name not in WATER], [m for m in molecules.values() if m.name in WATER], names)
+
+
+def partner_chains(model, to_model):
+    """The chains of `model` that are not copies of the protein (`to_model`: see residue_map): its partners, in order."""
+    mine = {model.residues[k].chain for ks in to_model.values() for k in ks}
+    return list(dict.fromkeys(r.chain for r in model.residues if r.chain not in mine))
+
+
+def binding_site(model, key, radius):
+    """(indices in model.residues, keys of other ligands) of what has an atom within `radius` Å of an atom of the ligand `key`."""
+    ligand = next(m for m in model.ligands if m.key == key)
+    near = lambda atoms: any(math.dist(a[2], b[2]) <= radius for a in atoms for b in ligand.atoms)
+    reach = radius + 12   # Å: no atom of a residue is further than this from its alpha carbon (phosphorus): skip the rest at once
+    centre = [sum(a[2][n] for a in ligand.atoms) / len(ligand.atoms) for n in range(3)]
+    span = max(math.dist(a[2], centre) for a in ligand.atoms)
+    residues = {k for k, r in enumerate(model.residues) if math.dist(r.ca, centre) <= reach + span and near(r.atoms)}
+    return residues, {m.key for m in model.ligands if m.key != key and near(m.atoms)}
 
 
 def segments(residues):
     """[[indices]] of the runs of residues bonded one to the next (same chain, alpha carbons close enough)."""
     runs = []
     for k, r in enumerate(residues):
-        if runs and residues[k - 1].chain == r.chain and math.dist(residues[k - 1].ca, r.ca) <= CHAIN_BREAK:
+        if runs and residues[k - 1].chain == r.chain and math.dist(residues[k - 1].ca, r.ca) <= CHAIN_BREAK[r.kind]:
             runs[-1].append(k)
         else:
             runs.append([k])
@@ -653,6 +725,8 @@ def residue_map(protein, residues):
         chains.setdefault(r.chain, []).append(k)
     found = []
     for ks in chains.values():
+        if residues[ks[0]].kind != "protein":   # a strand of DNA spells letters an alignment would take for amino acids
+            continue
         pairs = []
         for _, a1, a2, b1, _ in aligned_blocks(protein, "".join(residues[k].aa for k in ks)):   # (a substitution keeps its place)
             pairs += [(a1 + d, ks[b1 + d]) for d in range(a2 - a1)]

@@ -1,0 +1,99 @@
+"""The 3D view of the Protein panel with a complex: its toolbar, the Complex section, and the two selections (offscreen)."""
+import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QImage
+from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QApplication
+
+from dnatelier_core import Document
+from editor import Editor
+from protein import ProteinView
+import structure
+import tool_settings
+from structure_view import TOOL
+
+DNA = "ATGAAATTTGGTGAAGATCTGTGG"   # M K F G E D L W
+THREE = {one: name for name, one in structure.THREE.items() if name != "MSE"}
+
+
+def atom(serial, res, chain, num, xyz, name="CA", record="ATOM  ", element="C"):
+    return (f"{record}{serial:5d}  {name:<3s} {res:>3s} {chain}{num:4d}    {xyz[0]:8.3f}{xyz[1]:8.3f}{xyz[2]:8.3f}  1.00 50.00"
+            f"          {element:>2s}")
+
+
+def complex_pdb():
+    """The protein on chain A (alpha carbons 3.8 Å apart along x), three bases of DNA on chain B, ATP over residues 3 and 4, a water."""
+    lines = [atom(i + 1, THREE[a], "A", i + 1, (3.8 * i, 0, 0)) for i, a in enumerate("MKFGEDLW")]
+    lines += [atom(20 + n, "DA", "B", n + 1, (x, 4, 3), "P", element="P") for n, x in enumerate((9, 15.5, 22))]
+    lines += [atom(30, "ATP", "A", 900, (8, 0, 3), "PG", "HETATM", "P"), atom(31, "ATP", "A", 900, (10, 0, 3), "O1G", "HETATM", "O"),
+              atom(32, "HOH", "A", 901, (40, 40, 40), "O", "HETATM", "O")]
+    return "\n".join(lines) + "\n"
+
+
+@pytest.fixture(scope="module")
+def app():
+    return QApplication.instance() or QApplication([])
+
+
+def panel(tmp_path):
+    editor = Editor(Document.new_sequence("s", DNA, False), tmp_path / "s.gb")
+    editor.select(0, len(DNA))
+    view = ProteinView(editor)
+    view.refresh(True)
+    view._got_structure("MKFGEDLW", structure.Structure(complex_pdb(), "PDB", "PDB 9XYZ", False))
+    view.resize(900, 700)
+    view.show()
+    QApplication.processEvents()
+    return editor, view
+
+
+def test_16_40_the_toolbar_sets_style_and_colouring_follows_settings_and_saves_a_picture_twice_the_size(app, tmp_path):
+    """Style and Colouring chosen in the toolbar change the canvas and become the defaults in Settings, and a change on the Settings
+    page comes back to the toolbar; Save image writes a PNG twice the view's size."""
+    editor, view = panel(tmp_path)
+    view3d, canvas = view.view3d, view.view3d.canvas
+    try:
+        assert (canvas.style, view3d.colour_button.text()) == ("Cartoon", "Rainbow"), "Confidence is Rainbow with no pLDDT"
+        next(a for a in view3d.style_button.menu().actions() if a.text() == "Sticks").trigger()
+        next(a for a in view3d.colour_menu.actions() if a.text() == "Chain").trigger()
+        assert (canvas.style, canvas.colouring, view3d.style_button.text()) == ("Sticks", "Chain", "Sticks")
+        assert (tool_settings.value(TOOL, "style"), tool_settings.value(TOOL, "colouring")) == ("Sticks", "Chain")
+        assert canvas.scene().atoms, "Sticks draws the atoms"
+        tool_settings.set_value(TOOL, "style", "Lines")   # as the Settings page does on OK
+        tool_settings.notifier.changed.emit(TOOL)
+        assert (canvas.style, view3d.style_button.text()) == ("Lines", "Lines")
+        canvas.resize(300, 200)
+        path = tmp_path / "view.png"
+        assert view3d.save_image(str(path))
+        assert QImage(str(path)).size().toTuple() == (600, 400)
+    finally:
+        for key in ("style", "colouring"):
+            tool_settings.unset(TOOL, key)
+
+
+def test_16_41_partner_chains_and_ligands_make_a_3d_only_selection_and_the_binding_site_selects_codons(app, tmp_path):
+    """Letters of the DNA chain or a ligand's chip highlight in 3D and leave the file's selection alone; "Select the residues around
+    it" selects the codons of residues 3 and 4 (within 5 Å of the ATP) and puts the base beside it in the 3D-only selection; Esc
+    clears only that one."""
+    editor, view = panel(tmp_path)
+    canvas, section = view.view3d.canvas, view.complex
+    assert section.isVisible() and canvas.partners == ["B"] and len(section.blocks) == 1
+    moved = []
+    editor.selection_changed.connect(lambda: moved.append(1))
+    text, ks = section.blocks[0]
+    assert text.toPlainText() == "AAA" and ks == [8, 9, 10]
+    cursor = text.textCursor()
+    cursor.setPosition(0)
+    cursor.setPosition(2, cursor.MoveMode.KeepAnchor)
+    text.setTextCursor(cursor)
+    assert view.extra == {8, 9} and canvas.state().highlight == {8, 9}
+    section._chip_clicked(section.ligands.item(0))
+    assert view.extra == {"ATP A900"} and canvas.state().ligands_lit == {"ATP A900"}
+    assert not moved and (editor.start, editor.end) == (0, len(DNA)), "the file's selection never moved"
+    view.select_site("ATP A900")
+    assert (editor.start, editor.end) == (6, 12), "the codons of F3 and G4"
+    assert view.extra == {8, "ATP A900"} and canvas.lit == {2, 3}
+    QTest.keyClick(canvas, Qt.Key_Escape)
+    assert view.extra == set() and (editor.start, editor.end) == (6, 12), "Esc clears the 3D-only selection only"
+    view.view3d._close()
+    assert not section.isVisible() and view.extra == set(), "the Complex section goes with the 3D view"

@@ -8,8 +8,9 @@ the domains (fetched with "Domains…" from UniProt and Pfam, or read from the f
 confidence of the 3D model, hydrophobicity, size, charge and property; the legend beside the letters
 says what each colour and symbol means and switches the tracks on and off. A selection is bracketed as in the DNA view, its first and
 last positions at the brackets. A structure got with "3D Structure…" shows beside the letters (structure_view.py) for as long as that protein
-is shown: the selection is highlighted on it too, and clicking a residue on it selects its codons. While a CDS is shown, a selection
-inside it (a feature, a stretch) keeps it shown.
+is shown: the selection is highlighted on it too, and clicking a residue on it selects its codons. Under the letters, the Complex section
+(complex_view.py) lists the structure's partner chains and ligands; selecting them there or in 3D makes a second, 3D-only selection that
+this panel holds and never sends to the file (`extra`). While a CDS is shown, a selection inside it (a feature, a stretch) keeps it shown.
 
 Mass: sum of the average residue masses + water. Isoelectric point and charge: Henderson-Hasselbalch with the pKa values of EMBOSS's
 iep (Rice et al. 2000, see Help > Citations). Everything is computed up to the first stop codon; the numbers are estimates of the
@@ -39,7 +40,8 @@ import uniprot_ui
 from sequence_view import cds_codons, codons
 from structure_dialog import StructureDialog
 from protein_tracks import TrackLegend, TrackText
-from structure_view import StructureView
+from structure_view import TOOL as VIEW3D, StructureView
+from complex_view import ComplexSection
 from uikit import show_running
 
 PER_LINE, BLOCK, MARGIN = 50, 10, 8          # amino acids per line (to begin with: then as the width allows), per block, and the width of the number column
@@ -226,11 +228,28 @@ class ProteinView(QWidget):
         top.addWidget(button_style.primary(self.fold))   # it runs the lookup: at the right end, as every Run button
         self.view3d = StructureView()
         self.view3d.picked.connect(self._picked)
-        self.view3d.closed.connect(lambda: self.hidden_3d.add(self._chain()))   # (a relayout shows the view again: see _show_3d)
+        self.view3d.extra_picked.connect(self._extra_picked)
+        self.view3d.cleared.connect(lambda: self._set_extra(set()))
+        self.view3d.closed.connect(self._closed_3d)
         self.hidden_3d = set()   # the proteins whose 3D view the user hid with its ✕
         self.view3d.hide()
+        self.extra = set()       # the 3D-only selection: indices in the model's residues (partner chains) and ligand keys
+        self.site = None         # (first, last, {indices in the protein}) of the binding site last selected (see select_site)
+        self.complex = ComplexSection()
+        self.complex.hide()
+        self.complex.residues_picked.connect(lambda ks: self._set_extra(set(ks)))
+        self.complex.ligand_picked.connect(self._extra_picked)
+        self.complex.site_asked.connect(self.select_site)
+        self.complex.centre_asked.connect(lambda key: self.view3d.canvas.centre_on(key))
+        self.complex.shown_changed.connect(lambda key, shown: self.view3d.canvas.set_shown(key, shown))
+        self.complex.water_changed.connect(lambda on: self.view3d.canvas.set_option("water", on))
+        column = QWidget()   # the letters, and the Complex section under them
+        under = QVBoxLayout(column)
+        under.setContentsMargins(0, 0, 0, 0)
+        under.addWidget(letters, 1)
+        under.addWidget(self.complex)
         self.split = QSplitter(Qt.Vertical, childrenCollapsible=False)   # side by side in a wide pane: see resizeEvent
-        self.split.addWidget(letters)
+        self.split.addWidget(column)
         self.split.addWidget(self.view3d)
         self.split.setStretchFactor(1, 1)
         layout_ = QVBoxLayout(self)
@@ -342,6 +361,7 @@ class ProteinView(QWidget):
         self.match_similar.setEnabled(False)
         self.get_domains_button.setEnabled(False)
         self.view3d.hide()
+        self.complex.hide()
         self.text.protein = ""
         self.text.setPlainText("")
         self._update_tracks()
@@ -496,9 +516,41 @@ class ProteinView(QWidget):
         else:
             if self.view3d.protein != chain:
                 self.view3d.set_structure(found, chain)
-                self.anchor = None
+                self.anchor, self.site = None, None
+                self._set_extra(set())
+                canvas = self.view3d.canvas
+                self.complex.set_model(canvas.model, canvas.partners, canvas.water)
             self.view3d.setVisible(chain not in self.hidden_3d)   # (every relayout and refresh comes here: a hidden view stays hidden)
+        self.complex.setVisible(self.view3d.isVisibleTo(self))
         self._update_tracks()
+
+    def _closed_3d(self):
+        self.hidden_3d.add(self._chain())   # (a relayout shows the view again: see _show_3d)
+        self._set_extra(set())
+        self.complex.hide()
+
+    # ---- the 3D-only selection --------------------------------------------------------------------------------------------------
+    def _set_extra(self, extra):
+        """Make `extra` the 3D-only selection (partner residues, ligands): drawn in 3D and marked in the Complex section, nowhere else."""
+        self.extra = set(extra)
+        self.view3d.set_extra(self.extra)
+        self.complex.show_selected(self.extra)
+
+    def _extra_picked(self, key, add):
+        """A partner residue or a ligand clicked (in 3D or on its chip): it becomes the 3D-only selection, or joins it with `add`."""
+        self._set_extra(self.extra ^ {key} if add else {key})
+
+    def select_site(self, key):
+        """Select the residues around the ligand `key`: the protein's go to the file's selection (one stretch of codons, from the first
+        to the last, which is all the file's selection can be; the 3D view highlights only the residues of the site themselves),
+        the partner chains' join the 3D-only selection with the ligand and its neighbours."""
+        canvas = self.view3d.canvas
+        residues, ligands = structure.binding_site(canvas.model, key, tool_settings.value(VIEW3D, "radius"))
+        mine = sorted({canvas.to_protein[k] for k in residues if k in canvas.to_protein})
+        self._set_extra({k for k in residues if k not in canvas.to_protein} | ligands | {key})
+        if mine:
+            self.site = (mine[0], mine[-1], set(mine))
+            self._select_residues(mine[0], mine[-1])
 
     def _update_tracks(self):
         """The tracks under the letters: the model's (structure, confidence) when this protein has one, and those switched on."""
@@ -576,7 +628,8 @@ class ProteinView(QWidget):
         if set(hit) != self.text.marked:
             self.text.marked = set(hit)
             self.text.viewport().update()
-        self.view3d.set_highlight(hit)
+        site = self.site
+        self.view3d.set_highlight(sorted(site[2]) if site and hit == list(range(site[0], site[1] + 1)) else hit)
 
     # ---- selecting residues selects their codons ------------------------------------------------------------------------------
     def _cursor_residues(self):

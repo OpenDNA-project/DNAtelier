@@ -327,11 +327,24 @@ _SHAPES = {
               '<path d="M3 3l18 18"/>',
     "own-tab": '<path d="M12 6h-6a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6"/><path d="M11 13l9-9"/><path d="M15 4h5v5"/>',
     "pin": '<path d="M15 4.5l-4 4l-4 1.5l-1.5 1.5l7 7l1.5-1.5l1.5-4l4-4"/><path d="M9 15l-4.5 4.5"/><path d="M14.5 4l5.5 5.5"/>',
+    # the 3D view of the Protein panel (structure_view.py)
+    "side-chains": '<circle cx="5" cy="19" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><path d="M6.5 17.5l4-4"/>'
+                   '<path d="M13.5 10.5l4-4"/><path d="M12 14v6"/>',
+    "labels": '<path d="M7.5 7.5m-1 0a1 1 0 1 0 2 0a1 1 0 1 0-2 0"/><path d="M3 6v5.172a2 2 0 0 0 .586 1.414l7.71 7.71a2.41 2.41 0 0 0 3.408 0'
+              'l5.592-5.592a2.41 2.41 0 0 0 0-3.408l-7.71-7.71a2 2 0 0 0-1.414-.586h-5.172a3 3 0 0 0-3 3z"/>',
+    "element": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M14 8h-4v8h4"/><path d="M10 12h3"/>',
+    "measure": '<path d="M17 3l4 4l-14 14l-4-4z"/><path d="M16 7l-1.5-1.5"/><path d="M13 10l-1.5-1.5"/><path d="M10 13l-1.5-1.5"/>'
+               '<path d="M7 16l-1.5-1.5"/>',
+    "fit": '<path d="M4 8v-2a2 2 0 0 1 2-2h2"/><path d="M4 16v2a2 2 0 0 0 2 2h2"/><path d="M16 4h2a2 2 0 0 1 2 2v2"/>'
+           '<path d="M16 20h2a2 2 0 0 0 2-2v-2"/><circle cx="12" cy="12" r="3"/>',
+    "background": '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 20l16-16"/><path d="M12 20l8-8"/><path d="M4 12l8-8"/>',
+    "image": '<path d="M15 8h.01"/><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 16l5-5c.928-.893 2.072-.893 3 0l5 5"/>'
+             '<path d="M14 14l1-1c.928-.893 2.072-.893 3 0l3 3"/>',
 }
 
 
 def toolbar_icon(name, palette=None):
-    """'sidebar', 'grid' or 'search': the Alignment view's toolbar."""
+    """A name of _SHAPES: 'sidebar', 'grid' or 'search' (the Alignment view's toolbar), or the 3D view's ('fit', 'measure'...)."""
     return _icon(_outline(_SHAPES[name]), palette)
 
 

@@ -1487,10 +1487,30 @@ you hid, the display switches and the pane layout.</p>
 <li><strong>Local command</strong>: your own AlphaFold / ColabFold / Boltz, as a command with <code>{fasta}</code> and <code>{pdb}</code> in it. Nothing leaves your computer.</li>
 </ul>
 </li>
-<li><strong>The model.</strong> It shows in the Protein view beside the letters (under them in a tall pane): a tube through the backbone, coloured by confidence, rainbow, chain or secondary structure. The residues you select in the sequence are highlighted on it. Above it, what the database says about the structure (name, entry, method, resolution, identity, coverage, mean pLDDT). Its <strong>✕</strong> hides it.</li>
+<li><strong>The model.</strong> It shows in the Protein view beside the letters (under them in a tall pane), drawn as a cartoon to begin with (<a href="#c11-3d">The 3D view</a> below). The residues you select in the sequence are highlighted on it. Above it, what the database says about the structure (name, entry, method, resolution, identity, coverage, mean pLDDT). Its <strong>✕</strong> hides it.</li>
 <li><strong>Open 3D View in the Browser</strong> shows a self-contained page (3Dmol.js): cartoon, sticks or surface, coloured by confidence (pLDDT, as AlphaFold DB does), rainbow or chain. <strong>Save PDB…</strong> keeps the file.</li>
 <li>A prediction is a model, not a measurement: the low-confidence (orange) parts are not reliable.</li>
 <li><strong>Import &gt; Proteins &gt; Protein FASTA (3D Structure)…</strong> and <strong>From NCBI (Protein)…</strong> open this window on a protein with no DNA.</li>
+</ul>
+<p><a id="c11-3d"></a></p>
+<h3>The 3D view</h3>
+<p>The structure is drawn in the Protein view itself. Drag to turn it, right- or middle-drag to move it, use the wheel to zoom, and double-click to fit it again. Hover over a residue or a ligand for its name.</p>
+<ul>
+<li><strong>The toolbar</strong> along its bottom edge, from left to right:<ul>
+<li><strong>Style ▾</strong>: <em>Cartoon</em> (flat ribbons on helices, arrows on strands, a thin tube elsewhere; the default), <em>Tube</em>, <em>Lines</em> (a thin backbone, for very large structures), <em>Sticks</em>, <em>Ball-and-stick</em> and <em>Spacefill</em>. Ligands are always drawn as balls and sticks, an ion as one sphere.</li>
+<li><strong>Colouring ▾</strong>: <em>Confidence</em> (pLDDT of a prediction, AlphaFold's colours), <em>Rainbow</em>, <em>Chain</em>, <em>Secondary structure</em>, <em>B-factor</em> (blue where the atoms hold still, red where they move), <em>Property</em>, <em>Hydrophobicity</em>, <em>Size</em>, <em>Charge</em>, and <em>Single Colour…</em> (a colour you pick). The style and the colouring you choose are what the next structure opens with; <strong>Settings &gt; Protein</strong> holds the same defaults.</li>
+<li><strong>Side chains</strong> (<code>S</code>): the atoms of the highlighted residues. <strong>Labels</strong> (<code>L</code>): a label on each highlighted residue (<code>K42</code>; <code>B:K42</code> in a partner chain) and ligand (<code>ADP A902</code>); past 30 residues, only the first and last of each run. <strong>By element</strong> (<code>E</code>, on by default): nitrogen, oxygen and sulphur atoms in their element's colour, carbons in the colouring.</li>
+<li><strong>Measure</strong> (<code>M</code>): click two atoms; a dashed line shows the distance in Å. A third click starts a new pair. Its menu has <strong>Clear Measurements</strong>.</li>
+<li><strong>Fit</strong> (<code>F</code> or <code>Home</code>) and <strong>Background ▾</strong> (the theme's, white or black).</li>
+<li><strong>Save image ▾</strong>: <strong>Save as PNG…</strong> (twice the size of the view, sharp in print) or <strong>Copy</strong>.</li>
+</ul>
+</li>
+<li><strong>The highlight.</strong> The selected residues keep their colours and the rest turns pale grey. Nothing changes shape.</li>
+<li><strong>The Complex section</strong>, under the protein's letters, lists what else the structure holds: each <strong>partner chain</strong> (another protein, or DNA or RNA, drawn through its phosphates) as read-only letters with its chain, name and length, the <strong>ligands</strong> as chips (full name on hover), and <strong>Show water</strong>. Copies of your own protein (the other half of a homodimer) are not partners: they follow your selection. Click <strong>Complex</strong> to fold the section away.</li>
+<li><strong>Two selections.</strong> Selecting letters of a partner chain, clicking a ligand chip, or clicking a partner residue or a ligand in 3D (<code>Shift</code> adds) makes a selection that stays in the Protein view and its 3D view: the sequence's selection does not move. Clicking a residue of your protein still selects its codons. Both selections are highlighted together. <code>Esc</code> or a click on empty space clears only the 3D one; it is also cleared when another protein is shown or the view closes.</li>
+<li><strong>A ligand's right-click menu</strong>: <strong>Select the Residues Around It</strong> selects the codons of your protein's residues within the binding-site radius (5 Å by default, <strong>Settings &gt; Protein</strong>; the sequence's selection runs from the first to the last of them, and the 3D view highlights only the site's residues) and adds the partner residues to the 3D selection. <strong>Centre on It</strong> turns the view around the ligand. <strong>Hide</strong> or <strong>Show</strong> it.</li>
+<li><strong>Large structures</strong>: Sticks, Ball-and-stick and Spacefill still draw past 30 000 atoms (<strong>Settings &gt; Protein</strong>), and the status bar says turning will be slow.</li>
+<li>There is no molecular surface in the Protein view: <strong>Open 3D View in the Browser</strong> has one.</li>
 </ul>
 <p><a id="c11-bg"></a></p>
 <h3>Background processes</h3>
@@ -2792,7 +2812,19 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 </tr>
 <tr>
 <td><code>Shift</code>+click (3D view)</td>
-<td>Extend the residue selection</td>
+<td>Extend the residue selection; on a partner chain or a ligand, add it to the 3D selection</td>
+</tr>
+<tr>
+<td><code>S</code>, <code>L</code>, <code>E</code>, <code>M</code> (3D view)</td>
+<td>Side chains, Labels, By element, Measure</td>
+</tr>
+<tr>
+<td><code>F</code> or <code>Home</code> (3D view)</td>
+<td>Fit the structure in the view</td>
+</tr>
+<tr>
+<td><code>Esc</code> (3D view)</td>
+<td>Clear the 3D selection (partner chains, ligands)</td>
 </tr>
 <tr>
 <td>Right-click a CDS</td>
@@ -3158,7 +3190,7 @@ settings of its own says so, and names the page its values come from. The chapte
 </tbody>
 </table>
 <p><strong>Map</strong> — no options of its own; it leads to <strong>Display</strong>.</p>
-<p><strong>Protein</strong> — also uses <strong>Genetic code</strong>. The page has three boxes: the Protein view's <strong>Letters</strong>, the <strong>Domains</strong> sources and the <strong>Similar proteins</strong> contact address (<a href="#c11-s3">chapter 11, section 3</a>).</p>
+<p><strong>Protein</strong> — also uses <strong>Genetic code</strong>. The page has four boxes: the Protein view's <strong>Letters</strong>, the <strong>3D view</strong> (<a href="#c11-3d">The 3D view</a>), the <strong>Domains</strong> sources and the <strong>Similar proteins</strong> contact address (<a href="#c11-s3">chapter 11, section 3</a>).</p>
 <table>
 <thead>
 <tr>
@@ -3172,6 +3204,36 @@ settings of its own says so, and names the page its values come from. The chapte
 <td>Letters</td>
 <td><code>One letter (Ala = A)</code></td>
 <td>One letter (Ala = A), Three letters (Ala)</td>
+</tr>
+<tr>
+<td>3D view: style</td>
+<td><code>Cartoon</code></td>
+<td>Cartoon, Tube, Lines, Sticks, Ball-and-stick, Spacefill</td>
+</tr>
+<tr>
+<td>3D view: colouring</td>
+<td><code>Confidence</code></td>
+<td>Confidence, Rainbow, Chain, Secondary structure, B-factor, Property, Hydrophobicity, Size, Charge, Single colour</td>
+</tr>
+<tr>
+<td>3D view: single colour</td>
+<td><code>#7EA6E0</code></td>
+<td></td>
+</tr>
+<tr>
+<td>3D view: atoms by element</td>
+<td><code>on</code></td>
+<td></td>
+</tr>
+<tr>
+<td>Binding site radius</td>
+<td><code>5.0</code></td>
+<td>1.0 to 15.0</td>
+</tr>
+<tr>
+<td>3D view: atoms before a warning</td>
+<td><code>30000</code></td>
+<td>1000 to 2000000</td>
 </tr>
 <tr>
 <td>UniProt domains</td>
