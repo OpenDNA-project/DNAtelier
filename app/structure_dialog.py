@@ -155,7 +155,8 @@ class StructureDialog(HideWhileWorking, QDialog):
         """Run `task(job)` in a worker thread; its answer (a Structure, or the [PdbHit] of a search) comes to _done."""
         self.token = token = object()
         self.job = job = SimpleNamespace(proc=None, cancelled=False)
-        self.process = Process(f"3D Structure: {self.name}", self, ("structure", self.name, self.protein), self.bring, self.hide, self.cancel)
+        self.process = Process(f"3D Structure: {self.name}", self, ("structure", self.name, self.protein), self.bring, self.hide, self.cancel,
+                               self.deleteLater)   # (close: a dismissed pill takes its hidden window with it)
         self.get.setEnabled(False)
         self.pick.setEnabled(False)
         self._working(True)

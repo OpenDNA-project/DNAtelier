@@ -21,19 +21,29 @@ class Fetcher(QObject):
     def __init__(self, view, f):
         super().__init__(view)
         self.view, self.editor, self.feature = view, view.editor, f
+        self.fetching = False
 
     def start(self):
         if not domains.enabled():
             QMessageBox.information(self.view.window(), TITLE, "Both sources of domains, UniProt and Pfam, are switched off: switch one on in Settings > Protein.")
+            self.deleteLater()
             return
         accession = structure.accession_for(self.feature.qualifiers)[0]   # (another entry: put its accession in the CDS's db_xref)
         if accession:
             self._fetch(accession.upper())
         else:
-            uniprot_ui.Matcher(self.view, [self.feature], then=self._fetch).start()
+            matcher = uniprot_ui.Matcher(self.view, [self.feature], then=self._fetch)
+            matcher.destroyed.connect(self._matcher_gone)
+            matcher.start()
+
+    def _matcher_gone(self):
+        """The exact match is over: with no accession found (nothing to fetch), this press is over too."""
+        if not self.fetching:
+            self.deleteLater()
 
     def _fetch(self, accession):
         """Ask the services for the domains of `accession`, in a worker thread (the protein is read now: it is what they are placed on)."""
+        self.fetching = True
         f = self.editor.by_index.get(self.feature.index)
         if f is None:
             QMessageBox.information(self.view.window(), TITLE, "The CDS changed: nothing was fetched. Press Domains… again.")

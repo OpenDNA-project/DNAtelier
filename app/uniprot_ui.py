@@ -16,7 +16,7 @@ import tool_settings
 import uniprot_match
 from data_table import DataTable
 from structure import StructureError
-from uikit import finish_progress, fit_columns, in_background, progress_window, show_running
+from uikit import find_process, finish_progress, fit_columns, in_background, progress_window
 
 TITLE = "Match to UniProt"
 SIMILAR_TITLE = "Find Similar Proteins"
@@ -371,7 +371,12 @@ class Similar(QObject):
 
     def start(self):
         parent = self.view.window()
-        if show_running(self.KEY):
+        running = find_process(self.KEY)
+        if running is not None:   # (a cancelled one is only waiting for the service's last answer)
+            if running.cancelled:
+                QMessageBox.information(parent, SIMILAR_TITLE, "The search you cancelled is still stopping: try again in a moment.")
+            else:
+                running.show()
             self.deleteLater()
             return
         self.protein, reason = uniprot_match.query(self.editor.doc, self.feature)
