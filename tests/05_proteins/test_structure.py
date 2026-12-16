@@ -387,13 +387,14 @@ def test_05_19_a_pdb_or_mmcif_file_is_read_to_look_at_with_no_protein_to_match(t
     atp, = model.ligands
     assert (atp.key, atp.full, [a[:2] for a in atp.atoms]) == ("ATP C301", "ADENOSINE-5'-TRIPHOSPHATE", [("PG", "P"), ("O5'", "O")])
     assert structure.residue_map("", model.residues) == {} and structure.partner_chains(model, {}) == ["A", "B"]
+    (tmp_path / "notes.txt").write_text("hello\n")
     with pytest.raises(StructureError, match="neither a PDB file"):
-        (tmp_path / "notes.txt").write_text("hello\n")
         structure.from_file(tmp_path / "notes.txt")
     with pytest.raises(StructureError, match="no atoms"):
         structure.pdb_from_cif("data_x\n_entity.id 1\n")
     with pytest.raises(StructureError, match="not readable"):
         structure.pdb_from_cif("data_x\n_atom_site.id 1\n")
-    many = CIF.split("ATOM   1")[0] + "".join(f"ATOM {n} C CA . GLY X{n} 1 1 0 0 0 5 1 X{n} 1\n" for n in range(63))
+    many = "data_x\nloop_\n_atom_site.label_comp_id\n_atom_site.auth_asym_id\n_atom_site.Cartn_x\n_atom_site.Cartn_y\n_atom_site.Cartn_z\n" + \
+        "".join(f"GLY X{n} 0 0 0\n" for n in range(63))
     with pytest.raises(StructureError, match="63 chains"):
         structure.pdb_from_cif(many)

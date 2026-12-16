@@ -855,22 +855,23 @@ class MainWindow(QMainWindow):
         path, _ = QFileDialog.getOpenFileName(self, "Import Structure File", "", "Structure files (*.pdb *.ent *.cif *.mmcif);;All files (*)")
         if not path:
             return None
+        QApplication.setOverrideCursor(Qt.WaitCursor)   # (a big file is read and drawn here: seconds)
         try:
             found = structure.from_file(path)
+            return self.show_structure_tab(found, Path(path).name)
         except structure.StructureError as e:
             QMessageBox.warning(self, "Structure File", f"{path}\n\n{e}")
             return None
-        return self.show_structure_tab(found, Path(path).name)
+        finally:
+            QApplication.restoreOverrideCursor()
 
     def show_structure_tab(self, found, name):
-        """The structure `found` (a structure.Structure) as a tab called `name`, a new one for each file; a closed tab is forgotten."""
+        """The structure `found` (a structure.Structure) as a tab called `name`, a new one for each file."""
         title, n = name, 1
         while title in self.tool_tabs:
             n += 1
             title = f"{name} ({n})"
-        tab = self.show_tool_tab(title, lambda: StructureTab(found, name))
-        tab.destroyed.connect(lambda _=None, title=title: self.tool_tabs.pop(title, None))
-        return tab
+        return self.show_tool_tab(title, lambda: StructureTab(found, name))
 
     def _fill_recent_menu(self):
         """File > Open Recent: the files of the start page's list (pinned ones first), each opened here or in a new window."""
@@ -1380,13 +1381,22 @@ class MainWindow(QMainWindow):
         if host is None:
             if self.tool_host is None:
                 self.tool_host = Workspace(self, tool_only=True)
+                self.tool_host.tool_closed.connect(self._tool_closed)
                 self.tool_host.tool_closed.connect(self._tool_host_emptied)
                 self.setCentralWidget(self.tool_host)
             host = self.tool_host
         host.show_tool(widget, title)
         return widget
 
-    def _tool_host_emptied(self):
+    def _tool_closed(self, widget):
+        """A tool tab was closed: the tools (Assembly, the databases) are kept as they were for the next time; a structure file's tab is deleted
+        and forgotten."""
+        title = next((t for t, w in self.tool_tabs.items() if w is widget), None)
+        if isinstance(widget, StructureTab) and title is not None:
+            del self.tool_tabs[title]
+            widget.deleteLater()
+
+    def _tool_host_emptied(self, _widget=None):
         if self.tool_host is not None and self.tool_host.count() == 0:
             self.tool_host = None
             self.setCentralWidget(QLabel("Open a GenBank or .dna file (Ctrl+O)", alignment=Qt.AlignCenter))
@@ -1429,6 +1439,7 @@ class MainWindow(QMainWindow):
                         shown = widget
                     host.take_tool(widget)
         self.workspace = Workspace(self, layout)
+        self.workspace.tool_closed.connect(self._tool_closed)
         self.workspace.setCurrentIndex(min(current, self.workspace.count() - 1))
         self.setCentralWidget(self.workspace)  # the old one (if any) is deleted by Qt
         self.tool_host = None

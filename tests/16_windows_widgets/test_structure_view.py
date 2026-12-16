@@ -2,10 +2,10 @@
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QImage, QTextDocumentFragment
+from PySide6.QtCore import QEvent, Qt
+from PySide6.QtGui import QDesktopServices, QImage, QTextDocumentFragment
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QFileDialog, QPushButton
 
 from dnatelier_core import Document
 from editor import Editor
@@ -142,9 +142,6 @@ def test_16_43_a_structure_file_opens_as_a_tab_of_the_window_with_every_chain_a_
     chip or a click makes the selection, a ligand's site selects the residues around it (the radius of the Settings). The same file twice is
     two tabs; the page opens in the browser and the PDB is saved; a closed tab is forgotten by the window."""
     import main
-    from PySide6.QtCore import QEvent
-    from PySide6.QtGui import QDesktopServices
-    from PySide6.QtWidgets import QFileDialog
     monkeypatch.setenv("DNATELIER_DATA_DIR", str(tmp_path / "data"))
     monkeypatch.setattr(tool_settings, "_cache", {})
     path = tmp_path / "design.pdb"
@@ -154,20 +151,21 @@ def test_16_43_a_structure_file_opens_as_a_tab_of_the_window_with_every_chain_a_
     tab = page.import_structure()
     QApplication.processEvents()
     assert page.tool_host.indexOf(tab) >= 0 and page.tool_host.tabText(0) == "design.pdb", "a tab, though no file is open"
-    canvas = tab.view.canvas
-    assert "In the model" not in tab.view.shown_fields and not tab.view.close_button.isVisible()
+    canvas = tab.view3d.canvas
+    assert "In the model" not in tab.view3d.shown_fields
     assert canvas.partners == ["A", "B", "D"] and [b[0].toPlainText() for b in tab.complex.blocks] == ["MKFGEDLW", "AAA", "MKFGEDLW"]
-    tab._picked("ATP A900", False)
+    tab._extra_picked("ATP A900", False)
     assert tab.extra == {"ATP A900"}
-    tab._site("ATP A900")
+    tab.select_site("ATP A900")
     assert tab.extra == {2, 3, 8, "ATP A900"}, "residues 3 and 4 of chain A and the first base of the DNA, within the radius"
     tab.complex.cleared.emit()
     assert tab.extra == set()
     opened, saved = [], tmp_path / "saved.pdb"
     monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
     monkeypatch.setattr(QFileDialog, "getSaveFileName", staticmethod(lambda *a, **k: (str(saved), "")))
-    tab.open_in_browser()
-    tab.save_pdb()
+    press = lambda text: next(b for b in tab.findChildren(QPushButton) if b.text() == text).click()
+    press("Open 3D View in the Browser")
+    press("Save PDB…")
     assert "3Dmol" in Path(opened[0]).read_text(encoding="utf-8") and saved.read_text() == tab.found.pdb
     second = page.import_structure()
     assert second is not tab and page.tool_host.tabText(1) == "design.pdb (2)"

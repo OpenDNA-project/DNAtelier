@@ -443,7 +443,7 @@ class StructureView(QWidget):
     cleared = Signal()
     closed = Signal()
 
-    def __init__(self):
+    def __init__(self, closable=True):
         super().__init__()
         self.canvas = StructureCanvas()
         self.canvas.picked.connect(self.picked)
@@ -455,7 +455,8 @@ class StructureView(QWidget):
         font = self.title.font()
         font.setBold(True)
         self.title.setFont(font)
-        close = self.close_button = QToolButton(text="✕", toolTip="Hide the 3D view", autoRaise=True, clicked=self._close)
+        close = QToolButton(text="✕", toolTip="Hide the 3D view", autoRaise=True, clicked=self._close)
+        close.setVisible(closable)
         top = QHBoxLayout()
         top.setContentsMargins(0, 0, 0, 0)
         top.addWidget(self.title, 1)

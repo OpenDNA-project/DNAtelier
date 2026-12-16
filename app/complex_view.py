@@ -12,7 +12,10 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QLabel, QListWidget, QListWidgetItem, QMenu, QPlainTextEdit, QSizePolicy, QToolButton, QVBoxLayout, QWidget,
 )
 
+import structure
+import tool_settings
 from editor import mono_font
+from structure_view import TOOL
 
 
 class ComplexSection(QWidget):
@@ -164,3 +167,40 @@ def _select(text, start, end):
         text.setTextCursor(cursor)
         text.blockSignals(False)
 
+
+class ExtraSelection:
+    """For a widget with a StructureView as `view3d`, a ComplexSection as `complex` and `extra = set()`: the 3D-only selection (partner residues
+    and ligands, indices in the model's residues and ligand keys). `wire_extra()` connects the two parts; the widget adds what is its own."""
+
+    def wire_extra(self):
+        view, section = self.view3d, self.complex
+        view.extra_picked.connect(self._extra_picked)
+        view.cleared.connect(self._clear_extra)
+        section.residues_picked.connect(lambda ks: self._set_extra(set(ks)))
+        section.cleared.connect(self._clear_extra)
+        section.ligand_picked.connect(self._extra_picked)
+        section.site_asked.connect(self.select_site)
+        section.centre_asked.connect(view.canvas.centre_on)
+        section.shown_changed.connect(view.canvas.set_shown)
+        section.water_changed.connect(lambda on: view.canvas.set_option("water", on))
+
+    def _set_extra(self, extra):
+        """Make `extra` the 3D-only selection: drawn in 3D and marked in the Complex section, nowhere else."""
+        self.extra = set(extra)
+        self.view3d.set_extra(self.extra)
+        self.complex.show_selected(self.extra)
+
+    def _clear_extra(self):
+        self._set_extra(set())
+
+    def _extra_picked(self, key, add):
+        """A partner residue or a ligand clicked (in 3D or on its chip): it becomes the 3D-only selection, or joins it with `add`."""
+        self._set_extra(self.extra ^ {key} if add else {key})
+
+    def select_site(self, key):
+        """Select the residues around the ligand `key` (the Settings' radius): the residues of the chains that are not the protein, and the
+        other ligands near it, join the 3D-only selection with it. Returns the indices of the protein's own residues in the site."""
+        canvas = self.view3d.canvas
+        residues, ligands = structure.binding_site(canvas.model, key, tool_settings.value(TOOL, "radius"))
+        self._set_extra({k for k in residues if k not in canvas.to_protein} | ligands | {key})
+        return {k for k in residues if k in canvas.to_protein}

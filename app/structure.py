@@ -17,7 +17,6 @@ import json
 import math
 import re
 import shlex
-import string
 import subprocess
 import tempfile
 import urllib.error
@@ -26,6 +25,7 @@ from dataclasses import dataclass, field
 from difflib import SequenceMatcher
 from pathlib import Path
 
+import fileio
 from storage import local_dir
 import project
 
@@ -420,7 +420,7 @@ def from_local(sequence, command, job=None):
 # ---- a file of the user's -------------------------------------------------------------------------------------------------------------
 
 CIF_TOKEN = re.compile(r"""'.*?'(?=\s|$)|".*?"(?=\s|$)|\S+""")
-CHAIN_NAMES = string.ascii_uppercase + string.ascii_lowercase + string.digits   # the one-character chain names of a PDB file
+CHAIN_NAMES = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789"   # the one-character chain names of a PDB file
 
 
 def _cif_tokens(text):
@@ -434,6 +434,9 @@ def _cif_tokens(text):
                     break
                 block.append(line)
             yield "\n".join(block).strip(), True
+            continue
+        if "'" not in line and '"' not in line and "#" not in line:   # (the common line: no regex)
+            yield from ((word, False) for word in line.split())
             continue
         for m in CIF_TOKEN.finditer(line):
             word = m.group()
@@ -489,23 +492,25 @@ def pdb_from_cif(text):
 
     def got(row, *names):
         return next((v for n in names if (v := row.get(n, ".")) not in (".", "?")), "")
-    names = list(dict.fromkeys(got(a, "auth_asym_id", "label_asym_id") or "A" for a in atoms))
+
+    def chain_of(row):
+        return got(row, "auth_asym_id", "label_asym_id") or "A"
+    names = list(dict.fromkeys(map(chain_of, atoms)))
     free = iter(c for c in CHAIN_NAMES if c not in names)
     short = {n: n if len(n) == 1 else next(free, None) for n in names}
     if None in short.values():
         raise StructureError(f"This mmCIF file has {len(names)} chains: a PDB file names at most {len(CHAIN_NAMES)}.")
-    model, entity_of, lines = got(atoms[0], "pdbx_PDB_model_num"), {}, []
-    body = []
+    model, entity_of, header, body = got(atoms[0], "pdbx_PDB_model_num"), {}, [], []
     try:
         for n, a in enumerate(atoms):
             alt = got(a, "label_alt_id")
             if got(a, "pdbx_PDB_model_num") != model or alt not in ("", "A"):   # the first model, the first alternate location
                 continue
-            chain = got(a, "auth_asym_id", "label_asym_id") or "A"
-            entity_of.setdefault(short[chain], got(a, "label_entity_id"))
+            chain = short[chain_of(a)]
+            entity_of.setdefault(chain, got(a, "label_entity_id"))
             x, y, z = (float(a[k]) for k in ("Cartn_x", "Cartn_y", "Cartn_z"))
             body.append(f"{got(a, 'group_PDB') or 'ATOM':<6}{n % 100000:>5} {got(a, 'auth_atom_id', 'label_atom_id')[:4]:<4}{alt or ' '}"
-                        f"{got(a, 'auth_comp_id', 'label_comp_id')[:3]:>3} {short[chain]}{got(a, 'auth_seq_id', 'label_seq_id') or '0':>4}"
+                        f"{got(a, 'auth_comp_id', 'label_comp_id')[:3]:>3} {chain}{got(a, 'auth_seq_id', 'label_seq_id') or '0':>4}"
                         f"{got(a, 'pdbx_PDB_ins_code')[:1] or ' '}   {x:8.3f}{y:8.3f}{z:8.3f}  1.00{float(got(a, 'B_iso_or_equiv') or 0):6.2f}"
                         f"          {got(a, 'type_symbol')[:2]:>2}")
     except (KeyError, ValueError):
@@ -513,11 +518,10 @@ def pdb_from_cif(text):
     for e in tables.get("_entity", []):
         chains = [c for c, entity in entity_of.items() if entity == e.get("id")]
         if chains and got(e, "pdbx_description"):
-            lines += [f"COMPND    MOLECULE: {got(e, 'pdbx_description')};", f"COMPND    CHAIN: {', '.join(chains)};"]
-    lines += [f"HETNAM     {c['id'][:3]:<3} {c['name']}" for c in tables.get("_chem_comp", []) if c.get("id") and got(c, "name")]
-    lines += [("MODRES" + " " * 6).ljust(12) + f"{m.get('label_comp_id', '')[:3]:<3}".ljust(12) + f"{m.get('parent_comp_id', '')[:3]:<3}"
-              for m in tables.get("_pdbx_struct_mod_residue", [])]
-    return "\n".join(lines + body) + "\n"
+            header += [f"COMPND    MOLECULE: {got(e, 'pdbx_description')};", f"COMPND    CHAIN: {', '.join(chains)};"]
+    header += [f"HETNAM     {c['id'][:3]:<3} {c['name']}" for c in tables.get("_chem_comp", []) if c.get("id") and got(c, "name")]
+    header += [f"{'MODRES':<12}{m.get('label_comp_id', '')[:3]:<12}{m.get('parent_comp_id', '')[:3]}" for m in tables.get("_pdbx_struct_mod_residue", [])]
+    return "\n".join(header + body) + "\n"
 
 
 def from_file(path):
@@ -525,7 +529,7 @@ def from_file(path):
     and nothing is matched to a protein (a B-factor is not taken for a confidence: `plddt` is False). StructureError says why not."""
     path = Path(path)
     try:
-        text = path.read_text(errors="replace")
+        text = fileio.read_text(path).replace("\r\n", "\n")   # (a file saved on Windows: its PDB text is written back as it is)
     except OSError as e:
         raise StructureError(f"{path.name} could not be read: {e}") from None
     if "_atom_site." in text:

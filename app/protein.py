@@ -44,8 +44,8 @@ import uniprot_ui
 from sequence_view import cds_codons, codons
 from structure_dialog import StructureDialog
 from protein_tracks import TrackLegend, TrackText
-from structure_view import TOOL as VIEW3D, StructureView
-from complex_view import ComplexSection
+from structure_view import StructureView
+from complex_view import ComplexSection, ExtraSelection
 from uikit import show_running
 
 PER_LINE, BLOCK, MARGIN = 50, 10, 8          # amino acids per line (to begin with: then as the width allows), per block, and the width of the number column
@@ -166,7 +166,7 @@ class TitleLabel(QLabel):
         p.end()
 
 
-class ProteinView(QWidget):
+class ProteinView(ExtraSelection, QWidget):
     def __init__(self, editor):
         super().__init__()
         self.editor, self.src, self.own, self.dialogs = editor, None, False, []
@@ -241,8 +241,6 @@ class ProteinView(QWidget):
         top.setColumnStretch(0, 1)
         self.view3d = StructureView()
         self.view3d.picked.connect(self._picked)
-        self.view3d.extra_picked.connect(self._extra_picked)
-        self.view3d.cleared.connect(lambda: self._set_extra(set()))
         self.view3d.closed.connect(self._closed_3d)
         self.hidden_3d = set()   # the proteins whose 3D view the user hid with its ✕
         self.view3d.hide()
@@ -250,13 +248,7 @@ class ProteinView(QWidget):
         self.site = None         # (first, last, {indices in the model}) of the binding site last selected (see select_site)
         self.complex = ComplexSection()
         self.complex.hide()
-        self.complex.residues_picked.connect(lambda ks: self._set_extra(set(ks)))
-        self.complex.cleared.connect(lambda: self._set_extra(set()))
-        self.complex.ligand_picked.connect(self._extra_picked)
-        self.complex.site_asked.connect(self.select_site)
-        self.complex.centre_asked.connect(lambda key: self.view3d.canvas.centre_on(key))
-        self.complex.shown_changed.connect(lambda key, shown: self.view3d.canvas.set_shown(key, shown))
-        self.complex.water_changed.connect(lambda on: self.view3d.canvas.set_option("water", on))
+        self.wire_extra()
         column = QWidget()   # the letters, and the Complex section under them
         under = QVBoxLayout(column)
         under.setContentsMargins(0, 0, 0, 0)
@@ -615,27 +607,16 @@ class ProteinView(QWidget):
         self.complex.hide()
 
     # ---- the 3D-only selection --------------------------------------------------------------------------------------------------
-    def _set_extra(self, extra):
-        """Make `extra` the 3D-only selection (partner residues, ligands): drawn in 3D and marked in the Complex section, nowhere else."""
-        self.extra = set(extra)
-        self.view3d.set_extra(self.extra)
-        self.complex.show_selected(self.extra)
-
-    def _extra_picked(self, key, add):
-        """A partner residue or a ligand clicked (in 3D or on its chip): it becomes the 3D-only selection, or joins it with `add`."""
-        self._set_extra(self.extra ^ {key} if add else {key})
-
     def select_site(self, key):
         """Select the residues around the ligand `key`: the protein's go to the file's selection (one stretch of codons, from the first
         to the last, which is all the file's selection can be; the 3D view highlights only the residues of the site themselves),
         the partner chains' join the 3D-only selection with the ligand and its neighbours."""
-        canvas = self.view3d.canvas
-        residues, ligands = structure.binding_site(canvas.model, key, tool_settings.value(VIEW3D, "radius"))
-        mine = sorted({canvas.to_protein[k] for k in residues if k in canvas.to_protein})
-        self._set_extra({k for k in residues if k not in canvas.to_protein} | ligands | {key})
+        mine = super().select_site(key)
         if mine:
-            self.site = (mine[0], mine[-1], {k for k in residues if k in canvas.to_protein})
-            self._select_residues(mine[0], mine[-1])
+            to_protein = self.view3d.canvas.to_protein
+            first_last = sorted({to_protein[k] for k in mine})
+            self.site = (first_last[0], first_last[-1], mine)
+            self._select_residues(first_last[0], first_last[-1])
 
     def _update_tracks(self):
         """The tracks under the letters: the model's (structure, confidence) when this protein has one, and those switched on."""

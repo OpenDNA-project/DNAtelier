@@ -1262,6 +1262,11 @@ command line and the tests already agree on, and a second copy of it is how the 
 - `secondary(residues)` — Set the `ss` of each residue from the alpha carbons alone (the distances from i to i+2, i+3, i+4 of P-SEA, Labesse et al. 1997): a prediction has no HELIX/SHEET records, and one rule for every source keeps the pictures alike. A strand also needs a neighbouring strand (an extended loop alone is not a sheet); helices of fewer than 4 and strands of fewer than 3 are dropped.
 - `residue_map(protein, residues)` — {index in `protein`: [indices in `residues`]}: each amino acid of the protein -> the residues of the model that stand for it. The chains are aligned to the protein, so a PDB entry with its own numbering, missing residues or a few substitutions still lines up; every chain that matches about as well as the best one counts (each copy of a homodimer). No protein (a file opened to look at): nothing maps, every chain is a partner.
 
+## app/structure_dialog.py
+
+- `open_page(parent, found, title, key)` — Write the 3D page of the structure `found` (next to the cache, under the name `key` gives) and open it in the browser.
+- `save_pdb_as(parent, found, name)` — Ask where, and write the PDB text of the structure `found` there (`name`: the file name it is offered under). The path written, or None when cancelled or when it could not be written (said).
+
 ## app/structure_scene.py
 
 - `aa_colour(scheme, aa)` — The colour (#rrggbb) of the amino acid `aa` in `scheme` (a key of AA_SCHEMES), or None (no colour: X, a stop, an uncharged one).
