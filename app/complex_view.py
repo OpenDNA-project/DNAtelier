@@ -22,6 +22,7 @@ class ComplexSection(QWidget):
     centre_asked = Signal(str)         # Centre on It
     shown_changed = Signal(str, bool)  # a ligand shown or hidden
     water_changed = Signal(bool)
+    cleared = Signal()                 # Esc: the 3D-only selection is cleared
 
     def __init__(self):
         super().__init__()
@@ -107,17 +108,17 @@ class ComplexSection(QWidget):
     def _letters_selected(self, text):
         ks = next(ks for t, ks in self.blocks if t is text)
         cursor = text.textCursor()
-        if not cursor.hasSelection():
-            return
         for other, _ in self.blocks:   # one partner chain's letters at a time
-            if other is not text and other.textCursor().hasSelection():
-                c = other.textCursor()
-                c.clearSelection()
-                other.blockSignals(True)
-                other.setTextCursor(c)
-                other.blockSignals(False)
+            if other is not text:
+                _select(other, 0, 0)
         self.ligands.clearSelection()
-        self.residues_picked.emit(ks[cursor.selectionStart():cursor.selectionEnd()])
+        self.residues_picked.emit(ks[cursor.selectionStart():cursor.selectionEnd()])   # (a click that leaves none clears it)
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape:
+            self.cleared.emit()
+        else:
+            super().keyPressEvent(event)
 
     def _chip_clicked(self, item):
         add = bool(QApplication.keyboardModifiers() & (Qt.ControlModifier | Qt.ShiftModifier))
@@ -142,17 +143,24 @@ class ComplexSection(QWidget):
         self.shown_changed.emit(key, not hidden)
 
     def show_selected(self, extra):
-        """Mark what the 3D-only selection holds: its ligands' chips selected; with nothing in it, no letters selected either."""
+        """Mark what the 3D-only selection holds: its ligands' chips selected, and in each partner chain the letters from its first
+        residue selected to its last (a text selects one stretch)."""
         self.ligands.blockSignals(True)
         for n in range(self.ligands.count()):
             self.ligands.item(n).setSelected(self.ligands.item(n).data(Qt.UserRole) in extra)
         self.ligands.blockSignals(False)
-        if not any(isinstance(k, int) for k in extra):
-            for text, _ in self.blocks:
-                if text.textCursor().hasSelection():
-                    c = text.textCursor()
-                    c.clearSelection()
-                    text.blockSignals(True)
-                    text.setTextCursor(c)
-                    text.blockSignals(False)
+        for text, ks in self.blocks:
+            mine = [n for n, k in enumerate(ks) if k in extra]
+            _select(text, mine[0] if mine else 0, mine[-1] + 1 if mine else 0)
+
+
+def _select(text, start, end):
+    """Select the letters [start, end) of `text` (none when equal), as the program does: no signal."""
+    cursor = text.textCursor()
+    if (cursor.selectionStart(), cursor.selectionEnd()) != (start, end) and (start != end or cursor.hasSelection()):
+        cursor.setPosition(start)
+        cursor.setPosition(end, cursor.MoveMode.KeepAnchor)
+        text.blockSignals(True)
+        text.setTextCursor(cursor)
+        text.blockSignals(False)
 

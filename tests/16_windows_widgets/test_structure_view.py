@@ -22,11 +22,12 @@ def atom(serial, res, chain, num, xyz, name="CA", record="ATOM  ", element="C"):
 
 
 def complex_pdb():
-    """The protein on chain A (alpha carbons 3.8 Å apart along x), three bases of DNA on chain B, ATP over residues 3 and 4, a water."""
+    """The protein on chain A (alpha carbons 3.8 Å apart along x) and a copy of it on D, 60 Å off, three bases of DNA on chain B, ATP over residues 3 and 4, a water."""
     lines = [atom(i + 1, THREE[a], "A", i + 1, (3.8 * i, 0, 0)) for i, a in enumerate("MKFGEDLW")]
     lines += [atom(20 + n, "DA", "B", n + 1, (x, 4, 3), "P", element="P") for n, x in enumerate((9, 15.5, 22))]
     lines += [atom(30, "ATP", "A", 900, (8, 0, 3), "PG", "HETATM", "P"), atom(31, "ATP", "A", 900, (10, 0, 3), "O1G", "HETATM", "O"),
               atom(32, "HOH", "A", 901, (40, 40, 40), "O", "HETATM", "O")]
+    lines += [atom(40 + i, THREE[a], "D", i + 1, (3.8 * i, 0, 60)) for i, a in enumerate("MKFGEDLW")]   # a copy, far away
     return "\n".join(lines) + "\n"
 
 
@@ -89,10 +90,14 @@ def test_16_41_partner_chains_and_ligands_make_a_3d_only_selection_and_the_bindi
     assert view.extra == {8, 9} and canvas.state().highlight == {8, 9}
     section._chip_clicked(section.ligands.item(0))
     assert view.extra == {"ATP A900"} and canvas.state().ligands_lit == {"ATP A900"}
+    view.view3d.canvas.extra_picked.emit(9, False)   # a click on the second base in 3D
+    assert view.extra == {9} and text.textCursor().selectedText() == "A", "its letter is marked in the Complex section"
+    QTest.keyClick(text, Qt.Key_Escape)
+    assert view.extra == set() and not text.textCursor().hasSelection(), "Esc in the Complex section clears it too"
     assert not moved and (editor.start, editor.end) == (0, len(DNA)), "the file's selection never moved"
     view.select_site("ATP A900")
     assert (editor.start, editor.end) == (6, 12), "the codons of F3 and G4"
-    assert view.extra == {8, "ATP A900"} and canvas.lit == {2, 3}
+    assert view.extra == {8, "ATP A900"} and canvas.lit == {2, 3}, "the site on chain A only, not on the copy far from the ATP"
     QTest.keyClick(canvas, Qt.Key_Escape)
     assert view.extra == set() and (editor.start, editor.end) == (6, 12), "Esc clears the 3D-only selection only"
     view.view3d._close()

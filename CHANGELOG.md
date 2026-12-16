@@ -12,7 +12,7 @@ Every feature or fix adds its line under "Unreleased" in the change that makes i
 - Added: Measure the distance between two atoms in the 3D view; each distance stays drawn until you clear it.
 - Added: Save the 3D view as a PNG twice its size, or copy it, on a white, black or theme background.
 - Added: A Complex section under the protein lists the structure's other chains (protein, DNA, RNA) and its ligands; selecting them highlights them in 3D without touching the sequence's selection.
-- Added: Right-click a ligand > Select the Residues Around It selects its binding site; Centre on It turns the view around it.
+- Added: Right-click a ligand > Select the Residues Around It selects its binding site (in the sequence, from its first residue to its last); Centre on It turns the view around it.
 - Added: DNA and RNA chains of a structure are drawn, modified amino acids stay in their chain, and water can be shown.
 - Added: Settings > Protein holds the 3D view's default style and colouring, atoms by element, the binding-site radius and the atom count past which turning is said to be slow.
 

@@ -1399,8 +1399,8 @@ The structure is drawn in the Protein view itself. Drag to turn it, right- or mi
     - **Save image ▾**: **Save as PNG…** (twice the size of the view, sharp in print) or **Copy**.
 - **The highlight.** The selected residues keep their colours and the rest turns pale grey. Nothing changes shape.
 - **The Complex section**, under the protein's letters, lists what else the structure holds: each **partner chain** (another protein, or DNA or RNA, drawn through its phosphates) as read-only letters with its chain, name and length, the **ligands** as chips (full name on hover), and **Show water**. Copies of your own protein (the other half of a homodimer) are not partners: they follow your selection. Click **Complex** to fold the section away.
-- **Two selections.** Selecting letters of a partner chain, clicking a ligand chip, or clicking a partner residue or a ligand in 3D (`Shift` adds) makes a selection that stays in the Protein view and its 3D view: the sequence's selection does not move. Clicking a residue of your protein still selects its codons. Both selections are highlighted together. `Esc` or a click on empty space clears only the 3D one; it is also cleared when another protein is shown or the view closes.
-- **A ligand's right-click menu**: **Select the Residues Around It** selects the codons of your protein's residues within the binding-site radius (5 Å by default, **Settings > Protein**; the sequence's selection runs from the first to the last of them, and the 3D view highlights only the site's residues) and adds the partner residues to the 3D selection. **Centre on It** turns the view around the ligand. **Hide** or **Show** it.
+- **Two selections.** Selecting letters of a partner chain, clicking a ligand chip, or clicking a partner residue or a ligand in 3D (`Shift` adds) makes the **3D-only selection**: it stays in the Protein view and its 3D view, and the sequence's selection does not move. Clicking a residue of your protein still selects its codons. Both selections are highlighted together. `Esc` (in the 3D view or the Complex section) or a click on empty space clears only the 3D-only selection; it is also cleared when another protein is shown or the view closes.
+- **A ligand's right-click menu**: **Select the Residues Around It** selects the codons of your protein's residues within the binding-site radius (5 Å by default, **Settings > Protein**; the sequence's selection runs from the first to the last of them, and the 3D view highlights only the site's residues) and adds the partner residues to the 3D-only selection. **Centre on It** turns the view around the ligand. **Hide** or **Show** it.
 - **Large structures**: Sticks, Ball-and-stick and Spacefill still draw past 30 000 atoms (**Settings > Protein**), and the status bar says turning will be slow.
 - There is no molecular surface in the Protein view: **Open 3D View in the Browser** has one.
 
@@ -2330,10 +2330,10 @@ The Protein view and Detect ORFs have no keyboard shortcuts.
 | `Ctrl+Shift+T` | 3-frame translation on the sequence |
 | Click a CDS | Show its protein in the Protein view |
 | Drag over letters | Select those residues and their codons |
-| `Shift`+click (3D view) | Extend the residue selection; on a partner chain or a ligand, add it to the 3D selection |
+| `Shift`+click (3D view) | Extend the residue selection; on a partner chain or a ligand, add it to the 3D-only selection |
 | `S`, `L`, `E`, `M` (3D view) | Side chains, Labels, By element, Measure |
 | `F` or `Home` (3D view) | Fit the structure in the view |
-| `Esc` (3D view) | Clear the 3D selection (partner chains, ligands) |
+| `Esc` (3D view, Complex section) | Clear the 3D-only selection (partner chains, ligands) |
 | Right-click a CDS | Show in Protein View, Copy Translation, Show Translation |
 
 

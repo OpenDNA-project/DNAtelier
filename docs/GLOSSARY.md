@@ -235,3 +235,7 @@ _Avoid_: 3D selection
 **Partner chain**:
 A chain of a structure that is not a copy of the open protein: another protein, DNA or RNA of the complex. Shown and selected in the Protein panel only; it has no codons.
 _Avoid_: other chain, subunit
+
+**3D-only selection**:
+The partner-chain residues and ligands selected in the Protein panel or its 3D view. It is highlighted with the protein's selection but never reaches the file's selection or any other view.
+_Avoid_: 3D selection, second selection

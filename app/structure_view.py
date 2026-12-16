@@ -142,9 +142,10 @@ class StructureCanvas(QWidget):
         self._scene = None
         self.update()
 
-    def set_highlight(self, indices):
-        """Highlight the residues of the protein at `indices`."""
-        wanted = {k for i in indices for k in self.to_model.get(i, ())}
+    def set_highlight(self, indices, exact=None):
+        """Highlight the residues of the protein at `indices` (on every copy of it), or the residues of the model `exact` (indices in
+        `residues`: a binding site, on the one copy the ligand touches)."""
+        wanted = set(exact) if exact is not None else {k for i in indices for k in self.to_model.get(i, ())}
         if len(wanted) == len(self.to_protein):   # the whole protein (its CDS is selected): nothing to point out
             wanted = set()
         if wanted != self.lit:
@@ -182,7 +183,7 @@ class StructureCanvas(QWidget):
         """Turn about the ligand `key` from now on, with it in the middle of the view."""
         m = next((m for m in self.model.ligands if m.key == key), None) if self.model else None
         if m:
-            self.centre = tuple(sum(a[2][n] for a in m.atoms) / len(m.atoms) for n in range(3))
+            self.centre = m.centre
             self.pan = QPointF(0, 0)
             self.update()
 
@@ -499,6 +500,7 @@ class StructureView(QWidget):
         menu.setToolTipsVisible(True)
         for name in names:
             a = menu.addAction(name, lambda n=name: chosen(n))
+            a.setData(name)
             a.setCheckable(True)
             a.setToolTip(tip.get(name, ""))
             group.addAction(a)
@@ -511,7 +513,10 @@ class StructureView(QWidget):
                                          menu=self._choices(STYLES, self._style_chosen, {}), text=c.style)
         self.colour_menu = self._choices(COLOURINGS[:-1], self._colouring_chosen, TIPS)
         self.colour_menu.addSeparator()
-        self.colour_menu.addAction("Single Colour…", self._pick_single).setToolTip(TIPS["Single colour"])
+        single = self.colour_menu.addAction("Single Colour…", self._pick_single)
+        single.setToolTip(TIPS["Single colour"])
+        single.setData("Single colour")
+        single.setCheckable(True)
         self.colour_button = self._button(tip="What the colours mean", menu=self.colour_menu, text=c.colouring)
         self.side_button = self._button("side-chains", "Side chains: the atoms of the highlighted residues (S)", True)
         self.labels_button = self._button("labels", "Labels: name the highlighted residues and ligands (L)", True)
@@ -577,8 +582,8 @@ class StructureView(QWidget):
         for a in self.style_button.menu().actions():
             a.setChecked(a.text() == c.style)
         for a in self.colour_menu.actions():
-            a.setChecked(a.text() == c.effective_colouring())
-            if a.text() == "Confidence":
+            a.setChecked(a.data() == c.effective_colouring())
+            if a.data() == "Confidence":
                 a.setEnabled(c.plddt)
         self.colour_button.setToolTip("What the colours mean: " + TIPS.get(c.effective_colouring(), ""))
         for button, on in ((self.side_button, c.side_chains), (self.labels_button, c.labels),
@@ -607,6 +612,7 @@ class StructureView(QWidget):
         colour = QColorDialog.getColor(QColor(tool_settings.value(TOOL, "single")), self, "Single colour")
         if colour.isValid():
             tool_settings.set_value(TOOL, "single", colour.name())
+            tool_settings.notifier.changed.emit(TOOL)
             self._colouring_chosen("Single colour")
 
     def _element_chosen(self, on):
@@ -694,8 +700,8 @@ class StructureView(QWidget):
         item.setCheckState(Qt.Checked if shown else Qt.Unchecked)
         self.canvas.set_shown(item.data(Qt.UserRole), shown)
 
-    def set_highlight(self, indices):
-        self.canvas.set_highlight(indices)
+    def set_highlight(self, indices, exact=None):
+        self.canvas.set_highlight(indices, exact)
 
     def set_extra(self, extra):
         self.canvas.set_extra(extra)

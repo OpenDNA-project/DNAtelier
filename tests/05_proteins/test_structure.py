@@ -277,12 +277,14 @@ def test_05_04_pdb_entries_and_the_model_read_from_a_pdb_text(net):
 
 def test_05_10_a_complex_is_read_whole_chains_modified_residues_ligands_water_and_partners():
     """A PDB entry of a complex: the protein with a modified residue kept in its chain, a copy of it, a DNA strand and an RNA
-    base traced through their phosphorus, a ligand as one molecule with its bonds, an ion, a water, and the names of the
+    base traced through their phosphorus (the first base of a strand, which has none, through its C4'), a pseudouridine the file's
+    MODRES names kept in its RNA chain, a ligand as one molecule with its bonds, an ion, a water, and the names of the
     chains and the ligand from the header; the copy follows the protein, the DNA and RNA chains are its partners."""
     het = "HETATM"
     lines = ["COMPND    MOL_ID: 1;", "COMPND   2 MOLECULE: KINASE A;", "COMPND   3 CHAIN: A, D;", "COMPND   4 MOL_ID: 2;",
              "COMPND   5 MOLECULE: DNA (5'-D(*AP*C)-3');", "COMPND   6 CHAIN: B;",
-             "HETNAM     ATP ADENOSINE-5'-TRIPHOSPHATE", "HETNAM     PTR O-PHOSPHOTYROSINE"]
+             "HETNAM     ATP ADENOSINE-5'-TRIPHOSPHATE", "HETNAM     PTR O-PHOSPHOTYROSINE",
+             "MODRES 1ABC PSU C " + "   2" + "  " + "  U" + "  PSEUDOURIDINE"]
     for c in "AD":   # M, a phosphotyrosine (a HETATM in the chain), K
         z = 0 if c == "A" else 40
         lines += [line(1, "MET", c, 1, (0, 0, z)), line(2, "MET", c, 1, (0.5, 1.4, z), name="O", element="O"),
@@ -291,6 +293,8 @@ def test_05_10_a_complex_is_read_whole_chains_modified_residues_ligands_water_an
     lines += [line(10, " DA", "B", 1, (0, 20, 0), name="P", element="P"), line(11, " DA", "B", 1, (1, 21, 0), name="O3'", element="O"),
               line(12, " DC", "B", 2, (6.5, 20, 0), name="P", element="P"),
               line(13, "  U", "C", 1, (0, 30, 0), name="P", element="P"),
+              line(14, "PSU", "C", 2, (6, 30, 0), name="P", record=het, element="P"),
+              line(15, " DG", "E", 1, (0, 50, 0), name="C4'"),
               line(20, "ATP", "A", 900, (0, 0, 10), name="PG", record=het, element="P"),
               line(21, "ATP", "A", 900, (1.5, 0, 10), name="O1G", record=het, element="O"),
               line(22, "ATP", "A", 900, (5, 0, 10), name="O2G", record=het, element="O"),
@@ -300,10 +304,11 @@ def test_05_10_a_complex_is_read_whole_chains_modified_residues_ligands_water_an
     rows = [(r.chain, r.number, r.aa, r.kind) for r in model.residues]
     assert rows == [("A", "1", "M", "protein"), ("A", "2", "Y", "protein"), ("A", "3", "K", "protein"),
                     ("D", "1", "M", "protein"), ("D", "2", "Y", "protein"), ("D", "3", "K", "protein"),
-                    ("B", "1", "A", "dna"), ("B", "2", "C", "dna"), ("C", "1", "U", "rna")]
+                    ("B", "1", "A", "dna"), ("B", "2", "C", "dna"), ("C", "1", "U", "rna"), ("C", "2", "U", "rna"), ("E", "1", "G", "dna")]
     assert model.residues[1].atoms[1] == ("P", "P", (4.2, 1.4, 0.0)), "the phosphotyrosine keeps its atoms"
     assert model.residues[6].ca == (0.0, 20.0, 0.0), "a nucleotide is placed at its phosphorus"
-    assert [len(run) for run in structure.segments(model.residues)] == [3, 3, 2, 1], "6.5 Å from P to P is still one strand"
+    assert model.residues[10].ca == (0.0, 50.0, 0.0), "a first base without its phosphorus is placed at its C4'"
+    assert [len(run) for run in structure.segments(model.residues)] == [3, 3, 2, 2, 1], "6.5 Å from P to P is still one strand"
     atp, mg = model.ligands
     assert (atp.key, atp.full, [a[0] for a in atp.atoms], atp.bonds) == \
         ("ATP A900", "ADENOSINE-5'-TRIPHOSPHATE", ["PG", "O1G", "O2G"], [(0, 1)]), "bonded at 1.5 Å, not at 3.5 Å"
@@ -312,4 +317,4 @@ def test_05_10_a_complex_is_read_whole_chains_modified_residues_ligands_water_an
     assert model.names == {"A": "KINASE A", "D": "KINASE A", "B": "DNA (5'-D(*AP*C)-3')"}
     to_model = structure.residue_map("MYK", model.residues)
     assert to_model == {0: [0, 3], 1: [1, 4], 2: [2, 5]}, "both copies follow the protein; the bases are not amino acids"
-    assert structure.partner_chains(model, to_model) == ["B", "C"]
+    assert structure.partner_chains(model, to_model) == ["B", "C", "E"]

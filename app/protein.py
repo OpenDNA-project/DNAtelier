@@ -234,10 +234,11 @@ class ProteinView(QWidget):
         self.hidden_3d = set()   # the proteins whose 3D view the user hid with its ✕
         self.view3d.hide()
         self.extra = set()       # the 3D-only selection: indices in the model's residues (partner chains) and ligand keys
-        self.site = None         # (first, last, {indices in the protein}) of the binding site last selected (see select_site)
+        self.site = None         # (first, last, {indices in the model}) of the binding site last selected (see select_site)
         self.complex = ComplexSection()
         self.complex.hide()
         self.complex.residues_picked.connect(lambda ks: self._set_extra(set(ks)))
+        self.complex.cleared.connect(lambda: self._set_extra(set()))
         self.complex.ligand_picked.connect(self._extra_picked)
         self.complex.site_asked.connect(self.select_site)
         self.complex.centre_asked.connect(lambda key: self.view3d.canvas.centre_on(key))
@@ -549,7 +550,7 @@ class ProteinView(QWidget):
         mine = sorted({canvas.to_protein[k] for k in residues if k in canvas.to_protein})
         self._set_extra({k for k in residues if k not in canvas.to_protein} | ligands | {key})
         if mine:
-            self.site = (mine[0], mine[-1], set(mine))
+            self.site = (mine[0], mine[-1], {k for k in residues if k in canvas.to_protein})
             self._select_residues(mine[0], mine[-1])
 
     def _update_tracks(self):
@@ -629,7 +630,7 @@ class ProteinView(QWidget):
             self.text.marked = set(hit)
             self.text.viewport().update()
         site = self.site
-        self.view3d.set_highlight(sorted(site[2]) if site and hit == list(range(site[0], site[1] + 1)) else hit)
+        self.view3d.set_highlight(hit, site[2] if site and hit == list(range(site[0], site[1] + 1)) else None)
 
     # ---- selecting residues selects their codons ------------------------------------------------------------------------------
     def _cursor_residues(self):

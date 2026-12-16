@@ -578,6 +578,11 @@ class Molecule:
     def key(self):
         return f"{self.name} {self.chain}{self.number}"   # "HEM A900"
 
+    @property
+    def centre(self):
+        """The mean (x, y, z) of its atoms."""
+        return tuple(sum(a[2][n] for a in self.atoms) / len(self.atoms) for n in range(3))
+
 
 @dataclass
 class Model:
@@ -585,6 +590,8 @@ class Model:
     ligands: list        # [Molecule]
     water: list          # [Molecule]
     names: dict          # chain -> the name of its molecule in the file's header (COMPND)
+    _paths: list = field(default=None, repr=False, compare=False)   # the drawing's caches (structure_scene.paths and _bonds)
+    _bonds: dict = field(default_factory=dict, repr=False, compare=False)
 
 
 def bonds_of(atoms):
@@ -602,7 +609,7 @@ def read_model(pdb):
         if line.startswith("ENDMDL"):
             break
         if line.startswith("MODRES") and len(line) >= 27:
-            modres[line[12:15].strip()] = THREE.get(line[24:27].strip(), "X")
+            modres[line[12:15].strip()] = line[24:27].strip()   # the residue it was made from: SEP -> SER, PSU -> U
         elif line.startswith("HETNAM"):
             before, text = full.get(line[11:14].strip(), ""), line[15:].strip()   # (a long name goes on over continuation lines)
             full[line[11:14].strip()] = (before + ("" if before.endswith("-") else " ") + text) if line[8:10].strip() else text
@@ -620,16 +627,17 @@ def read_model(pdb):
             continue
         name, kind = line[12:16].strip(), line[17:20].strip()
         element = ((line[76:78].strip() if len(line) >= 78 else "") or name.lstrip("0123456789")[:1]).upper()
-        letter = THREE.get(kind) or MODIFIED.get(kind) or modres.get(kind)
-        polymer = "protein" if letter else NUCLEOTIDES.get(kind)
+        parent = modres.get(kind, "")
+        letter = THREE.get(kind) or MODIFIED.get(kind) or THREE.get(parent)
+        polymer = "protein" if letter else NUCLEOTIDES.get(kind) or NUCLEOTIDES.get(parent)
         key = (line[21], line[22:27].strip())
         if polymer:
             r = by_key.get(key)
             if r is None:
-                r = by_key[key] = Residue(line[21], key[1], letter or kind[-1], kind=polymer)
+                r = by_key[key] = Residue(line[21], key[1], letter or (parent if parent in NUCLEOTIDES else kind)[-1], kind=polymer)
                 residues.append(r)
             r.atoms.append((name, element, xyz))
-            if name == ("CA" if polymer == "protein" else "P"):
+            if name == ("CA" if polymer == "protein" else "P") or (name == "C4'" and r.ca is None):   # (the first base of a strand has no P)
                 r.ca = xyz
                 try:
                     r.b = float(line[60:66])
@@ -658,7 +666,7 @@ def binding_site(model, key, radius):
     ligand = next(m for m in model.ligands if m.key == key)
     near = lambda atoms: any(math.dist(a[2], b[2]) <= radius for a in atoms for b in ligand.atoms)
     reach = radius + 12   # Å: no atom of a residue is further than this from its alpha carbon (phosphorus): skip the rest at once
-    centre = [sum(a[2][n] for a in ligand.atoms) / len(ligand.atoms) for n in range(3)]
+    centre = ligand.centre
     span = max(math.dist(a[2], centre) for a in ligand.atoms)
     residues = {k for k, r in enumerate(model.residues) if math.dist(r.ca, centre) <= reach + span and near(r.atoms)}
     return residues, {m.key for m in model.ligands if m.key != key and near(m.atoms)}

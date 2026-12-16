@@ -166,7 +166,7 @@ def paths(model):
     """[(points, u, run, sides)] of each run of bonded residues (structure.segments): the spline through their alpha carbons
     (phosphorus), each point's place u along the run, the residue indices, and at each point the unit vector across a ribbon (from
     the C=O of the residues, which a ribbon lies along). Computed once per model."""
-    if getattr(model, "_paths", None) is None:
+    if model._paths is None:
         out = []
         for run in structure.segments(model.residues):
             cas = [model.residues[k].ca for k in run]
@@ -237,7 +237,7 @@ def _cartoon(model, pts, u, run, across, colour, pieces):
 
 def _bonds(model, k):
     """[(i, j)] of the bonded atoms of residue `k`, with (i, None, xyz) for its bond to the next residue (C-N, O3'-P). Once per model."""
-    cache = model.__dict__.setdefault("_bonds", {})
+    cache = model._bonds
     if k not in cache:
         r = model.residues[k]
         found = structure.bonds_of(r.atoms)
@@ -338,5 +338,5 @@ def _labels(model, state, shown):
         out.append((r.ca, (f"{r.chain}:" if r.chain in state.partners else "") + f"{r.aa}{r.number}"))
     for m in model.ligands:
         if m.key in state.ligands_lit and m.key not in state.hidden:
-            out.append((tuple(sum(a[2][n] for a in m.atoms) / len(m.atoms) for n in range(3)), m.key))
+            out.append((m.centre, m.key))
     return out

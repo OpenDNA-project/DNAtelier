@@ -1507,8 +1507,8 @@ you hid, the display switches and the pane layout.</p>
 </li>
 <li><strong>The highlight.</strong> The selected residues keep their colours and the rest turns pale grey. Nothing changes shape.</li>
 <li><strong>The Complex section</strong>, under the protein's letters, lists what else the structure holds: each <strong>partner chain</strong> (another protein, or DNA or RNA, drawn through its phosphates) as read-only letters with its chain, name and length, the <strong>ligands</strong> as chips (full name on hover), and <strong>Show water</strong>. Copies of your own protein (the other half of a homodimer) are not partners: they follow your selection. Click <strong>Complex</strong> to fold the section away.</li>
-<li><strong>Two selections.</strong> Selecting letters of a partner chain, clicking a ligand chip, or clicking a partner residue or a ligand in 3D (<code>Shift</code> adds) makes a selection that stays in the Protein view and its 3D view: the sequence's selection does not move. Clicking a residue of your protein still selects its codons. Both selections are highlighted together. <code>Esc</code> or a click on empty space clears only the 3D one; it is also cleared when another protein is shown or the view closes.</li>
-<li><strong>A ligand's right-click menu</strong>: <strong>Select the Residues Around It</strong> selects the codons of your protein's residues within the binding-site radius (5 Å by default, <strong>Settings &gt; Protein</strong>; the sequence's selection runs from the first to the last of them, and the 3D view highlights only the site's residues) and adds the partner residues to the 3D selection. <strong>Centre on It</strong> turns the view around the ligand. <strong>Hide</strong> or <strong>Show</strong> it.</li>
+<li><strong>Two selections.</strong> Selecting letters of a partner chain, clicking a ligand chip, or clicking a partner residue or a ligand in 3D (<code>Shift</code> adds) makes the <strong>3D-only selection</strong>: it stays in the Protein view and its 3D view, and the sequence's selection does not move. Clicking a residue of your protein still selects its codons. Both selections are highlighted together. <code>Esc</code> (in the 3D view or the Complex section) or a click on empty space clears only the 3D-only selection; it is also cleared when another protein is shown or the view closes.</li>
+<li><strong>A ligand's right-click menu</strong>: <strong>Select the Residues Around It</strong> selects the codons of your protein's residues within the binding-site radius (5 Å by default, <strong>Settings &gt; Protein</strong>; the sequence's selection runs from the first to the last of them, and the 3D view highlights only the site's residues) and adds the partner residues to the 3D-only selection. <strong>Centre on It</strong> turns the view around the ligand. <strong>Hide</strong> or <strong>Show</strong> it.</li>
 <li><strong>Large structures</strong>: Sticks, Ball-and-stick and Spacefill still draw past 30 000 atoms (<strong>Settings &gt; Protein</strong>), and the status bar says turning will be slow.</li>
 <li>There is no molecular surface in the Protein view: <strong>Open 3D View in the Browser</strong> has one.</li>
 </ul>
@@ -2812,7 +2812,7 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 </tr>
 <tr>
 <td><code>Shift</code>+click (3D view)</td>
-<td>Extend the residue selection; on a partner chain or a ligand, add it to the 3D selection</td>
+<td>Extend the residue selection; on a partner chain or a ligand, add it to the 3D-only selection</td>
 </tr>
 <tr>
 <td><code>S</code>, <code>L</code>, <code>E</code>, <code>M</code> (3D view)</td>
@@ -2823,8 +2823,8 @@ than a genome. The answer has <code>probability</code>, <code>predicted_quick_sy
 <td>Fit the structure in the view</td>
 </tr>
 <tr>
-<td><code>Esc</code> (3D view)</td>
-<td>Clear the 3D selection (partner chains, ligands)</td>
+<td><code>Esc</code> (3D view, Complex section)</td>
+<td>Clear the 3D-only selection (partner chains, ligands)</td>
 </tr>
 <tr>
 <td>Right-click a CDS</td>
